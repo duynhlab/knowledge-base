@@ -4,7 +4,7 @@
   "version": "0.5.0",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "index": "node scripts/index.mjs",
@@ -21,26 +21,26 @@
     "disconnect": "node scripts/learning/disconnect.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "@tanstack/markdown": "^1.2.3",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-start": "^1.170.1",
-    "d3-force-3d": "^3.0.9",
-    "fuse.js": "^7.5.0",
-    "github-slugger": "^2.0.0",
-    "highlight.js": "^11.13.0",
-    "lucide-react": "^1.95.0",
-    "mermaid": "^11.17.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@tanstack/markdown": "1.2.4",
+    "@tanstack/react-router": "1.172.0",
+    "@tanstack/react-start": "1.170.2",
+    "d3-force-3d": "3.0.9",
+    "fuse.js": "7.5.0",
+    "github-slugger": "2.0.0",
+    "highlight.js": "11.13.0",
+    "lucide-react": "1.96.0",
+    "mermaid": "13.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.5"
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
   }
 }

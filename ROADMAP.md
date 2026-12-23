@@ -2,7 +2,7 @@
 
 **[Beta](README.md#beta-exit-and-cutover)** · [Quick start](START-HERE.md) · [v0.5 workflow](roadmap/automation.md) · [9 Mermaid diagrams](roadmap/flows.md) · [MCP](roadmap/MCP.md) · [Sidebar](roadmap/modules.md) · [CSV checklist](roadmap/backlog.csv)
 
-The goal is to capture useful lessons automatically after each turn, use only conclusions that still have supporting evidence and keep private information out of the static build. The local version uses Node 24, TanStack Start, TanStack Markdown, React and SQLite. All items below form the product plan. The “Local version” column shows what works today.
+The goal is to capture useful lessons automatically after each turn, use only conclusions that still have supporting evidence and keep private information out of the static build. The local version uses Node 26, TanStack Start, TanStack Markdown, React and SQLite. All items below form the product plan. The “Local version” column shows what works today.
 
 ## Implementation order
 

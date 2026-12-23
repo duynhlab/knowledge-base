@@ -2,6 +2,12 @@
 
 Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally and [ROADMAP.md](ROADMAP.md) to distinguish current features from plans.
 
+## Unreleased
+
+By [@duynhne](https://github.com/duynhne).
+
+- Moved to Node.js 26 LTS and pinned every dependency to an exact version. Upgraded Mermaid to 13, TypeScript to 7 and the GitHub Actions to their latest releases.
+
 ## v0.5.0-beta.1
 
 By [@duynhne](https://github.com/duynhne).

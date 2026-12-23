@@ -8,7 +8,7 @@ This TanStack Start site includes a local MCP server and optional project learni
 
 ## Run locally
 
-Use Node.js 24 and npm.
+Use Node.js 26 and npm.
 
 ```sh
 git clone https://github.com/duynhlab/knowledge-base.git

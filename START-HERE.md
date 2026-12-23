@@ -6,7 +6,7 @@
 
 ## Run locally
 
-Use Node.js 24 and npm. If you use nvm, run `nvm install` after entering the project directory. You can read the documentation without Docker, a cluster or an API key.
+Use Node.js 26 and npm. If you use nvm, run `nvm install` after entering the project directory. You can read the documentation without Docker, a cluster or an API key.
 
 ```bash
 git clone https://github.com/duynhlab/knowledge-base.git

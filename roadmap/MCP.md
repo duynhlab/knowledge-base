@@ -30,7 +30,7 @@ The `kb://guides` resource reads llms.txt. Exclude resources from the tool count
 
 ## Two-turn verification example
 
-1. Enable integration for a test project using [START-HERE.md](../START-HERE.md). Use Node 24 and the same absolute paths in both clients.
+1. Enable integration for a test project using [START-HERE.md](../START-HERE.md). Use Node 26 and the same absolute paths in both clients.
 2. Call search_docs with KedaScaledObjectErrors. Read the returned path and compare the page with KedaScalerErrors. Identify when to check the target and when to check the trigger.
 3. If you have no new evidence, close with an empty lessons list. For simulated data, label it clearly in evidence and use only a test store.
 4. While the ticket remains valid, close it again with the same lesson list to retrieve the original receipt. The server rejects a changed list or a checkpoint after closure.
