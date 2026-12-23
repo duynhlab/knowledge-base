@@ -1,0 +1,148 @@
+import { createFileRoute } from '@tanstack/react-router'
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Network,
+  Database,
+  Activity,
+  Workflow,
+  ShieldCheck,
+  Braces,
+} from 'lucide-react'
+import catalog from '../../.generated/catalog.json'
+export const Route = createFileRoute('/')({ component: Home })
+const sections = [
+  ['Platform', 'Flux, Envoy Gateway, KEDA and delivery', 'platform', Network],
+  [
+    'Observability',
+    'Metrics, logs, traces and incident response',
+    'observability',
+    Activity,
+  ],
+  [
+    'Databases',
+    'PostgreSQL, pooling, backups and recovery',
+    'databases',
+    Database,
+  ],
+  ['API contracts', 'HTTP, gRPC and Temporal workflows', 'api', Braces],
+  [
+    'Security',
+    'Network policies and admission controls',
+    'security',
+    ShieldCheck,
+  ],
+  [
+    'Design decisions',
+    'Architecture records and proposals',
+    'proposals',
+    Workflow,
+  ],
+] as const
+function Home() {
+  return (
+    <main className="home">
+      <section className="intro">
+        <div>
+          <label>PLATFORM ENGINEERING / HOMELAB</label>
+          <h1>
+            Hi, I’m Duy<span>.</span>
+          </h1>
+          <p>
+            I build and operate a microservices lab on Kubernetes. These are my
+            notes on how it works, why I chose each component, and what to check
+            when it breaks.
+          </p>
+          <div className="buttons">
+            <a className="primary" href="/guides/">
+              Explore guides <ArrowRight size={16} />
+            </a>
+            <a href="https://github.com/duynhlab/homelab">
+              GitHub <ArrowUpRight size={16} />
+            </a>
+          </div>
+        </div>
+        <svg
+          className="hero"
+          viewBox="0 0 390 285"
+          role="img"
+          aria-label="Isometric diagram of the edge, service and data layers"
+        >
+          <defs>
+            <pattern
+              id="dots"
+              width="15"
+              height="15"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="2" cy="2" r="1" fill="currentColor" opacity=".22" />
+            </pattern>
+          </defs>
+          <rect fill="url(#dots)" width="390" height="285" />
+          {[2, 1, 0].map((i) => (
+            <g key={i} transform={'translate(12 ' + (i * 57 + 12) + ')'}>
+              <path
+                d="M25 67 L147 7 L269 67 V80 L147 141 L25 80Z"
+                fill={['#088679', '#284344', '#578a83'][i]}
+                stroke="#0f5756"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M25 67 L147 7 L269 67 L147 128Z"
+                fill={['#81ead2', '#c5e6e0', '#edf6ed'][i]}
+                stroke="#0f5756"
+              />
+              {i === 0 &&
+                [0, 1, 2].map((x) => (
+                  <path
+                    key={x}
+                    d={
+                      'M' +
+                      (77 + 25 * x) +
+                      ' ' +
+                      (67 + 12 * x) +
+                      ' l68 -34 19 10 -68 34Z'
+                    }
+                    fill="#0c746c"
+                  />
+                ))}
+              <circle cx="244" cy="86" r="2.6" fill="white" />
+              <path d="M257 77 h30" stroke="currentColor" />
+              <text
+                x="295"
+                y="81"
+                fill="currentColor"
+                fontSize="12"
+                fontFamily="monospace"
+              >
+                {['EDGE', 'SERVICES', 'DATA'][i]}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </section>
+      <div className="sectiontitle">
+        <h2>Knowledge base</h2>
+        <a href="/guides/">All {catalog.length} pages →</a>
+      </div>
+      <div className="grid">
+        {sections.map(([title, desc, slug, Icon]) => (
+          <a key={slug} href={'/guides/' + slug + '/'}>
+            <Icon size={22} />
+            <small>
+              {catalog.filter((p) => p.section === slug).length} pages
+            </small>
+            <h3>{title}</h3>
+            <p>{desc}</p>
+          </a>
+        ))}
+      </div>
+      <footer>
+        <span>For AI assistants</span>
+        <a href="/llms.txt">llms.txt ↗</a>
+        <a href="/catalog.json">JSON index ↗</a>
+        <a href="/raw/docs/README.md">Markdown ↗</a>
+      </footer>
+    </main>
+  )
+}

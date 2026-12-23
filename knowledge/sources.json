@@ -1,0 +1,9 @@
+[
+  {
+    "targets": ["docs/platform/worker-autoscaling.md", "docs/observability/runbooks/keda/"],
+    "files": [
+      "kubernetes/infra/controllers/keda/helmrelease.yaml",
+      "kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml"
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.tanstack/
+.output/
+.generated/
+.env*
+.DS_Store
+
+# Local AI client settings and private state
+.mcp.json
+.claude/settings.local.json
+.codex/config.toml
+.codex/hooks.json
+*.sqlite*

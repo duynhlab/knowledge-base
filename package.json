@@ -1,0 +1,46 @@
+{
+  "name": "knowledge-base",
+  "private": true,
+  "version": "0.5.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "index": "node scripts/index.mjs",
+    "dev": "npm run index && vite",
+    "build": "npm run index && vite build && tsc --noEmit",
+    "preview": "vite preview",
+    "mcp": "node scripts/mcp.mjs",
+    "test": "node --test scripts/*.test.mjs",
+    "review": "node scripts/review.mjs",
+    "start": "npm run dev",
+    "worker": "node scripts/learning/worker.mjs",
+    "setup": "node scripts/learning/setup.mjs",
+    "doctor": "node scripts/learning/doctor.mjs",
+    "disconnect": "node scripts/learning/disconnect.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tanstack/markdown": "^1.2.3",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "d3-force-3d": "^3.0.9",
+    "fuse.js": "^7.5.0",
+    "github-slugger": "^2.0.0",
+    "highlight.js": "^11.13.0",
+    "lucide-react": "^1.95.0",
+    "mermaid": "^11.17.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  }
+}

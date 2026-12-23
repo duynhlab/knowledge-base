@@ -1,0 +1,114 @@
+// Project-scoped opt-in. No global CLI settings, no implicit permission grants.
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import {
+  activeFile,
+  config,
+  site,
+  profiles,
+  projectSettings,
+} from './settings.mjs'
+import { openStore } from './store.mjs'
+import { persist } from './notebook.mjs'
+const [folder = '.', client = 'codex', ...flags] = process.argv.slice(2)
+if (
+  process.platform === 'win32' ||
+  !['codex', 'claude', 'both'].includes(client) ||
+  (flags.length &&
+    (flags.length !== 2 ||
+      flags[0] !== '--ollama' ||
+      !/^[-\w.:/]+$/.test(flags[1]) ||
+      flags[1].toLowerCase().includes('cloud')))
+)
+  throw Error(
+    'macOS/Linux: npm run setup -- /project codex|claude|both [--ollama LOCAL_MODEL]',
+  )
+const project = fs.realpathSync(folder)
+if (/[\r\n]/.test(project)) throw Error('Invalid path')
+if (!fs.existsSync(path.join(site, '.generated/catalog.json'))) {
+  const r = spawnSync(process.execPath, ['scripts/index.mjs'], {
+    stdio: 'inherit',
+    cwd: site,
+  })
+  if (r.status !== 0) throw Error('Run npm run index first')
+}
+const db = openStore(project)
+db.sync()
+db.close()
+const { hooks, mcp, toml } = config(project, flags[1])
+const writes = []
+function plan(rel, change) {
+  const file = path.join(project, rel),
+    parent = path.dirname(file)
+  fs.mkdirSync(parent, { recursive: true })
+  if (
+    fs.realpathSync(parent) !== parent ||
+    fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()
+  )
+    throw Error('Refused symlink: ' + rel)
+  const prev = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  const next = change(prev)
+  if (next !== prev) writes.push([file, next])
+}
+function json(prev, edit) {
+  const data = prev ? JSON.parse(prev) : {}
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    throw Error('Expected a settings object')
+  edit(data)
+  return JSON.stringify(data, null, 2) + '\n'
+}
+function mergeHooks(o) {
+  o.hooks ??= {}
+  for (const event of ['UserPromptSubmit', 'Stop']) {
+    const list = (o.hooks[event] ??= [])
+    const found = list
+      .flatMap((g) => g.hooks || [])
+      .filter((h) => h.command?.includes('learning/hook.mjs'))
+    if (found.some((h) => h.command !== hooks.hooks[0].command))
+      throw Error(
+        'Different KB hook exists. Remove only that entry before switching configuration.',
+      )
+    if (!found.length) list.push(hooks)
+  }
+}
+if (client !== 'claude') {
+  plan('.codex/hooks.json', (prev) => json(prev, mergeHooks))
+  plan('.codex/config.toml', (prev) => {
+    if (prev.includes(toml)) return prev
+    if (prev.includes('duynhlab-kb'))
+      throw Error('Existing Codex KB entry differs. Resolve it first.')
+    return prev + (prev ? '\n' : '') + toml
+  })
+}
+if (client !== 'codex') {
+  plan('.claude/settings.local.json', (prev) => json(prev, mergeHooks))
+  plan('.mcp.json', (prev) =>
+    json(prev, (o) => {
+      o.mcpServers ??= {}
+      const current = o.mcpServers['duynhlab-kb']
+      const next = { type: 'stdio', ...mcp }
+      if (current && JSON.stringify(current) !== JSON.stringify(next))
+        throw Error('Existing Claude KB entry differs. Resolve it first.')
+      o.mcpServers['duynhlab-kb'] = next
+    }),
+  )
+}
+for (const [file, content] of writes) {
+  persist(file, content)
+  console.log('Configured', file)
+}
+persist(
+  activeFile,
+  projectSettings([
+    { project, client, model: flags[1] },
+    ...profiles().filter((entry) => entry.project !== project),
+  ]),
+)
+console.log(
+  'Active project:',
+  project,
+  '·',
+  client,
+  '\nRestart the client in this directory and review MCP and hook permissions. Keep machine paths out of Git.',
+)
