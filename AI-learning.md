@@ -1,68 +1,68 @@
-> Tài liệu nghiên cứu ban đầu cho v0.2. Để chạy v0.3, xem [START-HERE.md](START-HERE.md) và [ROADMAP.md](ROADMAP.md).
+> Original research for v0.2, kept as a historical record. The observations about [duyet/kb](https://github.com/duyet/kb/tree/7e4f30d9067639191e369a72819e86e76a416973) were made on 22 December 2026 and cannot be re-verified from this repository. For current behavior, see [START-HERE.md](START-HERE.md), [ROADMAP.md](ROADMAP.md) and the [current workflow](roadmap/automation.md).
 
-# AI cập nhật kiến thức sau công việc
+# How AI updates knowledge after a task
 
-**Dành cho duynhlab/knowledge-base · Bản thử nghiệm 0.2 · 22/12/2026**
+**For duynhlab/knowledge-base · Trial version 0.2 · 22 December 2026**
 
-Mục tiêu là giảm số lần điều tra lại cùng một vấn đề. Một lượt làm việc có thể kết thúc với 0 bài học. Một bài học có ích khi nó giúp phiên sau chọn đúng bước chẩn đoán, tránh lặp lại cách đã thất bại hoặc biết lúc nào một kết luận cũ hết hiệu lực.
+The goal is to investigate the same problem fewer times. A turn can end with 0 lessons. A lesson is useful when it helps a later session choose the right diagnostic step, avoid repeating a failed approach or know when an earlier conclusion no longer holds.
 
-## 1. Duyệt tự động hóa đến đâu?
+## 1. How far does the reviewed automation go?
 
-Mình kiểm tra [duyet/kb tại commit 7e4f30d](https://github.com/duyet/kb/tree/7e4f30d9067639191e369a72819e86e76a416973). Tất cả blob trong bản tải về khớp cây Git. Đây là quan sát về code công khai. Lịch chạy và cấu hình trên máy cá nhân của Duyệt có thể khác.
+I examined [duyet/kb at commit 7e4f30d](https://github.com/duyet/kb/tree/7e4f30d9067639191e369a72819e86e76a416973). Every blob in the download matched the Git tree. This is an observation about public code. The schedule and configuration on Duyet's own machine may differ.
 
-| Thành phần đã kiểm tra | Hành vi | Cách áp dụng |
+| Component examined | Behavior | How it applies here |
 |---|---|---|
-| [wire.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/wire.sh#L25-L33) | Chèn một đoạn hướng dẫn có dấu mốc vào cấu hình agent. Agent phải tự gọi lệnh khi cần. | Chỉ kích hoạt theo project. Cấu hình agent dùng chung có thể kéo bối cảnh công ty sang homelab. |
-| [MEMORY.md](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/MEMORY.md) | Một dòng gợi nhớ cho mỗi note. | Giữ MEMORY.md của Duy ngắn theo câu hỏi, sau đó truy vấn MCP. Tránh nạp toàn bộ 615 trang. |
-| [Ghi khi đang làm](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/memory/feedback/feedback-docs-write-on-exit.md#L14-L16) | Ghi ngay khi đã có bằng chứng. Kiểm tra note cũ trước. | Việc dài nên chia theo mốc tái hiện lỗi, xác nhận nguyên nhân và kiểm thử. Bản 0.2 gom kết quả vào một lần chốt mỗi lượt. |
-| [bin/kb](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/bin/kb#L23-L58) | capture nối dòng theo ngày. dream in hướng dẫn. gen chạy bộ sinh chỉ mục. autosync tùy chọn chạy đồng bộ Git mỗi 15 phút. | Tách việc thu thập, đánh giá, kiểm duyệt và xuất bản. Cron Git chỉ đồng bộ dữ liệu đã có. |
-| [DREAM.md](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/DREAM.md) | Agent hợp nhất, tách note, kiểm tra nguồn cũ, chỉnh liên kết, dọn inbox và ghi dấu lần xử lý. | Chỉ đưa nhóm thay đổi, xung đột và đến hạn vào lượt rà soát. Giữ lịch sử ADR và RFC. |
-| [okf_gen.py](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/okf_gen.py#L242-L259) | Sinh chỉ mục từng thư mục và đồ thị từ note. | Dùng lại liên kết Markdown hiện có và backlinks. Chưa cần đổi toàn bộ tài liệu sang định dạng note. |
-| [lint.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/lint.sh) và [CI](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/.github/workflows/lint.yml) | Kiểm tra metadata, liên kết, độ phủ chỉ mục và chuỗi nhạy cảm. CI còn chạy Gitleaks. | Nên bổ sung kiểm tra secret độc lập trước khi publish. CI của bản 0.2 chỉ build và test. |
-| [sync.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/sync.sh#L12-L22) | Bỏ qua lỗi pull, stage toàn bộ thay đổi, commit và push nhánh đang checkout. | Tránh sao chép cách này vào repo có code web và tài liệu vận hành. Chỉ đưa diff đã chọn vào PR. |
+| [wire.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/wire.sh#L25-L33) | Inserts a marked block of instructions into the agent configuration. The agent must call the command itself when needed. | Enable per project only. A shared agent configuration can carry company context into homelab. |
+| [MEMORY.md](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/MEMORY.md) | One reminder line per note. | Keep this repository's MEMORY.md short and organized by question, then query MCP. Avoid loading all 615 pages. |
+| [Write while working](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/memory/feedback/feedback-docs-write-on-exit.md#L14-L16) | Write as soon as evidence exists. Check existing notes first. | Split long work at the points where the fault is reproduced, the cause is confirmed and the fix is tested. Version 0.2 collects the result in one close per turn. |
+| [bin/kb](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/bin/kb#L23-L58) | capture appends a line per day. dream prints instructions. gen runs the index generator. The optional autosync runs a Git sync every 15 minutes. | Separate capture, evaluation, review and publication. A Git cron only syncs data that already exists. |
+| [DREAM.md](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/DREAM.md) | The agent merges and splits notes, checks stale sources, fixes links, clears the inbox and records each pass. | Put only changed, conflicting and due groups into a review pass. Keep the ADR and RFC history. |
+| [okf_gen.py](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/okf_gen.py#L242-L259) | Generates an index per directory and a graph from the notes. | Reuse the existing Markdown links and backlinks. There is no need yet to convert every document to a note format. |
+| [lint.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/lint.sh) and [CI](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/.github/workflows/lint.yml) | Checks metadata, links, index coverage and sensitive strings. CI also runs Gitleaks. | Add an independent secret check before publishing. The CI in version 0.2 only builds and tests. |
+| [sync.sh](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/scripts/sync.sh#L12-L22) | Ignores pull errors, stages every change, commits and pushes the checked-out branch. | Do not copy this into a repository that holds web code and operational documents. Put only a selected diff into a PR. |
 
-### Những gì mình đã chạy thử
+### What I ran
 
-- Bản gốc có 204 note, gồm 87 note chủ đề, 58 về dự án, 27 về người dùng, 24 về phản hồi và 8 tham chiếu. Lint của repo trả về thành công. 53 file inbox còn trong snapshot. Một file có thể chứa nhiều việc. Không thể suy ra số phiên chưa xử lý chỉ từ số file.
-- Trên bản sao cô lập, gọi capture hai lần với cùng câu tạo hai dòng. Chạy dream chỉ in hướng dẫn. Chạy gen sinh 17 index, đồ thị 204 nút và 652 cạnh. Nội dung MEMORY.md và memory/log.md giữ nguyên. Để đưa một quan sát thành bài học cần agent hoặc người xử lý phần ý nghĩa.
-- Trong snapshot, README nói về hai skill dưới skills/ nhưng cây file không có thư mục đó. Có hướng dẫn dành cho Hermes tại agents/hermes/kb/SKILL.md. Không nên giả định cài repo là mọi client tự có skill.
-- [Trạng thái công khai](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/.agent/state.json) đánh dấu nguồn bằng đường dẫn và ngày. Nếu tài liệu đổi tại cùng đường dẫn, cần so nội dung. Bản thử nghiệm lưu dấu phiên bản theo nội dung Markdown.
-- [Mẫu note](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/memory/_TEMPLATE.md) tách mô tả, nguồn và quan hệ. [Quy ước](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/AGENTS.md) cho phép link tới ghi chú tương lai, nhưng lint thực tế sẽ chặn link đó. Nên kiểm thử cả người viết lẫn bộ đọc trên cùng một fixture.
+- The original has 204 notes: 87 topic notes, 58 about projects, 27 about the user, 24 feedback notes and 8 references. The repository's lint passes. The snapshot still holds 53 inbox files. One file can contain several tasks, so the number of unprocessed sessions cannot be derived from the file count.
+- On an isolated copy, calling capture twice with the same sentence creates two lines. Running dream only prints instructions. Running gen produces 17 indexes and a graph of 204 nodes and 652 edges. MEMORY.md and memory/log.md stay unchanged. Turning an observation into a lesson needs an agent or a person to handle the meaning.
+- In the snapshot, the README describes two skills under skills/ but the file tree has no such directory. Instructions for Hermes exist at agents/hermes/kb/SKILL.md. Do not assume that installing the repository gives every client a skill.
+- The [public state file](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/.agent/state.json) marks sources by path and date. If a document changes at the same path, the content must be compared. The trial version stores a version mark based on the Markdown content.
+- The [note template](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/memory/_TEMPLATE.md) separates description, source and relations. The [conventions](https://github.com/duyet/kb/blob/7e4f30d9067639191e369a72819e86e76a416973/AGENTS.md) allow links to future notes, but the actual lint blocks such a link. Test both the writer and the reader on the same fixture.
 
-## 2. Luồng đã triển khai trong bản 0.2
+## 2. The flow implemented in version 0.2
 
 ```mermaid
 flowchart TD
-  A[UserPromptSubmit] --> B[Tạo mã cho lượt làm việc]
-  B --> C[Tra bài đã duyệt và tài liệu]
-  C --> D[Thực hiện và kiểm chứng]
-  D --> E{Có bài học mới?}
-  E -->|Không| F[Chốt với danh sách rỗng]
-  E -->|Có| G[finish_task]
-  G --> H[Kiểm tra và lưu pending]
-  H --> I[Review theo chủ đề]
-  I -->|Duyệt| J[Phiên sau tra cứu]
-  I -->|Sai| K[Loại khỏi tìm kiếm]
-  I -->|Nguồn đổi| L[Xác minh lại]
+  A[UserPromptSubmit] --> B[Create a code for the turn]
+  B --> C[Look up approved lessons and documents]
+  C --> D[Do the work and verify]
+  D --> E{New lesson?}
+  E -->|No| F[Close with an empty list]
+  E -->|Yes| G[finish_task]
+  G --> H[Check and save as pending]
+  H --> I[Review by topic]
+  I -->|Approve| J[Later sessions recall it]
+  I -->|Wrong| K[Remove from search]
+  I -->|Source changed| L[Verify again]
   J --> C
 ```
 
-| Khi nào | Cơ chế và giới hạn |
+| When | Mechanism and limits |
 |---|---|
-| Bắt đầu lượt | Hook UserPromptSubmit phát một ticket dùng trong project hiện tại, thêm hướng dẫn cho model. Hook nhận JSON từ client nhưng bỏ qua nội dung prompt và đường dẫn transcript. |
-| Điều tra | Agent dùng search_docs, read_doc, related_docs và recall_lessons. Bài đã duyệt vẫn cần đối chiếu hiện trạng. Bản nháp chỉ được truy vấn khi chọn includePending. |
-| Gần xong | Agent gọi finish_task một lần với 0–3 bài học. Mỗi bài có topic, target, finding, evidence và nextCheck. Chưa có tài liệu đích thì không ghi bừa, đề xuất tài liệu mới riêng. |
-| Agent quên | Khi bật --remind, Stop chỉ xin thêm một lượt xử lý cho ticket còn mở. Có kiểm tra stop_hook_active. Có thể phát sinh thêm chi phí model. Nếu client bị tắt, quyền tool bị từ chối hoặc agent bỏ qua thì có thể không ghi được. |
-| Ghi thành công | Ghi và đọc lại trong giao dịch SQLite. Gọi lại cùng ticket và nội dung trả biên nhận cũ. Ticket khác có cùng dữ liệu gốc được nhận diện trùng. Cùng chủ đề nhưng bằng chứng khác sẽ được giữ riêng. |
-| Xem lại | dream nhóm theo chủ đề. Người duyệt có thể giữ, từ chối, thay thế tường minh bằng ID cũ hoặc yêu cầu kiểm tra lại. Bản này không có AI chạy nền tự xử lý hàng đợi. |
-| Nguồn đổi | Loại khỏi recall khi trang Markdown đổi nội dung hoặc đã quá 30 ngày kể từ lúc duyệt. Bài bị thay đổi nguồn cần ghi nhận mới. Bài chỉ quá hạn có thể duyệt lại sau xác minh. |
-| Lên website | Tạo diff riêng cho file thuộc docs/ nếu nội dung phù hợp để công khai. Việc duyệt local không sửa Markdown, không commit, không đẩy Git, không deploy. |
+| Turn start | The UserPromptSubmit hook issues a ticket for the current project and adds instructions for the model. The hook receives JSON from the client but ignores the prompt content and the transcript path. |
+| Investigation | The agent uses search_docs, read_doc, related_docs and recall_lessons. An approved lesson still needs a check against the current state. Drafts are queried only with includePending. |
+| Near the end | The agent calls finish_task once with 0–3 lessons. Each lesson has topic, target, finding, evidence and nextCheck. If no target document exists, do not write to an arbitrary one; propose a new document separately. |
+| Agent forgets | With --remind, Stop asks for only one more turn for an open ticket. It checks stop_hook_active. This can add model cost. If the client is closed, the tool permission is denied or the agent ignores the request, nothing may be saved. |
+| Successful write | The write and read-back run in one SQLite transaction. Calling again with the same ticket and content returns the original receipt. A different ticket with the same source data is recognized as a duplicate. The same topic with different evidence is kept separately. |
+| Review | dream groups by topic. The reviewer can keep, reject, explicitly replace by old ID or ask for another check. This version has no background AI that processes the queue. |
+| Source changed | A lesson leaves recall when its Markdown page changes or 30 days pass after approval. A lesson whose source changed needs a new record. A lesson that only expired can be approved again after verification. |
+| To the website | Create a separate diff for the file under docs/ if the content is fit to publish. Local approval does not edit Markdown, commit, push or deploy. |
 
-**Hai loại trạng thái riêng biệt.** Archived, Proposed và Not deployed là nhãn của tài liệu. Pending, approved, rejected và superseded là trạng thái của bài học. Một ghi chú được duyệt vẫn có thể trở nên cũ. Trạng thái của trang web dựa trên quy ước và nhận diện văn bản, không xác nhận tình trạng Kubernetes.
+**Two separate kinds of status.** Archived, Proposed and Not deployed are labels of a document. Pending, approved, rejected and superseded are states of a lesson. An approved note can still become stale. A page's status comes from conventions and text recognition and does not confirm the state of Kubernetes.
 
-## 3. Cài thử với một project
+## 3. Try it with one project
 
-Yêu cầu Node.js 24, macOS hoặc Linux. Chạy từ thư mục knowledge-base sau khi giải nén. Thay giá trị PROJECT bằng đường dẫn thực. Giữ nguyên vị trí hai thư mục khi dùng, vì bộ nhớ phân biệt theo vị trí của cả hai.
+Requires Node.js 24 on macOS or Linux. Run from the knowledge-base checkout. Replace the PROJECT value with the real path. Keep both directories where they are, because the memory is keyed by the location of both.
 
 ```bash
 npm ci
@@ -72,35 +72,37 @@ PROJECT="$HOME/src/homelab"
 node scripts/config-example.mjs "$PROJECT" hooks --remind
 ```
 
-Lệnh cuối chỉ in cấu hình dựa trên đường dẫn Node, KB và project hiện tại. Bỏ --remind nếu muốn chỉ thêm nhắc nhở ở đầu lượt. Không cần chạy web dev server để MCP hoạt động.
+The last command only prints configuration based on the current Node, KB and project paths. Drop --remind to add only the reminder at the start of a turn. MCP works without the web dev server.
+
+`npm run setup` now writes this configuration for you; see [START-HERE.md](START-HERE.md). The manual steps below remain for reference.
 
 ### Codex CLI
 
-1. Chạy `node scripts/config-example.mjs "$PROJECT" codex`. Ghép kết quả vào file .codex/config.toml của project đã tin cậy. Nếu có entry cùng tên, thay entry đó.
-2. Ghép phần hooks của kết quả lệnh hooks ở trên vào .codex/hooks.json trong project. Giữ lại các hook đang có. Không tạo hai bản đăng ký trùng.
-3. Mở phiên ở chính thư mục PROJECT. Dùng /hooks để xem và xác nhận cấu hình, kiểm tra MCP đã kết nối. Cần cho phép ghi vào kho local nếu client giới hạn filesystem. Không cần mở quyền cho toàn bộ máy.
+1. Run `node scripts/config-example.mjs "$PROJECT" codex`. Merge the result into .codex/config.toml of the trusted project. If an entry with the same name exists, replace it.
+2. Merge the hooks part of the hooks command above into .codex/hooks.json in the project. Keep existing hooks. Do not register the same hook twice.
+3. Open a session in the PROJECT directory itself. Use /hooks to view and confirm the configuration, and check that MCP is connected. Allow writes to the local store if the client restricts the filesystem. Access to the whole machine is not needed.
 
-Tham khảo [Codex hooks](https://developers.openai.com/codex/hooks) và [MCP](https://developers.openai.com/codex/mcp/).
+See [Codex hooks](https://developers.openai.com/codex/hooks) and [MCP](https://developers.openai.com/codex/mcp/).
 
 ### Claude Code
 
-1. Chạy `node scripts/config-example.mjs "$PROJECT" claude`. Ghép phần mcpServers vào .mcp.json của project. Giữ cấu hình có đường dẫn máy cá nhân ở local.
-2. Ghép phần hooks vào .claude/settings.local.json. Khởi động lại tại PROJECT, kiểm tra /hooks và /mcp. Dùng một cấu hình cho mỗi event.
-3. Nếu dùng cả hai client, cho cả hai trỏ tới đúng cùng một thư mục KB và project, trên cùng tài khoản hệ điều hành.
+1. Run `node scripts/config-example.mjs "$PROJECT" claude`. Merge the mcpServers part into .mcp.json of the project. Keep configuration with personal machine paths local.
+2. Merge the hooks part into .claude/settings.local.json. Restart in PROJECT and check /hooks and /mcp. Use one configuration per event.
+3. If you use both clients, point both at the same KB directory and project, under the same operating-system account.
 
-Tham khảo [Claude Code hooks](https://code.claude.com/docs/en/hooks) và [MCP](https://code.claude.com/docs/en/mcp).
+See [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [MCP](https://code.claude.com/docs/en/mcp).
 
-Không đặt project công ty vào cấu hình dùng cho homelab. Hook kiểm tra cwd chính xác nên khi mở từ thư mục con sẽ không cấp ticket. MCP vẫn trỏ tới project được cấu hình cố định. Không đăng ký MCP có quyền ghi ở cấp global. Các file cấu hình có đường dẫn cục bộ cần loại khỏi commit.
+Do not put a company project into the configuration used for homelab. The hook checks the exact cwd, so a session opened from a subdirectory gets no ticket. MCP still points at the fixed configured project. Do not register a write-capable MCP globally. Keep configuration files with local paths out of commits.
 
-## 4. Ví dụ hai lượt làm việc
+## 4. A two-turn example
 
-**Tình huống minh họa, không phải kết quả chạy trên cluster của bạn.** Hai runbook có sẵn đã phân biệt lỗi reconcile ScaledObject và lỗi trigger. Nếu chỉ đọc lại thông tin này, agent nên gửi danh sách rỗng. Chỉ nhập giả lập bên dưới trong project thử riêng khi cần kiểm tra.
+**An illustration, not a result from your cluster.** The two existing runbooks already distinguish a ScaledObject reconcile error from a trigger error. If the agent only reads this information again, it should send an empty list. Enter the simulation below only in a separate test project when you need to check the flow.
 
-Lượt 1 — “Đây là một bài tập giả lập. Hai worker cùng tên logic nhưng khác version. Bản cũ thiếu Deployment đích và trigger bản mới vẫn khỏe. So sánh hai runbook KEDA, đề xuất thứ tự kiểm tra và lưu đúng một ghi chú thử, đánh dấu simulated.”
+Turn 1 — “This is a simulated exercise. Two workers share a logical name but run different versions. The old version lacks its target Deployment and the new version's trigger remains healthy. Compare the two KEDA runbooks, suggest an order for the checks and save exactly one test note marked simulated.”
 
 ```json
 {
-  "ticket": "<ticket do hook cung cấp>",
+  "ticket": "<ticket from the hook>",
   "lessons": [{
     "topic": "keda-worker-version-triage",
     "target": "docs/observability/runbooks/keda/KedaScaledObjectErrors.md",
@@ -111,7 +113,7 @@ Lượt 1 — “Đây là một bài tập giả lập. Hai worker cùng tên l
 }
 ```
 
-Chạy các lệnh sau từ thư mục KB. Chỉ duyệt dữ kiện đã kiểm chứng. Với ví dụ giả lập, dùng reject sau khi thử.
+Run the following from the KB directory. Approve only verified facts. For the simulated example, use reject after the test.
 
 ```bash
 node scripts/review.mjs "$PROJECT" path
@@ -119,28 +121,28 @@ node scripts/review.mjs "$PROJECT" dream
 node scripts/review.mjs "$PROJECT" list
 ```
 
-| Hành động | Lệnh |
+| Action | Command |
 |---|---|
-| Duyệt local | `node scripts/review.mjs "$PROJECT" approve NEW_ID` |
-| Thay bản cũ | `node scripts/review.mjs "$PROJECT" approve NEW_ID OLD_ID` |
-| Từ chối hoặc thu hồi | `node scripts/review.mjs "$PROJECT" reject ID` |
+| Approve locally | `node scripts/review.mjs "$PROJECT" approve NEW_ID` |
+| Replace an old record | `node scripts/review.mjs "$PROJECT" approve NEW_ID OLD_ID` |
+| Reject or withdraw | `node scripts/review.mjs "$PROJECT" reject ID` |
 
-Lượt 2 — “Dùng recall_lessons với query keda và includePending=true. Cho biết trạng thái, đối chiếu KedaScaledObjectErrors với KedaScalerErrors rồi nêu bước kiểm tra đầu tiên. Không chạy lệnh trên cluster.”
+Turn 2 — “Use recall_lessons with query keda and includePending=true. Report the status, compare KedaScaledObjectErrors with KedaScalerErrors and give the first check. Do not run commands on the cluster.”
 
-Kỳ vọng trước khi duyệt là bản thử chỉ hiện khi truy vấn cả pending. Sau khi reject, nó biến mất khỏi kết quả tìm. Duyệt local không cần build lại web. Khi docs/ thay đổi, chạy npm run index rồi khởi động lại MCP. Nếu xuất bản web hãy build và test lại.
+Before approval, expect the test note to appear only in queries that include pending notes. After rejection, it disappears from search results. Local approval needs no rebuild of the website. When docs/ changes, run npm run index and restart MCP. Build and test again before publishing the website.
 
-## 5. Dữ liệu, chi phí và giới hạn
+## 5. Data, cost and limits
 
-- SQLite có sẵn trong Node 24 được dùng để quản lý giao dịch, ticket và thay thế bản cũ. Website vẫn lấy Markdown làm nguồn. Không cần dịch vụ cơ sở dữ liệu, embedding hoặc một API LLM thứ hai.
-- File local ở ~/.local/share/duynhlab-kb/ theo từng cặp đường dẫn. Trên POSIX thư mục dùng quyền 0700, file 0600. File chưa mã hóa riêng. Agent có quyền shell cùng tài khoản có thể đọc hoặc sửa file. Duyệt qua CLI là quy trình làm việc, không phải biên phân quyền độc lập.
-- Không lưu toàn bộ chat, log hay prompt vào SQLite. Bộ lọc mẫu chuỗi chỉ giảm sai sót. MCP client và model có thể nhìn thấy dữ liệu tool. Không đưa dữ liệu nội bộ, thông tin cá nhân hay bí mật vào đầu vào. Bản thử không tự quét hay phân loại mọi dữ liệu mật.
-- Ticket hết hạn sau 24 giờ và dọn khi mở lượt mới. Lượt mới cùng session thay ticket trước. Ghi chú bị reject/superseded vẫn còn trong SQLite để đối chiếu. Muốn xóa dữ liệu, tìm đúng file bằng lệnh path, dừng MCP và quản lý file theo chính sách lưu trữ cá nhân. Tắt chức năng bằng cách gỡ đúng hai hook đã thêm và bỏ --project cùng đường dẫn khỏi MCP.
-- Phiên bản 0.2 phát hiện trùng chính xác sau chuẩn hóa giới hạn, nhóm theo topic do agent chọn. Hai topic khác nhau vẫn có thể cùng ý. Thay đổi ở manifest, branch hay cluster mà chưa cập nhật Markdown sẽ không được tự phát hiện. Mỗi checkout/worktree có vùng riêng.
-- Thử nghiệm bằng hook JSON giả lập và MCP stdio thật. Chưa chạy phiên model thật trên máy người dùng. Không có lịch nền, đồng bộ nhiều máy, tự duyệt, tạo PR hay đưa bài học lên website.
+- The SQLite built into Node 24 manages transactions, tickets and replacements. The website still uses Markdown as its source. No database service, embedding or second LLM API is needed.
+- Local files live under ~/.local/share/duynhlab-kb/, one store per pair of paths. On POSIX the directory uses mode 0700 and files 0600. Files have no separate encryption. An agent with shell access under the same account can read or change them. Approval through the CLI is a working procedure, not an independent permission boundary.
+- SQLite does not store whole chats, logs or prompts. The string-pattern filter only reduces mistakes. The MCP client and the model can see tool data. Do not put internal data, personal information or secrets into the input. The trial version does not scan or classify every kind of confidential data.
+- A ticket expires after 24 hours and is cleaned up when a new turn opens. A new turn in the same session replaces the previous ticket. Rejected and superseded notes stay in SQLite for comparison. To delete data, find the file with the path command, stop MCP and manage the file under your own retention policy. Turn the feature off by removing the two added hooks and dropping --project and its path from the MCP entry.
+- Version 0.2 detects exact duplicates after limited normalization and groups by the topic the agent chose. Two different topics can still mean the same thing. A change in a manifest, a branch or the cluster that is not yet in Markdown is not detected. Each checkout or worktree has its own store.
+- Tested with simulated hook JSON and real MCP over stdio. No real model session has run on the user's machine. There is no background schedule, multi-machine sync, automatic approval, PR creation or publication of lessons to the website.
 
-## 6. Nâng cấp đề xuất sau khi dùng thử
+## 6. Proposed upgrades after the trial
 
-1. **Đo trước khi mở rộng.** Theo dõi lượt có bằng chứng hữu ích, số bản trùng, thời gian chờ duyệt và số lần dùng lại có ích. Không lấy số note tạo được làm mục tiêu.
-2. **Thu hẹp vòng rà soát.** Mỗi tuần hoặc khi có 5 ghi chú mới, đưa kết quả dream và [DREAM.md](DREAM.md) cho agent được phép đọc dữ liệu local. Yêu cầu đề xuất gộp, giữ, kiểm chứng hoặc loại bỏ cùng diff. Đây là gợi ý tần suất. Không có job chạy ngầm.
-3. **Gắn với thay đổi triển khai.** Lưu tham chiếu được phép gồm commit, phiên bản và đường dẫn manifest. Khi diff chạm tệp liên quan, chỉ đánh dấu nhóm đó cần xem lại. Phân biệt desired state và quan sát thực tế.
-4. **Khi cần chia sẻ.** Dùng bản đề xuất đã ẩn thông tin riêng để tạo PR có giới hạn đường dẫn. Chạy kiểm tra secret, liên kết, build và review người phụ trách. Tách quyền ghi đề xuất khỏi quyền publish. Giữ GitOps và quyền cluster ngoài MCP tra cứu.
+1. **Measure before expanding.** Track turns with useful evidence, the number of duplicates, time awaiting approval and instances of useful reuse. Do not make the number of notes created a goal.
+2. **Narrow the review loop.** Each week, or once 5 new notes exist, give the dream output and [DREAM.md](DREAM.md) to an agent that may read local data. Ask it to propose merge, keep, verify or remove, with a diff. This is a suggested cadence. No job runs in the background.
+3. **Tie it to deployment changes.** Store permitted references: commit, version and manifest path. When a diff touches a related file, mark only that group for review. Distinguish desired state from actual observation.
+4. **When sharing is needed.** Use a proposal with private details removed to open a PR limited by path. Run the secret check, link check, build and review by the owner of the area. Separate the right to write proposals from the right to publish. Keep GitOps and cluster access out of the lookup MCP.

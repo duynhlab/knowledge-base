@@ -1,28 +1,28 @@
-# Luồng thực thi mục tiêu
+# Target workflows
 
-Các sơ đồ mô tả kiến trúc dự kiến. Cột hiện trạng trong [roadmap](../ROADMAP.md) nêu phần thực sự chạy được ở v0.5.
+These diagrams describe the proposed architecture. The “Local version” column in the [roadmap](../ROADMAP.md) shows what works in v0.5.
 
-## 1. Ranh giới giữa bộ nhớ riêng và nội dung chia sẻ
+## 1. Boundary between private memory and shared content
 
 ```mermaid
 flowchart TD
-    A["Claude Code hoặc Codex"] --> B["Hook theo project"]
+    A["Claude Code or Codex"] --> B["Project hook"]
     A --> C["Knowledge MCP"]
-    B --> D["Ticket cho lượt làm việc"]
+    B --> D["Ticket for the turn"]
     D --> C
-    C --> E["Kho SQLite riêng"]
-    E --> F["Worker kiểm chứng"]
-    F --> G["Bài học đã xác minh"]
+    C --> E["Private SQLite store"]
+    E --> F["Verification worker"]
+    F --> G["Verified lessons"]
     G --> C
-    F --> H["Đề xuất đã lọc"]
-    H --> I{"Chủ tài liệu duyệt?"}
-    I -->|Có| J["Markdown trong docs"]
-    I -->|Chưa| K["Giữ bản nháp riêng"]
-    J --> L["Website và chỉ mục"]
+    F --> H["Filtered proposal"]
+    H --> I{"Does the document owner approve?"}
+    I -->|Yes| J["Markdown in the canonical repository"]
+    I -->|Not yet| K["Keep the draft private"]
+    J --> L["Website and index"]
     J --> C
 ```
 
-## 2. Mở lượt và chọn context
+## 2. Start a turn and select context
 
 ```mermaid
 sequenceDiagram
@@ -30,143 +30,143 @@ sequenceDiagram
     participant A as AI
     participant H as Hook
     participant M as MCP
-    participant S as Bộ nhớ riêng
-    D->>A: Giao việc
-    H->>H: Kiểm tra project và phạm vi
-    H-->>A: Ticket và hướng dẫn ngắn
-    A->>M: recall_lessons theo chủ đề
-    M->>S: Lọc trạng thái và phiên bản
-    S-->>M: Bài học còn hiệu lực
-    M-->>A: Kết luận, nguồn và điều kiện
-    A->>M: search_docs rồi read_doc
-    M-->>A: Các đoạn liên quan
-    A->>A: Đối chiếu implementation
+    participant S as Private memory
+    D->>A: Assign a task
+    H->>H: Check project and scope
+    H-->>A: Ticket and brief instructions
+    A->>M: recall_lessons by topic
+    M->>S: Filter by status and version
+    S-->>M: Current lessons
+    M-->>A: Conclusions, sources and conditions
+    A->>M: search_docs then read_doc
+    M-->>A: Relevant excerpts
+    A->>A: Check against the implementation
 ```
 
-## 3. Giữ bằng chứng trong lúc làm
+## 3. Keep evidence as you work
 
 ```mermaid
 flowchart TD
-    A["Test, phản hồi hoặc compact"] --> B{"Có phát hiện mới?"}
-    B -->|Không| C["Tiếp tục công việc"]
-    B -->|Có| D["Rút gọn thành bằng chứng"]
-    D --> E{"Đúng phạm vi và an toàn?"}
-    E -->|Không| F["Bỏ dữ liệu, giữ mã lý do"]
-    E -->|Có| G["Gắn ticket và ID sự kiện"]
-    G --> H{"Mốc đã tồn tại?"}
-    H -->|Rồi| C
-    H -->|Chưa| I["Ghi checkpoint cục bộ"]
+    A["Test, feedback or compaction"] --> B{"Any new findings?"}
+    B -->|No| C["Continue working"]
+    B -->|Yes| D["Distill the evidence"]
+    D --> E{"Safe and within scope?"}
+    E -->|No| F["Discard the data and keep the reason code"]
+    E -->|Yes| G["Attach the ticket and event ID"]
+    G --> H{"Does the checkpoint already exist?"}
+    H -->|Yes| C
+    H -->|Not yet| I["Save a local checkpoint"]
     I --> C
 ```
 
-## 4. Kết thúc công việc
+## 4. Finish the task
 
 ```mermaid
 sequenceDiagram
     participant A as AI
-    participant H as Hook Stop
+    participant H as Stop hook
     participant M as MCP
     participant S as SQLite
-    opt AI quên chốt lượt
-        H->>S: Kiểm tra ticket còn mở
-        H-->>A: Nhắc một lần
+    opt AI forgets to close the turn
+        H->>S: Check for an open ticket
+        H-->>A: Remind once
     end
-    A->>M: finish_task với 0 đến 3 bài
-    M->>M: Kiểm tra schema, quyền và nội dung
-    alt Dữ liệu không hợp lệ
-        M-->>A: Từ chối và không lưu payload
-    else Không có phát hiện
-        M->>S: Chốt rỗng
-    else Có bằng chứng mới
-        M->>S: Ghi ứng viên và việc kiểm chứng
-        S-->>M: Biên nhận có ID
-        M-->>A: Xác nhận đã ghi
+    A->>M: finish_task with 0 to 3 lessons
+    M->>M: Check schema, permissions and content
+    alt Invalid data
+        M-->>A: Reject without saving the payload
+    else No findings
+        M->>S: Close with an empty list
+    else New evidence
+        M->>S: Save candidates and verification tasks
+        S-->>M: Receipt with IDs
+        M-->>A: Confirm the write
     end
 ```
 
-## 5. Worker hợp nhất
+## 5. Consolidation worker
 
 ```mermaid
 flowchart TD
-    A["Có dữ liệu mới hoặc đến hạn"] --> B{"Có việc chưa xử lý?"}
-    B -->|Không| C["Ngủ, không gọi model"]
-    B -->|Có| D["Giữ quyền xử lý theo lô"]
-    D --> E["Tìm bản trùng và nguồn"]
-    E --> F{"Bằng chứng kiểm tra được?"}
-    F -->|Đủ và ít rủi ro| G["Cập nhật memory riêng"]
-    F -->|Cần thêm dữ kiện| H["Chờ xác minh"]
-    F -->|Nguồn mâu thuẫn| I["Giữ riêng để đối chiếu"]
-    G --> J["Ghi revision và cập nhật chỉ mục"]
-    H --> K["Lưu kết quả và mốc xử lý"]
+    A["New data arrives or a review falls due"] --> B{"Any pending work?"}
+    B -->|No| C["Sleep without calling the model"]
+    B -->|Yes| D["Claim the batch for processing"]
+    D --> E["Find duplicates and sources"]
+    E --> F{"Can we verify the evidence?"}
+    F -->|Sufficient and low risk| G["Update private memory"]
+    F -->|Need more facts| H["Wait for verification"]
+    F -->|Conflicting sources| I["Keep separate for comparison"]
+    G --> J["Save a revision and update the index"]
+    H --> K["Save the result and processing checkpoint"]
     I --> K
     J --> K
 ```
 
-## 6. Trùng nội dung hay khác điều kiện
+## 6. Duplicate content or different conditions
 
 ```mermaid
 flowchart TD
-    A["Ứng viên mới"] --> B{"Trùng khóa nội dung?"}
-    B -->|Có| C["Trả biên nhận hoặc bổ sung nguồn"]
-    B -->|Không| D["Lọc project, component và version"]
-    D --> E["Tìm các note gần nghĩa"]
-    E --> F{"Mối quan hệ"}
-    F -->|Cùng kết luận| G["Gộp khi cùng điều kiện"]
-    F -->|Khác môi trường| H["Giữ hai note có liên kết"]
-    F -->|Trái ngược| I["Đánh dấu tranh chấp"]
-    F -->|Chưa liên quan| J["Giữ ứng viên mới"]
+    A["New candidate"] --> B{"Does the content key match?"}
+    B -->|Yes| C["Return the receipt or add a source"]
+    B -->|No| D["Filter by project, component and version"]
+    D --> E["Find notes with similar meanings"]
+    E --> F{"How do they relate?"}
+    F -->|Same conclusion| G["Merge when conditions match"]
+    F -->|Different environments| H["Keep two linked notes"]
+    F -->|Contradictory| I["Flag a dispute"]
+    F -->|No relationship yet| J["Keep the new candidate"]
 ```
 
-## 7. Thay đổi source và rà soát tài liệu
+## 7. Source changes and documentation review
 
 ```mermaid
 flowchart TD
-    A["Git diff hoặc thay đổi Markdown"] --> B["Đối chiếu đường dẫn theo component"]
-    B --> C["Xác định tài liệu và note bị ảnh hưởng"]
-    C --> D["Tạm ngừng dùng kết luận cũ"]
-    D --> E{"Đã xác minh nguồn mới?"}
-    E -->|Còn đúng| F["Cập nhật lần kiểm tra"]
-    E -->|Cần sửa| G["Tạo diff trên tài liệu gốc"]
-    E -->|Thiếu bằng chứng| H["Chờ kiểm tra lại"]
-    G --> I["Kiểm tra riêng tư, link, test và build"]
-    I --> J{"Đủ điều kiện chia sẻ?"}
-    J -->|Có| K["Trình duyệt đề xuất"]
-    J -->|Không| L["Giữ cục bộ"]
+    A["Git diff or Markdown change"] --> B["Match paths by component"]
+    B --> C["Identify affected documents and notes"]
+    C --> D["Suspend use of old conclusions"]
+    D --> E{"Has anyone verified the new source?"}
+    E -->|Still correct| F["Update the last check"]
+    E -->|Needs correction| G["Create a diff against the original document"]
+    E -->|Insufficient evidence| H["Wait for another check"]
+    G --> I["Check privacy and links, run tests and build"]
+    I --> J{"Ready to share?"}
+    J -->|Yes| K["Submit the proposal for approval"]
+    J -->|No| L["Keep it local"]
 ```
 
-## 8. Vòng đời một bài học
+## 8. Lesson lifecycle
 
 ```mermaid
 stateDiagram-v2
     [*] --> Captured
-    Captured --> Rejected: Không an toàn
-    Captured --> Pending: Chờ bằng chứng
-    Pending --> Verified: Kiểm chứng đạt
-    Pending --> Rejected: Sai
-    Verified --> Stale: Nguồn đổi hoặc đến hạn
-    Verified --> Disputed: Có mâu thuẫn
-    Stale --> Verified: Đã xác minh lại
-    Disputed --> Verified: Đã giải quyết
-    Disputed --> Superseded: Có revision thay thế
-    Stale --> Superseded: Có revision thay thế
+    Captured --> Rejected: Unsafe
+    Captured --> Pending: Awaiting evidence
+    Pending --> Verified: Verification passed
+    Pending --> Rejected: Incorrect
+    Verified --> Stale: Source changed or review due
+    Verified --> Disputed: Conflict found
+    Stale --> Verified: Verified again
+    Disputed --> Verified: Resolved
+    Disputed --> Superseded: Replacement revision available
+    Stale --> Superseded: Replacement revision available
     Superseded --> Archived
 ```
 
-Trong v0.2, approved tương ứng một ghi chú được người dùng duyệt. source-changed và review-due do chương trình tính khi đọc. Những tên khác trong sơ đồ mô tả mô hình đích.
+In [store.mjs](../scripts/learning/store.mjs), either a reviewer or an excerpt check can grant `approved` status. The `flag` function computes `source-changed` and `review-due` when reading a record.
 
-## 9. Từ tài liệu sang sidebar
+## 9. From documentation to the sidebar
 
 ```mermaid
 flowchart TD
-    A["Markdown gốc"] --> C["Lập catalog"]
-    B["Cấu hình module và thứ tự"] --> C
+    A["Original Markdown"] --> C["Build the catalog"]
+    B["Module configuration and order"] --> C
     C --> D["Modules"]
     C --> E["Reference"]
-    C --> F["Liên kết giữa tài liệu"]
-    D --> G["Overview và Chapters"]
-    E --> H["Runbook, API, ADR và RFC"]
-    G --> I["Một URL cho mỗi tài liệu"]
+    C --> F["Links between documents"]
+    D --> G["Overview and Chapters"]
+    E --> H["Runbooks, APIs, ADRs and RFCs"]
+    G --> I["One URL per document"]
     H --> I
     F --> I
-    I --> J["Mục lục trong trang"]
+    I --> J["On-page table of contents"]
 ```

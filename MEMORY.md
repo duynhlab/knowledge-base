@@ -12,4 +12,4 @@
 | Why was this chosen? | [ADR index](docs/proposals/adr/README.md) | [RFC index](docs/proposals/rfc/README.md) |
 | Something else | [Full index](docs/README.md) | Search by resource name or alert ID |
 
-These are pointers, not a separate store of operational facts. Check the status and adoption sections of any design record.
+These links describe the [pinned snapshot](README.md). Verify live state separately. Check the status and adoption sections of any design record.

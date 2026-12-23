@@ -1,87 +1,94 @@
-# Luồng thực thi v0.5.0
+# Execution flows in v0.5.0
 
-## 1. Mỗi lượt làm việc
+## 1. Each turn
 
 ```mermaid
 flowchart TD
-  A["UserPromptSubmit"] --> B{"Đúng project và cho phép lưu?"}
-  B -->|Không| C["Bỏ qua"]
-  B -->|Có| D["Cấp ticket cho lượt"]
-  D --> E["Khớp từ khóa với topic còn hiệu lực"]
-  E --> F["Agent gọi recall_lessons và kiểm tra nguồn"]
-  F --> G["Agent thực hiện công việc"]
-  G --> H{"Có kiến thức mới?"}
-  H -->|Không| I["Chốt rỗng"]
-  H -->|Có| J["Tổng hợp tối đa ba bài học"]
+  A["UserPromptSubmit"] --> B{"Session present and project matches?"}
+  B -->|No| C["Skip"]
+  B -->|Yes| D["Issue a ticket for the turn"]
+  D --> Q{"Opt-out requested?"}
+  Q -->|Yes| R["Close the ticket empty"]
+  Q -->|No| E["Match keywords against valid notes"]
+  E --> F["Agent calls recall_lessons and checks sources"]
+  F --> G["Agent does the work"]
+  G --> H{"New knowledge?"}
+  H -->|No| I["Empty list"]
+  I --> K
+  H -->|Yes| J["Distill up to three lessons"]
   J --> K["MCP finish_task"]
-  K --> L{"Đúng ticket, schema và nguồn?"}
-  L -->|Không| M["Từ chối toàn bộ lô"]
-  L -->|Có| N["Ghi SQLite và loại trùng"]
-  N --> O["Cập nhật Markdown riêng"]
-  O --> P["Knowledge và Timeline"]
+  K --> L{"Ticket, schema and source valid?"}
+  L -->|No| M["Reject the whole batch"]
+  L -->|Yes| N["Write to SQLite and drop duplicates"]
+  N --> O["Update private Markdown"]
+  N --> P["Knowledge and Timeline"]
 ```
 
-UserPromptSubmit chỉ lấy tối đa ba topic có điểm phù hợp từ prompt trong bộ nhớ. Chỉ nhãn ngắn và trạng thái được đưa vào hướng dẫn. Tool recall_lessons đọc tối đa sáu bản. Mặc định chỉ trả bản approved, agent có thể chọn includePending để đối chiếu ý tưởng. Ghi chú mới có thể dùng làm manh mối ngay khi chưa duyệt.
+UserPromptSubmit compares keywords in the prompt with each note's topic, target and finding. The hook suggests only the label and status of up to three notes, and topics can repeat. See the [recall rules](MCP.md). With `[no-kb]`, the hook creates the ticket, closes it with an empty list and returns no instructions.
 
-Một ticket tồn tại tối đa 24 giờ. Cùng session, lời nhắn mới thay thế lượt trước. Checkpoint cho phép lưu giữa chừng. Gửi lại cùng kết quả sau khi chốt trả đúng biên nhận cũ. Các thao tác ghi SQLite có transaction. Khi xuất Markdown bị gián đoạn, chạy worker để tạo lại từ kho. Ghi chú mới không tự sửa các runbook được chia sẻ.
+A ticket lives for at most 24 hours. Within a session, a new prompt replaces the previous turn. A checkpoint saves work in progress. Sending the same result again after the turn is closed returns the original receipt. SQLite writes run in transactions. If the Markdown export is interrupted, run the worker to rebuild it from the store. New notes never edit shared runbooks.
 
-## 2. Khi agent quên chốt
+## 2. When the agent forgets to finish
 
 ```mermaid
 flowchart TD
-  A["Stop"] --> B{"Còn ticket mở?"}
-  B -->|Không| C["Kết thúc"]
-  B -->|Có| D{"Đã bật Ollama và dữ liệu hợp lệ?"}
-  D -->|Có| E["Trích xuất JSON từ trả lời cuối"]
-  E --> F{"Qua kiểm tra và có bài học?"}
-  F -->|Có| G["Ghi pending rồi chốt"]
-  F -->|Không| H{"Đã nhắc hoặc đang tiếp tục?"}
-  D -->|Không| H
-  H -->|Có| C
-  H -->|Chưa| I["Nhắc agent một lần"]
-  I --> J["Agent gọi finish_task nếu được phép"]
+  A["Stop"] --> B{"Open ticket?"}
+  B -->|No| C["End"]
+  B -->|Yes| D{"Ollama enabled and data valid?"}
+  D -->|Yes| E["Extract JSON from the final reply"]
+  E --> F{"Checks pass and lessons found?"}
+  F -->|Yes| G["Save as pending, then close"]
+  F -->|No| H{"Already reminded or continuing?"}
+  D -->|No| H
+  H -->|Yes| C
+  H -->|No| R{"--remind enabled?"}
+  R -->|No| C
+  R -->|Yes| I["Remind once"]
+  I --> J["Agent calls finish_task if permitted"]
   J --> A
 ```
 
-Khi client bị đóng đột ngột, hook bị vô hiệu, tool bị từ chối hoặc agent không làm theo, lượt đó có thể thiếu ghi chú. Không tự thu thập hội thoại để phục hồi. Checkpoint đã lưu vẫn còn. Ollama chỉ dùng khi chọn rõ lúc setup. Mẫu nhạy cảm được kiểm tra ở đầu vào và đầu ra, không bảo đảm nhận biết mọi loại dữ liệu.
+A turn can miss its notes when the client closes abruptly, the hook is disabled, the tool is denied or the agent does not comply. The system does not collect the conversation to recover them. Saved checkpoints remain. Ollama runs only when chosen explicitly at setup. Sensitive patterns are checked on input and output, but the check cannot recognize every kind of data.
 
-## 3. Kiến thức qua nhiều phiên
+## 3. Knowledge across sessions
 
 ```mermaid
 flowchart TD
-  A["Dữ liệu riêng trong SQLite"] --> B["Kiểm tra tuổi và dấu nội dung nguồn"]
-  B --> C{"Hết hạn hoặc nguồn thay đổi?"}
-  C -->|Có| D["Đánh dấu cần xác minh, loại khỏi recall"]
-  C -->|Không| E{"Trích đoạn gốc đủ điều kiện?"}
-  E -->|Có| F["Duyệt tham chiếu local"]
-  E -->|Không| G["Giữ trạng thái hiện tại"]
-  F --> H["Gom theo topic"]
+  A["Private data in SQLite"] --> B["Check age and source content fingerprint"]
+  B --> C{"Expired or source changed?"}
+  C -->|Yes| D["Mark for verification, exclude from recall"]
+  C -->|No| E{"Auto enabled and excerpt eligible?"}
+  E -->|Yes| F["Approve the local reference"]
+  E -->|No| G["Keep the current status"]
+  F --> H["Group by topic"]
   G --> H
-  H --> I["Tạo MEMORY.md và note theo topic"]
-  H --> J{"Đã bật Ollama và có thay đổi?"}
-  J -->|Có| K["Tổng hợp nhóm ghi chú gần nhất"]
-  J -->|Không| L["Giữ ghi chú riêng"]
-  K --> M["Hiển thị bản tổng hợp chưa xác minh"]
-  I --> N["Gợi ý ở lần làm việc tiếp theo"]
+  H --> I["Generate MEMORY.md and a note per topic"]
+  H --> J{"Ollama enabled and changes present?"}
+  J -->|Yes| K["Summarize the most recent notes"]
+  J -->|No| L["Keep separate notes"]
+  K --> M["Show the unverified digest"]
+  H --> N["Suggest from SQLite on the next turn"]
 ```
 
-Chỉ trích nguyên đoạn văn bản thường 45–450 ký tự khớp guide hiện hành, topic bắt đầu bằng reference-, evidence bằng source-paragraph và không có bản cạnh tranh mới đủ điều kiện tự duyệt khi bật auto. Mọi nhận định mới cần bằng chứng riêng. Phần tổng hợp không cấp quyền duyệt và không được đưa vào prompt tiếp theo như một sự thật.
+Setup enables `--auto` for MCP and `--remind` for the hook. MCP considers automatic approval only when a turn is closed; a checkpoint saves notes as pending. The dev server also considers pending notes during its review. The worker CLI needs `--auto` to approve automatically.
 
-## 4. Ranh giới dữ liệu
+Automatic approval applies only to a verbatim plain-text paragraph of 45–450 characters that matches a Guide after whitespace is normalized. It must pass the [autoAccept](../scripts/learning/store.mjs) filter, use a topic that starts with `reference-`, give `source-paragraph` as evidence and have no newer competing note that also qualifies. Every new claim needs its own evidence. The digest grants no approval and never enters the next prompt as a fact.
 
-| Thành phần | Cách hoạt động |
+## 4. Data boundaries
+
+| Component | How it works |
 |---|---|
-| Graph | Dữ liệu ở thời điểm index. Cạnh là link Markdown. Tọa độ được tính trước bằng d3-force-3d. |
-| Bảng Private notes | Hiển thị trong dev server khi chọn đúng node có ghi chú. Không nhúng ghi chú vào dữ liệu graph tĩnh. |
-| Knowledge và Timeline | Chỉ đọc qua endpoint dev nội bộ, kiểm tra địa chỉ loopback, Origin, phương thức và header. Không cung cấp xác thực đa người dùng. |
-| SQLite | Tách kho theo đường dẫn thật của project và KB. Quyền filesystem của tài khoản cá nhân, không mã hóa riêng. |
-| Auto digest | Chỉ khi bật Ollama. Hiển thị kết quả nếu dấu của danh sách nguồn vẫn khớp. |
-| Git | Không có tiến trình tự commit, push hay deploy. |
+| Graph | Data as of indexing time. Edges are Markdown links. Coordinates are precomputed with d3-force-3d. |
+| Private notes panel | Shown on the dev server when the selected node has notes. Notes are not embedded in the static graph data. |
+| Knowledge and Timeline | Read through an internal dev endpoint that checks the loopback address, Origin, method and headers. No multi-user authentication. |
+| SQLite | One store per real path of the project and the KB. Protected by the personal account's filesystem permissions, with no separate encryption. |
+| Auto digest | Only with Ollama enabled. The result is shown if the fingerprint of the source list still matches. |
+| Git | No process commits, pushes or deploys automatically. |
 
-## Tài liệu tích hợp
+## Integration references
 
 - [Codex hooks](https://developers.openai.com/codex/hooks/)
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks)
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 - [Ollama generate](https://docs.ollama.com/api/generate)
-- [Duyệt KB](https://kb.duyet.net/) và [duyet/kb](https://github.com/duyet/kb)
+- [Duyet's KB](https://kb.duyet.net/) and [duyet/kb](https://github.com/duyet/kb)

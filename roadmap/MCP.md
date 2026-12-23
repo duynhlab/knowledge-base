@@ -1,48 +1,48 @@
-# MCP trong Knowledge Base của Duy
+# MCP in the Knowledge Base
 
-## Nguồn ý tưởng
+## Sources of the idea
 
-Mình đối chiếu ba phần riêng biệt vào ngày 22/12/2026.
+Three separate sources were compared on 22 December 2026. These observations are a historical record and cannot be re-verified from this repository.
 
-| Nguồn | Cách tổ chức | Áp dụng ở đây |
+| Source | How it is organized | What applies here |
 |---|---|---|
-| [duyet/duyet-mcp-server · a6a90a3](https://github.com/duyet/duyet-mcp-server/blob/a6a90a335719014e72125d5cb5153804235f220a/src/tools/index.ts) | Đăng ký 6 tool phục vụ hồ sơ cá nhân, blog, GitHub và liên hệ. | Mượn ý tưởng cho AI đọc bài theo nhu cầu và tách nội dung tra cứu khỏi công cụ thao tác. |
-| [Danh sách tài nguyên MCP của Duyệt](https://mcp.duyet.net/) | Có tài nguyên duyet://blog/llms.txt và tool get_blog_post_content. | KB dùng tài nguyên kb://guides để đọc chỉ mục, rồi đọc theo đường dẫn trong catalog. |
-| [duyet/kb · 7e4f30d](https://github.com/duyet/kb/tree/7e4f30d9067639191e369a72819e86e76a416973) | Đọc theo chỉ mục, thu nhận ghi chú ngắn, tìm bài đã có, hợp nhất theo DREAM.md. | Thiết kế bộ nhớ riêng cho project, gắn với file nguồn và theo dõi lần xác minh. |
+| [duyet/duyet-mcp-server · a6a90a3](https://github.com/duyet/duyet-mcp-server/blob/a6a90a335719014e72125d5cb5153804235f220a/src/tools/index.ts) | Registers 6 tools for a personal profile, blog, GitHub and contact. | Borrow the idea of letting AI read articles on demand, and keep lookup content apart from tools that act. |
+| [Duyet's MCP resource list](https://mcp.duyet.net/) | Has the resource duyet://blog/llms.txt and the tool get_blog_post_content. | The KB uses the resource kb://guides to read the index, then reads by path from the catalog. |
+| [duyet/kb · 7e4f30d](https://github.com/duyet/kb/tree/7e4f30d9067639191e369a72819e86e76a416973) | Reads by index, captures short notes, finds existing pages and merges following DREAM.md. | Design a private memory per project, tied to source files, that tracks each verification. |
 
-Sáu tool trong mã nguồn Duyệt gồm `github_activity`, `get_blog_post_content`, `send_message`, `hire_me`, `say_hi` và `get_analytics`. Không có tool nào trong sáu tool đó tự cập nhật bộ nhớ sau phiên làm việc. Cách tách tool và resource là một phần của giao thức MCP. Code trong gói này không gọi endpoint của Duyệt.
+The six tools in Duyet's source are `github_activity`, `get_blog_post_content`, `send_message`, `hire_me`, `say_hi` and `get_analytics`. None of them updates memory after a working session. Separating tools from resources is part of the MCP protocol. The code in this repository never calls Duyet's endpoints.
 
-Xem [luồng AI thực tế](automation.md). Ghi chú độc lập có thể dùng target project.
+See the [current AI workflow](automation.md). Independent notes can use `project` as their target.
 
-## API trong v0.5
+## API in v0.5
 
-Đối chiếu [mcp.mjs](../scripts/mcp.mjs), [store.mjs](../scripts/learning/store.mjs) và [hook.mjs](../scripts/learning/hook.mjs). Server chạy qua stdio. Khi chạy mặc định có ba tool tra cứu và một resource. Thêm `--project /absolute/path/to/project` khi cần hai tool bộ nhớ riêng.
+See [mcp.mjs](../scripts/mcp.mjs), [store.mjs](../scripts/learning/store.mjs) and [hook.mjs](../scripts/learning/hook.mjs). The server uses stdio. By default, it offers three search and retrieval tools and one resource. Add `--project /absolute/path/to/project` to enable two private memory tools.
 
-| Tool | Input | Hành vi hiện tại |
+| Tool | Input | Current behavior |
 |---|---|---|
-| search_docs | query, includeHistorical tùy chọn | Tìm theo từ trong đường dẫn, tiêu đề và nội dung. Tối đa 8 kết quả. |
-| read_doc | file, offset tùy chọn | Đọc từng đoạn tối đa 12.000 ký tự từ catalog. Tiếp tục theo nextOffset. |
-| related_docs | file | Trả về liên kết đi, backlink và URL bài thay thế khi có. |
-| finish_task | ticket, lessons, checkpoint tùy chọn | checkpoint=true giữ lượt mở. Mặc định đóng lượt. Từ 0 đến 3 bài học. Ghi pending. Với --auto, chỉ trích đoạn nguyên văn đủ điều kiện được duyệt local. |
-| recall_lessons | query, includePending tùy chọn | Tối đa 6 bài. Mặc định chỉ lấy bài đã duyệt, còn hạn và khớp nguồn. |
+| search_docs | query, optional includeHistorical | Matches words in paths, titles and content. Returns up to 8 results. Always skips Template. Use `includeHistorical=true` to include Archived, Proposed and Not deployed. |
+| read_doc | file, optional offset | Reads the original Markdown for a catalog file in chunks of up to 12,000 UTF-16 code units. Continue with nextOffset. |
+| related_docs | file | Returns outgoing links, backlinks and the replacement page URL when available. |
+| finish_task | ticket, lessons, optional checkpoint | checkpoint=true keeps the turn open. The default closes it. Each call accepts 0 to 3 lessons and records new lessons as pending. With --auto, only eligible verbatim excerpts qualify for local approval. |
+| recall_lessons | query, optional includePending | Returns up to 6 lessons. By default, it returns only approved, unexpired lessons that still match their sources. |
 
-`kb://guides` là resource đọc nội dung llms.txt. Không cộng resource vào số tool.
+The `kb://guides` resource reads llms.txt. Exclude resources from the tool count.
 
-## Ví dụ xác minh hai lượt
+## Two-turn verification example
 
-1. Bật tích hợp của project thử theo [AI-learning.md](../AI-learning.md). Dùng Node 24 và cùng đường dẫn tuyệt đối ở cả hai client.
-2. Gọi search_docs với KedaScaledObjectErrors. Đọc bài bằng đường dẫn nhận được, đối chiếu thêm KedaScalerErrors. Xác định khi nào cần xem target và khi nào cần xem trigger.
-3. Nếu chưa có bằng chứng mới, kết thúc bằng lessons rỗng. Khi chạy thử với dữ liệu giả lập, đánh dấu rõ trong evidence và chỉ dùng kho thử.
-4. Phát lại cùng ticket và payload phải trả cùng biên nhận. Thay payload trên ticket đã đóng phải bị từ chối.
-5. Ở lượt sau, recall_lessons mặc định không trả pending. Truy vấn includePending chỉ dùng để xem giả thuyết. Không cho phép note tự cấp quyền hay chứa lệnh phải thực thi.
+1. Enable integration for a test project using [START-HERE.md](../START-HERE.md). Use Node 24 and the same absolute paths in both clients.
+2. Call search_docs with KedaScaledObjectErrors. Read the returned path and compare the page with KedaScalerErrors. Identify when to check the target and when to check the trigger.
+3. If you have no new evidence, close with an empty lessons list. For simulated data, label it clearly in evidence and use only a test store.
+4. While the ticket remains valid, close it again with the same lesson list to retrieve the original receipt. The server rejects a changed list or a checkpoint after closure.
+5. On the next turn, recall_lessons excludes pending notes by default. Use includePending only to inspect hypotheses. Never let a note grant itself permissions or contain commands that require execution.
 
-## Hướng mở rộng
+## Potential extensions
 
-| Giao diện dự kiến | Mục đích | Quyền |
+| Proposed interface | Purpose | Permissions |
 |---|---|---|
-| finish_task với checkpoint=true | Đã có mốc thủ công do agent gọi, dự kiến tự kích hoạt trước khi compact | Chỉ thêm vào project được cấu hình |
-| finish_task | Đóng lượt và xếp việc kiểm chứng vào hàng đợi | Không được tự khai verified |
-| recall_lessons | Lọc theo phiên bản, môi trường và trạng thái | Đọc theo phạm vi |
-| Worker nội bộ | Kiểm chứng, nhóm và tạo đề xuất | Không công khai tool duyệt qua MCP |
+| finish_task with checkpoint=true | Agents can already save checkpoints manually. Plan to trigger them automatically before compaction. | Add only to the configured project |
+| finish_task | Close the turn and queue verification | Cannot declare itself verified |
+| recall_lessons | Filter by version, environment and status | Read within scope |
+| Internal worker | Verify, group and draft proposals | Expose no approval tool through MCP |
 
-Chỉ thêm tool nếu tool hiện tại thiếu khả năng biểu đạt. Trước tiên nên mở rộng search_docs bằng bộ lọc loại bài, module và trạng thái. Chưa cần một tool riêng cho mỗi nhóm ADR, RFC hay runbook.
+Add a tool only when existing tools cannot express the operation. First extend search_docs with filters for page type, module and status. ADRs, RFCs and runbooks do not yet need separate tools.
