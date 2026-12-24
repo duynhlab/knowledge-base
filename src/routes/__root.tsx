@@ -7,8 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, useState, useRef } from 'react'
 import { Layers, Search, Sun, Moon } from 'lucide-react'
-import Fuse from 'fuse.js'
-import catalog from '../../.generated/catalog.json'
+import { SearchBox } from '../components/SearchBox'
 import '../style.css'
 import '../reader.css'
 
@@ -28,11 +27,8 @@ export const Route = createRootRoute({
     </main>
   ),
 })
-const fuse = new Fuse(catalog, {
-  keys: ['title', 'file'],
-  threshold: 0.34,
-  ignoreLocation: true,
-})
+// Notes and their timeline are read from this machine by the dev server.
+const local = import.meta.env.DEV
 function Root() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const current = path.startsWith('/guides/observability/runbooks/')
@@ -43,27 +39,8 @@ function Root() {
         ? '/guides/'
         : path
   const dialog = useRef<HTMLDialogElement>(null)
-  const [q, setQ] = useState('')
-  const [body, setBody] = useState<Record<string, string>>({})
   const [dark, setDark] = useState(false)
-  const query = q.trim().toLowerCase()
-  const terms = query.split(/\s+/)
-  const hits = query ? fuse.search(query, { limit: 12 }).map((r) => r.item) : []
-  if (query.length > 2 && hits.length < 12)
-    for (const p of catalog) {
-      const text = body[p.file]
-      if (!hits.includes(p) && text && terms.every((w) => text.includes(w)))
-        hits.push(p)
-      if (hits.length === 12) break
-    }
-  function open() {
-    dialog.current?.showModal()
-    if (!Object.keys(body).length)
-      fetch('/search.json')
-        .then((r) => r.json())
-        .then(setBody)
-        .catch(() => {})
-  }
+  const open = () => dialog.current?.showModal()
   useEffect(() => {
     document.documentElement.dataset.ready = 'true'
     setDark(localStorage.getItem('mode') === 'dark')
@@ -75,7 +52,7 @@ function Root() {
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [body])
+  }, [])
   return (
     <html lang="en" data-dark={dark}>
       <head>
@@ -120,20 +97,24 @@ function Root() {
             >
               Graph
             </a>
-            <a
-              className="optional"
-              aria-current={current === '/knowledge/' ? 'page' : undefined}
-              href="/knowledge/"
-            >
-              Knowledge
-            </a>
-            <a
-              className="optional"
-              aria-current={current === '/timeline/' ? 'page' : undefined}
-              href="/timeline/"
-            >
-              Timeline
-            </a>
+            {local && (
+              <a
+                className="optional"
+                aria-current={current === '/knowledge/' ? 'page' : undefined}
+                href="/knowledge/"
+              >
+                Knowledge
+              </a>
+            )}
+            {local && (
+              <a
+                className="optional"
+                aria-current={current === '/timeline/' ? 'page' : undefined}
+                href="/timeline/"
+              >
+                Timeline
+              </a>
+            )}
             <details className="more">
               <summary>More</summary>
               <div>
@@ -155,18 +136,24 @@ function Root() {
                 >
                   Decisions
                 </a>
-                <a
-                  aria-current={current === '/knowledge/' ? 'page' : undefined}
-                  href="/knowledge/"
-                >
-                  Knowledge
-                </a>
-                <a
-                  aria-current={current === '/timeline/' ? 'page' : undefined}
-                  href="/timeline/"
-                >
-                  Timeline
-                </a>
+                {local && (
+                  <a
+                    aria-current={
+                      current === '/knowledge/' ? 'page' : undefined
+                    }
+                    href="/knowledge/"
+                  >
+                    Knowledge
+                  </a>
+                )}
+                {local && (
+                  <a
+                    aria-current={current === '/timeline/' ? 'page' : undefined}
+                    href="/timeline/"
+                  >
+                    Timeline
+                  </a>
+                )}
               </div>
             </details>
             <button aria-label="Search" className="search" onClick={open}>
@@ -184,43 +171,7 @@ function Root() {
             </button>
           </nav>
         </header>
-        <dialog
-          ref={dialog}
-          onClick={(e) => {
-            if (e.target === dialog.current) dialog.current.close()
-          }}
-        >
-          <section>
-            <input
-              aria-label="Search docs"
-              autoFocus
-              placeholder="Search titles, paths and text…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && hits[0]) location.href = hits[0].url
-              }}
-            />
-            <div className="matches">
-              {hits.map((p) => (
-                <a key={p.file} href={p.url}>
-                  {p.title}
-                  <small>
-                    {p.state} · {p.file}
-                  </small>
-                </a>
-              ))}
-              {!hits.length && (
-                <p>
-                  {query
-                    ? 'No matches yet. Try another term.'
-                    : 'Try Envoy Gateway, KEDA or CNPG.'}
-                </p>
-              )}
-            </div>
-            <button onClick={() => dialog.current?.close()}>Close · Esc</button>
-          </section>
-        </dialog>
+        <SearchBox dialog={dialog} />
         <Outlet />
         <Scripts />
       </body>

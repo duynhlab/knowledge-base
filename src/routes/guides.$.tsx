@@ -18,6 +18,7 @@ type Page = (typeof catalog)[number] & {
   replacement?: string
   tags: Record<string, string>
   facts: { label: string; html: string }[]
+  aliases: Record<string, string>
 }
 const pages = import.meta.glob<Page>('../../.generated/pages/*.json', {
   import: 'default',
@@ -96,6 +97,11 @@ function Guide() {
       figure.append(zoom)
     }
   }, [p.file])
+  // A heading that was renamed keeps answering to its old anchor.
+  useEffect(() => {
+    const next = p.aliases[decodeURIComponent(location.hash.slice(1))]
+    if (next) location.replace('#' + next)
+  }, [p.file])
   return (
     <div className="layout">
       <GuideSidebar page={p} read={read} />
@@ -127,7 +133,18 @@ function Guide() {
               {key === 'type' ? value : key + ': ' + value}
             </label>
           ))}
+          {p.severity.map((level) => (
+            <label key={level} data-tag="severity" data-value={level}>
+              severity: {level}
+            </label>
+          ))}
         </p>
+        {p.historical && !p.replacement && (
+          <blockquote>
+            {p.state}. Kept as history, not as current guidance: see Page
+            details below for what replaced it.
+          </blockquote>
+        )}
         {p.replacement && (
           <blockquote>
             Archived. <a href={p.replacement}>Read the current guide →</a>
