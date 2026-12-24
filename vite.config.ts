@@ -21,6 +21,9 @@ export default defineConfig({
         crawlLinks: false,
         concurrency: 5,
         failOnError: true,
+        // The first requests can reach the local server before it listens.
+        retryCount: 3,
+        retryDelay: 1000,
         autoSubfolderIndex: true,
       },
     }),

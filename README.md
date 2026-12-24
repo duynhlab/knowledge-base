@@ -81,7 +81,7 @@ flowchart TD
     H --> F
 ```
 
-- scripts/index.mjs parses Markdown, assigns heading IDs, builds links and extracts page summaries. Directory README files map to directory URLs. Mermaid runs locally in the browser. Parse failures leave the source block visible. Badge images matching `/badge.svg` become text. Raw HTML and uncommon Markdown constructs may render differently than GitHub.
+- scripts/index.mjs parses Markdown, assigns heading IDs, builds links and extracts page summaries. Directory README files map to directory URLs. The build draws Mermaid diagrams as SVG, so pages ship no diagram runtime. A diagram that fails to parse keeps its source block. Badge images matching `/badge.svg` become text. Raw HTML and uncommon Markdown constructs may render differently than GitHub.
 - The site transforms relative links to files outside docs/ into links pinned to the source commit. Relative links in original Markdown remain unchanged, so a standalone GitHub or offline Markdown reader cannot follow cross-repo links automatically. Directory references without a README open a path filter. Template placeholders are ignored. The path report does not validate every fragment or external URL.
 - State labels come from known replacements and text patterns. Check adoption, supersession and the actual manifests. “Guide” is a content category. It does not assert current deployment.
 - [Module configuration](knowledge/modules.json) controls chapter order. Restart dev and reconnect MCP after rebuilding the index.

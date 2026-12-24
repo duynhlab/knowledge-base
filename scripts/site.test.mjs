@@ -95,3 +95,19 @@ test('Reading pages expose linked one-hop nodes, full map and module progress', 
   assert.match(html, /<progress /)
   assert.match(html, /Mark as read/)
 })
+test('Diagrams are drawn at build time and no diagram runtime is shipped', () => {
+  const html = fs.readFileSync(
+    'dist/client/guides/platform/envoy-gateway/index.html',
+    'utf8',
+  )
+  assert.equal(html.match(/<figure class="diagram"><svg /g).length, 3)
+  assert.ok(!html.includes('data-lang="mermaid"'))
+  assert.ok(!fs.existsSync('dist/client/mermaid.min.js'))
+  let drawn = 0
+  for (const name of fs.readdirSync('.generated/pages')) {
+    const page = JSON.parse(fs.readFileSync('.generated/pages/' + name))
+    drawn += page.html.split('<figure class="diagram">').length - 1
+    assert.ok(!page.html.includes('data-lang="mermaid"'), name)
+  }
+  assert.ok(drawn > 400)
+})

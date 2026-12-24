@@ -5,6 +5,8 @@ import { parseMarkdown } from '@tanstack/markdown/parser'
 import { renderHtml } from '@tanstack/markdown/html'
 import Slugger from 'github-slugger'
 import hljs from 'highlight.js/lib/common'
+import mermaid from 'mermaid'
+import { createHash } from 'node:crypto'
 
 const github = 'https://github.com/duynhlab/homelab'
 const ref = '3e98eeb73a1ed783062342031a7867dc932d8527'
@@ -35,10 +37,40 @@ for (const file of files) {
   fs.mkdirSync(path.dirname(out), { recursive: true })
   fs.copyFileSync(file, out)
 }
-fs.copyFileSync(
-  'node_modules/mermaid/dist/mermaid.min.js',
-  data + '/public/mermaid.min.js',
-)
+mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })
+// Draw diagrams here, so pages ship SVG and no diagram runtime. A diagram
+// that fails to parse keeps its source block.
+async function diagrams(html, file) {
+  const blocks = [
+    ...html.matchAll(
+      /<pre[^>]*data-lang="mermaid"[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/g,
+    ),
+  ]
+  let out = html
+  for (const [i, [block, code]] of blocks.entries()) {
+    const source = code
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&')
+    const id =
+      'd' +
+      createHash('sha256')
+        .update(file + i)
+        .digest('hex')
+        .slice(0, 12)
+    try {
+      const { svg } = await mermaid.render(id, source)
+      out = out.replace(
+        block,
+        () => '<figure class="diagram">' + svg + '</figure>',
+      )
+    } catch {
+      failed.push(file)
+    }
+  }
+  return out
+}
+const failed = []
 const catalog = [],
   incoming = new Map(),
   outside = new Set(),
@@ -135,12 +167,15 @@ for (const file of pages) {
     if (!incoming.has(key)) incoming.set(key, [])
     incoming.get(key).push(file)
   }
-  const html = renderHtml(ast, {
-    highlighter: (src, lang) =>
-      lang && hljs.getLanguage(lang)
-        ? hljs.highlight(src, { language: lang, ignoreIllegals: true }).value
-        : escaped(src),
-  })
+  const html = await diagrams(
+    renderHtml(ast, {
+      highlighter: (src, lang) =>
+        lang && hljs.getLanguage(lang)
+          ? hljs.highlight(src, { language: lang, ignoreIllegals: true }).value
+          : escaped(src),
+    }),
+    file,
+  )
   const first = ast.children.find(
     (n) => n.type === 'paragraph' && text(n).length > 32,
   )
@@ -207,6 +242,7 @@ console.log({
   backlinks: [...incoming.values()].flat().length,
   outside: outside.size,
   unresolved: unresolved.size,
+  diagramsFailed: failed.length,
 })
 
 const modules = JSON.parse(fs.readFileSync('knowledge/modules.json', 'utf8'))

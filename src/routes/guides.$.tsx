@@ -48,76 +48,51 @@ function Guide() {
   const [copy, setCopy] = useState('Copy Markdown')
 
   useEffect(() => {
-    const blocks = article.current!.querySelectorAll('pre[data-lang="mermaid"]')
-    if (!blocks.length) return
-    const script = document.createElement('script')
-    script.src = '/mermaid.min.js'
-    script.onload = async () => {
-      const m = (window as any).mermaid
-      m.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        suppressErrorRendering: true,
-      })
-      for (const block of blocks) {
-        if (!block.isConnected) break
-        try {
-          const { svg } = await m.render(
-            'diagram' + crypto.randomUUID().replaceAll('-', ''),
-            block.textContent,
-          )
-          const figure = document.createElement('figure')
-          figure.innerHTML = svg
-          const zoom = document.createElement('button')
-          zoom.textContent = 'Zoom diagram'
-          zoom.onclick = () => {
-            const d = document.createElement('dialog')
-            d.className = 'diagram-view'
-            const tools = document.createElement('div')
-            const content = document.createElement('div')
-            let k = 1
-            const vector = figure.querySelector('svg')!
-            const original = vector.style.cssText
-            const width = Math.max(vector.getBoundingClientRect().width, 880)
-            function resize() {
-              vector.style.maxWidth = 'none'
-              vector.style.width = width * k + 'px'
-              vector.style.height = 'auto'
-            }
-            for (const [text, factor] of [
-              ['−', 0.8],
-              ['+', 1.25],
-              ['Close', 0],
-            ] as const) {
-              const b = document.createElement('button')
-              b.textContent = text
-              b.onclick = () => {
-                if (!factor) return d.close()
-                k = Math.min(5, Math.max(0.35, k * factor))
-                resize()
-              }
-              tools.append(b)
-            }
-            d.onclose = () => {
-              vector.style.cssText = original
-              figure.prepend(vector)
-              d.remove()
-            }
-            content.append(vector)
-            d.append(tools, content)
-            document.body.append(d)
-            d.showModal()
+    for (const figure of article.current!.querySelectorAll('figure.diagram')) {
+      if (figure.querySelector('button')) continue
+      const zoom = document.createElement('button')
+      zoom.textContent = 'Zoom diagram'
+      zoom.onclick = () => {
+        const d = document.createElement('dialog')
+        d.className = 'diagram-view'
+        const tools = document.createElement('div')
+        const content = document.createElement('div')
+        let k = 1
+        const vector = figure.querySelector('svg')!
+        const original = vector.style.cssText
+        const width = Math.max(vector.getBoundingClientRect().width, 880)
+        function resize() {
+          vector.style.maxWidth = 'none'
+          vector.style.width = width * k + 'px'
+          vector.style.height = 'auto'
+        }
+        for (const [text, factor] of [
+          ['−', 0.8],
+          ['+', 1.25],
+          ['Close', 0],
+        ] as const) {
+          const b = document.createElement('button')
+          b.textContent = text
+          b.onclick = () => {
+            if (!factor) return d.close()
+            k = Math.min(5, Math.max(0.35, k * factor))
             resize()
           }
-          figure.append(zoom)
-          block.replaceWith(figure)
-        } catch {
-          /* Keep the original diagram source. */
+          tools.append(b)
         }
+        d.onclose = () => {
+          vector.style.cssText = original
+          figure.prepend(vector)
+          d.remove()
+        }
+        content.append(vector)
+        d.append(tools, content)
+        document.body.append(d)
+        d.showModal()
+        resize()
       }
+      figure.append(zoom)
     }
-    document.body.append(script)
-    return () => script.remove()
   }, [p.file])
   return (
     <div className="layout">
