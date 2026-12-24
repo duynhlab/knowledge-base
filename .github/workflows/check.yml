@@ -19,3 +19,51 @@ jobs:
       - run: cat knowledge/source.json
       - run: npm run build
       - run: npm test
+  # The pages themselves: links, anchors, status sets, the alert expressions a
+  # runbook quotes, and the checkers against their fixtures. The manifests a
+  # page links to and the alert rules live in the platform repository.
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      HOMELAB: ${{ github.workspace }}/homelab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duynhlab/homelab
+          path: homelab
+          persist-credentials: false
+      - name: Changed pages
+        if: github.event_name == 'pull_request'
+        run: ./scripts/docs-check.sh --no-mermaid
+      - name: Alert expressions, page status, event catalog and the checkers
+        run: |
+          python3 -I scripts/docs-alertcheck.py
+          python3 -I scripts/docs-statuscheck.py
+          python3 scripts/semconv-catalog-check.py
+          ./scripts/docs-check-selftest.sh
+  # Draw.io diagrams: every IR still generates its committed .drawio byte for
+  # byte. Layout comes from Graphviz, so the runner's dot must match the one
+  # the diagrams were generated with (2.43.0 on Ubuntu 24.04).
+  diagrams:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Graphviz and the Python dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq graphviz
+          dot -V
+          python3 -m venv /tmp/drawio
+          /tmp/drawio/bin/pip install -q -r .claude/skills/homelab-drawio/requirements.txt
+      - name: Skill tests
+        working-directory: .claude/skills/homelab-drawio
+        run: /tmp/drawio/bin/python -m unittest discover -s tests
+      - name: Committed diagrams
+        run: /tmp/drawio/bin/python .claude/skills/homelab-drawio/scripts/check_all.py

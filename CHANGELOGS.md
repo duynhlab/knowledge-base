@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- The docs authoring tools moved here from homelab for the cutover: the `homelab-docs`, `homelab-proposals` and `homelab-drawio` skills and the `proposals-researcher` agent (under `.claude/`), and the checks (`docs-check`, link, status, alert expression, event catalog, alert-catalog count, and their fixtures). CI runs them in two new jobs, `docs` and `diagrams`. The checks read manifests and alert rules from a homelab checkout beside this one, or from `HOMELAB`.
 - The docs snapshot is now taken from homelab `main` (`9d3398c5`), after the frontmatter work merged there. The files are the same as before, by fingerprint; only the recorded commit and branch change.
 - Codex is no longer a condition of the beta exit; its gaps are recorded as debt in issue 53.
 - The cutover plan keeps a `backup/docs-before-cutover` branch in homelab at the commit before `docs/` is deleted.
