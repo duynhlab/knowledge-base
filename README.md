@@ -2,16 +2,16 @@
 
 A reading site, a search index and a local MCP server over the documentation of [duynhlab/homelab](https://github.com/duynhlab/homelab). The pages live here, under `docs/`, and are edited here; homelab keeps the manifests they describe. A page's revision is this repository's commit.
 
-| I want to                                    | Go to                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Use it day to day                            | [Usage](#usage)                                                                           |
-| Read the docs in a browser                   | [Run locally](#run-locally), or the [beta site](https://knowledge-base.duyne.workers.dev) |
-| Let an AI assistant search and cite the docs | [The MCP server](guide/mcp.md)                                                            |
-| Keep lessons between agent sessions          | [Private project learning](guide/learning.md)                                             |
-| Change a docs page                           | [Update the docs](#update-the-docs)                                                       |
-| See what is planned                          | [Roadmap](ROADMAP.md)                                                                     |
-| See what changed                             | [Changelog](CHANGELOGS.md)                                                                |
-| Work on this repository as an agent          | [AGENTS.md](AGENTS.md)                                                                    |
+| I want to                                    | Go to                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Use it day to day                            | [Usage](#usage)                                                                      |
+| Read the docs in a browser                   | [Run locally](#run-locally), or the [site](https://knowledge-base.duyne.workers.dev) |
+| Let an AI assistant search and cite the docs | [The MCP server](guide/mcp.md)                                                       |
+| Keep lessons between agent sessions          | [Private project learning](guide/learning.md)                                        |
+| Change a docs page                           | [Update the docs](#update-the-docs)                                                  |
+| See what is planned                          | [Roadmap](ROADMAP.md)                                                                |
+| See what changed                             | [Changelog](CHANGELOGS.md)                                                           |
+| Work on this repository as an agent          | [AGENTS.md](AGENTS.md)                                                               |
 
 ## Usage
 
@@ -19,7 +19,7 @@ Three things to use, from least to most setup. Each needs the one before it only
 
 ### 1. Read the site
 
-Open the [beta site](https://knowledge-base.duyne.workers.dev), or run it on your machine with [Run locally](#run-locally).
+Open the [site](https://knowledge-base.duyne.workers.dev), or run it on your machine with [Run locally](#run-locally).
 
 - Press Cmd/Ctrl + K and type an alert name, a metric, a component or a decision number. An exact alert or page name comes first.
 - The footer shows the homelab commit the pages were copied from; `/version.json` has the full commit and the build.
@@ -101,7 +101,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/client
 
 [CI](.github/workflows/check.yml) runs `npm ci`, the build and the tests on every push and pull request. The first prerender request of a build can fail with a connection error: run the build again.
 
-The beta site is an assets-only Cloudflare Worker at the address in [knowledge/site.json](knowledge/site.json). Every response carries `X-Robots-Tag: noindex`. Knowledge, Timeline and MCP stay local. [cloudflare.config.ts](cloudflare.config.ts) names the Worker and makes an unknown path answer with the build's `404.html`. To publish a build:
+The site is an assets-only Cloudflare Worker at the address in [knowledge/site.json](knowledge/site.json). Every response carries `X-Robots-Tag: noindex`. Knowledge, Timeline and MCP stay local. [cloudflare.config.ts](cloudflare.config.ts) names the Worker and makes an unknown path answer with the build's `404.html`. To publish a build:
 
 ```sh
 npm run build && npm test
@@ -135,8 +135,9 @@ flowchart TD
 
 Docs ownership moved here on 2026-12-24 (owner decision, one step, no period with two editable copies). The order of work is in [issue 20](https://github.com/duynhlab/knowledge-base/issues/20) and the cutover itself in [issue 56](https://github.com/duynhlab/knowledge-base/issues/56).
 
-- Done here: the documentation checks and their CI jobs, and the end of the sync from homelab.
-- Left in homelab, one pull request: delete `docs/`, point the links into it at the site, and remove the checks that moved. `CHANGELOG.md` keeps its old lines and `local-stack/docs/` stays. The commit that pull request starts from is pushed first as the branch `backup/docs-before-cutover`; a rollback is a revert.
+- Here: the documentation checks and their CI jobs, and the end of the sync from homelab. The docs skills come from the duynhlab plugin.
+- In homelab (pull request 1736): `docs/` is deleted, the links into it point at the site, and the checks that moved are removed. `CHANGELOG.md` keeps its old lines and `local-stack/docs/` stays. The tree before the deletion is the branch `backup/docs-before-cutover`; a rollback is a revert of that pull request.
+- The beta ended with `v0.5.0`.
 - Codex is not a condition: its gaps are debt in [issue 53](https://github.com/duynhlab/knowledge-base/issues/53).
 
 ## Known gaps
