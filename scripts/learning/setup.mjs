@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process'
 import {
   activeFile,
   config,
+  claudeCli,
+  legacyEntry,
   site,
   profiles,
   repoRoot,
@@ -42,7 +44,7 @@ db.close()
 const known =
   checkout !== project && profiles().find((entry) => entry.project === project)
 const model = known ? known.model : flags[1]
-const { hooks, mcp, toml } = config(project, model)
+const { hooks, toml, claude } = config(project, model)
 const writes = []
 function plan(rel, change) {
   const file = path.join(checkout, rel),
@@ -89,20 +91,30 @@ if (client !== 'claude') {
 }
 if (client !== 'codex') {
   plan('.claude/settings.local.json', (prev) => json(prev, mergeHooks))
-  plan('.mcp.json', (prev) =>
-    json(prev, (o) => {
-      o.mcpServers ??= {}
-      const current = o.mcpServers['duynhlab-kb']
-      const next = { type: 'stdio', ...mcp }
-      if (current && JSON.stringify(current) !== JSON.stringify(next))
-        throw Error('Existing Claude KB entry differs. Resolve it first.')
-      o.mcpServers['duynhlab-kb'] = next
-    }),
-  )
+  // An entry an older setup left in the shared file holds machine paths.
+  if (fs.existsSync(path.join(checkout, '.mcp.json')))
+    plan('.mcp.json', (prev) =>
+      json(prev, (o) => {
+        if (legacyEntry(o.mcpServers?.['duynhlab-kb']))
+          delete o.mcpServers['duynhlab-kb']
+      }),
+    )
 }
 for (const [file, content] of writes) {
   persist(file, content)
   console.log('Configured', file)
+}
+if (client !== 'codex') {
+  // A checkout with docs answers from its own, not from the snapshot.
+  const docs = path.join(checkout, 'docs')
+  claudeCli(checkout, ['mcp', 'remove', '--scope', 'local', 'duynhlab-kb'])
+  const added = claudeCli(
+    checkout,
+    claude(...(fs.existsSync(docs) ? ['--docs', docs] : [])),
+  )
+  if (added.status !== 0)
+    throw Error('claude mcp add failed: ' + added.stderr.trim())
+  console.log('Registered duynhlab-kb in the Claude Code local scope')
 }
 persist(
   activeFile,
@@ -117,5 +129,5 @@ console.log(
   checkout === project ? '' : '· worktree ' + checkout,
   '·',
   client,
-  '\nRestart the client in this directory and review MCP and hook permissions. Keep machine paths out of Git.',
+  '\nRestart the client in this directory and review MCP and hook permissions.',
 )

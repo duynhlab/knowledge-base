@@ -11,6 +11,16 @@ import { localRequest } from './learning/dashboard.mjs'
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-test-'))
 process.env.HOME = tmp
 after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+// A stand-in for the Claude Code CLI: it records where it ran and with what.
+fs.mkdirSync(tmp + '/bin')
+fs.writeFileSync(
+  tmp + '/bin/claude',
+  '#!/bin/sh\necho "$PWD|$*" >> "$HOME/claude.log"\n',
+  { mode: 0o755 },
+)
+process.env.PATH = tmp + '/bin' + path.delimiter + process.env.PATH
+const claude = () => fs.readFileSync(tmp + '/claude.log', 'utf8')
+const kb = fs.realpathSync('.')
 const project = () => fs.mkdtempSync(path.join(tmp, "Duy's lab "))
 const example = {
   topic: 'reconcile-order',
@@ -23,7 +33,17 @@ test('Project setup merges settings once, doctor uses real MCP and preserves unr
   const root = project()
   fs.writeFileSync(
     path.join(root, '.mcp.json'),
-    '{"mcpServers":{"another":{"command":"other"}}}',
+    JSON.stringify({
+      mcpServers: {
+        another: { command: 'other' },
+        // What setup wrote before it registered in the local scope.
+        'duynhlab-kb': {
+          type: 'stdio',
+          command: process.execPath,
+          args: [kb + '/scripts/mcp.mjs', '--project', root, '--auto'],
+        },
+      },
+    }),
   )
   const run = (script, ...args) =>
     spawnSync(
@@ -41,6 +61,19 @@ test('Project setup merges settings once, doctor uses real MCP and preserves unr
   assert.equal(
     JSON.parse(read('.mcp.json')).mcpServers.another.command,
     'other',
+  )
+  // No machine path is left in the project's shared file.
+  assert.ok(!read('.mcp.json').includes('duynhlab-kb'))
+  assert.ok(
+    claude().includes(
+      fs.realpathSync(root) +
+        '|mcp add --scope local duynhlab-kb -- node ' +
+        kb +
+        '/scripts/mcp.mjs --project ' +
+        fs.realpathSync(root) +
+        ' --auto',
+    ),
+    claude(),
   )
   assert.equal(read('.codex/config.toml').split('duynhlab-kb').length, 2)
   assert.equal(run('doctor').status, 0)
@@ -66,6 +99,11 @@ test('Project setup merges settings once, doctor uses real MCP and preserves unr
   )
   assert.ok(!read('.codex/config.toml').includes('duynhlab-kb'))
   assert.ok(!read('.claude/settings.local.json').includes('hook.mjs'))
+  assert.ok(
+    claude().includes(
+      fs.realpathSync(root) + '|mcp remove --scope local duynhlab-kb',
+    ),
+  )
 })
 test('Setup in a linked worktree writes the main checkout configuration and disconnect keeps the registration', () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'wt-')))
@@ -97,15 +135,22 @@ test('Setup in a linked worktree writes the main checkout configuration and disc
   const second = run('setup', tree, 'claude')
   assert.equal(second.status, 0, second.stderr)
   const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8')
-  assert.equal(read(tree, '.mcp.json'), read(main, '.mcp.json'))
+  // Local scope is keyed by path, so each checkout registers itself, and a
+  // checkout with docs answers from its own.
+  for (const dir of [main, tree]) {
+    assert.ok(!fs.existsSync(path.join(dir, '.mcp.json')))
+    assert.ok(claude().includes(dir + '|mcp add --scope local duynhlab-kb'))
+  }
   assert.equal(
     read(tree, '.claude/settings.local.json'),
     read(main, '.claude/settings.local.json'),
   )
   assert.equal(run('doctor').status, 0)
   assert.equal(run('disconnect', tree).status, 0)
-  assert.ok(!read(tree, '.mcp.json').includes('duynhlab-kb'))
-  assert.ok(read(main, '.mcp.json').includes('duynhlab-kb'))
+  assert.ok(claude().includes(tree + '|mcp remove --scope local duynhlab-kb'))
+  assert.ok(
+    !claude().includes(main + '|mcp remove --scope local duynhlab-kb\n' + tree),
+  )
   assert.equal(run('doctor').status, 0)
   assert.equal(run('disconnect', main).status, 0)
   assert.notEqual(run('doctor').status, 0)

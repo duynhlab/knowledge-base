@@ -4,7 +4,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/client'
-import { config, settings } from './settings.mjs'
+import { config, settings, claudeCli, legacyEntry } from './settings.mjs'
 import { openStore } from './store.mjs'
 const active = settings()
 if (!active)
@@ -30,16 +30,27 @@ function validate(file) {
   }
 }
 if (client !== 'claude') {
+  // Codex has no personal scope: its files sit in the project.
+  if (
+    spawnSync('git', ['-C', project, 'check-ignore', '-q', '.codex']).status !==
+    0
+  )
+    console.log(
+      'WARN .codex/ holds machine paths and this repository does not ignore it',
+    )
   validate('.codex/hooks.json')
   check(read('.codex/config.toml').includes(toml), 'Codex MCP entry')
 }
 if (client !== 'codex') {
   validate('.claude/settings.local.json')
-  const entry = JSON.parse(read('.mcp.json')).mcpServers['duynhlab-kb']
   check(
-    entry.command === mcp.command &&
-      JSON.stringify(mcp.args) === JSON.stringify(entry.args),
-    'Claude MCP entry',
+    claudeCli(project, ['mcp', 'get', 'duynhlab-kb']).status === 0,
+    'Claude MCP entry in the local scope',
+  )
+  check(
+    !fs.existsSync(path.join(project, '.mcp.json')) ||
+      !legacyEntry(JSON.parse(read('.mcp.json')).mcpServers?.['duynhlab-kb']),
+    'No machine path in the shared .mcp.json',
   )
 }
 // The snapshot answers for a commit. When the project is not on a

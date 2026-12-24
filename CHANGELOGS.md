@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- `npm run setup` registers the server for Claude Code with `claude mcp add --scope local` and `node` from `PATH`. It no longer writes machine paths into the project's shared `.mcp.json`, and removes the entry an older setup left there. A checkout with `docs/` is registered with `--docs`. `npm run disconnect` removes the registration; `npm run doctor` checks it and warns when `.codex/` is not ignored.
 - Every MCP answer names where it was read from: the commit, its branch, and whether that was the synced snapshot or a working tree. The server's instructions say the same.
 - `--docs <path>` makes the MCP server index a checkout's `docs/` as they are on disk, so a session answers from the branch it works on. The index lives in the user's data folder, never in this repository; when those docs do not index, the snapshot answers and the instructions say why. `npm run doctor` warns when the snapshot is not an ancestor of the project's HEAD.
 - Dependabot proposes npm and GitHub Actions updates weekly. Minor and patch updates are grouped (TanStack, MCP, React, build tools); a major version gets its own pull request.

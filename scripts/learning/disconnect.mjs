@@ -8,6 +8,8 @@ import {
   profiles,
   projectSettings,
   repoRoot,
+  claudeCli,
+  legacyEntry,
 } from './settings.mjs'
 import { persist } from './notebook.mjs'
 const all = profiles()
@@ -15,7 +17,7 @@ const folder = process.argv[2] && fs.realpathSync(process.argv[2])
 const active = all.find((entry) => entry.project === repoRoot(folder ?? ''))
 if (!active) throw Error('Specify an existing connected project.')
 const { project, client, model } = active
-const { hooks, mcp, toml } = config(project, model)
+const { hooks, toml } = config(project, model)
 const writes = []
 function plan(rel, fn) {
   const file = path.join(folder, rel)
@@ -52,13 +54,11 @@ if (client !== 'codex') {
   plan('.claude/settings.local.json', dropHooks)
   plan('.mcp.json', (text) => {
     const obj = JSON.parse(text)
-    if (
-      JSON.stringify(obj.mcpServers?.['duynhlab-kb']) ===
-      JSON.stringify({ type: 'stdio', ...mcp })
-    )
-      delete obj.mcpServers['duynhlab-kb']
+    if (!legacyEntry(obj.mcpServers?.['duynhlab-kb'])) return text
+    delete obj.mcpServers['duynhlab-kb']
     return JSON.stringify(obj, null, 2) + '\n'
   })
+  claudeCli(folder, ['mcp', 'remove', '--scope', 'local', 'duynhlab-kb'])
 }
 for (const [file, text] of writes) persist(file, text)
 // Removing a linked worktree keeps the registration of its main checkout.
