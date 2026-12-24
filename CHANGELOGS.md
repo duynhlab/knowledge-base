@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- `search_docs` and `related_docs` declare an output schema and return structured content beside the JSON text. A hit's `section` field, which held the page's area, is now `area`; `matchedSection` is unchanged.
 - A GitHub alert (`> [!WARNING]`) renders as a callout instead of a quote that shows its marker. A test now holds every section id that `read_doc` accepts to an anchor on the page (8,135 sections).
 - The MCP server speaks the 2026-07-28 protocol as well as the 2025 handshake. It is served through `serveStdio`, which picks the protocol from the client's opening message; a `server/discover` request used to answer "Method not found".
 - Diagrams follow the site's theme toggle instead of the operating system's. Mermaid is rendered with its `auto` theme and the dark palette is keyed to `:root[data-dark='true']`; Draw.io images get their `color-scheme` from the site. The build stops if Mermaid changes how it writes that palette.

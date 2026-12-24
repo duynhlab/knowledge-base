@@ -69,7 +69,7 @@ test('search_docs preserves the area and returns a heading read_doc can open', a
       )
     const result = await call('search_docs', { query: 'edge exposure' })
     const hit = result.find((p) => p.file === 'docs/api/api.md')
-    assert.equal(hit.section, 'api')
+    assert.equal(hit.area, 'api')
     assert.deepEqual(hit.matchedSection, {
       id: 'edge-exposure',
       title: 'Edge exposure',
