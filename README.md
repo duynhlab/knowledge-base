@@ -50,7 +50,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/client
 
 [CI](.github/workflows/check.yml) runs `npm ci`, the build and the tests on every push and pull request. The first prerender request of a build can fail with a connection error: run the build again.
 
-The beta site is an assets-only Cloudflare Worker at the address in [knowledge/site.json](knowledge/site.json). Every response carries `X-Robots-Tag: noindex`. Knowledge, Timeline and MCP stay local. To publish a build:
+The beta site is an assets-only Cloudflare Worker at the address in [knowledge/site.json](knowledge/site.json). Every response carries `X-Robots-Tag: noindex`. Knowledge, Timeline and MCP stay local. [cloudflare.config.ts](cloudflare.config.ts) names the Worker and makes an unknown path answer with the build's `404.html`. To publish a build:
 
 ```sh
 npm run build && npm test
