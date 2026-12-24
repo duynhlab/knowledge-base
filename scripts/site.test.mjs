@@ -219,6 +219,18 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   assert.match(lost, /Page not found/)
   assert.match(lost, /href="\/guides\/"/)
   assert.match(lost, /noindex/)
+  // A guide ships its article once: as HTML. The data the page hydrates
+  // from holds no copy, and the browser reads the article back from the page.
+  const setup = fs.readFileSync(
+    'dist/client/guides/platform/setup/index.html',
+    'utf8',
+  )
+  const inline = [...setup.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+    .map((m) => m[1].length)
+    .reduce((a, b) => a + b, 0)
+  assert.ok(inline / setup.length < 0.1, String(inline / setup.length))
+  assert.equal(setup.split('Bring the platform up with GitOps').length, 3)
+  assert.ok(!fs.existsSync('dist/client/fragments'))
   // Every page downloads the entry chunk, so summaries stay out of it: they
   // arrive with the first search. The budget is gzip bytes.
   const entry = fs

@@ -13,7 +13,6 @@ import { Connections } from '../components/Connections'
 type Page = (typeof catalog)[number] & {
   headings: { id: string; title: string; level: number }[]
   summary: string
-  html: string
   links: string[]
   replacement?: string
   replacements?: { title: string; url: string }[]
@@ -21,20 +20,44 @@ type Page = (typeof catalog)[number] & {
   facts: { label: string; html: string }[]
   aliases: Record<string, string>
 }
-const pages = import.meta.glob<Page>('../../.generated/pages/*.json', {
+const pages = import.meta.glob<Page>('../../.generated/meta/*.json', {
   import: 'default',
 })
+// Articles by file, kept out of loader data: what a loader returns is
+// serialised into the prerendered page, next to the article itself.
+const articles = new Map<string, string>()
+// The server reads the article from the index. Guides are reached by full
+// page loads, so the browser reads it back from the page; a loader that does
+// run there has no article and loads the page whole.
+async function article(file: string, url: string) {
+  if (articles.has(file)) return
+  if (import.meta.env.SSR) {
+    const fs = await import('node:fs')
+    const name = file.slice(5).replaceAll('/', '~')
+    articles.set(
+      file,
+      fs.readFileSync('.generated/articles/' + name + '.html', 'utf8'),
+    )
+  } else if (typeof document !== 'undefined') {
+    location.assign(url)
+    await new Promise(() => {})
+  }
+}
 
 export const Route = createFileRoute('/guides/$')({
   loader: async ({ params }) => {
     const url = '/guides/' + (params._splat || '').replace(/\/$/, '')
     const hit = catalog.find((p) => p.url === url || p.url === url + '/')
     if (!hit) throw notFound()
-    return pages[
-      '../../.generated/pages/' +
-        hit.file.slice(5).replaceAll('/', '~') +
-        '.json'
-    ]()
+    const [page] = await Promise.all([
+      pages[
+        '../../.generated/meta/' +
+          hit.file.slice(5).replaceAll('/', '~') +
+          '.json'
+      ](),
+      article(hit.file, hit.url),
+    ])
+    return page
   },
   head: ({ loaderData: p }) => ({
     meta: [
@@ -47,6 +70,14 @@ export const Route = createFileRoute('/guides/$')({
 function Guide() {
   const p = Route.useLoaderData()
   const article = useRef<HTMLElement>(null)
+  // On the first load no loader ran in the browser: the article is the one
+  // the server rendered, read back before anything changes it.
+  if (!articles.has(p.file) && typeof document !== 'undefined')
+    articles.set(
+      p.file,
+      document.querySelector('main article')?.innerHTML ?? '',
+    )
+  const html = articles.get(p.file) ?? ''
 
   const { read, mark, done } = useReading(p.file)
   const [copy, setCopy] = useState('Copy Markdown')
@@ -163,7 +194,7 @@ function Guide() {
             ))}
           </blockquote>
         ) : null}
-        <article ref={article} dangerouslySetInnerHTML={{ __html: p.html }} />
+        <article ref={article} dangerouslySetInnerHTML={{ __html: html }} />
         {p.facts.length > 0 && (
           <details className="facts">
             <summary>Page details</summary>
