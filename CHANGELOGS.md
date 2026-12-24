@@ -4,6 +4,10 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+By [@duynhne](https://github.com/duynhne).
+
+- The README has a Usage section: reading the site, asking an agent, keeping lessons between sessions, and keeping the copy current.
+
 ## v0.5.0-beta.2
 
 By [@duynhne](https://github.com/duynhne).
