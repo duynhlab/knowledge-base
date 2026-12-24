@@ -35,7 +35,7 @@ exports. Draw.io is the **exception** here — [Mermaid is the default](../../AG
 for diagrams in this repo; these files exist for the large, logo-bearing views
 that earn an editable vector source. Each is **generated top-down from a YAML
 model** (`<name>.ir.yaml`, the IR) by the
-[`homelab-drawio`](../../.agents/skills/homelab-drawio/SKILL.md) skill, so the
+[`homelab-drawio`](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-drawio/SKILL.md) skill, so the
 IR is what you edit and the `.drawio` is its output.
 
 | Fact | Value |
@@ -43,8 +43,8 @@ IR is what you edit and the `.drawio` is its output.
 | Layout | one directory per domain: `<domain>/<name>.ir.yaml` (the model you edit) → `<domain>/<name>.drawio` (generated, still editable in Draw.io) + `<domain>/<name>.svg`, PNG under `<domain>/img/` |
 | Exports | pages embed the **SVG**: GitHub renders it with its labels, and the diagram's primary flow moves (`diagram.animate`). The PNG under `img/` is the static fallback the caption links |
 | Style | homelab house style — palette mirrors the Mermaid `classDef` in [AGENTS.md](../../AGENTS.md); the outermost frame is the cluster |
-| Regenerate | `S=.agents/skills/homelab-drawio/scripts; python3 $S/generate.py docs/architecture/<domain>/<name>.ir.yaml && python3 $S/export.py docs/architecture/<domain>/<name>.drawio --png --png-dir docs/architecture/<domain>/img` |
-| Validate | `python3 .agents/skills/homelab-drawio/scripts/validate.py docs/architecture/<domain>/<name>.drawio --ir docs/architecture/<domain>/<name>.ir.yaml` — 0 errors to ship |
+| Regenerate | `S=<plugin>/skills/homelab-drawio/scripts; python3 $S/generate.py docs/architecture/<domain>/<name>.ir.yaml && python3 $S/export.py docs/architecture/<domain>/<name>.drawio --png --png-dir docs/architecture/<domain>/img` |
+| Validate | `python3 <plugin>/skills/homelab-drawio/scripts/validate.py docs/architecture/<domain>/<name>.drawio --ir docs/architecture/<domain>/<name>.ir.yaml` — 0 errors to ship |
 
 Each domain folder has a `README.md` that renders its diagrams, so opening
 the folder on GitHub shows them.
@@ -52,12 +52,12 @@ the folder on GitHub shows them.
 ## Conventions
 
 - **One question per file**, kebab-case name. Pick the question from
-  [`references/diagram-types.md`](../../.agents/skills/homelab-drawio/references/diagram-types.md),
+  [`references/diagram-types.md`](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-drawio/references/diagram-types.md),
   which also carries the pre-export review checklist.
 - **Accurate to deployed reality**; anything not deployed is drawn dashed and
   labelled `planned`.
 - **Logos** come from the skill's curated catalog
-  ([`assets/icons/manifest.json`](../../.agents/skills/homelab-drawio/assets/icons/manifest.json));
+  ([`assets/icons/manifest.json`](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-drawio/assets/icons/manifest.json));
   a box gets a logo only for the product it is.
 - **Edit the IR, never the generated `.drawio`.** `validate.py --ir` fails a
   file that no longer matches its IR, and the skill's tests check every IR in the

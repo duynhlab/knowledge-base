@@ -8,7 +8,7 @@ Every page in `docs/` serves one dominant reader contract
 ([ADR-083](../proposals/adr/ADR-083-documentation-steward/README.md)). Pick the
 contract from the reader's question, copy its template, and remove the author
 comments and the review gate before publishing. The
-[homelab-docs skill](../../.agents/skills/homelab-docs/SKILL.md) owns how a
+[homelab-docs skill](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/SKILL.md) owns how a
 page is written and reviewed; this directory owns only the shapes.
 
 | Reader question | Contract | Template | Area variants that already implement it |
@@ -52,4 +52,4 @@ for a future check.
 
 Run `scripts/docs-check.sh <file>` (links and anchors, fence tags, Mermaid
 render, token patterns, inbound links), then the review passes in
-[homelab-docs § review framework](../../.agents/skills/homelab-docs/references/review-framework.md).
+[homelab-docs § review framework](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/references/review-framework.md).

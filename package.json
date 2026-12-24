@@ -23,7 +23,8 @@
     "docs:alerts": "python3 -I scripts/docs-alertcheck.py",
     "docs:status": "python3 -I scripts/docs-statuscheck.py",
     "docs:selftest": "./scripts/docs-check-selftest.sh",
-    "docs:events": "python3 scripts/semconv-catalog-check.py"
+    "docs:events": "python3 scripts/semconv-catalog-check.py",
+    "docs:events:refresh": "./scripts/semconv-catalog-refresh.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.6.0",

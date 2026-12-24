@@ -52,6 +52,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The Draw.io skill ships in the duynhlab plugin.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duynhlab/skills
+          path: skills
+          persist-credentials: false
       - name: Graphviz and the Python dependencies
         run: |
           set -euo pipefail
@@ -59,9 +65,11 @@ jobs:
           sudo apt-get install -y -qq graphviz
           dot -V
           python3 -m venv /tmp/drawio
-          /tmp/drawio/bin/pip install -q -r .claude/skills/homelab-drawio/requirements.txt
-      - name: Skill tests
-        working-directory: .claude/skills/homelab-drawio
+          /tmp/drawio/bin/pip install -q -r skills/plugins/duynhlab/skills/homelab-drawio/requirements.txt
+      - name: Skill tests against the committed diagrams
+        working-directory: skills/plugins/duynhlab/skills/homelab-drawio
+        env:
+          DOCS_ROOT: ${{ github.workspace }}
         run: /tmp/drawio/bin/python -m unittest discover -s tests
       - name: Committed diagrams
-        run: /tmp/drawio/bin/python .claude/skills/homelab-drawio/scripts/check_all.py
+        run: /tmp/drawio/bin/python skills/plugins/duynhlab/skills/homelab-drawio/scripts/check_all.py
