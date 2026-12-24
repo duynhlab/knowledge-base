@@ -149,7 +149,7 @@ After sign-off, in one step, with no period where both copies exist (owner decis
    - `docs-check.sh`, the Markdown link and diagram jobs, the alert-catalog count and the event-catalog generator and check move here or are removed;
    - `CHANGELOG.md` keeps its old lines, and the link check stops reading them.
      `local-stack/docs/` stays in homelab.
-3. This repository is then the only place docs are edited. A rollback is a revert of the homelab pull request.
+3. This repository is then the only place docs are edited. Before the homelab pull request merges, the commit it starts from is pushed as the branch `backup/docs-before-cutover`, so the deleted tree keeps a name. A rollback is a revert of the homelab pull request.
 
 ## Known gaps (fix in homelab)
 
