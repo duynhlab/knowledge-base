@@ -4,10 +4,10 @@ summary: "Notification records email and SMS attempts and exposes a user inbox."
 
 # Notification service API
 
-Notification turns machine events into a user-visible inbox: it records every
-outbound email and SMS attempt as an owned, readable notification row — and it
-does so best-effort, so a failed notice never rolls back the order that
-triggered it.
+Notification turns machine events into a user-visible inbox: it records each
+outbound email and SMS as an owned, readable notification row (a retry with the
+same delivery key returns the row already stored) — and it does so best-effort,
+so a failed notice never rolls back the order that triggered it.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
@@ -18,7 +18,7 @@ triggered it.
 | **gRPC server** | `NotificationService/SendEmail`, `SendSMS` · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
-| **Temporal** | Post-pivot gRPC participant | Implemented | [Temporal participation](#temporal-participation) |
+| **Temporal** | gRPC participant: after the pivot, and after a refund | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | None | None | — |
 
 Known gaps: [provider, dedupe, and no-caller surfaces](#known-gaps).
@@ -37,9 +37,9 @@ Known gaps: [provider, dedupe, and no-caller surfaces](#known-gaps).
 | Field | Value |
 |-------|-------|
 | **Role** | Participant (gRPC) |
-| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
-| **This service's steps** | `SendNotification`, `SendReceipt` — both call `SendEmail`; post-pivot, best-effort, **no compensation** |
-| **Idempotency** | None — a retried activity inserts a fresh inbox row (accepted duplicate; see [Known gaps](#known-gaps)) |
+| **Workflow** | `OrderFulfillmentWorkflow` and `CancellationWorkflow` (both owned by order, run by order-worker) |
+| **This service's steps** | `SendNotification`, `SendReceipt` (fulfillment, after the `ConfirmOrder` pivot); `SendRefundNotification` (fulfillment, after the refund that compensates a failed confirm; cancellation, after it refunds a captured payment). All call `SendEmail`; best-effort, **no compensation** |
+| **Idempotency** | `delivery_key` on `SendEmailRequest`: the saga sends `order:<id>:type:<t>:version:1`, and a retried activity replays the original inbox row ([Delivery semantics](#delivery-semantics--at-least-once-best-effort-never-blocking)) |
 | **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
@@ -49,10 +49,10 @@ confirmed", "here is your receipt" — but that notice must never gate the money
 path. If sending an email could fail a confirmed order, the least important
 step in the saga would hold veto power over the most important one.
 
-Notification solves this by being the platform's **post-pivot participant**:
-the order saga calls it only *after* the order is confirmed and payment is
-captured, with bounded retries and no compensation. The service itself stays
-deliberately small — validate the recipient, persist the notification, expose
+Notification solves this by being a **participant that never vetoes**: order's
+workflows call it after the order is confirmed and payment is captured, or
+after a refund has succeeded, with bounded retries and no compensation. The
+service itself stays deliberately small — validate the recipient, persist the notification, expose
 it as a private inbox the SPA can read and mark. There is no real email/SMS
 provider wired today: `status` is synthesized as `"sent"` at the persistence
 seam where a provider call would live, so the inbox, the metrics, and the saga
@@ -66,7 +66,7 @@ One question: who writes into the inbox, and who reads it?
 flowchart LR
     SPA["Browser SPA"] --> Edge["Envoy Gateway<br/>(edge JWT)"]
     Edge -->|"/notification/v1/private/notifications…"| NOTIF["notification-service<br/>:8080 HTTP · :9090 gRPC"]
-    Worker["order-worker<br/>(SendNotification / SendReceipt)"] -->|"gRPC SendEmail :9090"| NOTIF
+    Worker["order-worker<br/>(SendNotification / SendReceipt /<br/>SendRefundNotification)"] -->|"gRPC SendEmail :9090"| NOTIF
     NOTIF --> Logic["logic layer<br/>(shared by HTTP + gRPC)"]
     Logic --> DB[("notification DB<br/>on platform-db")]
     Logic -.->|"status synthesized 'sent' — no real provider wired"| DB
@@ -98,6 +98,7 @@ One table, owner-scoped by `user_id`:
 | `message` | `TEXT` | Email body / SMS text |
 | `type` | `VARCHAR(50)` | `email` or `sms` from the send path; seed also uses domain types (`order_placed`, …) |
 | `read` | `BOOLEAN DEFAULT FALSE` | The only mutable field |
+| `delivery_key` | `VARCHAR(255)`, nullable | Send idempotency key; partial unique index `uq_notifications_delivery_key` where not null (migration `000002_delivery_key`) |
 | `created_at` | `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` | RFC3339 on the wire |
 
 Two quirks worth knowing:
@@ -175,7 +176,7 @@ user id in the query, so foreign ids behave exactly like missing ids.
 
 | RPC | Request → Response | Saga | Notes |
 |-----|--------------------|------|-------|
-| `SendEmail` | `{user_id, to, subject, body}` → `{notification}` | step (post-pivot, best-effort — **no compensation**) | Live caller: order-worker (`SendNotification` + `SendReceipt` activities). `user_id` is `string` since RFC-0024 P3 (was `int32`) |
+| `SendEmail` | `{user_id, to, subject, body, delivery_key?}` → `{notification}` | step (best-effort — **no compensation**) | Live caller: order-worker (`SendNotification`, `SendReceipt`, `SendRefundNotification` activities). A repeated `delivery_key` returns the original row with the same `OK` response as a first send. `user_id` is `string` since RFC-0024 P3 (was `int32`) |
 | `SendSMS` | `{user_id, to, message}` → `{notification}` | — | **No caller** — wired end-to-end, kept documented. `user_id` is `string` since RFC-0024 P3 |
 
 Validation lives in the **logic layer** so both transports share it: email
@@ -187,10 +188,13 @@ fallback fills any blank. Storage failures map to `Internal`.
 
 ## Business rules & techniques
 
-### Delivery semantics — at-least-once, best-effort, post-pivot
+### Delivery semantics — at-least-once, best-effort, never blocking
 
-The order saga calls `SendEmail` only after the pivot (`ConfirmOrder`), with
-bounded retries and no compensation. Three consequences define the contract:
+Order's workflows call `SendEmail` at three points: the confirmation and the
+receipt after the pivot (`ConfirmOrder`), and the refund notice after a
+successful refund. That refund is either the compensation of a failed confirm
+or the refund of a captured payment in a cancellation. Each send has bounded
+retries and no compensation. Three consequences define the contract:
 
 | Scenario | Order effect |
 |----------|--------------|
@@ -198,10 +202,16 @@ bounded retries and no compensation. Three consequences define the contract:
 | Receipt email fails | Activity is best-effort post-pivot; bounded retries, then logged |
 | Refund notice fails | Compensation result remains valid; the notice can be retried separately |
 
-- **At-least-once, no dedupe.** `SendEmail` carries no idempotency key: if an
-  activity persists the row but the response is lost, the Temporal retry
-  inserts a second row. A duplicate "order confirmed" inbox entry is the
-  accepted cost of never blocking or rolling back a confirmed order.
+- **At-least-once, deduplicated by delivery key.** `SendEmailRequest` carries
+  an optional `delivery_key`. The order saga sets a deterministic one,
+  `order:<id>:type:<t>:version:1`, on all three of its sends; `<t>` is
+  `order_confirmed`, `receipt` or `refund`. The insert uses a partial unique
+  index on `delivery_key` (`ON CONFLICT DO NOTHING`), and a conflicting send
+  returns the original row, so a Temporal retry after a lost response does not
+  add a second inbox entry. That replay lookup reads the stored row by
+  `delivery_key` alone; it serves the trusted send path (gRPC and the internal
+  HTTP twin, which accepts the same field), not the customer inbox. A send
+  without a key keeps the older behaviour: a retry can insert a duplicate.
 - **Best-effort ordering.** The workflow runs `SendNotification` then
   `SendReceipt` sequentially, but the inbox orders by `created_at` — retries
   can reorder entries relative to wall-clock expectations. No consumer relies
@@ -212,8 +222,12 @@ bounded retries and no compensation. Three consequences define the contract:
 
 ### Owner scoping (anti-IDOR)
 
-Every read and mutation is scoped `WHERE id = $1 AND user_id = $2`; there is
-no code path that fetches a notification without the owner. Enumeration
+Every customer-facing read and mutation of the inbox filters by `user_id`
+(list, counts, mark all read); the single-notification paths (get, mark one
+read) filter by `id` and `user_id` together. No inbox path fetches a
+notification without the owner. The one owner-free lookup is the delivery-key
+replay on the trusted send path
+([Delivery semantics](#delivery-semantics--at-least-once-best-effort-never-blocking)). Enumeration
 returns `404` uniformly.
 
 ### Bounded business metrics
@@ -232,7 +246,7 @@ no ids, no recipient text.
 | Direction | Peer | Transport | Purpose |
 |-----------|------|-----------|---------|
 | Inbound | Browser SPA via the edge | HTTP `/notification/v1/private/` | Inbox read + mark-read |
-| Inbound | order-worker | gRPC `SendEmail` `:9090` | Saga notify + receipt steps |
+| Inbound | order-worker | gRPC `SendEmail` `:9090` | Fulfillment confirmation and receipt; refund notice from fulfillment compensation and from cancellation |
 | Outbound | `notification` DB on platform-db | SQL via pooler | Only dependency — no east-west client calls |
 
 Cluster gRPC address: `dns:///notification.notification.svc.cluster.local:9090`
@@ -246,8 +260,8 @@ Cluster gRPC address: `dns:///notification.notification.svc.cluster.local:9090`
   the twins remain as transport parity, fenced off the edge.
 - **No real email/SMS provider** — `status` is hardcoded `"sent"`; delivery
   is persistence. The latency histogram already wraps the seam.
-- **No send-side idempotency key** — duplicate inbox rows are possible on
-  activity retry (accepted; see delivery semantics above).
+- **`SendSMS` has no delivery key** — only `SendEmailRequest` carries
+  `delivery_key`; an SMS send has no caller today, so nothing retries it.
 
 ## Operations
 

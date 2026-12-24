@@ -1,0 +1,67 @@
+# Source of docs/decisions/rfc/RFC-0035/diagrams/rfc0035-local-stack.drawio -- edit this, then regenerate:
+#   python3 .agents/skills/homelab-drawio/scripts/generate.py docs/decisions/rfc/RFC-0035/diagrams/rfc0035-local-stack.ir.yaml
+# RFC-0035 research (reference, not deployed), drawn 2026-12-18 and revised 2026-12-21
+# after review (first problem = order.confirmed to notification; answer 6 revised).
+# Source: docs/decisions/rfc/RFC-0035/research.md § Open questions (answers 6, 9, 10, 14,
+# 15, 31). Checked against local-stack/compose.yaml: one `postgres` service holds every
+# service database; order, order-worker, payment and notification run as compose services;
+# no broker exists. Solid boxes say only what each service does today; everything the
+# design adds is a dashed box or a dashed edge. Topic names follow answer 14 and are
+# illustrative until the RFC fixes them. Broker and topic boxes carry the Kafka mark.
+diagram:
+  id: rfc0035-local-stack
+  title: "RFC-0035 — Kafka on local-stack (phase 1)"
+  scope: "Research reference, not deployed: what compose would add for the first problem (the customer notices of an order: confirmation, receipt and refund), and which service writes or reads each topic. The Kind phase is messaging/rfc0035-kind."
+  question: domain-topology
+  level: L2
+  lifecycle: research
+  pin_order: false
+  legend:
+    roles:
+      worker: "Temporal worker (exists in compose today)"
+      service: "Go service (exists in compose today)"
+      data: "Postgres (exists in compose today)"
+      reference: "RFC-0035 reference — not deployed"
+    edges:
+      data: "transaction on the service's database"
+      reference: "reference path (dashed)"
+layers: [producers, topics, nodes, consumers, data]
+boundaries:
+  - {id: f_host, label: "local-stack · Docker Compose"}
+  - {id: f_prod, label: "Producers", parent: f_host}
+  - {id: f_kafka, label: "Kafka · KRaft · 3 nodes · RFC-0035 research", parent: f_host}
+  - {id: f_cons, label: "Consumers", parent: f_host}
+nodes:
+  - {id: worker, label: "order-worker\nfulfillment saga", role: worker, layer: producers, parent: f_prod, icon: go}
+  - {id: order, label: "order-service\nAPI", role: service, layer: producers, parent: f_prod, icon: go}
+  - {id: payment, label: "payment-service\noutbox relay logs today", role: service, layer: producers, parent: f_prod, icon: go}
+  - {id: tp_ord, label: "order.orders.events.v1\n3 partitions · RF 3 · min ISR 2\nfirst problem · reference", role: data, layer: topics, parent: f_kafka, status: reference, icon: kafka}
+  - {id: tp_pay, label: "payment.payments.events.v1\nsecond phase · reference", role: data, layer: topics, parent: f_kafka, status: reference, icon: kafka}
+  - {id: k1, label: "kafka-1\nleader of one example partition · reference", role: platform, layer: nodes, parent: f_kafka, status: reference, icon: kafka}
+  - {id: k2, label: "kafka-2\ncontroller + broker · reference", role: platform, layer: nodes, parent: f_kafka, status: reference, icon: kafka}
+  - {id: k3, label: "kafka-3\ncontroller + broker · reference", role: platform, layer: nodes, parent: f_kafka, status: reference, icon: kafka}
+  - {id: notif, label: "notification-service\ngRPC SendEmail today", role: service, layer: consumers, parent: f_cons, icon: go}
+  - {id: timeline, label: "order timeline consumer\nsecond phase · reference", role: service, layer: consumers, parent: f_cons, status: reference}
+  - {id: pg, label: "postgres\none container, every service DB", role: data, layer: data, parent: f_host, shape: datastore, icon: postgresql}
+edges:
+  - {id: e_wk_db, source: worker, target: pg, type: data, status: reference, label: "confirm + outbox row, one tx (reference)"}
+  - {id: e_ord_db, source: order, target: pg, type: data, status: reference, label: "relay claims in key order (reference)"}
+  - {id: e_ord_tp, source: order, target: tp_ord, type: event, status: reference, label: "produce, acks=all (reference)"}
+  - {id: e_pay_db, source: payment, target: pg, type: data, label: "ledger + outbox row, one tx"}
+  - {id: e_pay_tp, source: payment, target: tp_pay, type: event, status: reference, label: "produce (reference)"}
+  - {id: e_f2, source: k2, target: k1, type: replication, status: reference, label: "fetch (reference)"}
+  - {id: e_f3, source: k3, target: k1, type: replication, status: reference, label: "fetch (reference)"}
+  - {id: e_tp_notif, source: tp_ord, target: notif, type: event, status: reference, label: "consume (reference)"}
+  - {id: e_to_tl, source: tp_ord, target: timeline, type: event, status: reference, label: "consume (reference)"}
+  - {id: e_tp_tl, source: tp_pay, target: timeline, type: event, status: reference, label: "consume (reference)"}
+  - {id: e_notif_db, source: notif, target: pg, type: data, status: reference, label: "event id + inbox rows, one tx (reference)"}
+notes:
+  - id: n_nodes
+    title: "Why three nodes in compose"
+    text: "Answer 31: three dual-role nodes let replication, min.insync.replicas and leader failover be drilled before Kind. Every partition has its own leader; followers fetch from it, so the two arrows show one example partition. Memory for the three is the first thing this phase measures; local-stack and Kind never run at the same time."
+  - id: n_tables
+    title: "Tables the design adds, and one it reuses"
+    text: "Each consuming service keeps an event-id dedupe table, the last applied sequence per key, and failed, blocked-key and parked-event tables in its own database. The outbox is one shared shape from pkg, replacing payment_outbox. notification-service's delivery_key unique index already exists and stays the business-level guard."
+  - id: n_sec
+    title: "Security on compose"
+    text: "One plaintext client listener on the compose network, beside the controller listener every combined-role KRaft node needs; no authentication and no ACLs: a compose-only gap, stated so that nobody mistakes it for the target. Identities, ACLs and denial tests are Kind-phase work."

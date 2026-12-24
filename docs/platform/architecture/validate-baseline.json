@@ -17,5 +17,10 @@
   "docs/networking/diagrams/tls-data-tier.drawio": 38,
   "docs/networking/diagrams/tls-pki-edge.drawio": 7,
   "docs/workflows/diagrams/temporal-keda.drawio": 7,
-  "docs/workflows/diagrams/temporal-worker-versions.drawio": 6
+  "docs/workflows/diagrams/temporal-worker-versions.drawio": 6,
+  "docs/decisions/rfc/RFC-0035/diagrams/rfc0035-command-retry.drawio": 0,
+  "docs/decisions/rfc/RFC-0035/diagrams/rfc0035-kind.drawio": 7,
+  "docs/decisions/rfc/RFC-0035/diagrams/rfc0035-local-stack.drawio": 6,
+  "docs/decisions/rfc/RFC-0035/diagrams/rfc0035-order-confirmed.drawio": 0,
+  "docs/decisions/rfc/RFC-0035/diagrams/rfc0035-ordered-failure.drawio": 0
 }
