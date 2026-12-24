@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Braces,
 } from 'lucide-react'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 export const Route = createFileRoute('/')({ component: Home })
 const sections = [
   ['Platform', 'Flux, Envoy Gateway, KEDA and delivery', 'platform', Network],

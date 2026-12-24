@@ -9,7 +9,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import modules from '../../.generated/navigation.json'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 const number = (n: number) => String(n).padStart(2, '0')
 type Item = { url: string; file: string; label: string }
 type Page = (typeof catalog)[number]

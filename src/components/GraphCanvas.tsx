@@ -2,7 +2,7 @@ import type { Settings } from './GraphTuning'
 import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus, Maximize } from 'lucide-react'
 import graph from '../../.generated/graph.json'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 
 export const palette: Record<string, string> = {
   Platform: '#008d83',

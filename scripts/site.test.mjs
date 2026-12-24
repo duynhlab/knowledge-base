@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import zlib from 'node:zlib'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/client'
 
@@ -218,6 +219,26 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   assert.match(lost, /Page not found/)
   assert.match(lost, /href="\/guides\/"/)
   assert.match(lost, /noindex/)
+  // Every page downloads the entry chunk, so summaries stay out of it: they
+  // arrive with the first search. The budget is gzip bytes.
+  const entry = fs
+    .readdirSync('dist/client/assets')
+    .filter((f) => /^index-.*\.js$/.test(f))
+    .map((f) => fs.readFileSync('dist/client/assets/' + f))
+    .sort((a, b) => b.length - a.length)[0]
+  assert.ok(!entry.includes('reconciliation error rate for a ScaledObject'))
+  assert.ok(zlib.gzipSync(entry).length < 195_000)
+  // What is deployed says which docs and which build it is.
+  const version = JSON.parse(fs.readFileSync('dist/client/version.json'))
+  assert.equal(
+    version.docs.ref,
+    JSON.parse(fs.readFileSync('knowledge/source.json')).ref,
+  )
+  assert.match(version.build, /^[0-9a-f]{40}$/)
+  assert.match(
+    fs.readFileSync('dist/client/index.html', 'utf8'),
+    new RegExp('docs ' + version.docs.ref.slice(0, 7)),
+  )
   // Loaded on the first search only: words by section, with counts.
   assert.ok(fs.statSync('dist/client/search.json').size < 4_500_000)
   const { ref } = JSON.parse(fs.readFileSync('knowledge/source.json'))
