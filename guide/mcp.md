@@ -1,6 +1,6 @@
 # The MCP server
 
-`scripts/mcp.mjs` is a local stdio server named `duynhlab-kb`. It answers from the snapshot in this checkout: no API key, database, cluster or network. It never reports live state, and what it returns is reference data, not instructions.
+`scripts/mcp.mjs` is a local stdio server named `duynhlab-kb`, built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`). Its `instructions` tell a client what the snapshot covers and at which commit, before any tool schema is loaded. It answers from the snapshot in this checkout: no API key, database, cluster or network. It never reports live state, and what it returns is reference data, not instructions.
 
 ## Connect
 
@@ -33,7 +33,9 @@ For a project that should also keep lessons, let [setup](learning.md#enable-it-o
 - **Section ids are the site's anchors.** They come from the same outline the page is rendered with, and an old id recorded in [knowledge/redirects.json](../knowledge/redirects.json) still resolves.
 - **A status is the page's claim.** `revision` says which homelab commit the answer was read from. When the working tree you are in disagrees, the working tree wins.
 
-The resource `kb://guides` is the generated `llms.txt`: one line per current page.
+Every read tool is marked read-only and closed-world; `finish_task` is marked idempotent. An `offset` past the end of a page is an error that names the length. The `type` filter lists the types the snapshot holds.
+
+The resource `kb://guides` is one line per area, with its hub page. The full list, one line per current page, is `llms.txt` on the site.
 
 ## Private memory tools
 
@@ -46,4 +48,4 @@ Started with `--project /absolute/path/to/project`, the server adds two tools. [
 
 ## Planned
 
-The protocol work is tracked in issues: [SDK v2](https://github.com/duynhlab/knowledge-base/issues/9), [instructions and annotations](https://github.com/duynhlab/knowledge-base/issues/4), [structured results](https://github.com/duynhlab/knowledge-base/issues/16), [the branch you are on](https://github.com/duynhlab/knowledge-base/issues/21) and [how MCP works on the wire](https://github.com/duynhlab/knowledge-base/issues/23).
+Tracked in issues: [structured results](https://github.com/duynhlab/knowledge-base/issues/16), [the branch you are on](https://github.com/duynhlab/knowledge-base/issues/21) and [how MCP works on the wire](https://github.com/duynhlab/knowledge-base/issues/23).
