@@ -1,0 +1,79 @@
+# Source of docs/decisions/rfc/RFC-0035/diagrams/rfc0035-kind.drawio -- edit this, then regenerate:
+#   python3 .agents/skills/homelab-drawio/scripts/generate.py docs/decisions/rfc/RFC-0035/diagrams/rfc0035-kind.ir.yaml
+# RFC-0035 research (reference, not deployed), drawn 2026-12-18. The Kafka side follows
+# research.md § Deployment choices and § Deferred to the Kind phase (operator Strimzi,
+# KafkaTopic / KafkaUser in Git, Kafka Exporter for lag; node layout, TLS root, client
+# identity and the KEDA scaler are open until the Kind phase).
+# Deployed boxes checked against the repo: kubernetes/apps/services/{payment,order}.yaml
+# (db_host pgdog-product.product), notification.yaml (platform-db-pooler-rw.platform);
+# cert-manager ClusterIssuer homelab-ca (infra/configs/cert-manager/clusterissuers.yaml);
+# KEDA chart under infra/controllers/keda; vmagent under observability/metrics.
+# Revised 2026-12-21 after review: solid boxes say only what is deployed today; the
+# node count is open; credential delivery to app namespaces is drawn as open.
+# Strimzi boxes and its custom resources carry the Strimzi mark; the cluster
+# carries the Kafka mark. Kafka Exporter is its own project: plain box.
+diagram:
+  id: rfc0035-kind
+  title: "RFC-0035 — Kafka on Kind (phase 2)"
+  scope: "Research reference, not deployed: where Strimzi, the Kafka cluster and its Git-declared topics and users would sit on Kind, and which open Kind-phase question each part carries. Flux wave order is the Mermaid map in RFC-0035/research.md."
+  question: domain-topology
+  level: L2
+  lifecycle: research
+  pin_order: false
+  legend:
+    roles:
+      service: "Go service (deployed)"
+      platform: "Platform controller (deployed)"
+      metric: "Metrics (deployed)"
+      reference: "RFC-0035 reference — not deployed"
+    edges:
+      control: "applies / reconciles"
+      traffic: "Kafka protocol over the TLS listener"
+      trust: "listener certificate"
+      telemetry: "scrape"
+      dependency: "reads"
+      reference: "reference path (dashed)"
+layers: [delivery, operators, broker, apps]
+boundaries:
+  - {id: f_cluster, label: "Kind cluster · homelab"}
+  - {id: f_plat, label: "Platform (deployed)", parent: f_cluster}
+  - {id: f_git, label: "kafka-config wave · RFC-0035 research", parent: f_cluster}
+  - {id: f_kafka, label: "kafka namespace · RFC-0035 research", parent: f_cluster}
+  - {id: f_apps, label: "App namespaces", parent: f_cluster}
+nodes:
+  - {id: flux, label: "Flux\nGitOps", role: platform, layer: delivery, parent: f_plat, icon: flux}
+  - {id: cm, label: "cert-manager\nhomelab-ca", role: platform, layer: delivery, parent: f_plat, icon: cert-manager}
+  - {id: vm, label: "vmagent\nVictoriaMetrics", role: metric, layer: delivery, parent: f_plat, icon: victoriametrics}
+  - {id: kt, label: "KafkaTopic\none per topic · reference", role: platform, layer: operators, parent: f_git, status: reference, icon: strimzi}
+  - {id: ku, label: "KafkaUser + ACLs\none per service · reference", role: platform, layer: operators, parent: f_git, status: reference, icon: strimzi}
+  - {id: co, label: "Strimzi Cluster Operator\nreference", role: platform, layer: operators, parent: f_kafka, status: reference, icon: strimzi}
+  - {id: eo, label: "Entity Operator\nTopic + User Operator · reference", role: platform, layer: broker, parent: f_kafka, status: reference, icon: strimzi}
+  - {id: kc, label: "Kafka + KafkaNodePool\nnode count and layout open · reference", role: platform, layer: broker, parent: f_kafka, status: reference, icon: kafka}
+  - {id: ke, label: "Kafka Exporter\nconsumer lag · reference", role: platform, layer: broker, parent: f_kafka, status: reference, icon: none}
+  - {id: payment, label: "payment\nAPI", role: service, layer: apps, parent: f_apps, icon: go}
+  - {id: order, label: "order\nAPI + order-worker", role: service, layer: apps, parent: f_apps, icon: go}
+  - {id: notif, label: "notification\nAPI", role: service, layer: apps, parent: f_apps, icon: go}
+  - {id: keda, label: "KEDA kafka scaler\nopen, Kind phase · reference", role: platform, layer: delivery, parent: f_plat, status: reference, icon: keda}
+edges:
+  - {id: c_op, source: flux, target: co, type: control, status: reference, label: "kafka-operator wave (reference)"}
+  - {id: c_cfg, source: flux, target: kt, type: control, status: reference, label: "kafka-config wave (reference)"}
+  - {id: c_kc, source: co, target: kc, type: control, status: reference, label: "reconciles (reference)"}
+  - {id: c_eo, source: co, target: eo, type: control, status: reference, label: "deploys (reference)"}
+  - {id: c_kt, source: kt, target: eo, type: control, status: reference, label: "Topic Operator applies (reference)"}
+  - {id: c_ku, source: ku, target: eo, type: control, status: reference, label: "User Operator applies ACLs; writes a Secret for tls/SCRAM (reference)"}
+  - {id: t_cert, source: cm, target: kc, type: trust, status: reference, label: "listener cert, open (reference)"}
+  - {id: m_kc, source: vm, target: kc, type: telemetry, signal: metric, status: reference, label: "scrape brokers (reference)"}
+  - {id: m_ke, source: vm, target: ke, type: telemetry, signal: metric, status: reference, label: "scrape lag (reference)"}
+  - {id: d_ke, source: ke, target: kc, type: dependency, status: reference, label: "reads offsets (reference)"}
+  - {id: p_pay, source: payment, target: kc, type: traffic, status: reference, label: "produce, second phase (reference)"}
+  - {id: p_ord, source: order, target: kc, type: traffic, status: reference, label: "produce order.confirmed (reference)"}
+  - {id: p_notif, source: notif, target: kc, type: traffic, status: reference, label: "consume (reference)"}
+  - {id: s_cred, source: ku, target: notif, type: trust, status: reference, label: "credentials and CA to the app namespace: open (reference)"}
+  - {id: s_keda, source: keda, target: notif, type: control, status: reference, label: "scale on lag (reference)"}
+notes:
+  - id: n_open
+    title: "Open until the Kind phase"
+    text: "One broker or three, dual-role or dedicated controllers; Strimzi and Kafka pins; TLS root (Strimzi CAs, a homelab-ca listener certificate, or cert-manager-issued CAs); client identity (mTLS, SCRAM or tls-external); how User Operator Secrets reach app namespaces and rotate, and whether they are an accepted exception to OpenBAO/ESO; whether apps-local waits for the bus; whether the KEDA kafka scaler works on the pinned Kafka."
+  - id: n_data
+    title: "Out of this picture"
+    text: "Each service's own database: payment and order through pgdog-product to product-db, notification through the platform-db pooler. Their outbox, dedupe and blocked-key tables live there, as on local-stack."
