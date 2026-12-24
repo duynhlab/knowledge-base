@@ -21,9 +21,8 @@ export default defineConfig({
         crawlLinks: false,
         concurrency: 5,
         failOnError: true,
-        // The first requests can reach the local server before it listens.
-        retryCount: 3,
-        retryDelay: 1000,
+        // No retryCount: in this plugin version a retried page is dropped
+        // without an error, and the build would pass with pages missing.
         autoSubfolderIndex: true,
       },
     }),

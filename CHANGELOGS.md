@@ -14,7 +14,7 @@ By [@duynhne](https://github.com/duynhne).
 - Hosted the static site on Cloudflare at https://knowledge-base.duyne.workers.dev, marked noindex during beta.
 - Linked git worktrees now share the memory, tickets and hooks of their main checkout. Run setup with a worktree path to connect it.
 - The build draws Mermaid diagrams as SVG. Pages no longer download a 2.6 MB diagram runtime.
-- Prerendering retries a page up to three times.
+- A page that fails to prerender fails the build. The retry option was removed: it dropped the failed page and let the build pass without it.
 - Moved to Node.js 26 LTS and pinned every dependency to an exact version. Upgraded Mermaid to 13, TypeScript to 7 and the GitHub Actions to their latest releases.
 
 ## v0.5.0-beta.1
