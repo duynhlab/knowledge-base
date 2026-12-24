@@ -27,7 +27,7 @@ A linked worktree uses the same memory and tickets as its main checkout. Client 
 npm run setup -- ../homelab.my-branch claude
 ```
 
-Setup writes the main checkout's hooks into the worktree and keeps one registration. Claude Code keeps one local-scope entry for a repository and its linked worktrees, so a setup run in a worktree replaces the main checkout's entry and its `--docs` path: the last run wins for all of them. A project that enables the duynhlab plugin has no such entry, and every worktree answers from its own docs. For Codex, copying the `.codex` files from the main checkout has the same effect. `npm run disconnect -- ../homelab.my-branch` removes the entries from that worktree only. Watched manifests in `knowledge/sources.json` are read from the main checkout.
+Setup writes the main checkout's hooks into the worktree and keeps one registration. Claude Code keeps one local-scope entry for a repository and its linked worktrees, so a setup run in a worktree replaces the main checkout's entry and its `--docs` path: the last run wins for all of them. A project that enables the duynhlab plugin has no such entry, and every worktree answers from its own docs. A worktree on a branch from before the plugin was enabled has no server until it is rebased: setup says so and registers nothing. For Codex, copying the `.codex` files from the main checkout has the same effect. `npm run disconnect -- ../homelab.my-branch` removes the entries from that worktree only. Watched manifests in `knowledge/sources.json` are read from the main checkout.
 
 ### Try it over two turns
 
