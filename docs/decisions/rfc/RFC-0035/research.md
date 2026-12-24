@@ -1270,8 +1270,9 @@ lifecycle and the cut-over order branch, so they stay Mermaid.
 *Which containers the first phase adds to compose, and which service writes or
 reads which topic.*
 
-<p align="center"><a href="diagrams/rfc0035-local-stack.svg"><img src="diagrams/rfc0035-local-stack.svg" alt="local-stack phase: order-worker and order-service write and relay order.confirmed, payment relays its events in a second phase, three Kafka nodes, notification and order-timeline consumers, one Postgres container" width="960"></a></p>
-<p align="center"><sub>Source <a href="diagrams/rfc0035-local-stack.drawio"><code>rfc0035-local-stack.drawio</code></a> · <a href="diagrams/img/rfc0035-local-stack.png">PNG</a></sub></p>
+[![local-stack phase: order-worker and order-service write and relay order.confirmed, payment relays its events in a second phase, three Kafka nodes, notification and order-timeline consumers, one Postgres container](diagrams/rfc0035-local-stack.svg)](diagrams/rfc0035-local-stack.svg)
+
+Source: [`rfc0035-local-stack.drawio`](diagrams/rfc0035-local-stack.drawio) · [PNG](diagrams/img/rfc0035-local-stack.png)
 
 Three nodes in compose are dual-role (controller and broker) because compose has
 no operator; their memory is the first measurement of this phase
@@ -1282,8 +1283,9 @@ no operator; their memory is the first measurement of this phase
 *Where each part would live on Kind, and which of the Kind-phase questions each
 one carries.*
 
-<p align="center"><a href="diagrams/rfc0035-kind.svg"><img src="diagrams/rfc0035-kind.svg" alt="Kind phase: Flux, cert-manager, vmagent and KEDA; KafkaTopic and KafkaUser in Git; Strimzi Cluster Operator, Entity Operator, Kafka cluster and Kafka Exporter; payment, order and notification" width="960"></a></p>
-<p align="center"><sub>Source <a href="diagrams/rfc0035-kind.drawio"><code>rfc0035-kind.drawio</code></a> · <a href="diagrams/img/rfc0035-kind.png">PNG</a></sub></p>
+[![Kind phase: Flux, cert-manager, vmagent and KEDA; KafkaTopic and KafkaUser in Git; Strimzi Cluster Operator, Entity Operator, Kafka cluster and Kafka Exporter; payment, order and notification](diagrams/rfc0035-kind.svg)](diagrams/rfc0035-kind.svg)
+
+Source: [`rfc0035-kind.drawio`](diagrams/rfc0035-kind.drawio) · [PNG](diagrams/img/rfc0035-kind.png)
 
 The Flux placement of these objects is the
 [wave diagram](#where-a-broker-wave-would-sit-in-the-flux-chain). Which identity
@@ -1296,8 +1298,9 @@ waits for the bus are listed under
 *The first problem (answer 6, revised 2026-12-21) on the happy path: from the
 confirm pivot to the two customer notifications. Reference, not deployed.*
 
-<p align="center"><a href="diagrams/rfc0035-order-confirmed.svg"><img src="diagrams/rfc0035-order-confirmed.svg" alt="Sequence: ConfirmOrder writes the order status and an order.confirmed outbox row in one transaction, the order relay claims the head of each key, produces with acks=all and marks the row published, notification consumes, writes the event id and two inbox rows in one transaction, then commits the offset" width="960"></a></p>
-<p align="center"><sub>Source <a href="diagrams/rfc0035-order-confirmed.drawio"><code>rfc0035-order-confirmed.drawio</code></a> · <a href="diagrams/img/rfc0035-order-confirmed.png">PNG</a></sub></p>
+[![Sequence: ConfirmOrder writes the order status and an order.confirmed outbox row in one transaction, the order relay claims the head of each key, produces with acks=all and marks the row published, notification consumes, writes the event id and two inbox rows in one transaction, then commits the offset](diagrams/rfc0035-order-confirmed.svg)](diagrams/rfc0035-order-confirmed.svg)
+
+Source: [`rfc0035-order-confirmed.drawio`](diagrams/rfc0035-order-confirmed.drawio) · [PNG](diagrams/img/rfc0035-order-confirmed.png)
 
 Why `order.confirmed` and not `payment.captured`: the saga sends both
 notifications only after `ConfirmOrder`, the pivot
@@ -1446,8 +1449,9 @@ numbers. Gate row G4 covers two relays and a lease expiry.
 topic (answer 10, settled 2026-12-18, revised 2026-12-21). Reference, not
 deployed.*
 
-<p align="center"><a href="diagrams/rfc0035-ordered-failure.svg"><img src="diagrams/rfc0035-ordered-failure.svg" alt="Sequence: A1 exhausts its retry budget; one transaction under key A's lock records it as failed, blocks key A and records a dead-letter intent; the offset is committed and the relay publishes the dead-letter copy; A2 is parked while B1 flows; the operator replays A1 with a new request id and the key drains in bounded batches until no parked rows remain" width="960"></a></p>
-<p align="center"><sub>Source <a href="diagrams/rfc0035-ordered-failure.drawio"><code>rfc0035-ordered-failure.drawio</code></a> · <a href="diagrams/img/rfc0035-ordered-failure.png">PNG</a></sub></p>
+[![Sequence: A1 exhausts its retry budget; one transaction under key A's lock records it as failed, blocks key A and records a dead-letter intent; the offset is committed and the relay publishes the dead-letter copy; A2 is parked while B1 flows; the operator replays A1 with a new request id and the key drains in bounded batches until no parked rows remain](diagrams/rfc0035-ordered-failure.svg)](diagrams/rfc0035-ordered-failure.svg)
+
+Source: [`rfc0035-ordered-failure.drawio`](diagrams/rfc0035-ordered-failure.drawio) · [PNG](diagrams/img/rfc0035-ordered-failure.png)
 
 **One row per key serializes everything.** The consumer keeps, per subscription
 and key, a key-state row: the last applied sequence, whether the key is
@@ -1532,8 +1536,9 @@ and counted separately.
 *Unordered retry on a command topic (answer 17, settled 2026-12-18, revised
 2026-12-21). Reference, not deployed.*
 
-<p align="center"><a href="diagrams/rfc0035-command-retry.svg"><img src="diagrams/rfc0035-command-retry.svg" alt="Sequence: a send-email command fails, is written to the 30 second retry topic and acknowledged before its offset is committed, then to the 5 minute retry topic, then to the dead-letter topic, while the command partition keeps moving" width="960"></a></p>
-<p align="center"><sub>Source <a href="diagrams/rfc0035-command-retry.drawio"><code>rfc0035-command-retry.drawio</code></a> · <a href="diagrams/img/rfc0035-command-retry.png">PNG</a></sub></p>
+[![Sequence: a send-email command fails, is written to the 30 second retry topic and acknowledged before its offset is committed, then to the 5 minute retry topic, then to the dead-letter topic, while the command partition keeps moving](diagrams/rfc0035-command-retry.svg)](diagrams/rfc0035-command-retry.svg)
+
+Source: [`rfc0035-command-retry.drawio`](diagrams/rfc0035-command-retry.drawio) · [PNG](diagrams/img/rfc0035-command-retry.png)
 
 Every hop waits for the broker's ack before the offset it came from is
 committed; a publish that fails is retried in place and the offset stays put, so
