@@ -14,5 +14,5 @@ at a time. cert-manager issues the certificates both paths present.
 | Allow or debug traffic between workloads | [NetworkPolicies](network-policies.md) |
 | Issue or trace a certificate | [cert-manager](cert-manager.md) |
 | Read about internal DNS on GKE | [GKE internal DNS](gke-internal-dns.md) |
-| See the mesh, policy and TLS diagrams | [Networking diagrams](diagrams/) |
+| See the mesh, policy and TLS diagrams | [Networking diagrams](diagrams/README.md) |
 | Handle an edge alert | [Envoy Gateway runbooks](../runbooks/envoy-gateway/) |
