@@ -25,7 +25,7 @@ npm run dev
 
 Open the URL Vite prints. Run the site on your own machine only.
 
-- **Search:** press Cmd/Ctrl + K. Move with Up and Down, open with Enter, and narrow by type, area, severity or status. Tick History to include archived and superseded pages. Opening search loads about 3 MiB: the distinct words of each page.
+- **Search:** press Cmd/Ctrl + K. Move with Up and Down, open with Enter, and narrow by type, area, severity or status. Tick History to include archived and superseded pages. Opening search loads about 4 MiB: the words of each section of each page.
 - **Modules:** the sidebar groups chapters in the order [knowledge/modules.json](knowledge/modules.json) gives. Mark a chapter as read to track progress in this browser.
 - **Graph:** each page shows its neighbours; `/graph/` shows the whole map in 2D or 3D, one or two hops from a page, with the most linked hubs skipped on request. Only resolved Markdown links make edges.
 - **Knowledge and Timeline** appear on the dev server only. They show private notes once [project learning](guide/learning.md) is enabled.
