@@ -3,6 +3,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
 export const site = fs.realpathSync(
   fileURLToPath(new URL('../../', import.meta.url)),
 )
@@ -70,8 +71,36 @@ export function config(project, model) {
     '\nargs = ' +
     JSON.stringify(args) +
     '\n'
-  return { hooks, mcp, toml }
+  // Claude Code keeps a personal server in its local scope, outside the
+  // project. `node` comes from PATH, so a Node upgrade does not break it.
+  const claude = (...extra) => [
+    'mcp',
+    'add',
+    '--scope',
+    'local',
+    'duynhlab-kb',
+    '--',
+    'node',
+    ...args,
+    ...extra,
+  ]
+  return { hooks, mcp, toml, claude }
 }
+// Run the Claude Code CLI in a checkout. Local scope is keyed by that path.
+export function claudeCli(cwd, args) {
+  const run = spawnSync('claude', args, { cwd, encoding: 'utf8' })
+  if (run.error?.code === 'ENOENT')
+    throw Error(
+      'The claude command is not on PATH. Install Claude Code, or run in ' +
+        cwd +
+        ': claude ' +
+        args.join(' '),
+    )
+  return run
+}
+// The entry setup used to write into the project's shared .mcp.json.
+export const legacyEntry = (entry) =>
+  entry?.args?.[0] === path.join(site, 'scripts/mcp.mjs')
 
 // Older site settings contained only one project. Only registered paths may be opened.
 export const profiles = (current = settings()) =>

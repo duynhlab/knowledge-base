@@ -14,7 +14,7 @@ npm run doctor
 ```
 
 - Replace `codex` with `claude` for Claude Code or `both` for both clients. Setup supports macOS and Linux. It builds the index if the catalog is missing and enables `--auto` for MCP. See the [automatic approval rules](#knowledge-across-sessions).
-- Setup writes hooks and MCP settings to the selected project. Codex uses `.codex/hooks.json` and `.codex/config.toml`. Claude Code uses `.claude/settings.local.json` and `.mcp.json`. Setup preserves unrelated settings but may reformat JSON. Keep machine-specific paths out of commits. Resolve any conflicting KB entries before installation.
+- Setup writes hooks and MCP settings to the selected project. Codex uses `.codex/hooks.json` and `.codex/config.toml`. Claude Code uses `.claude/settings.local.json` for the hooks, and its **local scope** for the server: setup runs `claude mcp add --scope local`, so nothing with a machine path lands in the project's shared `.mcp.json`. An entry an older setup wrote there is removed. A checkout with a `docs/` folder is registered with `--docs`, so it answers from its own docs ([details](mcp.md#which-docs-it-answers-from)). Setup preserves unrelated settings but may reformat JSON. The `.codex` files hold machine paths: keep them out of commits; `npm run doctor` warns when the repository does not ignore them. Resolve any conflicting KB entries before installation.
 - Restart the client in the selected directory. In Codex, check project trust, open `/hooks` to inspect and trust the two hooks if appropriate, then check `/mcp` for duynhlab-kb. In Claude Code, check `/hooks`, approve the project's MCP server and check `/mcp`. The client controls tool permissions.
 - Doctor checks the most recently registered project, its configuration, the private store, 5 MCP tools over stdio and the Ollama model if enabled. It cannot confirm that the client trusts the hooks or that the model will call tools. You need no separate worker to save each turn. Web chats and other clients lack this integration.
 - Select a project at the top of Knowledge or Timeline. The page defaults to the most recently configured project and remembers your selection in that tab. Switching projects on the site leaves the agent's working directory unchanged. The system separates data by the real paths of the KB and project. Linked git worktrees share the memory of their main checkout. See the [upgrade instructions](../CHANGELOGS.md) if you installed v0.4.0.
@@ -27,7 +27,7 @@ A linked worktree uses the same memory and tickets as its main checkout. Client 
 npm run setup -- ../homelab.my-branch claude
 ```
 
-Setup writes the main checkout's configuration into the worktree and keeps one registration. Copying `.mcp.json` and `.claude/settings.local.json` (or the `.codex` files) from the main checkout has the same effect. `npm run disconnect -- ../homelab.my-branch` removes the entries from that worktree only. Watched manifests in `knowledge/sources.json` are read from the main checkout.
+Setup writes the main checkout's hooks into the worktree and keeps one registration. Claude Code's local scope is keyed by path, so each worktree needs its own setup run; for Codex, copying the `.codex` files from the main checkout has the same effect. `npm run disconnect -- ../homelab.my-branch` removes the entries from that worktree only. Watched manifests in `knowledge/sources.json` are read from the main checkout.
 
 ### Try it over two turns
 

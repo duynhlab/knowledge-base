@@ -8,6 +8,9 @@ import { spawnSync } from 'node:child_process'
 // Load the settings module only after pointing it at this disposable home.
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kb-ui-')))
 process.env.HOME = tmp
+fs.mkdirSync(tmp + '/bin')
+fs.writeFileSync(tmp + '/bin/claude', '#!/bin/sh\n', { mode: 0o755 })
+process.env.PATH = tmp + '/bin' + path.delimiter + process.env.PATH
 after(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const { dashboard } = await import('./learning/dashboard.mjs')
 const { openStore } = await import('./learning/store.mjs')
