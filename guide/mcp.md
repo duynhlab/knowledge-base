@@ -37,6 +37,15 @@ Every read tool is marked read-only and closed-world; `finish_task` is marked id
 
 The resource `kb://guides` is one line per area, with its hub page. The full list, one line per current page, is `llms.txt` on the site.
 
+## Which docs it answers from
+
+Every answer carries its source: the commit, the branch, and `tree`, which is `snapshot` or `working tree`.
+
+- **Snapshot (default):** the docs last copied by `npm run sync`. The site is built from these.
+- **Working tree:** start the server with `--docs <checkout>/docs`. It indexes those files as they are on disk at startup, which takes about three seconds, and keeps the result under `~/.local/share/duynhlab-kb/trees/`. Uncommitted edits are included. Restart the client to pick up later edits.
+
+When the docs given with `--docs` do not index, for example a page with an unknown status, the server answers from the snapshot and its instructions say why.
+
 ## Private memory tools
 
 Started with `--project /absolute/path/to/project`, the server adds two tools. [Private project learning](learning.md) explains the workflow around them.

@@ -3,6 +3,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import test from 'node:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 const client = new Client({ name: 'mcp-test', version: '1' })
 await client.connect(
@@ -141,4 +144,84 @@ test('A 2026-07-28 call answers with a complete result', () => {
   assert.equal(error, undefined)
   assert.equal(result.resultType, 'complete')
   assert.ok(JSON.parse(result.content[0].text).length)
+})
+test('Every answer names the ref and branch it was read from', async () => {
+  const source = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
+  assert.ok(client.getInstructions().includes(source.branch))
+  const { data } = await call('search_docs', { query: 'envoy gateway' })
+  assert.equal(data[0].revision, source.ref)
+  assert.equal(data[0].branch, source.branch)
+  const page = await call('read_doc', { file: data[0].file })
+  assert.equal(page.data.source.branch, source.branch)
+  assert.equal(page.data.source.tree, 'snapshot')
+  const related = await call('related_docs', { file: data[0].file })
+  assert.deepEqual(related.data.source, {
+    ref: source.ref,
+    branch: source.branch,
+    tree: 'snapshot',
+  })
+})
+test('--docs answers from the docs of a checkout, not from the snapshot', async () => {
+  // A checkout with the snapshot's pages and one page it does not hold.
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-tree-'))
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args])
+  fs.cpSync('docs', repo + '/docs', { recursive: true })
+  fs.writeFileSync(
+    repo + '/docs/platform/zebra-crossing.md',
+    '---\nsummary: Zebra crossings carry the quokka parade across the platform.\n---\n\n# Zebra crossing\n\n## Quokka parade\n\nOnly here.\n',
+  )
+  git('init', '-q', '-b', 'feature/quokka')
+  git('add', '.')
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'one')
+  const tree = new Client({ name: 'mcp-test', version: '1' })
+  await tree.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['scripts/mcp.mjs', '--docs', repo + '/docs'],
+      env: { ...process.env, DUYNHLAB_KB_HOME: repo + '/home' },
+    }),
+  )
+  try {
+    assert.match(tree.getInstructions(), /working tree.*feature\/quokka/)
+    const found = await tree.callTool({
+      name: 'search_docs',
+      arguments: { query: 'quokka parade' },
+    })
+    const [hit] = JSON.parse(found.content[0].text)
+    assert.equal(hit.file, 'docs/platform/zebra-crossing.md')
+    assert.equal(hit.branch, 'feature/quokka')
+    const page = await tree.callTool({
+      name: 'read_doc',
+      arguments: { file: hit.file, section: 'quokka-parade' },
+    })
+    const read = JSON.parse(page.content[0].text)
+    assert.match(read.markdown, /Only here/)
+    assert.equal(read.source.tree, 'working tree')
+  } finally {
+    await tree.close()
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
+})
+test('--docs falls back to the snapshot and says why when the docs do not index', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-tree-'))
+  fs.mkdirSync(repo + '/docs/platform', { recursive: true })
+  fs.writeFileSync(
+    repo + '/docs/platform/bad.md',
+    '---\ntype: runbook\nstatus: no such status\n---\n\n# Bad\n',
+  )
+  const tree = new Client({ name: 'mcp-test', version: '1' })
+  await tree.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['scripts/mcp.mjs', '--docs', repo + '/docs'],
+      env: { ...process.env, DUYNHLAB_KB_HOME: repo + '/home' },
+    }),
+  )
+  try {
+    assert.match(tree.getInstructions(), /snapshot/)
+    assert.match(tree.getInstructions(), /could not be indexed/)
+  } finally {
+    await tree.close()
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
 })

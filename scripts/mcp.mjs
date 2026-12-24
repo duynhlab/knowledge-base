@@ -1,16 +1,35 @@
 import fs from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { body as strip } from './meta.mjs'
 import { search } from '../src/search.ts'
-const read = (file) =>
-  fs.readFileSync(new URL('../.generated/' + file, import.meta.url), 'utf8')
+// --docs <path> answers from that checkout's docs as they are on disk.
+// Without it, or when those docs do not index, the synced snapshot answers.
+const at = process.argv.indexOf('--docs')
+const tree =
+  at > 0
+    ? await import('./tree.mjs').then((m) =>
+        m.workingTree(process.argv[at + 1]),
+      )
+    : {}
+const generated = tree.dir
+  ? pathToFileURL(tree.dir + '/.generated/')
+  : new URL('../.generated/', import.meta.url)
+const read = (file) => fs.readFileSync(new URL(file, generated), 'utf8')
 const index = JSON.parse(read('catalog.json'))
 const docs = new Map(index.map((p) => [p.file, p]))
 const body = JSON.parse(read('fulltext.json'))
 const incoming = JSON.parse(read('incoming.json'))
 const origin = JSON.parse(read('source.json'))
+// Where every answer was read from: a commit, its branch, and whether the
+// files were the synced snapshot or a checkout's working tree.
+const source = {
+  ref: origin.ref,
+  branch: origin.branch,
+  tree: origin.tree || 'snapshot',
+}
 const site = JSON.parse(read('../knowledge/site.json')).url
 const types = [...new Set(index.map((p) => p.type).filter(Boolean))].sort()
 const areas = [...new Set(index.map((p) => p.section))].sort()
@@ -30,8 +49,19 @@ function build() {
     { name: 'duynhlab-kb', version: '0.5.0' },
     {
       instructions:
-        'The duynhlab homelab documentation as a snapshot of commit ' +
+        'The duynhlab homelab documentation, read from ' +
+        (source.tree === 'snapshot'
+          ? 'a synced snapshot of commit '
+          : 'the working tree at commit ') +
         origin.ref.slice(0, 12) +
+        ' on branch ' +
+        origin.branch +
+        (origin.uncommitted ? ', with uncommitted changes' : '') +
+        (tree.error
+          ? ' (the docs asked for with --docs could not be indexed: ' +
+            tree.error +
+            ')'
+          : '') +
         ': alert runbooks, API contracts, platform guides and design records (ADR, RFC). ' +
         'Call search_docs first for an alert name, a metric, a component or a decision, then read_doc with the section it names. ' +
         'It never reports live state: a page is what was written, so check the cluster or the working tree before acting, and prefer the working tree when it disagrees.',
@@ -62,6 +92,7 @@ function build() {
       .optional()
       .describe('Pass id as section to read_doc.'),
     revision: z.string(),
+    branch: z.string(),
   })
   const missing = () => ({
     ...respond('Unknown file. Use search_docs first.'),
@@ -112,6 +143,8 @@ function build() {
     url: site + page.url + (section ? '#' + section : ''),
     repository: origin.repository,
     revision: origin.ref,
+    branch: origin.branch,
+    tree: source.tree,
     uncommitted: origin.uncommitted || undefined,
     fingerprint: origin.fingerprint,
     status: page.lifecycle || 'unknown',
@@ -161,6 +194,7 @@ function build() {
         ...p,
         area: section,
         revision: origin.ref,
+        branch: origin.branch,
       }))
       return structured(top)
     },
@@ -240,6 +274,11 @@ function build() {
         replacements: z.array(link).optional(),
         links: z.array(z.string()),
         linkedFrom: z.array(z.string()),
+        source: z.object({
+          ref: z.string(),
+          branch: z.string(),
+          tree: z.string(),
+        }),
       }),
     },
     async ({ file }) => {
@@ -251,6 +290,7 @@ function build() {
         replacements,
         links,
         linkedFrom: incoming[file] || [],
+        source,
       })
     },
   )
