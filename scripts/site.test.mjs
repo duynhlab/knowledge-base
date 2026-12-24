@@ -367,15 +367,28 @@ test('MCP search ranks alert names, metrics and symptoms from the shared index',
       [],
     )
     // History is left out until it is asked for.
-    const kong = 'docs/observability/tracing/jaeger.md'
-    assert.ok(!(await files({ query: 'jaeger' })).includes(kong))
+    const kong =
+      'docs/decisions/adr/ADR-003-jwt-validation-in-services-not-kong/README.md'
     assert.ok(
-      (await files({ query: 'jaeger', status: 'archived' })).includes(kong),
-    )
-    assert.ok(
-      (await files({ query: 'jaeger', includeHistorical: true })).includes(
+      !(await files({ query: 'ADR-003 JWT validation in services' })).includes(
         kong,
       ),
+    )
+    assert.ok(
+      (
+        await files({
+          query: 'ADR-003 JWT validation in services',
+          status: 'superseded',
+        })
+      ).includes(kong),
+    )
+    assert.ok(
+      (
+        await files({
+          query: 'ADR-003 JWT validation in services',
+          includeHistorical: true,
+        })
+      ).includes(kong),
     )
     for (const hit of await call('search_docs', {
       query: 'alert',
@@ -449,8 +462,13 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   assert.ok(!generated.summary.startsWith('|'))
   const chapter = by.get('docs/postgresql/internals/04-wal-and-checkpoints.md')
   assert.equal(chapter.kind, 'Chapter')
-  const kong = record('docs/observability/tracing/jaeger.md')
-  assert.ok(kong.historical && kong.replacement.endsWith('/victoriatraces/'))
+  const kong = record(
+    'docs/decisions/adr/ADR-003-jwt-validation-in-services-not-kong/README.md',
+  )
+  assert.ok(
+    kong.historical &&
+      kong.replacement.endsWith('/ADR-006-rs256-jwt-kong-edge-auth/'),
+  )
   const split = record('docs/decisions/rfc/RFC-0002/README.md')
   assert.deepEqual(
     split.replacements.map((r) => r.title.slice(0, 8)),

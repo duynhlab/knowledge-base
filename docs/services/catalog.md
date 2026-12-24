@@ -38,8 +38,7 @@ The current runtime inventory is the hub rollup, verified by
 [`kubernetes/apps/`](../../kubernetes/apps/) manifests. It includes eleven Go
 microservices, the Storefront and Backoffice application services, two Temporal
 workers, Keycloak, and the MockPay provider stub. The former auth-service is
-archived; [auth.md](./api/auth.md) is historical contract material, not a live
-owner.
+archived and owns nothing.
 
 ## Feature ownership
 

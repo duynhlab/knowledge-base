@@ -313,8 +313,7 @@ Keycloak realm — `iss https://id.duynh.me/realms/duynhlab` (local-stack:
 [ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/)). The auth-service surface is
 **deleted** (RFC-0024 P5): no manifest, no namespace, no database, no edge
 route — `/auth/v1/*` matches nothing at either environment's edge. The realm
-is the only issuer; the retired contract stays readable in
-[auth.md](./api/auth.md) as an archived record.
+is the only issuer.
 
 The full identity contract — both realms, the client and claim inventory, the
 `OIDC_*` env pair every service needs, and how to mint a token — lives in

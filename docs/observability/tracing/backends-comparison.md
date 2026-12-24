@@ -97,5 +97,4 @@ the live `otel_*` tables: [schema-and-queries](../../clickhouse/schema-and-queri
 
 - [Tracing guide](./README.md) · [Architecture](./architecture.md) · [VictoriaTraces](./victoriatraces.md)
 - Decisions: [RFC-0027](../../decisions/rfc/RFC-0027/README.md) · [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/) · [ADR-059](../../decisions/adr/ADR-059-retire-tempo/) · [ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)
-- Archived, read-only: [Jaeger](./jaeger.md) · [Tempo](./tempo.md)
 - VictoriaTraces: <https://docs.victoriametrics.com/victoriatraces/> · ClickHouse: <https://clickhouse.com/docs>

@@ -2,7 +2,7 @@
 summary: "The application index maps Go service alerts derived from OTLP request signals to diagnostic steps."
 ---
 
-# Microservices application alert runbooks
+# Services alert runbooks
 
 Per-alert investigation guides for OTLP-based RED/Golden Signal alerts on the
 10 cluster-deployed Go microservices. One file per alert name.

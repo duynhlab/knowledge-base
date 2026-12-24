@@ -601,6 +601,6 @@ When Status → implemented, confirm:
 - [RFC-0009 — Production-grade API gateway: signed JWT + Kong edge auth](../RFC-0009/README.md) — superseded in part by this RFC
 - [ADR-006 — RS256 JWT + Kong edge auth](../../adr/ADR-006-rs256-jwt-kong-edge-auth/) — preserved
 - [RFC-0020 — Internal TLS everywhere](../RFC-0020/) — owns east-west transport trust
-- [`docs/services/api/auth.md`](../../../services/api/auth.md) — current contract, to be retired
+- `docs/services/api/auth.md` (removed 2026-12; in git history) — current contract, to be retired
 - [`docs/services/api/user.md`](../../../services/api/user.md) · [`docs/services/communication.md`](../../../services/communication.md)
 - `docs/platform/kong-gateway.md` (removed 2026-12; in git history) · [`docs/security/openbao.md`](../../../security/openbao.md)

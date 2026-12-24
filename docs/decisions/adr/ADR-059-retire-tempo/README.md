@@ -271,7 +271,7 @@ a new ADR that supersedes this one.
 - [ADR-032](../ADR-032-tempo-operator-monolithic/) · [ADR-040](../ADR-040-tempo-community-helm-chart/) — the lineage this record closes
 - [ADR-057 — span metrics in the collector](../ADR-057-span-metrics-in-collector/) — the prerequisite
 - [ADR-058 — retire Jaeger](../ADR-058-retire-jaeger/)
-- [`docs/observability/tracing/tempo.md`](../../../observability/tracing/tempo.md) — archived
+- `docs/observability/tracing/tempo.md` (removed 2026-12; in git history) — archived
 - `docs/platform/kong-gateway.md` (removed 2026-12; in git history) — the archived-doc pattern
 
 ## History

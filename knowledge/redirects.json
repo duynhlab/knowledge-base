@@ -5,7 +5,7 @@
     "docs/api/admin.md": "docs/services/api/admin.md",
     "docs/api/analytics.md": "docs/services/api/analytics.md",
     "docs/api/api.md": "docs/services/communication.md",
-    "docs/api/auth.md": "docs/services/api/auth.md",
+    "docs/api/auth.md": "docs/services/identity.md",
     "docs/api/caching.md": "docs/caching/application-caching.md",
     "docs/api/cart.md": "docs/services/api/cart.md",
     "docs/api/checkout.md": "docs/services/api/checkout.md",
@@ -379,6 +379,8 @@
     "docs/observability/slo/error_budget_policy.md": "docs/reliability/slo/error-budget-policy.md",
     "docs/observability/slo/fundamentals.md": "docs/reliability/slo/fundamentals.md",
     "docs/observability/slo/getting_started.md": "docs/reliability/slo/getting-started.md",
+    "docs/observability/tracing/jaeger.md": "docs/observability/tracing/victoriatraces.md",
+    "docs/observability/tracing/tempo.md": "docs/observability/tracing/victoriatraces.md",
     "docs/platform/ci-cd/README.md": "docs/ci-cd/README.md",
     "docs/platform/ci-cd/branching-and-release.md": "docs/ci-cd/branching-and-release.md",
     "docs/platform/ci-cd/pipeline.md": "docs/ci-cd/pipeline.md",
@@ -741,9 +743,6 @@
     },
     "docs/observability/tracing/architecture.md": {
       "overview": "trace-fan-out-to-victoriatraces-and-clickhouse"
-    },
-    "docs/observability/tracing/jaeger.md": {
-      "overview": "jaeger-before-retirement"
     },
     "docs/platform/README.md": {
       "overview": "delivery-facts"

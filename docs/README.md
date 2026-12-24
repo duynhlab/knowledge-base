@@ -45,7 +45,7 @@ repo (`homelab`) is the Infrastructure & GitOps hub. API contracts:
 
 | Service | Repository | Contract | Image | CI |
 |---------|------------|----------|-------|-----|
-| Auth (**Archived**) | [auth-service](https://github.com/duynhlab/auth-service) (archived) | [auth.md](./services/api/auth.md) | — (retired RFC-0024 P5) | — |
+| Auth (**Archived**) | [auth-service](https://github.com/duynhlab/auth-service) (archived) | — (contract removed; [identity](./services/identity.md)) | — (retired RFC-0024 P5) | — |
 | User | [user-service](https://github.com/duynhlab/user-service) | [user.md](./services/api/user.md) | `ghcr.io/duynhlab/user-service/user-service` | [![CI](https://github.com/duynhlab/user-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/user-service/actions) |
 | Product | [product-service](https://github.com/duynhlab/product-service) | [product.md](./services/api/product.md) | `ghcr.io/duynhlab/product-service/product-service` | [![CI](https://github.com/duynhlab/product-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/product-service/actions) |
 | Inventory | [inventory-service](https://github.com/duynhlab/inventory-service) | [inventory.md](./services/api/inventory.md) | `ghcr.io/duynhlab/inventory-service/inventory-service` | [![CI](https://github.com/duynhlab/inventory-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/inventory-service/actions) |

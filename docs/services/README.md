@@ -36,7 +36,6 @@ Per-service **At a glance** tables hold deployment detail; this rollup is the pl
 
 | Service | One-line responsibility | Contract |
 |---------|-------------------------|----------|
-| Auth (**Archived** — Keycloak realm is the issuer) | Credentials, JWTs, refresh rotation, and JWKS — retired contract kept for learning | [auth.md](./api/auth.md) |
 | User | Public and owner-scoped profiles | [user.md](./api/user.md) |
 | Product | Catalog, price, and review aggregation (**no stock** since RFC-0021 phase 4) | [product.md](./api/product.md) |
 | Inventory | Warehouse balances, reservations, and movement ledger — the **sole** stock authority, called by checkout, product `/details`, and the order saga | [inventory.md](./api/inventory.md) |
@@ -67,7 +66,6 @@ not its availability. Record them under the service's **Known gaps** section.
 
 | Component | Local | Cluster | Status | CI |
 |-----------|:-----:|:-------:|--------|-----|
-| [auth API](./api/auth.md) | — | — | **Archived** — RFC-0024 P5 executed: the whole surface is deleted; the realm is the only issuer. Contract kept as history | — (repo archived) |
 | [user API](./api/user.md) | ✓ | ✓ | Implemented | [![CI](https://github.com/duynhlab/user-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/user-service/actions) |
 | [product API + gRPC](./api/product.md) | ✓ | ✓ | Implemented | [![CI](https://github.com/duynhlab/product-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/product-service/actions) |
 | [inventory gRPC](./api/inventory.md) | ✓ | ✓ | Implemented — the sole stock authority; callers: order saga, checkout, product /details | [![CI](https://github.com/duynhlab/inventory-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/inventory-service/actions) |

@@ -68,7 +68,8 @@ test('Type, status and severity stay apart from the labels derived from them', (
   assert.ok(old.historical && !old.current)
   assert.equal(old.state, 'Superseded')
   assert.equal(
-    classify({ status: 'archived' }, 'docs/platform/kong-gateway.md').state,
+    classify({ status: 'archived' }, 'docs/observability/tracing/jaeger.md')
+      .state,
     'Archived',
   )
   assert.equal(

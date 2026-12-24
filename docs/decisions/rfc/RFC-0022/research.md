@@ -219,7 +219,7 @@ static copy of the public key (see [vs platform as-built](#vs-platform-as-built)
 
 **Claim contract, today vs candidate** (today's claims from
 [`auth-service/internal/core/jwt/signer.go:112-135`](https://github.com/duynhlab/auth-service)
-as documented in [`docs/services/api/auth.md`](../../../services/api/auth.md)):
+as documented in `docs/services/api/auth.md` (removed 2026-12; in git history)):
 
 | Claim | Today (`auth-service`) | Keycloak (candidate) |
 |-------|------------------------|----------------------|
@@ -272,7 +272,7 @@ assumptions into audited facts.
 | Aspect | Platform today (deployed) | Keycloak (candidate) |
 |--------|---------------------------|----------------------|
 | Issuer | Custom `auth-service` 1.4.2, HTTP-only, ns `auth`, domain `identity` (`kubernetes/apps/services/auth.yaml` — retired by the Keycloak cutover) | Keycloak realm `duynhlab` (planned) |
-| Endpoints | `/auth/v1/public/auth/{login,register,refresh,logout,jwks}` + deprecated flat aliases ([`docs/services/api/auth.md`](../../../services/api/auth.md)) | Standard OIDC endpoints under `/realms/duynhlab/protocol/openid-connect/` |
+| Endpoints | `/auth/v1/public/auth/{login,register,refresh,logout,jwks}` + deprecated flat aliases (`docs/services/api/auth.md` (removed 2026-12; in git history)) | Standard OIDC endpoints under `/realms/duynhlab/protocol/openid-connect/` |
 | Access token | RS256, 1 h, claims above; `kid` = hash of public key | RS256 realm key; default 5 min lifespan — decided: **15 min** (see Open questions #1) |
 | Refresh token | Opaque 32-byte, SHA-256-hashed at rest, **family rotation with reuse detection**: replay ⇒ whole family deleted (`auth-service/internal/logic/v1/service.go:283-433`) | JWT refresh token tied to the SSO session. **`revokeRefreshToken` defaults to `false`** — rotation/reuse-revocation must be switched on (`Revoke Refresh Token` + `refreshTokenMaxReuse: 0`) to keep today's guarantee |
 | Session model | None beyond the refresh family (stateless by design, RFC-0009 Phase 5 dropped `sessions`) | Server-side SSO session (idle 30 min / max 10 h defaults) — a new stateful concept to configure deliberately |

@@ -194,7 +194,7 @@ a new ADR that supersedes this one.
 - [RFC-0027](../../rfc/RFC-0027/)
 - [RFC-0027 research](../../rfc/RFC-0027/research.md)
 - [ADR-059 — retire Tempo](../ADR-059-retire-tempo/)
-- [`docs/observability/tracing/jaeger.md`](../../../observability/tracing/jaeger.md) — archived
+- `docs/observability/tracing/jaeger.md` (removed 2026-12; in git history) — archived
 - `docs/platform/kong-gateway.md` (removed 2026-12; in git history) — the archived-doc pattern
 
 ## History

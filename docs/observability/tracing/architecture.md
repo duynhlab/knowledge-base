@@ -11,8 +11,8 @@ Collector fan-out pattern, and the SDK-based instrumentation approach.
 
 Tempo (both installs) and Jaeger were retired by
 [RFC-0027](../../decisions/rfc/RFC-0027/README.md) — [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/)
-and [ADR-059](../../decisions/adr/ADR-059-retire-tempo/). Their own docs are kept
-**archived** for the history: [jaeger.md](jaeger.md), [tempo.md](tempo.md).
+and [ADR-059](../../decisions/adr/ADR-059-retire-tempo/). The two decision records hold
+the history; the backends' own pages were removed.
 
 ## Architecture
 
@@ -400,7 +400,6 @@ own the source of** — that is the case auto-instrumentation exists for.
 - VictoriaTraces manifest: `kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`
 - [APM Overview](./README.md)
 - [VictoriaTraces](./victoriatraces.md) · [backend comparison](./backends-comparison.md)
-- Archived, read-only: [Jaeger](./jaeger.md) · [Tempo](./tempo.md)
 
 ## References
 

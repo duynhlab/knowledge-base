@@ -285,7 +285,6 @@ Paths in [`duynhlab/user-service`](https://github.com/duynhlab/user-service). Tr
 ## References
 
 - [api.md](../communication.md) — shared HTTP conventions, auth model, error envelope, pagination
-- [auth.md](./auth.md) — the credential side of the identity boundary
 - [workflows.md](../../workflows/registry.md) — Temporal registry (user: None)
 - [Service contracts](../README.md#service-contracts)
 - [microservices.md](../catalog.md) — feature matrix

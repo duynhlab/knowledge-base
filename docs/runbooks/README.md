@@ -14,7 +14,7 @@ runbook links it via its `runbook_url` annotation.
 
 | Runbook | Purpose | When to Use |
 |---------|---------|-------------|
-| [Microservices runbooks](services/README.md) | Per-alert investigation (50 files) + cross-signal workflows, threshold tuning | On-call, when an application alert fires |
+| [Services runbooks](services/README.md) | Per-alert investigation (50 files) + cross-signal workflows, threshold tuning | On-call, when an application alert fires |
 | [Envoy Gateway runbooks](envoy-gateway/README.md) | Per-alert investigation for the edge (13 files covering 16 `Edge*` / `EnvoyGateway*` alerts) | On-call, when an edge alert fires |
 | [PostgreSQL runbooks](postgresql/README.md) | Deployed-rule and manual-workflow index, plus the [plan-regression investigation workflow](postgresql/plan-regression-investigation.md) | On-call, when a PostgreSQL/CNPG alert fires — or a query got slower and you need the plan it ran at the time |
 | [Kubernetes runbooks](kubernetes/README.md) | Per-alert investigation for pods, workloads, storage, nodes, API server, network (29 files) | On-call, when a Kubernetes infra alert fires |

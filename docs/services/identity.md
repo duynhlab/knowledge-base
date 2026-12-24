@@ -9,7 +9,7 @@ The verification contract every service and worker follows — two Keycloak real
 > **Platform ops** (Keycloak deployment, realm import, database, alerts,
 > runbooks) live in [Keycloak (platform)](../platform/keycloak.md). Edge routing
 > and policy attachment: [Envoy Gateway](../platform/envoy-gateway.md). The
-> retired hand-rolled issuer stays readable in [auth.md](./api/auth.md).
+> hand-rolled issuer it replaced is described in [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/).
 
 | Attribute | Value | RFC / ADR |
 |-----------|-------|-----------|
@@ -230,6 +230,5 @@ demo identities in `scripts/k6/lib/config.js`. Demo login is by **username**
 - [api.md § Authentication](./communication.md#authentication) — where this contract meets the shared HTTP rules
 - [Envoy Gateway](../platform/envoy-gateway.md) — edge policy attachment and route inventory
 - [pkg.md](./pkg.md) — `authmw` and `idempotency` module contracts
-- [auth.md](./api/auth.md) — the retired hand-rolled issuer, kept as an archived record
 - [RFC-0022](../decisions/rfc/RFC-0022/) — identity design record · [RFC-0024](../decisions/rfc/RFC-0024/) — the cutover that executed it
 - [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) · [ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/) · [ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)

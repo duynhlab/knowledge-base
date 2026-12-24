@@ -287,7 +287,7 @@ requires a new ADR that supersedes this one.
 - [RFC-0024](../../rfc/RFC-0024/) — executing program (phases P1/P3/P5)
 - [ADR-006](../ADR-006-rs256-jwt-kong-edge-auth/) / [RFC-0009](../../rfc/RFC-0009/) — the custom-issuer era being retired; verification split preserved
 - [ADR-042](../ADR-042-oidc-sub-as-user-id/) · [ADR-043](../ADR-043-oidc-browser-workload-trust/)
-- [`docs/services/api/auth.md`](../../../services/api/auth.md) — contract to be archived
+- `docs/services/api/auth.md` (removed 2026-12; in git history) — contract to be archived
 - [`docs/services/api/user.md`](../../../services/api/user.md) — profile boundary and JIT behavior
 
 ## History

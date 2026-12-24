@@ -394,9 +394,9 @@ are follow-up review candidates, not a request to add empty boilerplate.
 | [docs/observability/tracing/README.md](../tracing/README.md) | Platform/backend | Structure only | — |
 | [docs/observability/tracing/architecture.md](../tracing/architecture.md) | Platform/backend | Structure only | — |
 | [docs/observability/tracing/backends-comparison.md](../tracing/backends-comparison.md) | Platform/backend | Structure only | — |
-| [docs/observability/tracing/jaeger.md](../tracing/jaeger.md) | Platform/backend | Structure only | — |
+| docs/observability/tracing/jaeger.md (removed 2026-12; in git history) | Platform/backend | Structure only | — |
 | [docs/observability/tracing/service-graph.md](../tracing/service-graph.md) | Platform/backend | Structure only | — |
-| [docs/observability/tracing/tempo.md](../tracing/tempo.md) | Platform/backend | Structure only | — |
+| docs/observability/tracing/tempo.md (removed 2026-12; in git history) | Platform/backend | Structure only | — |
 | [docs/observability/tracing/victoriatraces.md](../tracing/victoriatraces.md) | Platform/backend | Structure only | — |
 | [docs/services/README.md](../../services/README.md) | Service contract | Focused edit | — |
 | [docs/observability/instrumentation/README.md](../instrumentation/README.md) | Service contract | Focused edit | — |

@@ -8,7 +8,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 - **Breaking:** a page's address is its file path: `/docs/<path>/` replaces `/guides/<path>/`. Every old address redirects, from `knowledge/redirects.json`.
 - The sidebar shows the shelf in view as one tree; the Modules and Reference tabs are gone. `knowledge/shelves.json` replaces `knowledge/modules.json`, and `scripts/lib/place.mjs` is the one place that says where a page belongs. A folder without a topic stops the build.
 - Docs server: `read_doc` and `related_docs` open a page by alert name, record number (`ADR-089`), path, site address or old path. `search_docs` filters by `shelf` and `topic` (`domain` is removed). `list_docs` lists a folder.
-- Removed: the Kong gateway page, the five Zalando operator pages and the legacy dashboard reference. New landing pages: `workflows/` and `reliability/`.
+- Removed: the Kong gateway page, the five Zalando operator pages, the legacy dashboard reference, and the archived Jaeger, Tempo and auth-service API pages. Decision records keep the history. New landing pages: `workflows/` and `reliability/`.
 
 ## v0.5.0 · Final: the docs live here
 
