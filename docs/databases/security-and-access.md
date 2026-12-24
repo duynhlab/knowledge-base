@@ -1,4 +1,8 @@
-# PostgreSQL Security and Access
+---
+summary: "PostgreSQL access checks span network reachability, TLS, authentication and SQL privileges."
+---
+
+# PostgreSQL security and access
 
 Trace a connection through network access, TLS, authentication and SQL privileges before deciding what it protects.
 

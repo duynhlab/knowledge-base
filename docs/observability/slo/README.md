@@ -1,4 +1,8 @@
-# SLO System Documentation
+---
+summary: "The SLO index covers how Sloth automates service reliability monitoring and alerting."
+---
+
+# SLOs
 
 ## Overview
 

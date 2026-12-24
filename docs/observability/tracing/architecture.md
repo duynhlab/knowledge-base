@@ -1,4 +1,8 @@
-# Distributed Tracing Architecture
+---
+summary: "The tracing design explains how request spans reach two storage paths."
+---
+
+# Distributed tracing architecture
 
 ## Overview
 

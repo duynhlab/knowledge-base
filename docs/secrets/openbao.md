@@ -1,4 +1,8 @@
-# OpenBAO Architecture
+---
+summary: "The architecture reference compares local Kind behavior with the target highly available OpenBao deployment."
+---
+
+# OpenBAO architecture
 
 > **Status**: Migration target — replacing HashiCorp Vault (Dev Mode) with OpenBAO HA
 >

@@ -1,4 +1,8 @@
-# Runbook: Zalando Postgres Operator -- Migrate Patroni DCS from Endpoints to ConfigMaps
+---
+summary: "The historical migration moved Patroni coordination data from Kubernetes Endpoints to ConfigMaps."
+---
+
+# Migrate Patroni DCS from Endpoints to ConfigMaps (Zalando)
 
 > **Historical / reference.** The platform migrated all Postgres from the
 > Zalando operator to [CloudNativePG](../../cloudnativepg.md). Zalando is no longer deployed
@@ -363,7 +367,7 @@ make down && make up
 
 ## Manifest Locations
 
-```
+```text
 kubernetes/infra/controllers/databases/
 └── zalando-operator.yaml    # HelmRelease with configKubernetes.kubernetes_use_configmaps
 

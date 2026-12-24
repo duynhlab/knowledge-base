@@ -1,4 +1,9 @@
-# MCP Servers for AI-Assisted Observability & GitOps
+---
+summary: "MCP servers expose observability data and GitOps operations to AI clients."
+status: not deployed
+---
+
+# MCP servers for AI-assisted observability and GitOps
 
 ## Overview
 

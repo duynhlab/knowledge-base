@@ -1,4 +1,8 @@
-# Getting Started with SLOs
+---
+summary: "The slo Helm chart generates service objectives for monitoring and alerting."
+---
+
+# Getting started with SLOs
 
 ## Overview
 

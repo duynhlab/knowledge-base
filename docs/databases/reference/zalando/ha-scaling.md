@@ -1,4 +1,8 @@
-# Runbook: Zalando Postgres Operator -- Scaling from 1 to 3 Nodes
+---
+summary: "The historical procedure expands a Zalando PostgreSQL cluster from one node to three."
+---
+
+# Scale a Zalando cluster from 1 to 3 nodes
 
 > **Historical / reference.** The platform migrated all Postgres from the
 > Zalando operator to [CloudNativePG](../../cloudnativepg.md). Zalando is no longer deployed
@@ -242,7 +246,7 @@ With 3 pods, you get **3x exporter** + **3x vector** sidecars.
 
 The `connectionPooler` section is independent of `numberOfInstances`. PgBouncer pods connect to the **Leader service**, not directly to pods. Scaling database instances does not change the pooler configuration:
 
-```
+```text
 connectionPooler:
   numberOfInstances: 3   # <-- stays the same
 ```

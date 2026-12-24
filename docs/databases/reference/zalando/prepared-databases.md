@@ -1,4 +1,8 @@
-# Runbook: Zalando `preparedDatabases` CreateFailed
+---
+summary: "The historical investigation examines why Zalando reported CreateFailed for preparedDatabases."
+---
+
+# Zalando `preparedDatabases` CreateFailed
 
 > **Historical / reference.** The platform migrated all Postgres from the
 > Zalando operator to [CloudNativePG](../../cloudnativepg.md). Zalando is no longer deployed
@@ -24,7 +28,7 @@
 
 **Error** (from `kubectl describe postgresql supporting-shared-db -n user`):
 
-```
+```text
 could not create cluster: could not sync prepared databases:
   error(s) while syncing schemas of prepared databases:
     could not execute create database schema: pq: permission denied for database shipping

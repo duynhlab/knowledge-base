@@ -1,4 +1,8 @@
-# Application Profiling
+---
+summary: "Go services and workers configure continuous profiling through obsx.SetupProfiling."
+---
+
+# Application profiling
 
 Continuous profiling contract for every Go service and worker in the platform service catalog — `obsx.SetupProfiling`, profile types, environment variables, and trace correlation.
 

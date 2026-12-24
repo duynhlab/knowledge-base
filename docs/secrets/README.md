@@ -1,4 +1,8 @@
-# Secrets, TLS & Trust
+---
+summary: "The secrets index traces delivery from OpenBao through External Secrets Operator and covers certificates and trust."
+---
+
+# Secrets, TLS and trust
 
 Entry point for the homelab secrets, certificate, and trust chain.
 
@@ -105,11 +109,9 @@ It follows the manifests where the Mermaid is looser: the listener is plain HTTP
 (TLS is planned), and the CA bundle reaches only `monitoring`, with no consumer
 yet.
 
-<p align="center">
-  <a href="../architecture/secrets/pipeline.svg"><img src="../architecture/secrets/pipeline.svg" alt="Secrets, TLS and trust pipeline: floci and the bootstrap Job keep OpenBao running; ESO turns KV and static creds into Kubernetes Secrets for services, platform components, CNPG and cert-manager" width="960"></a>
-</p>
+[![Secrets, TLS and trust pipeline: floci and the bootstrap Job keep OpenBao running; ESO turns KV and static creds into Kubernetes Secrets for services, platform components, CNPG and cert-manager](../architecture/secrets/pipeline.svg)](../architecture/secrets/pipeline.svg)
 
-<p align="center"><sub>Source <a href="../architecture/secrets/pipeline.drawio"><code>secrets/pipeline.drawio</code></a> · <a href="../architecture/secrets/img/pipeline.png">PNG</a></sub></p>
+Source: [`secrets/pipeline.drawio`](../architecture/secrets/pipeline.drawio) · [PNG](../architecture/secrets/img/pipeline.png)
 
 ### ESO sync path
 
@@ -212,7 +214,7 @@ scalability:
 
 All secret paths follow a standardized 4-level hierarchy:
 
-```
+```text
 secret/{environment}/{category}/{service-or-component}/{resource}
 ```
 

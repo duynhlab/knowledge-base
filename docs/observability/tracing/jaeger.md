@@ -1,4 +1,10 @@
-# Jaeger Distributed Tracing Guide
+---
+summary: "The archive describes the retired all-in-one Jaeger installation."
+status: archived
+replaced_by: observability/tracing/victoriatraces.md
+---
+
+# Jaeger
 
 > **Archived (RFC-0027, 2026-08-24) — kept deliberately as learning material.**
 > This documents the retired Jaeger install: an all-in-one deployment whose store
@@ -91,7 +97,7 @@ make sync
 3. Click "Find Traces"
 
 **By Tags:**
-```
+```text
 http.status_code=500
 http.method=POST
 user.id=123

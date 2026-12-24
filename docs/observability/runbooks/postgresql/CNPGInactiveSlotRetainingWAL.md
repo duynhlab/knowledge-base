@@ -1,12 +1,13 @@
-# CNPGInactiveSlotRetainingWAL
+---
+type: runbook
+severity: warning
+source: "deep-signal ([`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml))"
+clusters: "`platform-db`, `product-db`"
+metrics: "`cnpg_pg_replication_slots_pg_wal_lsn_diff`, `cnpg_pg_replication_slots_active`, `cnpg_pg_replication_in_recovery`"
+grafana: CloudNativePG cluster board
+---
 
-| | |
-|---|---|
-| **Severity** | warning |
-| **Source** | deep-signal ([`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml)) |
-| **Clusters** | `platform-db`, `product-db` |
-| **Metrics** | `cnpg_pg_replication_slots_pg_wal_lsn_diff`, `cnpg_pg_replication_slots_active`, `cnpg_pg_replication_in_recovery` |
-| **Grafana** | CloudNativePG cluster board |
+# CNPGInactiveSlotRetainingWAL
 
 ## Meaning
 
@@ -71,7 +72,7 @@ watch it drain.
 **A standby that has diverged** — no walreceiver at all, and its timeline is
 *behind* the primary's. The log says it outright:
 
-```
+```text
 FATAL: could not start WAL streaming: requested starting point 0/84000000
        on timeline 1 is not in this server's history
 LOG:   new timeline 2 forked off current database system timeline 1

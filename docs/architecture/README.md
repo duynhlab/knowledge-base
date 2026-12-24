@@ -1,3 +1,8 @@
+---
+type: diagrams
+summary: "The diagram index groups editable Draw.io sources and exported previews by platform area."
+---
+
 # Architecture diagrams
 
 Draw.io (`.drawio`) diagram sources for the platform, plus their committed
