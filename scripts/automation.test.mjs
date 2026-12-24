@@ -129,6 +129,28 @@ test('Setup registers nothing where the plugin carries the server, and removes a
   )
   assert.equal(run('doctor').status, 0)
   assert.ok(claude().includes(root + '|mcp get plugin:duynhlab:duynhlab-kb'))
+  // A worktree on a branch from before the plugin was enabled shares the
+  // main checkout's entry, so it gets none either.
+  const git = (...args) =>
+    assert.equal(spawnSync('git', ['-C', root, ...args]).status, 0)
+  git('init', '-q', '-b', 'main')
+  git(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@example.invalid',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'init',
+  )
+  const old = root + '.old'
+  git('worktree', 'add', '-q', '-b', 'old', old)
+  const behind = run('setup', old, 'claude')
+  assert.equal(behind.status, 0, behind.stderr)
+  assert.match(behind.stdout, /rebase/)
+  assert.ok(!claude().includes(old + '|mcp add'))
   assert.equal(run('disconnect', root).status, 0)
 })
 test('Setup in a linked worktree writes the main checkout configuration and disconnect keeps the registration', () => {

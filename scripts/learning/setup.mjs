@@ -113,6 +113,12 @@ if (client !== 'codex') {
     console.log(
       'The duynhlab plugin carries the server here: nothing registered, and an older local entry removed',
     )
+  // A repository and its worktrees share one local entry, so registering
+  // for this worktree would give the main checkout a second server.
+  else if (carried(project))
+    console.log(
+      'This branch does not enable the duynhlab plugin yet: rebase it onto the main checkout to get the server. Nothing registered.',
+    )
   else {
     const added = claudeCli(
       checkout,
