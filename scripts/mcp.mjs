@@ -41,6 +41,28 @@ function build() {
   const respond = (data) => ({
     content: [{ type: 'text', text: JSON.stringify(data) }],
   })
+  // The same value twice: as text for clients that read only that, and as
+  // structured content a client can use without parsing.
+  const structured = (data) => ({ ...respond(data), structuredContent: data })
+  const link = z.object({ title: z.string(), url: z.string() })
+  // What every hit carries; the page's own frontmatter fields ride along.
+  const hit = z.looseObject({
+    file: z.string(),
+    url: z.string(),
+    title: z.string(),
+    area: z.string().describe('The folder under docs/. Not a section id.'),
+    summary: z.string(),
+    kind: z.string(),
+    lifecycle: z.string(),
+    current: z.boolean(),
+    historical: z.boolean(),
+    severity: z.array(z.string()),
+    matchedSection: z
+      .object({ id: z.string(), title: z.string() })
+      .optional()
+      .describe('Pass id as section to read_doc.'),
+    revision: z.string(),
+  })
   const missing = () => ({
     ...respond('Unknown file. Use search_docs first.'),
     isError: true,
@@ -120,6 +142,7 @@ function build() {
             'Only pages in this status, such as active, inactive, accepted, superseded or archived.',
           ),
       }),
+      outputSchema: z.array(hit),
     },
     async ({ query, includeHistorical, type, domain, severity, status }) => {
       const top = search(
@@ -134,8 +157,12 @@ function build() {
         },
         body,
         8,
-      ).map((p) => ({ ...p, revision: origin.ref }))
-      return respond(top)
+      ).map(({ section, ...p }) => ({
+        ...p,
+        area: section,
+        revision: origin.ref,
+      }))
+      return structured(top)
     },
   )
   server.registerTool(
@@ -207,11 +234,18 @@ function build() {
       description:
         'List documents cited by a given file and incoming references.',
       inputSchema: z.object({ file: z.string() }),
+      outputSchema: z.object({
+        file: z.string(),
+        replacement: z.string().optional(),
+        replacements: z.array(link).optional(),
+        links: z.array(z.string()),
+        linkedFrom: z.array(z.string()),
+      }),
     },
     async ({ file }) => {
       if (!docs.has(file)) return missing()
       const { links, replacement, replacements } = record(file)
-      return respond({
+      return structured({
         file,
         replacement,
         replacements,

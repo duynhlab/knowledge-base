@@ -77,6 +77,30 @@ test('Nothing imports the v1 SDK', () => {
     [],
   )
 })
+test('search_docs and related_docs declare and return structured results', async () => {
+  const { tools } = await client.listTools()
+  for (const name of ['search_docs', 'related_docs'])
+    assert.ok(tools.find((t) => t.name === name).outputSchema, name)
+  assert.equal(tools.find((t) => t.name === 'read_doc').outputSchema, undefined)
+  const found = await client.callTool({
+    name: 'search_docs',
+    arguments: { query: 'edge exposure' },
+  })
+  const hits = found.structuredContent.result ?? found.structuredContent
+  assert.deepEqual(hits, JSON.parse(found.content[0].text))
+  assert.equal(hits[0].area, 'api')
+  assert.ok(hits.every((hit) => !('section' in hit)))
+  const related = await client.callTool({
+    name: 'related_docs',
+    arguments: { file: hits[0].file },
+  })
+  assert.ok(Array.isArray(related.structuredContent.linkedFrom))
+  const unknown = await client.callTool({
+    name: 'related_docs',
+    arguments: { file: 'docs/nope.md' },
+  })
+  assert.equal(unknown.isError, true)
+})
 // One request and one answer on a fresh process, with no handshake first.
 const raw = (message) =>
   JSON.parse(
