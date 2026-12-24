@@ -29,20 +29,20 @@ last_updated: "2026-09-30"
   the schema-delivery mechanism), created at `Proposed` with this review.
   `docs/services/`: N/A — no service contract touches the cluster version.
   **Platform docs that MUST move at implementation** (infra-only ≠ docs-free):
-  - `docs/platform/kyverno.md` — the two "the cluster runs Kind v1.34.3" lines,
+  - `docs/security/kyverno.md` — the two "the cluster runs Kind v1.34.3" lines,
     including the VAP availability note
-  - `docs/security/network-policies.md` — four statements plus a Mermaid edge
+  - `docs/networking/network-policies.md` — four statements plus a Mermaid edge
     label carrying `K8s 1.34.3`
-  - `docs/caching/application-caching.md` — the "kindnet (Kind K8s 1.34+)" enforcement note
-  - `docs/postgresql/extensions.md` and
-    `docs/postgresql/monitoring/custom-metrics.md` — the "needs
+  - `docs/databases/valkey/application-caching.md` — the "kindnet (Kind K8s 1.34+)" enforcement note
+  - `docs/databases/postgresql/extensions.md` and
+    `docs/databases/postgresql/monitoring/custom-metrics.md` — the "needs
     K8s ≥ 1.35" prerequisite becomes satisfied, not hypothetical
   - `docs/databases/reference/zalando/endpoints-to-configmaps.md` — its
     `CLUSTER_VERSION=v1.34.3` upgrade snippet
   - the `# NOTE: kindnet … Kind K8s 1.34+` headers across
     `kubernetes/infra/configs/network-policies/*.yaml`
   - CHANGELOG, as always. Dated audit records and shipped RFC evidence
-    (`docs/clickhouse/audits/`, RFC-0010's verification line) stay
+    (`docs/databases/clickhouse/audits/`, RFC-0010's verification line) stay
     frozen — they record what was true then.
 
 > **Amended 2026-09-29 — Phase 1 lands on 1.35.8, not 1.36.4.** The 1.36
@@ -87,7 +87,7 @@ releases to take. Those need a record.
 There is also a return, already written down elsewhere:
 [RFC-0030](../RFC-0030/research.md) deferred its ImageVolume delivery path
 *because* the baseline is 1.34, and
-[`docs/postgresql/extensions.md`](../../../postgresql/extensions.md) records
+[`docs/databases/postgresql/extensions.md`](../../../databases/postgresql/extensions.md) records
 CNPG's declarative extensions as blocked on Kubernetes ≥ 1.35. Both prerequisites
 are met at 1.36.
 
@@ -574,5 +574,5 @@ choice.
 - [RFC-0028](../RFC-0028/) — owns the ClickHouse schema and the Job that Phase 2 changes the volume source of
 - [RFC-0011](../RFC-0011/) — Kind → bare-metal Talos; the record that would replace this substrate rather than update it
 - [ADR-046](../../adr/ADR-046-e2e-gate-kind-fallback/) — why the Kind cluster is the release gate; [ADR-056](../../adr/ADR-056-k6-e2e-assertion-layer/) — what asserts it
-- [`docs/postgresql/extensions.md`](../../../postgresql/extensions.md) — CNPG declarative extensions, blocked on Kubernetes ≥ 1.35
+- [`docs/databases/postgresql/extensions.md`](../../../databases/postgresql/extensions.md) — CNPG declarative extensions, blocked on Kubernetes ≥ 1.35
 - [`docs/platform/setup.md`](../../../platform/setup.md) — the Flux dependency chain the rebuild walks

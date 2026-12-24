@@ -158,7 +158,7 @@ test('Checkpoint survives, exact paragraph can be accepted locally and novel cla
   const project = fs.mkdtempSync(path.join(tmp, 'review-'))
   const s = openStore(project)
   const ticket = s.start('review')
-  const target = 'docs/platform/envoy-gateway.md'
+  const target = 'docs/networking/envoy-gateway.md'
   const finding = fs
     .readFileSync(target, 'utf8')
     .split(/\r?\n\r?\n/)

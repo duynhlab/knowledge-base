@@ -24,7 +24,7 @@ poolers, backups, and RFC-0012 service-database lifecycle.
 ## Related
 
 - [homelab-troubleshooting skill](../../../.agents/skills/homelab-troubleshooting/SKILL.md) — how agents route a database incident here; state changes need approval
-- [Database hub](../../postgresql/README.md)
+- [Database hub](../../databases/postgresql/README.md)
 - [Emergency recovery](./emergency-recovery.md) — start here when a cluster is down
 - [PostgreSQL alert runbooks](README.md) — per-alert on-call guides
-- [Backup policy](../../postgresql/backup-policy.md) — current schedule and retention
+- [Backup policy](../../databases/postgresql/backup-policy.md) — current schedule and retention

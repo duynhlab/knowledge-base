@@ -8,7 +8,7 @@
 # Service live in the monitoring namespace (Vector's sink URI ...monitoring.svc:4319), RustFS in
 # the rustfs namespace; added the pg_stat_ch path -- product-db and platform-db preload the
 # extension and INSERT into ClickHouse database pg_stat_ch over native :9000 (instance.yaml,
-# clickhouse-schema Job DATABASES="otel pg_stat_ch", docs/postgresql/monitoring/
+# clickhouse-schema Job DATABASES="otel pg_stat_ch", docs/databases/postgresql/monitoring/
 # query-telemetry.md: events_raw 7 d hot -> cold, 90 d). Retentions and pipelines unchanged.
 diagram:
   id: signal-flow

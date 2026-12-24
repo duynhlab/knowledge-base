@@ -7,7 +7,7 @@ summary: "Diagnostic steps isolate reconciliation failures in certificates, issu
 Use this when a `Certificate`, `ClusterIssuer`, DNS-01 `Order`, or the
 trust-manager `homelab-ca-bundle` is not reconciling. Architecture, HelmRelease
 values, and the deployment steps stay in
-[cert-manager.md](../../security/cert-manager.md); this runbook is the symptom-to-check
+[cert-manager.md](../../networking/cert-manager.md); this runbook is the symptom-to-check
 reference.
 
 ## Prerequisites
@@ -16,7 +16,7 @@ reference.
 - Read access to the `cert-manager`, `envoy-gateway`, and consuming namespaces.
 - For DNS-01 issues, know whether the cluster expects a real Cloudflare token
   (prod) or the local placeholder (Kind) — see
-  [cert-manager.md § 9](../../security/cert-manager.md#9-deployment-step-by-step).
+  [cert-manager.md § 9](../../networking/cert-manager.md#9-deployment-step-by-step).
 
 ## Validate the pipeline
 
@@ -45,7 +45,7 @@ flux reconcile kustomization cert-manager-local --with-source
 
 | Symptom | Check |
 |--------|--------|
-| `Secret "cloudflare-api-token" not found` on ClusterIssuer | OpenBAO not seeded → see [cert-manager.md § 9](../../security/cert-manager.md#9-deployment-step-by-step) step 1; or `ClusterSecretStore openbao` NotReady (ESO can't auth to OpenBAO — see [ESO sync failure runbook](./eso-sync-failure.md)) |
+| `Secret "cloudflare-api-token" not found` on ClusterIssuer | OpenBAO not seeded → see [cert-manager.md § 9](../../networking/cert-manager.md#9-deployment-step-by-step) step 1; or `ClusterSecretStore openbao` NotReady (ESO can't auth to OpenBAO — see [ESO sync failure runbook](./eso-sync-failure.md)) |
 | Order stuck in `pending` | DNS-01 challenge waiting on Cloudflare TXT propagation — cert-manager retries automatically (1–2 min) |
 | `cloudflare API call failed` | Token revoked or scope wrong (needs Zone\:Read + DNS\:Edit on `duynh.me`); regenerate and re-seed OpenBAO |
 | LE prod rate-limit (429) | Iterate on `letsencrypt-staging` first; switch `issuerRef` to `prod` only when SANs are stable |
@@ -55,7 +55,7 @@ flux reconcile kustomization cert-manager-local --with-source
 
 General pod/Flux dialect is the validation block above; the symptoms below are
 `homelab-ca-bundle`-specific (the bundle is described in
-[cert-manager.md § 11](../../security/cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle)).
+[cert-manager.md § 11](../../networking/cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle)).
 
 ```bash
 kubectl -n cert-manager logs deploy/trust-manager -f
@@ -68,9 +68,9 @@ kubectl describe bundle homelab-ca-bundle
 | ConfigMap not appearing in target ns | Namespace missing `platform.duynhlab.dev/needs-trust=true` |
 | ConfigMap exists but is empty | trust-manager pod logs — most often the Mozilla pkg image failed to pull |
 | Old CA still in bundle after rotation | Rebuild not triggered — `flux reconcile kustomization cert-manager-local --with-source` |
-| In-cluster TLS to `*.duynh.me` fails `x509: … candidate authority "homelab-ca"` after a cluster rebuild | The committed `ca-source/homelab-ca.crt` predates this cluster's CA — re-export per [cert-manager.md § 11.5](../../security/cert-manager.md#115-bootstrap-fresh-cluster), or have the consumer trust a live-issuer Certificate instead (the ADR-062 / PR #933 pattern) |
+| In-cluster TLS to `*.duynh.me` fails `x509: … candidate authority "homelab-ca"` after a cluster rebuild | The committed `ca-source/homelab-ca.crt` predates this cluster's CA — re-export per [cert-manager.md § 11.5](../../networking/cert-manager.md#115-bootstrap-fresh-cluster), or have the consumer trust a live-issuer Certificate instead (the ADR-062 / PR #933 pattern) |
 
 ## References
 
-- [cert-manager + Let's Encrypt + Flux CD](../../security/cert-manager.md) — architecture, HelmRelease, ClusterIssuers, deployment
+- [cert-manager + Let's Encrypt + Flux CD](../../networking/cert-manager.md) — architecture, HelmRelease, ClusterIssuers, deployment
 - [ESO sync failure](./eso-sync-failure.md) — when `ClusterSecretStore openbao` or an ExternalSecret is not Ready

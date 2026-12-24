@@ -162,7 +162,7 @@ for (const file of pages) {
   const home = place(file, strict)
   // The name older parts of the site group by: the topic, or the shelf.
   const section =
-    home.shelf === 'guides' ? home.topic || 'overview' : home.shelf
+    home.shelf === 'guides' ? home.part || home.topic || 'overview' : home.shelf
   const links = new Set()
   function resolve(href) {
     if (href?.includes('{')) return ''
@@ -457,11 +457,15 @@ fs.writeFileSync(
 const hops = []
 for (const [from, to] of Object.entries(moved.pages)) {
   if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
-  if (routes.has(from)) throw Error('Redirect from a page that exists: ' + from)
-  hops.push(
-    route(from).replace('/docs/', '/guides/') + ' ' + routes.get(to) + ' 301',
-  )
-  hops.push('/raw/' + from + ' /raw/' + to + ' 301')
+  // An old path was an address under /guides/, and some under /docs/ too.
+  // A path that names a page again (docs/databases/README.md) keeps only
+  // its /guides/ address.
+  const was = route(from)
+  hops.push(was.replace('/docs/', '/guides/') + ' ' + routes.get(to) + ' 301')
+  if (!routes.has(from)) {
+    hops.push(was + ' ' + routes.get(to) + ' 301')
+    hops.push('/raw/' + from + ' /raw/' + to + ' 301')
+  }
 }
 // Every other page kept its path when the prefix changed.
 hops.push('/guides/* /docs/:splat 301')
@@ -489,7 +493,7 @@ console.log({
   unresolved: unresolved.size,
   diagramsFailed: failed.length,
   outlineDrift: drift.length,
-  redirects: (hops.length - 1) / 2,
+  redirects: Object.keys(moved.pages).length,
 })
 
 save('navigation.json', navigation(catalog, strict))

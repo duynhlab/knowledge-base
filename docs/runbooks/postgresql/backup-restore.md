@@ -9,10 +9,10 @@ clusters using RustFS (S3-compatible) object storage.
 
 Reference docs:
 
-- [Database DRP](../../postgresql/disaster-recovery.md)
-- [Backup policy](../../postgresql/backup-policy.md)
-- [WAL and checkpoints](../../postgresql/internals/04-wal-and-checkpoints.md)
-- [Database Integration](../../postgresql/architecture.md)
+- [Database DRP](../../databases/postgresql/disaster-recovery.md)
+- [Backup policy](../../databases/postgresql/backup-policy.md)
+- [WAL and checkpoints](../../databases/postgresql/internals/04-wal-and-checkpoints.md)
+- [Database Integration](../../databases/postgresql/architecture.md)
 
 ## Backup and restore methods by cluster
 
@@ -241,7 +241,7 @@ Before promotion:
 - Confirm the replay point is acceptable for the incident RPO.
 - Get incident commander approval.
 
-Promotion and cutover details live in [disaster-recovery.md](../../postgresql/disaster-recovery.md).
+Promotion and cutover details live in [disaster-recovery.md](../../databases/postgresql/disaster-recovery.md).
 
 ## Validation Checklist
 

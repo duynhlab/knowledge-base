@@ -105,8 +105,8 @@ Verified against the manifests, not assumed:
 ## References
 
 - [Admin Portal](admin-portal/README.md) — the operator portal in depth
-- [Envoy Gateway](../../platform/envoy-gateway.md) — the edge both apps sit behind
-- [Keycloak](../../platform/keycloak.md) — realms, clients, and how they are imported
+- [Envoy Gateway](../../networking/envoy-gateway.md) — the edge both apps sit behind
+- [Keycloak](../../security/keycloak.md) — realms, clients, and how they are imported
 - [Admin Portal API consumption](../api/admin.md) — the 26 `/protected/` operations the portal calls, by service and screen
 - [Identity and tokens](../identity.md) — the verification contract these apps obtain tokens for
 - [Application delivery](../../platform/application-delivery.md) — ResourceSets and the Flux chain

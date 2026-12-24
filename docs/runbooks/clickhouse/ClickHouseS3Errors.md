@@ -121,4 +121,4 @@ VictoriaLogs / VictoriaTraces 7-day copies are what remains.
 
 - [ClickHouseDiskAlmostFull](ClickHouseDiskAlmostFull.md) — the hot tier fills while moves fail
 - [ClickHouseServerErrorsElevated](ClickHouseServerErrorsElevated.md) — the broad counter this one is a slice of
-- Cold tier design: `docs/clickhouse/README.md` § Cold tier on RustFS
+- Cold tier design: `docs/databases/clickhouse/README.md` § Cold tier on RustFS

@@ -58,7 +58,7 @@ the USE alerts below.
 > the [Alert Catalog](../alerting/alert-catalog.md) — see [§ Manifest
 > index](#manifest-index). Request-driven microservices use **RED**, not USE
 > (see [metrics-apps.md](metrics-apps.md)); database and cache USE detail lives in
-> the [databases layer](../../postgresql/monitoring/README.md).
+> the [databases layer](../../databases/postgresql/monitoring/README.md).
 
 ### Not covered (scoped out for Kind)
 
@@ -106,13 +106,13 @@ production impact) is the [Alert Catalog](../alerting/alert-catalog.md):
 - [Valkey cache](../alerting/alert-catalog.md#3-valkey-cache)
 
 Database manifests are indexed in the
-[databases layer](../../postgresql/monitoring/README.md); application RED manifests in
+[databases layer](../../databases/postgresql/monitoring/README.md); application RED manifests in
 [metrics-apps.md](metrics-apps.md#manifest-index). Runbooks:
 [`runbooks/kubernetes/`](../../runbooks/kubernetes/README.md) and
 [`runbooks/valkey/`](../../runbooks/valkey/README.md).
 
 ## References
 
-- [Metrics hub](README.md) · [Application metrics (RED)](metrics-apps.md) · [Database metrics](../../postgresql/monitoring/README.md)
+- [Metrics hub](README.md) · [Application metrics (RED)](metrics-apps.md) · [Database metrics](../../databases/postgresql/monitoring/README.md)
 - [VictoriaMetrics Operator Stack](victoriametrics.md) · [PromQL Guide](promql-guide.md)
 - [SLO Documentation](../../reliability/slo/README.md) · [Grafana Dashboard Guide](../grafana/dashboard-reference.md)

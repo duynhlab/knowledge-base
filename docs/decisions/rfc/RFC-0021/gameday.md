@@ -433,7 +433,7 @@ asks for. This is that file's **first** completed record.
 | Sign-off (IC) | pending review on the PR that adds this record |
 
 Per [RFC-0007:166-171](../RFC-0007/), a pass updates the as-built row in
-[`010.1`](../../../postgresql/reliability-targets.md#as-built-rporto-today),
+[`010.1`](../../../databases/postgresql/reliability-targets.md#as-built-rporto-today),
 which this change does.
 
 ## Falsified claims
@@ -555,7 +555,7 @@ missing.
 - [cutover-rollback.md](./cutover-rollback.md) — per-phase rollback commands.
 - [RFC-0007](../RFC-0007/) — the drill programme; Drill E is G2, Drill B is G3.
 - [runbooks/restore-and-failover-drills.md](../../../runbooks/postgresql/restore-and-failover-drills.md) — drill procedures and the evidence template.
-- [reliability-targets.md](../../../postgresql/reliability-targets.md) — the RPO/RTO targets G3 verifies.
+- [reliability-targets.md](../../../databases/postgresql/reliability-targets.md) — the RPO/RTO targets G3 verifies.
 - [CheckoutAvailabilityErrors.md](../../../runbooks/services/CheckoutAvailabilityErrors.md) — G1's claims.
 - [PaymentProviderUnknownRate.md](../../../runbooks/services/PaymentProviderUnknownRate.md) — G4's claim.
 - [PaymentReconciliationDiscrepancy.md](../../../runbooks/services/PaymentReconciliationDiscrepancy.md) — G5's claim.

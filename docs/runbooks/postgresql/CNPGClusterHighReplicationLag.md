@@ -126,5 +126,5 @@ conditions.
 - [CNPGClusterPhysicalReplicationLagWarning](CNPGClusterPhysicalReplicationLagWarning.md)
 - [CNPGClusterPhysicalReplicationLagCritical](CNPGClusterPhysicalReplicationLagCritical.md)
 - [CNPGClusterStandbyNotStreaming](CNPGClusterStandbyNotStreaming.md)
-- [Replication and slots](../../postgresql/internals/12-replication-and-slots.md)
-- [Database troubleshooting](../../postgresql/observability-and-troubleshooting.md)
+- [Replication and slots](../../databases/postgresql/internals/12-replication-and-slots.md)
+- [Database troubleshooting](../../databases/postgresql/observability-and-troubleshooting.md)

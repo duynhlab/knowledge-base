@@ -19,8 +19,8 @@ Change one database lifecycle layer at a time and verify application recovery be
 An operator update can replace instance managers and trigger database rollouts;
 an operand image update can restart PostgreSQL; a major upgrade changes the data
 format. These operations have different outage and recovery boundaries.
-Inventory and pins belong to [architecture](../../postgresql/architecture.md), while
-[storage and capacity](../../postgresql/storage-and-capacity.md) explains headroom.
+Inventory and pins belong to [architecture](../../databases/postgresql/architecture.md), while
+[storage and capacity](../../databases/postgresql/storage-and-capacity.md) explains headroom.
 
 ## Change lifecycle
 

@@ -60,7 +60,7 @@ kubectl -n product logs "$JOB" --all-containers --tail=200
 ```
 
 An `Expected empty archive` error is the rebuild precondition from
-[CNPG disaster recovery](../../postgresql/disaster-recovery.md), not a reason
+[CNPG disaster recovery](../../databases/postgresql/disaster-recovery.md), not a reason
 to delete the primary archive.
 
 ## Mitigation
@@ -99,6 +99,6 @@ restored; application health alone does not close it.
 
 ## References
 
-- [Database disaster recovery](../../postgresql/disaster-recovery.md)
+- [Database disaster recovery](../../databases/postgresql/disaster-recovery.md)
 - [CNPG DR replica bootstrap](cnpg-dr-replica-bootstrap.md)
 - [PostgreSQL runbooks](README.md)

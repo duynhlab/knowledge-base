@@ -12,13 +12,15 @@ The duynhlab platform runs 11 Go services, a React storefront and a back-office 
 | Handle a firing alert | [Alert runbooks](./runbooks/README.md) |
 | Look up an API contract | [API contracts](./services/README.md#service-contracts) |
 | Follow a signal from a service to Grafana | [Observability](./observability/README.md) |
-| Understand PostgreSQL, pooling and recovery | [PostgreSQL](./postgresql/README.md) |
+| Pick a data store: PostgreSQL, ClickHouse or Valkey | [Databases](./databases/README.md) |
+| Understand PostgreSQL, pooling and recovery | [PostgreSQL](./databases/postgresql/README.md) |
+| Expose a route, allow traffic or issue a certificate | [Networking](./networking/README.md) |
 | Trace secret delivery and certificate trust | [Secrets, TLS and trust](./security/secrets.md) |
-| Check admission and network access | [Security](./security/README.md) |
+| Check admission policy, identity and secrets | [Security](./security/README.md) |
 | Understand how Flux delivers an application | [Platform delivery](./platform/README.md) |
 | Find an architecture decision | [RFCs and ADRs](./decisions/README.md) |
 | Inspect a request path or deployment diagram | [Architecture diagrams](./platform/architecture/README.md) |
-| Understand catalog caching | [Valkey](./caching/README.md) |
+| Understand catalog caching | [Valkey](./databases/valkey/README.md) |
 | Follow a Temporal workflow and how its workers scale | [Temporal and workflows](./workflows/README.md) |
 | Set an SLO, load-test or qualify a release | [Reliability and testing](./reliability/README.md) |
 | Compare the storefront and operator portal | [Frontend](./services/frontend/README.md) |
@@ -57,7 +59,7 @@ repo (`homelab`) is the Infrastructure & GitOps hub. API contracts:
 | Checkout | [checkout-service](https://github.com/duynhlab/checkout-service) | [checkout.md](./services/api/checkout.md) | `ghcr.io/duynhlab/checkout-service/checkout-service` | [![CI](https://github.com/duynhlab/checkout-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/checkout-service/actions) |
 | Payment | [payment-service](https://github.com/duynhlab/payment-service) | [payments.md](./services/api/payments.md) | `ghcr.io/duynhlab/payment-service/payment-service` | [![CI](https://github.com/duynhlab/payment-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/payment-service/actions) |
 | Frontend | [frontend](https://github.com/duynhlab/frontend) | [frontend/](./services/frontend/README.md) — platform view; no API contract of its own | `ghcr.io/duynhlab/frontend/frontend` | [![CI](https://github.com/duynhlab/frontend/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/frontend/actions) |
-| Commerce analytics | [analytics-service](https://github.com/duynhlab/analytics-service) | [analytics.md](./services/api/analytics.md) — staff-only ClickHouse read model, fed by PeerDB CDC from product-db ([Commerce CDC](./postgresql/cdc/README.md)) | `ghcr.io/duynhlab/analytics-service/analytics-service` | [![CI](https://github.com/duynhlab/analytics-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/analytics-service/actions) |
+| Commerce analytics | [analytics-service](https://github.com/duynhlab/analytics-service) | [analytics.md](./services/api/analytics.md) — staff-only ClickHouse read model, fed by PeerDB CDC from product-db ([Commerce CDC](./databases/postgresql/cdc/README.md)) | `ghcr.io/duynhlab/analytics-service/analytics-service` | [![CI](https://github.com/duynhlab/analytics-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/analytics-service/actions) |
 | Backoffice portal | [admin-service](https://github.com/duynhlab/admin-service) | [frontend/admin-portal/](./services/frontend/admin-portal/README.md) — operator SPA; the reads it calls are in each service's contract | `ghcr.io/duynhlab/admin-service/admin-service` | [![CI](https://github.com/duynhlab/admin-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/admin-service/actions) |
 
 Clone all repositories: [platform/setup.md](./platform/setup.md).

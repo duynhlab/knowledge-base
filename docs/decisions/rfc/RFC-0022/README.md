@@ -43,7 +43,7 @@ last_updated: "2026-08-25"
 - When Status → **`Accepted`**: expected ADRs under [`docs/decisions/adr/`](../../adr/) are listed in
   [Resulting decisions](#resulting-decisions); expected [`docs/services/`](../../../services/README.md) files to
   touch: `auth.md` (retire), `user.md`, `api.md`, `cart.md`, `checkout.md`, `order.md`, `review.md`,
-  `notification.md`, `microservices.md`, plus a new `docs/platform/keycloak.md`
+  `notification.md`, `microservices.md`, plus a new `docs/security/keycloak.md`
 
 ## Summary
 

@@ -22,7 +22,7 @@ function area(p) {
   if (p.shelf === 'runbooks') return 'Operations'
   if (p.shelf === 'decisions') return p.topic === 'rfc' ? 'RFC' : 'ADR'
   if (p.topic === 'security') return 'Security'
-  if (['postgresql', 'clickhouse', 'caching'].includes(p.topic)) return 'Data'
+  if (p.topic === 'databases') return 'Data'
   if (['services', 'workflows'].includes(p.topic)) return 'API'
   if (['observability', 'reliability'].includes(p.topic)) return 'Observability'
   return 'Platform'

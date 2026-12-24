@@ -4,7 +4,7 @@ summary: "Start here when a database is down."
 
 # Emergency Recovery
 
-Child playbook of the [PostgreSQL Disaster Recovery Plan](../../postgresql/disaster-recovery.md). When a
+Child playbook of the [PostgreSQL Disaster Recovery Plan](../../databases/postgresql/disaster-recovery.md). When a
 database is down or producing bad data, **start on this page.** It triages the
 symptom, routes you to the right recovery path, and chains the procedures the DRP
 and deep dives describe — it does not replace them. The rehearsed version of every
@@ -12,7 +12,7 @@ step here lives in [restore and failover drills](./restore-and-failover-drills.m
 incident is a drill you did not get to schedule.
 
 > First action, always: **declare the incident** and name an incident commander
-> (IC) and database recovery owner (per [disaster-recovery.md ownership](../../postgresql/disaster-recovery.md#ownership)).
+> (IC) and database recovery owner (per [disaster-recovery.md ownership](../../databases/postgresql/disaster-recovery.md#ownership)).
 > Recovery decisions are the IC's go/no-go, not the first responder's.
 
 ## 0. Triage (first 5 minutes)
@@ -31,7 +31,7 @@ HA failover and DR promotion **replicate** a bad write; only PITR undoes it.
 
 ## Decision tree
 
-Mirrors [disaster-recovery.md → Recovery Decision Flow](../../postgresql/disaster-recovery.md#recovery-decision-flow).
+Mirrors [disaster-recovery.md → Recovery Decision Flow](../../databases/postgresql/disaster-recovery.md#recovery-decision-flow).
 
 ```mermaid
 flowchart TB
@@ -117,7 +117,7 @@ host: product-db-replica-rw.product.svc.cluster.local
 flux reconcile helmrelease pgdog-product -n product
 ```
 
-Detailed sequence: [disaster-recovery.md → DR promotion outline](../../postgresql/disaster-recovery.md#dr-promotion-outline).
+Detailed sequence: [disaster-recovery.md → DR promotion outline](../../databases/postgresql/disaster-recovery.md#dr-promotion-outline).
 
 ## Scenario 3 — bad data / corruption (DROP, bad migration)
 
@@ -177,7 +177,7 @@ kubectl cnpg backup product-db -n product \
 ```
 
 This scenario is why co-located RustFS is the single biggest DR gap — see
-[planned cross-region DR](../../postgresql/cross-region-dr.md).
+[planned cross-region DR](../../databases/postgresql/cross-region-dr.md).
 
 ## Escalation & communication
 
@@ -189,12 +189,12 @@ This scenario is why co-located RustFS is the single biggest DR gap — see
 
 Recovery is not done until it is recorded. Fill in the
 [drill evidence log](./restore-and-failover-drills.md#evidence-log-template)
-and the [disaster-recovery.md evidence checklist](../../postgresql/disaster-recovery.md#compliance-and-evidence-checklist):
+and the [disaster-recovery.md evidence checklist](../../databases/postgresql/disaster-recovery.md#compliance-and-evidence-checklist):
 incident ID, timestamps, backup ID, recovery target, validation output, measured
 RTO/RPO, and follow-ups. Feed gaps back into the [drill schedule](./restore-and-failover-drills.md#drill-calendar).
 
 ## References
 
-- [disaster-recovery.md](../../postgresql/disaster-recovery.md) — parent DRP, decision flow, ownership, evidence checklist.
+- [disaster-recovery.md](../../databases/postgresql/disaster-recovery.md) — parent DRP, decision flow, ownership, evidence checklist.
 - [Restore and failover drills](./restore-and-failover-drills.md) — rehearsed versions of these procedures.
 - [Backup and restore](./backup-restore.md) — full backup/restore runbook.

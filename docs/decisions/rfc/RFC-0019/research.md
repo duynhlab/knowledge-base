@@ -62,7 +62,7 @@ last_updated: "2026-07-17"
 - Can Collector → `otel_logs` / `otel_traces` answer on-call SQL questions in Grafana?
 - *(Optional)* Can a batch sync of order/checkout/payment facts answer GMV and funnel panels?
 
-Deep mechanism guide: [`docs/clickhouse/README.md`](../../../clickhouse/README.md).
+Deep mechanism guide: [`docs/databases/clickhouse/README.md`](../../../databases/clickhouse/README.md).
 
 ---
 
@@ -181,7 +181,7 @@ Optional later: mirror **read-only commerce facts** into ClickHouse. No new publ
 
 ## References
 
-- [`docs/clickhouse/README.md`](../../../clickhouse/README.md)
+- [`docs/databases/clickhouse/README.md`](../../../databases/clickhouse/README.md)
 - [`docs/services/api/order.md`](../../../services/api/order.md), [`checkout.md`](../../../services/api/checkout.md), [`payments.md`](../../../services/api/payments.md), [`review.md`](../../../services/api/review.md)
 - ClickHouse MergeTree docs; Grafana ClickHouse datasource docs; Altinity / Official operators
 

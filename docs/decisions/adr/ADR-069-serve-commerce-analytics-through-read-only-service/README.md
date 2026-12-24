@@ -71,7 +71,7 @@ span per query, using shared DB buckets and bounded query summaries.
 remains the sole owner of access logs and HTTP metrics; its 503 record links to
 the operation span by trace ID. Cancellation is distinguished from timeout;
 raw driver errors, SQL and parameters are never attached. See the
-[telemetry contract, alerts and Linux gates](../../../clickhouse/analytics/)
+[telemetry contract, alerts and Linux gates](../../../databases/clickhouse/analytics/)
 for exact boundaries, cardinality budget, alert recovery and sampler lifecycle.
 T1 (transport flag separation / ClickHouse TLS) remains a separate follow-up.
 

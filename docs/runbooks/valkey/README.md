@@ -13,8 +13,8 @@ product-path latency, not hard downtime. One file per alert name.
 |---|---|
 | Alert rules | [`prometheusrules/valkey/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/alerts.yaml) |
 | Alert catalog | [§3 Valkey cache](../../observability/alerting/alert-catalog.md#3-valkey-cache) |
-| Platform hub | [docs/caching/README.md](../../caching/README.md) |
-| App contract | [docs/caching/application-caching.md](../../caching/application-caching.md) |
+| Platform hub | [docs/databases/valkey/README.md](../../databases/valkey/README.md) |
+| App contract | [docs/databases/valkey/application-caching.md](../../databases/valkey/application-caching.md) |
 
 ## Index
 

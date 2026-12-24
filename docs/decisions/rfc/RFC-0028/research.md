@@ -286,7 +286,7 @@ Live-measured inventory (kubectl + repo, 2026-08-27/28):
 | Image | `clickhouse/clickhouse-server:26.7` — floating minor tag | pinned patch (the 25.8.10→.15 K8s-only DDL regression, CH#89693, is the cautionary tale; fixed in CH#92339 / Altinity Stable 25.8.16.10001 — 26.x unaffected) |
 | Operator | Altinity 0.27.3 — every 0.27 feature this research relies on is already deployed; **it auto-creates the PDB** (verified live, ownerRef on the CHI) | unchanged |
 | Metrics | operator exporter `:8888` only; local-stack twin already scrapes native `:9363` | native `:9363` on both (quick-win train) |
-| System tables | **corrected 2026-09-04** — not "no TTLs". Audited on the deployed cluster: `query_log`/`part_log`/`trace_log` carry a 30 d TTL from an Altinity operator config override (which also re-partitions them daily and drops `query_thread_log`), and three more inherit one upstream. The real gap is five tables — `metric_log`, `asynchronous_metric_log`, `text_log`, `error_log`, `background_schedule_pool_log` — with no TTL at all. "On the 10Gi PVC" was also wrong: `standard` is `rancher.io/local-path`, so the request is advisory and growth lands on the node filesystem | short DELETE TTLs **plus a matching `PARTITION BY`** (those five are monthly-partitioned) and a drop of the `*_0` tables ClickHouse leaves behind when a system table's engine changes — see [Partitions and TTL](../../../clickhouse/fundamentals.md#the-alignment-rule) |
+| System tables | **corrected 2026-09-04** — not "no TTLs". Audited on the deployed cluster: `query_log`/`part_log`/`trace_log` carry a 30 d TTL from an Altinity operator config override (which also re-partitions them daily and drops `query_thread_log`), and three more inherit one upstream. The real gap is five tables — `metric_log`, `asynchronous_metric_log`, `text_log`, `error_log`, `background_schedule_pool_log` — with no TTL at all. "On the 10Gi PVC" was also wrong: `standard` is `rancher.io/local-path`, so the request is advisory and growth lands on the node filesystem | short DELETE TTLs **plus a matching `PARTITION BY`** (those five are monthly-partitioned) and a drop of the `*_0` tables ClickHouse leaves behind when a system table's engine changes — see [Partitions and TTL](../../../databases/clickhouse/fundamentals.md#the-alignment-rule) |
 | Safety rails | no `reconciling.cleanup`, no `storageManagement` | PVC `Retain` everywhere + `provisioner: Operator` (online resize) (quick-win train) |
 
 ---
@@ -419,7 +419,7 @@ Option B is on the table at all.
 - Altinity operator docs: `replication_setup.md` (macros), `custom_resource_explained.md` (`remote_servers`, `internal_replication`), release notes 0.27.0–0.27.3
 - opentelemetry-collector-contrib: clickhouse exporter README (`cluster_name`, `table_engine`), `internal/sqltemplates/*` (read verbatim), issue #36540 + PR #38829 (fix in v0.131.0)
 - ClickHouse/ClickHouse#89693 → #92339 (the 25.8.10–.15 K8s DDL regression; Altinity Stable 25.8.16.10001 backport)
-- In-repo: ADR-023, RFC-0019, `docs/clickhouse/README.md`, ADR-061 (edge logs are ClickHouse-only), the CHI/collector/alerts manifests cited in § vs platform as-built
+- In-repo: ADR-023, RFC-0019, `docs/databases/clickhouse/README.md`, ADR-061 (edge logs are ClickHouse-only), the CHI/collector/alerts manifests cited in § vs platform as-built
 
 ---
 

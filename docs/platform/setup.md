@@ -306,7 +306,7 @@ All user-facing endpoints go through the Envoy Gateway edge on `*.duynh.me` (on 
 | Flux UI | https://ui.duynh.me | Keycloak SSO (`duynhlab-staff`; infra-team → flux-web-admin, sre/dev-team → flux-web-user) |
 | OpenBAO UI | https://openbao.duynh.me | Method **OIDC** → Keycloak `duyne` / `p@ss1234` (policy `infra-team` via group, ADR-062); CLI: `bao login -method=oidc` |
 
-This table is a selection — the full host inventory (17 hostnames, one per HTTPRoute the envoy-gateway kustomization enables) lives in `scripts/setup-hosts.sh`; the per-host HTTPRoutes live in `kubernetes/infra/configs/envoy-gateway/routes/` (edge guide: [envoy-gateway.md](./envoy-gateway.md)).
+This table is a selection — the full host inventory (17 hostnames, one per HTTPRoute the envoy-gateway kustomization enables) lives in `scripts/setup-hosts.sh`; the per-host HTTPRoutes live in `kubernetes/infra/configs/envoy-gateway/routes/` (edge guide: [envoy-gateway.md](../networking/envoy-gateway.md)).
 
 ---
 
@@ -602,8 +602,8 @@ homelab/
 13b. `keda-local`: KEDA 2.20.2 — the `temporal` scaler that sizes the versioned workers from task-queue backlog ([ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/README.md)); its own wave because the chart ships a ServiceMonitor (depends on `controllers-local`, `monitoring-local`). `temporal-local` depends on it so the controller's `scaledobjects.keda.sh` RBAC names an API group that exists, and `apps-local` depends on it so the `WorkerResourceTemplate`s can render a `ScaledObject`.
 14. `temporal-local`: Temporal server via the official `temporalio` HelmRelease (server 1.31.2 — ADR-030), `mop` namespace created by the chart's namespace Job, persistence on `platform-db-rw.platform:5432` (depends on `controllers-local`, `databases-local`, `monitoring-local`, `keda-local`). **Also ships the Temporal Worker Controller** — CRDs chart first via `dependsOn`, then the manager (ADR-054). That placement is load-bearing: `apps-local` `dependsOn: temporal-config-local`, which in turn depends on `temporal-local` — and that chain is the only thing ordering the CRDs and manager before any `WorkerDeployment` is applied. Note the `healthChecks` list names only the Temporal HelmRelease and frontend Deployment, so `wait: true` — not a health check — is what covers the manager.
 14a. `temporal-config-local`: the Temporal config half (`./configs/temporal` — server alerts + the `temporal-search-attributes` Job registering the custom Search Attributes `OrderId`/`SessionId` on namespace `mop` and `MirrorName` on namespace `peerdb`; the Web UI HTTPRoute lives in `configs/envoy-gateway/routes/temporal.yaml`) (depends on `temporal-local`).
-14b. `cdc-local`: PeerDB (upstream chart), the CDC publications on product-db (`configs/cdc/source/`) and the `peerdb-bootstrap` + `analytics-views` Jobs ([Commerce CDC](../postgresql/cdc/README.md)). Depends on `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local`; health-checks the `peerdb` HelmRelease, no `wait`. It must **not** depend on `apps-local`: analytics-service's readiness reads the views this wave creates. The publications converge once the migrations have created the tables, and `peerdb-bootstrap` waits for them.
-15. `kyverno-policies-local`: Admission policies (depends on `controllers-local`, `monitoring-local`). See [kyverno.md](kyverno.md).
+14b. `cdc-local`: PeerDB (upstream chart), the CDC publications on product-db (`configs/cdc/source/`) and the `peerdb-bootstrap` + `analytics-views` Jobs ([Commerce CDC](../databases/postgresql/cdc/README.md)). Depends on `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local`; health-checks the `peerdb` HelmRelease, no `wait`. It must **not** depend on `apps-local`: analytics-service's readiness reads the views this wave creates. The publications converge once the migrations have created the tables, and `peerdb-bootstrap` waits for them.
+15. `kyverno-policies-local`: Admission policies (depends on `controllers-local`, `monitoring-local`). See [kyverno.md](../security/kyverno.md).
 15a. `mcp-local`: MCP servers (depends on `monitoring-local`) — **not applied**: commented out of `kustomization.yaml` since 2026-08-21. See [mcp-servers.md](mcp-servers.md).
 15b. `policy-reporter-local`: Policy Reporter UI for Kyverno's PolicyReports (depends on `kyverno-policies-local`).
 16. `apps-local`: Business logic — ResourceSets + workers (`dependsOn` `databases-local`, `monitoring-local`, `temporal-config-local`, `keda-local`; workers dial Temporal at startup, and services stamp Search Attributes that must be registered first — the config half's Job, which its `wait: true` covers).
@@ -617,4 +617,4 @@ homelab/
 ---
 
 For detailed API specifications, refer to [api.md](../services/communication.md).  
-For persistence layer details, refer to [architecture.md](../postgresql/architecture.md).
+For persistence layer details, refer to [architecture.md](../databases/postgresql/architecture.md).

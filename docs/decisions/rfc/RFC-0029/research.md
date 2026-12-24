@@ -872,7 +872,7 @@ edge is correct now but nothing alerts if it drifts again.
 ### Phase 1 — lab and policy contract
 
 Conventions and the migration contract are recorded in
-[`docs/postgresql/authorization.md`](../../../postgresql/authorization.md), and
+[`docs/databases/postgresql/authorization.md`](../../../databases/postgresql/authorization.md), and
 the harness is `scripts/pg-authz-lab/` (both 2026-10-06).
 
 - Preserve or rebuild the scratch PG18/CNPG harness as a repeatable gate; the
@@ -998,7 +998,7 @@ integration separate lets the self-managed lab prove that portable core first.
 - [CloudNativePG 1.30 role management](https://cloudnative-pg.io/docs/1.30/declarative_role_management/)
 - [CloudNativePG release-1.30 `DatabaseRole` API source](https://github.com/cloudnative-pg/cloudnative-pg/blob/release-1.30/api/v1/databaserole_types.go)
 - [CloudNativePG release-1.30 role catalog/reconciliation source](https://github.com/cloudnative-pg/cloudnative-pg/blob/release-1.30/internal/management/controller/roles/postgres.go)
-- In-repo: [Declarative role management](../../../postgresql/declarative-role-management.md), [Database architecture](../../../postgresql/architecture.md), [credential rotation runbook](../../../runbooks/postgresql/rotate-vault-rotator-credential.md), [RFC-0012](../RFC-0012/)
+- In-repo: [Declarative role management](../../../databases/postgresql/declarative-role-management.md), [Database architecture](../../../databases/postgresql/architecture.md), [credential rotation runbook](../../../runbooks/postgresql/rotate-vault-rotator-credential.md), [RFC-0012](../RFC-0012/)
 
 ## Context7 audit log
 

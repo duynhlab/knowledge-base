@@ -90,4 +90,4 @@ replicas disagree, RustFS is unavailable, or the oldest partition keeps aging.
 ## References
 
 - [ClickHouse alert runbooks](README.md)
-- [ClickHouse platform guide](../../clickhouse/README.md)
+- [ClickHouse platform guide](../../databases/clickhouse/README.md)

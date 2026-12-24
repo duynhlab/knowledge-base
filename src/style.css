@@ -1250,3 +1250,37 @@ figure button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.navpart {
+  margin-top: 6px;
+}
+.navpart > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.navpart > button:hover {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.navpart > button span {
+  margin-left: auto;
+  font-weight: 400;
+  opacity: 0.6;
+  font-size: 12px;
+}
+.navpart > button svg {
+  transition: transform 0.15s;
+}
+.navpart > button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}

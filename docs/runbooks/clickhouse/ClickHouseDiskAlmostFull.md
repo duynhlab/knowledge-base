@@ -55,7 +55,7 @@ Decide which of three it is before acting:
    which is a deliberate change, not an incident action.
 2. **`system.*` outgrowing the data** — the engine's own log tables are a fixed
    cost that does not scale down when idle. Check them; see the hub's
-   [engine's own log tables](../../clickhouse/README.md#the-engines-own-log-tables).
+   [engine's own log tables](../../databases/clickhouse/README.md#the-engines-own-log-tables).
 3. **Not ClickHouse at all** — the node's filesystem is shared. Something else on
    that worker may be the growth.
 

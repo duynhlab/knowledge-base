@@ -57,7 +57,7 @@ docker exec <kind-node> df -h /var/lib/docker 2>/dev/null || kubectl describe no
 have their own retention story: six carry a 30-day TTL, five carry a 7-day TTL
 set by this repo, and `metric_log` is disproportionately large for its row count
 (~1,900 columns). See the hub's
-[engine's own log tables](../../clickhouse/README.md#the-engines-own-log-tables).
+[engine's own log tables](../../databases/clickhouse/README.md#the-engines-own-log-tables).
 
 ### PromQL
 
@@ -95,4 +95,4 @@ the one that noticed first.
   should have fired first.
 - [ClickHouseTooManyParts](ClickHouseTooManyParts.md) — merge starvation inflates
   on-disk size.
-- Hub: [Retention & compression](../../clickhouse/README.md#retention--compression)
+- Hub: [Retention & compression](../../databases/clickhouse/README.md#retention--compression)

@@ -138,7 +138,7 @@ Do not use SELECT * in durable labs.
 
 ### Prerequisites and safety
 
-- Use the [secure ClickHouse client pattern](../clickhouse/operations.md#secure-client-pattern).
+- Use the [secure ClickHouse client pattern](../databases/clickhouse/operations.md#secure-client-pattern).
 - Confirm the current context and the replica you will query.
 - Run only the read-only commands shown below.
 

@@ -14,7 +14,7 @@ whom once admitted (east-west micro-segmentation on kindnet, which enforces).
 |---|---|
 | Which Kyverno policies run, in which mode, and the manifest acceptance criteria | [policy-catalog.md](policy-catalog.md) |
 | Waive a policy for a workload (owner, expiry, registry contract) | [policy-exceptions.md](policy-exceptions.md) |
-| Who may call whom: caller matrix, allowed-ingress topology, GitOps wiring | [network-policies.md](network-policies.md) |
+| Who may call whom: caller matrix, allowed-ingress topology, GitOps wiring | [network-policies.md](../networking/network-policies.md) |
 
 ## Quick facts
 
@@ -24,7 +24,7 @@ whom once admitted (east-west micro-segmentation on kindnet, which enforces).
 | Policies | 7 deployed (Audit, except `disallow-default-namespace` which Enforces) + 1 disabled + 3 planned — [catalog](policy-catalog.md) |
 | PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [known gaps](policy-catalog.md#known-gaps--history) |
 | Exceptions | none active (the last two were removed as inert on 2026-09-30, ADR-078 step 3); owner + expiry mandatory, accepted only from ns `kyverno` — [registry](policy-exceptions.md) |
-| Segmentation | 15 committed NetworkPolicies (12 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](network-policies.md) |
+| Segmentation | 15 committed NetworkPolicies (12 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](../networking/network-policies.md) |
 | Verification | `make validate` · `scripts/edge-isolation-sweep.sh` · `scripts/db-isolation-sweep.sh` |
 
 ## The two planes
@@ -57,7 +57,7 @@ flowchart LR
 ## References
 
 - [AGENTS.md § Kyverno admission rules](../../AGENTS.md) — the operative contract for every manifest
-- [docs/platform/kyverno.md](../platform/kyverno.md) — controller deployment, rollout history
+- [docs/security/kyverno.md](kyverno.md) — controller deployment, rollout history
 - [docs/services/communication.md § edge exposure](../services/communication.md) — audience doctrine the fences implement
-- [docs/platform/keycloak.md](../platform/keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling
+- [docs/security/keycloak.md](keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling
 - [docs/services/identity.md](../services/identity.md) — where a token is verified, and why the edge is not authoritative

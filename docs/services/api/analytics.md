@@ -10,16 +10,16 @@ bounded-eventual and never handles commands.
 
 | Attribute | Value |
 |---|---|
-| Availability | **Live** — deployed in local-stack and on Kind (namespace `analytics`, route `api-analytics-protected`), consumed by the Backoffice **Analytics** page. On Kind the `analytics.*` tables are fed by real CDC from product-db ([PeerDB, docs/postgresql/cdc](../../postgresql/cdc/README.md)); local-stack keeps a fixture in PeerDB's table shape |
+| Availability | **Live** — deployed in local-stack and on Kind (namespace `analytics`, route `api-analytics-protected`), consumed by the Backoffice **Analytics** page. On Kind the `analytics.*` tables are fed by real CDC from product-db ([PeerDB, docs/databases/postgresql/cdc](../../databases/postgresql/cdc/README.md)); local-stack keeps a fixture in PeerDB's table shape |
 | Repository | [analytics-service](https://github.com/duynhlab/analytics-service) — release `v0.1.0` (image `0.1.0`, pinned on Kind); local-stack builds the sibling checkout |
 | Consumer | [Backoffice portal](./admin.md) `/analytics` (eighth navigation item) |
 | Storage access | Native ClickHouse, restricted `analytics_reader`, reviewed `analytics.*_live` views only |
 | Design | [RFC-0030](../../decisions/rfc/RFC-0030/), [ADR-069](../../decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/) |
-| Verification | compose rows A25 / B11 / C23 ([runbook](../../../local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../postgresql/cdc/README.md#operations)) and the compose release audit of 2026-10-24 |
+| Verification | compose rows A25 / B11 / C23 ([runbook](../../../local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../databases/postgresql/cdc/README.md#operations)) and the compose release audit of 2026-10-24 |
 
 This diagram answers one question: **which path does a staff read take, and
 where does each check happen?** Where the data comes from is a separate
-question, owned by [Commerce CDC](../../postgresql/cdc/README.md).
+question, owned by [Commerce CDC](../../databases/postgresql/cdc/README.md).
 
 ```mermaid
 flowchart LR

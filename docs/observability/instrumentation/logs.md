@@ -407,7 +407,7 @@ in the change that first emits them.
 | gRPC access record | `pkg/grpcx` | [§ Access-log policy](#access-log-policy) |
 | Temporal SDK and workflow logging | `pkg/temporalx` (on the SDK's replay-aware logger) | [temporal.md](../../workflows/temporal.md) |
 | Named events | the owning service, per row above | this section |
-| ClickHouse query schema | platform observability | [ClickHouse schema and queries](../../clickhouse/schema-and-queries.md) |
+| ClickHouse query schema | platform observability | [ClickHouse schema and queries](../../databases/clickhouse/schema-and-queries.md) |
 
 ---
 

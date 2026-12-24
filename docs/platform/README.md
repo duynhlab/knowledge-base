@@ -18,9 +18,9 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 
 | Page | When to read |
 |---|---|
-| [`envoy-gateway.md`](envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
-| [`keycloak.md`](keycloak.md) | The identity provider: deployment, realm import, database, reset procedure, signals |
-| [`kyverno.md`](kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
+| [`envoy-gateway.md`](../networking/envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
+| [`keycloak.md`](../security/keycloak.md) | The identity provider: deployment, realm import, database, reset procedure, signals |
+| [`kyverno.md`](../security/kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
 | [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) | Who owns `replicas`, the backlog signal and how to read it, the alert traps a Kind drill exposed |
 | [`mcp-servers.md`](mcp-servers.md) | VictoriaMetrics/Logs/Flux/Grafana MCP servers for AI-assisted ops |
 
@@ -36,7 +36,7 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 
 | Page | When to read |
 |---|---|
-| [`gke-internal-dns.md`](gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
+| [`gke-internal-dns.md`](../networking/gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
 
 Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/check.yml).
 
@@ -48,7 +48,7 @@ Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/che
 | **Applications** | 10 Go microservices + React frontend + back-office portal + Temporal workers (`order-worker`, `checkout-worker`) + `mockpay` |
 | **GitOps** | Flux Operator + OCI artifacts + Kustomize — [`setup.md`](setup.md) |
 | **App onboarding** | Domain ResourceSets + InputProviders — [`application-delivery.md`](application-delivery.md) |
-| **Edge** | Envoy Gateway on the Gateway API — [`envoy-gateway.md`](envoy-gateway.md) |
+| **Edge** | Envoy Gateway on the Gateway API — [`envoy-gateway.md`](../networking/envoy-gateway.md) |
 | **Worker scaling** | KEDA per worker version — [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) |
 | **Release flow** | `dev` → `main` promotion, and a tag that promotes the tested image — [ADR-091](../decisions/adr/ADR-091-dev-and-main-branch-promotion/README.md), [ADR-092](../decisions/adr/ADR-092-promote-the-tested-image-on-release/README.md); Kind runs `dev` images. See [CI/CD](../ci-cd/README.md) |
 | **Planned (not in homelab yet)** | Prod cluster overlay (`kubernetes/clusters/production/` stub) |
@@ -76,14 +76,14 @@ specific Kustomization or run `make sync`.
 | [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts, seed data, full Flux graph, project tree |
 | [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](../../local-stack/docs/e2e-audit.md) |
 | [`application-delivery.md`](application-delivery.md) | Add a service, ResourceSet contract, image pins, domain labels |
-| [`envoy-gateway.md`](envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
+| [`envoy-gateway.md`](../networking/envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
 | [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) | Who owns `replicas`, the backlog signal and how to read it, the alert traps a Kind drill exposed |
-| [`keycloak.md`](keycloak.md) | The identity provider: deployment, realm import, database, reset procedure, signals |
+| [`keycloak.md`](../security/keycloak.md) | The identity provider: deployment, realm import, database, reset procedure, signals |
 | [CI/CD](../ci-cd/README.md) | Application-repo pipelines: standard, pipeline, branching and release, testing and quality gates, rulesets, workflow templates |
 | [Git commits and PRs](https://github.com/duynhlab/skills) | Branch names, commit and squash messages, PR titles and descriptions: the duynhlab plugin's `git-pr` skill |
-| [`kyverno.md`](kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
+| [`kyverno.md`](../security/kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
 | [`mcp-servers.md`](mcp-servers.md) | VictoriaMetrics/Logs/Flux/Grafana MCP servers for AI-assisted ops |
-| [`gke-internal-dns.md`](gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
+| [`gke-internal-dns.md`](../networking/gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
 
 Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/check.yml).
 

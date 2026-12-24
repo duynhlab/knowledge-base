@@ -171,7 +171,7 @@ graph LR
 The engine layers (access, query processing, storage, orthogonal components) of
 one replica, its disks and RustFS cold tier, and the peer replicas and Keeper it
 replicates through. Explained in
-[ClickHouse internals ch. 01 § Inside one replica](../../clickhouse/internals/01-architecture.md#inside-one-replica--the-engines-layers).
+[ClickHouse internals ch. 01 § Inside one replica](../../databases/clickhouse/internals/01-architecture.md#inside-one-replica--the-engines-layers).
 
 [![Engine layers of one ClickHouse replica, its disks, RustFS cold tier, peers and Keeper](clickhouse-engine.svg)](clickhouse-engine.svg)
 Source: [`clickhouse-engine.drawio`](clickhouse-engine.drawio) · [PNG](img/clickhouse-engine.png)

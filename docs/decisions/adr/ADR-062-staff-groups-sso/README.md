@@ -202,7 +202,7 @@ reading the same claim — and match how access is actually reasoned about
   Editor of SRE folders. Real team/folder scoping means provisioned teams
   (documented follow-up) or Enterprise.
 - The realm import is one-shot: shipping the new realm content to a running
-  cluster requires the reseed procedure in `docs/platform/keycloak.md`.
+  cluster requires the reseed procedure in `docs/security/keycloak.md`.
 - Two more secrets exist (client secrets), with manual rotation for now.
 
 ### Neutral consequences
@@ -250,7 +250,7 @@ requires a new ADR that supersedes this one.
 
 - [ADR-050 — Separate staff identity realm](../ADR-050-separate-staff-identity-realm/)
 - [RFC-0008 — OpenBAO](../../rfc/RFC-0008/) (generate-root known gap)
-- [`docs/platform/keycloak.md`](../../../platform/keycloak.md) (realm reseed procedure)
+- [`docs/security/keycloak.md`](../../../security/keycloak.md) (realm reseed procedure)
 - [`docs/security/openbao.md`](../../../security/openbao.md) §4 (OIDC sketch this ADR fills in)
 - [`docs/observability/grafana/rbac-multi-team.md`](../../../observability/grafana/rbac-multi-team.md)
 - Keycloak docs: *Configuring Grafana generic OAuth*, realm import placeholder

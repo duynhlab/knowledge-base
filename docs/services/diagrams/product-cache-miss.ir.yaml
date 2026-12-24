@@ -1,18 +1,18 @@
 # Source of docs/services/diagrams/product-cache-miss.drawio -- edit this, then regenerate:
 #   python3 .agents/skills/homelab-drawio/scripts/generate.py docs/services/diagrams/product-cache-miss.ir.yaml
 # Verified on 2026-12-08 (repository review, not a runtime trace) against:
-#   docs/caching/application-caching.md (single-product read, stampede lock, TTLs, compare-and-delete release);
+#   docs/databases/valkey/application-caching.md (single-product read, stampede lock, TTLs, compare-and-delete release);
 #   configs/envoy-gateway/routes/api.yaml (PathPrefix /product/v1/public -> product:8080,
 #     host gateway.duynh.me);
 #   apps/services/product.yaml (db_host pgdog-product.product.svc, cache_enabled) and
 #     apps/domains/catalog-rs.yaml (valkey.cache-system.svc.cluster.local);
 #   configs/databases/clusters/product-db/poolers/helmrelease.yaml (PgDog -> product-db-rw).
 # One scenario only: a miss where this request wins the lock. The hit, the waiter
-# and the fail-open branches stay in the Mermaid sequence in docs/caching/application-caching.md.
+# and the fail-open branches stay in the Mermaid sequence in docs/databases/valkey/application-caching.md.
 diagram:
   id: product-cache-miss
   title: "duynhlab homelab — Product read on a cache miss"
-  scope: "One public product read that misses Valkey and wins the stampede lock: every hop from the browser to product-db and back, in order. Cache hit, lock waiter and fail-open are in docs/caching/application-caching.md."
+  scope: "One public product read that misses Valkey and wins the stampede lock: every hop from the browser to product-db and back, in order. Cache hit, lock waiter and fail-open are in docs/databases/valkey/application-caching.md."
   question: sequence
   level: L3
   animate: [traffic, data]

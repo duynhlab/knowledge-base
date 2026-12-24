@@ -106,7 +106,7 @@ not its availability. Record them under the service's **Known gaps** section.
 | Metric instruments, cardinality, business metric authoring | [metrics.md](../observability/instrumentation/metrics.md) |
 | Tracing spans, sampling, span helpers | [tracing.md](../observability/instrumentation/tracing.md) |
 | Profiling client (`obsx.SetupProfiling`, env) | [profiling.md](../observability/instrumentation/profiling.md) |
-| Cache-Aside pattern, keys, stampede lock, env, invalidation boundaries | [caching.md](../caching/application-caching.md) |
+| Cache-Aside pattern, keys, stampede lock, env, invalidation boundaries | [caching.md](../databases/valkey/application-caching.md) |
 | Graceful-shutdown contract: readiness drain, `SHUTDOWN_TIMEOUT`, cleanup order | [graceful-shutdown.md](./graceful-shutdown.md) |
 | One service's routes, RPCs, payloads, and business constraints | That service's file (At a glance **Deployment** row for local/cluster) |
 | Which `pkg` modules exist, how they are tagged, the import layering | [pkg.md](./pkg.md) |
@@ -119,11 +119,11 @@ not its availability. Record them under the service's **Known gaps** section.
 
 | Topic | Document |
 |-------|----------|
-| Edge routing and policy | [Envoy Gateway](../platform/envoy-gateway.md) |
-| Identity provider deployment and ops | [Keycloak (platform)](../platform/keycloak.md) |
-| NetworkPolicy caller matrix | [Network policies](../security/network-policies.md) |
+| Edge routing and policy | [Envoy Gateway](../networking/envoy-gateway.md) |
+| Identity provider deployment and ops | [Keycloak (platform)](../security/keycloak.md) |
+| NetworkPolicy caller matrix | [Network policies](../networking/network-policies.md) |
 | Metrics platform ops (alerts, dashboards) | [Application metrics (platform)](../observability/metrics/metrics-apps.md) |
-| Valkey cache-aside behavior | [Application caching](../caching/application-caching.md) · [Caching (platform)](../caching/README.md) |
+| Valkey cache-aside behavior | [Application caching](../databases/valkey/application-caching.md) · [Caching (platform)](../databases/valkey/README.md) |
 | Local environment | [local-stack README](../../local-stack/README.md) |
 | Repository index (images + CI) | [docs/README.md § Repositories](../README.md#repositories) |
 
@@ -193,9 +193,9 @@ different quick-facts shape when per-attribute provenance is useful.
 | Change | Required documentation |
 |--------|------------------------|
 | Shared convention changes | Update [api.md](./communication.md) |
-| Realm, client, token-claim, or `OIDC_*` env changes | Update [identity.md](./identity.md); platform-side deployment changes go to [Keycloak (platform)](../platform/keycloak.md) |
+| Realm, client, token-claim, or `OIDC_*` env changes | Update [identity.md](./identity.md); platform-side deployment changes go to [Keycloak (platform)](../security/keycloak.md) |
 | Shared observability / instrumentation changes | Update [observability.md](../observability/instrumentation/README.md) and the relevant pillar file |
-| Cache-Aside contract, keys, stampede, or invalidation rules | Update [caching.md](../caching/application-caching.md) |
+| Cache-Aside contract, keys, stampede, or invalidation rules | Update [caching.md](../databases/valkey/application-caching.md) |
 | Service route, RPC, payload, or state changes | Update only the owning service file |
 | Deployment or CI status changes | Update this rollup + the service At a glance table |
 | Saga step or compensation changes | Update [temporal.md](../workflows/temporal.md) |

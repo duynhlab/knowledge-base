@@ -36,7 +36,7 @@ test('Read-only MCP over stdio', async () => {
         (await client.callTool({ name, arguments: args })).content[0].text,
       )
     const result = await call('search_docs', { query: 'envoy gateway' })
-    assert.equal(result[0].file, 'docs/platform/envoy-gateway.md')
+    assert.equal(result[0].file, 'docs/networking/envoy-gateway.md')
     assert.ok(
       !(await call('search_docs', { query: 'kong' })).some(
         (p) => p.state === 'Archived',
@@ -91,7 +91,13 @@ test('Navigation gives every shelf its topics and every page one place', () => {
   const topic = (shelf, key) =>
     shelves.find((s) => s.key === shelf).topics.find((t) => t.key === key)
   const chapters = (key) =>
-    topic('guides', key).groups.find((g) => g.key === 'internals').items
+    topic('guides', 'databases')
+      .parts.find((x) => x.key === key)
+      .groups.find((g) => g.key === 'internals').items
+  assert.deepEqual(
+    topic('guides', 'databases').parts.map((x) => x.key),
+    ['postgresql', 'clickhouse', 'valkey'],
+  )
   assert.equal(chapters('postgresql').length, 14)
   assert.equal(chapters('clickhouse').length, 12)
   assert.match(chapters('postgresql')[3].url, /04-wal-and-checkpoints/)
@@ -102,10 +108,12 @@ test('Navigation gives every shelf its topics and every page one place', () => {
   const seen = new Set()
   for (const shelf of shelves)
     for (const t of shelf.topics) {
-      const all = [
-        t.overview,
-        ...t.groups.flatMap((g) => [g.lead, ...g.items]),
-      ].filter(Boolean)
+      const all = [t, ...(t.parts || [])]
+        .flatMap((x) => [
+          x.overview,
+          ...x.groups.flatMap((g) => [g.lead, ...g.items]),
+        ])
+        .filter(Boolean)
       for (const p of all) {
         assert.ok(!seen.has(p.file), 'listed twice: ' + p.file)
         seen.add(p.file)
@@ -124,9 +132,29 @@ test('A page outside every topic stops the build, and an old address moves on', 
   assert.deepEqual(place('docs/runbooks/keda/KedaScaledObjectErrors.md'), {
     shelf: 'runbooks',
     topic: 'keda',
+    part: '',
     group: '',
   })
   const hops = fs.readFileSync('dist/client/_redirects', 'utf8')
+  assert.deepEqual(
+    place('docs/databases/postgresql/internals/04-wal-and-checkpoints.md'),
+    {
+      shelf: 'guides',
+      topic: 'databases',
+      part: 'postgresql',
+      group: 'internals',
+    },
+  )
+  assert.throws(() => place('docs/databases/mongodb/README.md'), /No part/)
+  // Today's addresses and the first ones both land on the page.
+  for (const from of [
+    '/docs/postgresql/poolers/',
+    '/guides/databases/poolers/',
+  ])
+    assert.ok(
+      hops.includes(from + ' /docs/databases/postgresql/poolers/ 301\n'),
+    )
+  assert.ok(!/^\/docs\/databases\/ /m.test(hops))
   assert.ok(
     hops.includes(
       '/guides/observability/runbooks/keda/KedaScaledObjectErrors/ /docs/runbooks/keda/KedaScaledObjectErrors/ 301\n',
@@ -142,7 +170,7 @@ test('A page outside every topic stops the build, and an old address moves on', 
 
 test('Reading pages expose linked one-hop nodes, full map and module progress', () => {
   const html = fs.readFileSync(
-    'dist/client/docs/platform/envoy-gateway/index.html',
+    'dist/client/docs/networking/envoy-gateway/index.html',
     'utf8',
   )
   const rail = html
@@ -155,13 +183,13 @@ test('Reading pages expose linked one-hop nodes, full map and module progress', 
   assert.equal(new Set(urls).size, 14)
   for (const url of urls)
     assert.ok(fs.existsSync('dist/client' + url + 'index.html'), url)
-  assert.match(rail, /\/graph\/\?file=docs%2Fplatform%2Fenvoy-gateway.md/)
+  assert.match(rail, /\/graph\/\?file=docs%2Fnetworking%2Fenvoy-gateway.md/)
   assert.match(html, /<progress /)
   assert.match(html, /Mark as read/)
 })
 test('Diagrams are drawn at build time and no diagram runtime is shipped', () => {
   const html = fs.readFileSync(
-    'dist/client/docs/platform/envoy-gateway/index.html',
+    'dist/client/docs/networking/envoy-gateway/index.html',
     'utf8',
   )
   assert.equal(html.match(/<figure class="diagram"><svg /g).length, 3)
@@ -435,7 +463,7 @@ test('MCP reads one section and cites file, anchor, status and revision', async 
       'unknown',
     )
     const view = await call('read_doc', {
-      file: 'docs/clickhouse/README.md',
+      file: 'docs/databases/clickhouse/README.md',
       section: '5-the-trace_id-materialized-view',
     })
     assert.match(view.markdown, /^### 5\. The .?trace_id.? materialized view/)
@@ -460,7 +488,9 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   assert.equal(generated.kind, 'Generated')
   assert.equal(generated.title, 'Event catalog')
   assert.ok(!generated.summary.startsWith('|'))
-  const chapter = by.get('docs/postgresql/internals/04-wal-and-checkpoints.md')
+  const chapter = by.get(
+    'docs/databases/postgresql/internals/04-wal-and-checkpoints.md',
+  )
   assert.equal(chapter.kind, 'Chapter')
   const kong = record(
     'docs/decisions/adr/ADR-003-jwt-validation-in-services-not-kong/README.md',
@@ -548,7 +578,7 @@ test('Renamed anchors and the source revision are on record', () => {
 test('Production pages hide links that only work on this machine', () => {
   const home = fs.readFileSync('dist/client/index.html', 'utf8')
   const guide = fs.readFileSync(
-    'dist/client/docs/platform/envoy-gateway/index.html',
+    'dist/client/docs/networking/envoy-gateway/index.html',
     'utf8',
   )
   for (const html of [home, guide]) {

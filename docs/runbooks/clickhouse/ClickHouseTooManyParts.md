@@ -75,11 +75,11 @@ max by (hostname) (chi_clickhouse_metric_PartsActive)
    means TTL drops whole day-partitions rather than rewriting parts, so TTL is
    *not* a source of merge pressure there. The `system.*` tables use the default
    `0` and do rewrite — see the hub's
-   [Partitions and TTL](../../clickhouse/fundamentals.md#the-alignment-rule).
+   [Partitions and TTL](../../databases/clickhouse/fundamentals.md#the-alignment-rule).
 4. Forcing a merge is the last step, not a routine fix: a targeted
    `OPTIMIZE TABLE otel.<table> PARTITION '<day>'`, only after steps 1–3, and
    never `FINAL` on a whole table. It makes CPU and disk worse before better —
-   conditions in the [correct response order](../../clickhouse/parts-merges-and-ttl.md#correct-response-order).
+   conditions in the [correct response order](../../databases/clickhouse/parts-merges-and-ttl.md#correct-response-order).
 
 ## Escalation
 

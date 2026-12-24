@@ -365,4 +365,4 @@ Query-side symptoms (logs ingested but blank in Grafana) are
 - [Logging hub](README.md) · [VictoriaLogs store](victorialogs.md) · [LogsQL guide](logsql-guide.md)
 - [Vector docs](https://vector.dev/docs/) ·
   [VictoriaLogs Vector setup](https://docs.victoriametrics.com/victorialogs/data-ingestion/vector)
-- [PostgreSQL metrics hub](../../postgresql/monitoring/README.md) — the metrics-side view of the same CNPG clusters
+- [PostgreSQL metrics hub](../../databases/postgresql/monitoring/README.md) — the metrics-side view of the same CNPG clusters

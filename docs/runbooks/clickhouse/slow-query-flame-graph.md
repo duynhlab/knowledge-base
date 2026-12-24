@@ -11,7 +11,7 @@ summary: "Flame graphs help isolate expensive ClickHouse operations behind slow 
 | **Signals used** | `system.query_log` (which query, how long, how much memory) · `system.trace_log` (where its threads spent CPU, time and memory) |
 | **Window** | 7 days for `trace_log` and 30 days for `query_log`, **per replica**: neither table is replicated |
 | **Output** | A folded-stack file and an SVG flame graph, made on your workstation; nothing is written to the cluster except one temporary file under `/tmp` in the pod |
-| **Concepts** | [Profiling ClickHouse](../../clickhouse/profiling.md) explains what the profiler records and what the knobs cost |
+| **Concepts** | [Profiling ClickHouse](../../databases/clickhouse/profiling.md) explains what the profiler records and what the knobs cost |
 | **Verified** | Every command, Kind, 2026-10-29, ClickHouse 26.10.3.7 |
 
 ## What problem this solves
@@ -40,7 +40,7 @@ flowchart LR
 ## Before you start
 
 - **Pick the client pattern.** Use the
-  [secure client pattern](../../clickhouse/operations.md#secure-client-pattern):
+  [secure client pattern](../../databases/clickhouse/operations.md#secure-client-pattern):
   an interactive `clickhouse-client` inside one replica, password typed at the
   prompt. Never put the password on a command line. That is also why step 4
   writes to a file **inside the pod**: `--ask-password` needs a terminal, so
@@ -257,8 +257,8 @@ flame graph if the widest bar has not changed.
 - A query that is slow on one replica only points at that replica (disk, a
   stuck merge, replication): check
   [`ClickHouseReplicationLag`](ClickHouseReplicationLag.md) and the
-  [health ladder](../../clickhouse/operations.md#health-ladder).
-- Background: [Profiling ClickHouse](../../clickhouse/profiling.md) covers the
+  [health ladder](../../databases/clickhouse/operations.md#health-ladder).
+- Background: [Profiling ClickHouse](../../databases/clickhouse/profiling.md) covers the
   sample sources, symbolization and the cost of each knob, and
-  [Query pipeline](../../clickhouse/internals/02-query-pipeline.md) covers how a
+  [Query pipeline](../../databases/clickhouse/internals/02-query-pipeline.md) covers how a
   query becomes the operators in the graph.

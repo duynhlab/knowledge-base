@@ -185,7 +185,7 @@ Runbooks: [`runbooks/microservices/README.md`](../../runbooks/services/README.md
 
 ## References
 
-- [Metrics hub](README.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics](../../postgresql/monitoring/README.md)
+- [Metrics hub](README.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics](../../databases/postgresql/monitoring/README.md)
 - [OpenTelemetry setup](../opentelemetry/README.md) · [RFC-0014: full OpenTelemetry adoption](../../decisions/rfc/RFC-0014/README.md)
 - [API → gRPC runtime model](../../services/communication.md#grpc-runtime-model) · [API reference](../../services/communication.md)
 - [PromQL Guide](promql-guide.md) · [SLO Documentation](../../reliability/slo/README.md)

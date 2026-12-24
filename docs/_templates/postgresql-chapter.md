@@ -153,7 +153,7 @@ file access such as pg_waldump, move it to a disposable lab and label it.
 
 - Connect with `kubectl cnpg psql {cluster}`{, adding `--replica` for a standby};
   never through PgDog or PgBouncer.
-- Open with the [safe session header](../postgresql/observability-and-troubleshooting.md#safe-session-header)
+- Open with the [safe session header](../databases/postgresql/observability-and-troubleshooting.md#safe-session-header)
   and `SET default_transaction_read_only = on;`.
 - Confirm the kubeconfig context, the instance pod, and its role before reading.
 - Run only the read-only commands shown below.

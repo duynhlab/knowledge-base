@@ -5,9 +5,9 @@ summary: "Bootstrap and recovery checks for product-db-replica point to the main
 # Bootstrap the CNPG DR replica
 
 This runbook is a focused pointer for `product-db-replica` bootstrap and recovery
-checks. The canonical DRP now lives in [../disaster-recovery.md](../../postgresql/disaster-recovery.md); the CNPG
-technical flow lives in the [disaster recovery plan](../../postgresql/disaster-recovery.md)
-and the PostgreSQL [replication and slots chapter](../../postgresql/internals/12-replication-and-slots.md).
+checks. The canonical DRP now lives in [../disaster-recovery.md](../../databases/postgresql/disaster-recovery.md); the CNPG
+technical flow lives in the [disaster recovery plan](../../databases/postgresql/disaster-recovery.md)
+and the PostgreSQL [replication and slots chapter](../../databases/postgresql/internals/12-replication-and-slots.md).
 
 ## When to Use
 
@@ -165,7 +165,7 @@ rebuild runbook because a typo can erase the primary recovery source.
 ## Escalation Path
 
 For incident decisions, use the recovery decision flow in
-[../disaster-recovery.md](../../postgresql/disaster-recovery.md). Do not promote the DR replica until split-brain
+[../disaster-recovery.md](../../databases/postgresql/disaster-recovery.md). Do not promote the DR replica until split-brain
 risk is controlled and the incident owner approves cutover.
 
 Promotion semantics: the replica **cluster** transitions via

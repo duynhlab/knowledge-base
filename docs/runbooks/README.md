@@ -58,4 +58,4 @@ Domain-specific rows and diagnosis dialects live in each folder README's
 - [Alerting Strategy](../observability/alerting/README.md) -- 2-layer alerting architecture
 - [SLO System](../reliability/slo/README.md) -- SLO definitions and burn-rate alerts
 - [Grafana Datasources](../observability/grafana/datasources.md) -- how to view rules in Grafana UI
-- [PostgreSQL metrics hub](../postgresql/monitoring/README.md) — custom queries, workflows, learning path
+- [PostgreSQL metrics hub](../databases/postgresql/monitoring/README.md) — custom queries, workflows, learning path

@@ -250,7 +250,7 @@ building it once; operating it indefinitely teaches nothing further.
 | `pkg/authmw` retarget to realm issuer/JWKS + fleet cutover | `duynhne` | RFC-0024 P3 | All services verify realm tokens; wrong-issuer tokens rejected |
 | auth-service removal sweep (runtime, routes, seeds, secrets, NetworkPolicy, `auth` DB) | `duynhne` | RFC-0024 P5 | auth-service absent from build/route/deploy/health/docs |
 | Observability: Keycloak signals + runbook per alert-catalog process | `duynhne` | RFC-0024 P1/P4 | Login/token/readiness alerts catalogued; runbook linked |
-| Update service contracts | `duynhne` | `docs/services/` (retire `auth.md`, update `user.md`, `api.md`, rollup) | As-built docs match code; `docs/platform/keycloak.md` exists |
+| Update service contracts | `duynhne` | `docs/services/` (retire `auth.md`, update `user.md`, `api.md`, rollup) | As-built docs match code; `docs/security/keycloak.md` exists |
 
 ## Validation and compliance
 
@@ -262,7 +262,7 @@ building it once; operating it indefinitely teaches nothing further.
 | Deterministic import | Clean rebuild produces identical realm (clients, roles, demo-user UUIDs) twice in a row |
 | DB placement | Connection string review + `pg_stat_activity`: Keycloak sessions terminate at `platform-db-rw`, not the pooler |
 | Retirement completeness | Removal-list sweep: no auth-service image, route, seed, secret, or NetworkPolicy remains; `auth` DB absent after handover |
-| Documentation | `docs/services/` and `docs/platform/keycloak.md` link this ADR |
+| Documentation | `docs/services/` and `docs/security/keycloak.md` link this ADR |
 
 ## Revisit triggers
 
@@ -299,5 +299,5 @@ requires a new ADR that supersedes this one.
 | 2026-08-12 | Accepted / Partial | Keycloak deployed on `platform-db` (RFC-0024 P1, #750); realm the only issuer in local-stack after the compose audit passed |
 | 2026-08-13 | Accepted / Partial | `auth-service`'s cluster surface deleted (P5, #760) — the retirement half of this decision is done. Adoption recorded in #757 |
 | 2026-08-14 | Accepted / Partial | Amended in effect by [ADR-050](../ADR-050-separate-staff-identity-realm/): the workforce moved to a second realm `duynhlab-staff`, so "realm `duynhlab`" in the decision summary is now one of two |
-| 2026-08-24 | Accepted / Partial | Documentation obligation met: [`docs/platform/keycloak.md`](../../../platform/keycloak.md) created and [`docs/services/identity.md`](../../../services/identity.md) added, both linking this ADR. The sole remaining blocker to `Complete` is the Kind gate |
+| 2026-08-24 | Accepted / Partial | Documentation obligation met: [`docs/security/keycloak.md`](../../../security/keycloak.md) created and [`docs/services/identity.md`](../../../services/identity.md) added, both linking this ADR. The sole remaining blocker to `Complete` is the Kind gate |
 | 2026-08-25 | Accepted / **Complete** | Kind gate passed — K4.4/K4.5/K5.9 green on a cluster rebuilt from zero. The last obligation this record named is met. |

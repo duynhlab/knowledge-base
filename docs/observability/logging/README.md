@@ -15,7 +15,7 @@ Go services send logs over OTLP, Vector tails infrastructure logs, and edge acce
 | Diagnose missing infrastructure logs, PostgreSQL plans or pgaudit events | [Vector transforms and self-monitoring](vector.md) |
 | Configure service logging and trace IDs | [Application logging](../instrumentation/logs.md) |
 | Follow the OTLP pipeline | [Collector](../opentelemetry/collector.md) |
-| Query 90 days of logs in SQL | [ClickHouse](../../clickhouse/README.md), [fundamentals](../../clickhouse/fundamentals.md) and [schema](../../clickhouse/schema-and-queries.md) |
+| Query 90 days of logs in SQL | [ClickHouse](../../databases/clickhouse/README.md), [fundamentals](../../databases/clickhouse/fundamentals.md) and [schema](../../databases/clickhouse/schema-and-queries.md) |
 | Distinguish access logs from runtime lines | [Edge logs](#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
 
 ## Log delivery facts
@@ -170,7 +170,7 @@ instead of two, native trace correlation, and `auto_explain` plan analysis out o
 The ClickHouse tier added later by [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)
 is a deliberate second store for long-retention SQL (`GROUP BY`, correlation over
 90 days), **not** a second LogsQL engine and not a replacement for find/triage —
-[schema-and-queries](../../clickhouse/schema-and-queries.md).
+[schema-and-queries](../../databases/clickhouse/schema-and-queries.md).
 
 | | **VictoriaLogs** (chosen) | Loki | ELK / OpenSearch |
 |---|---|---|---|
@@ -277,7 +277,7 @@ blank-Grafana-panel case in
 - [VictoriaLogs store](victorialogs.md) · [Vector pipeline](vector.md) · [LogsQL guide](logsql-guide.md)
 - [Application logging (app contract)](../instrumentation/logs.md) — includes the [OTel LogRecord data model](../instrumentation/logs.md#otel-log-data-model) every exported record follows (SeverityNumber, Body, Resource, trace correlation)
 - [OpenTelemetry Collector](../opentelemetry/collector.md) — the logs pipeline this hub's OTLP path runs through (VictoriaLogs + ClickHouse fan-out)
-- [ClickHouse](../../clickhouse/README.md) · [fundamentals](../../clickhouse/fundamentals.md) · [schema and queries](../../clickhouse/schema-and-queries.md)
+- [ClickHouse](../../databases/clickhouse/README.md) · [fundamentals](../../databases/clickhouse/fundamentals.md) · [schema and queries](../../databases/clickhouse/schema-and-queries.md)
 - [Observability overview](../README.md) · [Grafana datasources](../grafana/datasources.md)
 - [External API auth (planned)](../metrics/victoriametrics.md#vmauth--vmauth-planned) — VMAuth in the VictoriaMetrics stack doc
 - [VictoriaLogs docs](https://docs.victoriametrics.com/victorialogs/) · [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/) · [Vector docs](https://vector.dev/docs/)

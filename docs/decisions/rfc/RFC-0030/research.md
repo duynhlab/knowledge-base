@@ -14,7 +14,7 @@ last_updated: "2026-09-08"
 > **Historical — research as of 2026-09-08.** Where this page says "planned —
 > not deployed", that was true then. Everything it planned was deployed on Kind
 > on 2026-10-23; for the system as built read
-> [Commerce CDC](../../../postgresql/cdc/README.md) and
+> [Commerce CDC](../../../databases/postgresql/cdc/README.md) and
 > [the analytics contract](../../../services/api/analytics.md).
 
 Repository baseline checked on 2026-10-13: manifests now select PostgreSQL 18.6,
@@ -171,7 +171,7 @@ both PeerDB and ClickHouse must reach the staging endpoint.
 This diagram answers one question: **how do three database-local streams reach
 the serving model?** Every CDC-specific object is planned and not deployed.
 
-*Historical (research, 2026-09-08): the shapes explored then; `argMax` was later replaced by `FINAL` (#1366). The deployed path is in [Commerce CDC](../../../postgresql/cdc/README.md).*
+*Historical (research, 2026-09-08): the shapes explored then; `argMax` was later replaced by `FINAL` (#1366). The deployed path is in [Commerce CDC](../../../databases/postgresql/cdc/README.md).*
 
 ```mermaid
 flowchart LR
@@ -777,9 +777,9 @@ will not run in parallel.
 - [CloudNativePG 1.30 shared preload libraries](https://cloudnative-pg.io/docs/1.30/postgresql_conf/#shared-preload-libraries)
 - [CloudNativePG 1.30 ImageVolume extensions](https://cloudnative-pg.io/docs/1.30/imagevolume_extensions/)
 - [ClickHouse `ReplacingMergeTree`](https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree)
-- [PostgreSQL extension inventory](../../../postgresql/extensions.md)
-- [Database architecture](../../../postgresql/architecture.md)
-- [ClickHouse platform guide](../../../clickhouse/README.md)
+- [PostgreSQL extension inventory](../../../databases/postgresql/extensions.md)
+- [Database architecture](../../../databases/postgresql/architecture.md)
+- [ClickHouse platform guide](../../../databases/clickhouse/README.md)
 - [Admin consumer contract](../../../services/api/admin.md)
 - [ADR-048](../../adr/ADR-048-admin-portal-no-bff/)
 

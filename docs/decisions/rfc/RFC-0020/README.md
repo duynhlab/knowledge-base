@@ -47,7 +47,7 @@ slice owned:
 - the KMS link.
 
 The deployed state they start from is drawn in
-[`docs/security/cert-manager.md` § 12](../../../security/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today).
+[`docs/networking/cert-manager.md` § 12](../../../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today).
 
 ## Motivation
 
@@ -110,7 +110,7 @@ and the owner has not reviewed them.
 |---|-------------------|
 | 9 | Scope grows to **Slice 0–14**: slices 7–14 close the hops the 2026-10-01 review found outside slices 0–6 |
 | 10 | Leaves are signed by an **intermediate CA** under `homelab-ca` (Slice 7). The root signs only the intermediate, carries an explicit `renewBefore`, and its key leaves day-to-day use; this is still cert-manager, so no new PKI component |
-| 11 | The platform-db clients outside the app fleet (Temporal, the OpenBao database engine, Keycloak) follow the same `verify-full` rule as the apps. They connect direct to `platform-db-rw`, as `docs/postgresql` records, so Decision 2's "via pooler" does not apply to them |
+| 11 | The platform-db clients outside the app fleet (Temporal, the OpenBao database engine, Keycloak) follow the same `verify-full` rule as the apps. They connect direct to `platform-db-rw`, as `docs/databases/postgresql` records, so Decision 2's "via pooler" does not apply to them |
 | 12 | Envoy → backend TLS (Slice 10) is per backend, and only once that backend serves a `homelab-ca` leaf; no backend is switched to TLS just for the edge |
 
 ### User Stories
@@ -275,7 +275,7 @@ falls back to its current direct-TLS connection string.
 - Slice 5: connect without client cert → rejected at pooler; `hostssl … cert` verified.
 - Slice 6: `grpcurl` with/without client cert; e2e audit (checkout flow crosses 4 gRPC hops).
 - Slices 7–14 (proposed): each re-runs the § 12.2 checks in
-  [`docs/security/cert-manager.md`](../../../security/cert-manager.md#122-what-to-check-on-a-live-cluster)
+  [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md#122-what-to-check-on-a-live-cluster)
   for its hop. That means `openssl s_client` against the new listener (Keycloak `:8443`,
   RustFS `:9000`, Valkey `:6379`, the registry), `pg_stat_ssl` for Slice 9, and a
   wrong-CA negative test. Slice 13 also needs a tampered OCI artifact to fail `verify`.
@@ -301,4 +301,4 @@ falls back to its current direct-TLS connection string.
 - [./research.md](./research.md) — plain-language research and Context7 audit trail
 - [RFC-0002](../RFC-0002/) (superseded — gRPC mTLS absorbed as Slice 6) · [RFC-0006](../RFC-0006/) (mesh-later) · [RFC-0008](../RFC-0008/) (credentials — complements)
 - [ADR-005](../../adr/ADR-005-openbao-ha-raft/) (OpenBAO TLS target) · [ADR-015](../../adr/ADR-015-pg-hba-connection-isolation/) (`pg_hba` isolation) · [ADR-025](../../adr/ADR-025-pgdog-passthrough-dynamic-db-creds/) (credential ladder)
-- [`docs/security/cert-manager.md`](../../../security/cert-manager.md) — deployed PKI chain; [§ 12](../../../security/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — TLS topology as deployed (the amendment's starting point)
+- [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md) — deployed PKI chain; [§ 12](../../../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — TLS topology as deployed (the amendment's starting point)

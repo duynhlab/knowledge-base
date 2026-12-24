@@ -250,7 +250,7 @@ correctness gate. Nothing about that changed when the authority moved — see
 ### Cache-aside with Valkey (the read path)
 
 Pattern theory and full sequence diagrams live in
-[Application caching](../../caching/application-caching.md); the product-specific policy:
+[Application caching](../../databases/valkey/application-caching.md); the product-specific policy:
 
 | Read | Cached | Default TTL | Invalidation |
 |------|--------|-------------|--------------|
@@ -366,6 +366,6 @@ Paths in [`duynhlab/product-service`](https://github.com/duynhlab/product-servic
 - [Service contracts](../README.md#service-contracts)
 - [temporal.md](../../workflows/temporal.md) — saga deep dive
 - [checkout.md](./checkout.md) · [review.md](./review.md) — dependency contracts
-- [Application caching](../../caching/application-caching.md) — cache-aside pattern theory
-- [Caching (platform)](../../caching/README.md) — Valkey deployment and ops
+- [Application caching](../../databases/valkey/application-caching.md) — cache-aside pattern theory
+- [Caching (platform)](../../databases/valkey/README.md) — Valkey deployment and ops
 - [RFC-0003](../../decisions/rfc/RFC-0003/) — inventory ownership and stock semantics

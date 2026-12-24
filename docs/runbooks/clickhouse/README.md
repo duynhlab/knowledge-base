@@ -16,11 +16,11 @@ alert name.
 |---|---|
 | Alert rules | [`prometheusrules/observability/clickhouse-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml) |
 | Alert catalog | [§8b ClickHouse](../../observability/alerting/alert-catalog.md#8b-clickhouse-otel-olap-engine) |
-| Platform hub | [docs/clickhouse/README.md](../../clickhouse/README.md) — deployed schema, retention, playground |
-| Engine learning | [internals learning path](../../clickhouse/internals/README.md) · [fundamentals.md](../../clickhouse/fundamentals.md) · [parts/merges/TTL](../../clickhouse/parts-merges-and-ttl.md) · [schema-and-queries.md](../../clickhouse/schema-and-queries.md) |
-| Operations | [ClickHouse operations](../../clickhouse/operations.md) |
+| Platform hub | [docs/databases/clickhouse/README.md](../../databases/clickhouse/README.md) — deployed schema, retention, playground |
+| Engine learning | [internals learning path](../../databases/clickhouse/internals/README.md) · [fundamentals.md](../../databases/clickhouse/fundamentals.md) · [parts/merges/TTL](../../databases/clickhouse/parts-merges-and-ttl.md) · [schema-and-queries.md](../../databases/clickhouse/schema-and-queries.md) |
+| Operations | [ClickHouse operations](../../databases/clickhouse/operations.md) |
 | Validation contract | [Alert lifecycle and runbook engineering](../../observability/alerting/alert-lifecycle-and-runbooks.md) |
-| Live evidence | [2026-09-10 Kind audit](../../clickhouse/audits/2026-09-10-kind.md) |
+| Live evidence | [2026-09-10 Kind audit](../../databases/clickhouse/audits/2026-09-10-kind.md) |
 | Design | [RFC-0028](../../decisions/rfc/RFC-0028/) · [ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/) |
 
 ## Index

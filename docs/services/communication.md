@@ -318,7 +318,7 @@ is the only issuer.
 The full identity contract — both realms, the client and claim inventory, the
 `OIDC_*` env pair every service needs, and how to mint a token — lives in
 [identity.md](./identity.md). Platform deployment and ops:
-[Keycloak (platform)](../platform/keycloak.md).
+[Keycloak (platform)](../security/keycloak.md).
 
 Private routes use the same layered model:
 
@@ -898,7 +898,7 @@ The gRPC migration is complete for migrated hops, but its lessons remain useful.
 - [API documentation index](./README.md)
 - [Microservice map](./catalog.md)
 - [Temporal order fulfillment](../workflows/temporal.md)
-- [Envoy Gateway](../platform/envoy-gateway.md)
+- [Envoy Gateway](../networking/envoy-gateway.md)
 - [Application observability](../observability/instrumentation/README.md) · [Application metrics](../observability/instrumentation/metrics.md) · [Application logging](../observability/instrumentation/logs.md) · [Application tracing](../observability/instrumentation/tracing.md) · [Application profiling](../observability/instrumentation/profiling.md)
 - [Metrics (platform ops)](../observability/metrics/metrics-apps.md)
 - [ADR-017: collection-noun API migration](../decisions/adr/ADR-017-api-path-collection-noun/)

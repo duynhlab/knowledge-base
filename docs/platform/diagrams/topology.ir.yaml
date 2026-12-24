@@ -13,7 +13,7 @@
 # platform-db; inventory is fulfillment on PgDog); added the missing
 # workers -> PgDog edge; OpenBao now also serves the rotated DB credentials.
 # 2026-10-22 (#1339): Keycloak and Temporal SQL edges name their TLS state (JDBC
-# prefer, unverified; Temporal plaintext, #1296), as in docs/security/cert-manager.md §12.
+# prefer, unverified; Temporal plaintext, #1296), as in docs/networking/cert-manager.md §12.
 # 2026-10-23: analytics makes eleven Go services (services/analytics.yaml, no db_host);
 # it reads ClickHouse analytics.*_live as analytics_reader on :9000 (analytics-rs.yaml).
 # That read is in n_sql and the ClickHouse label, not an edge: an svc -> ch edge took

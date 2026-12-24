@@ -52,7 +52,7 @@ kubectl -n platform logs -f -l job-name=authz-manual-<suffix>
 
 The alert resolves on the next scrape after the 15-minute window clears. If the
 run fails, fix what its log names (see
-[`authorization.md`](../../postgresql/authorization.md#the-role-catalog-job)).
+[`authorization.md`](../../databases/postgresql/authorization.md#the-role-catalog-job)).
 
 ## Escalation
 

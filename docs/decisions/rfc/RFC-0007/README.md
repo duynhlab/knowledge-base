@@ -13,10 +13,10 @@ last_updated: "2026-08-07"
 
 The platform has backups, replicas, and recovery runbooks — but it has **never
 rehearsed using them on a schedule with recorded, measured evidence**. Every
-RTO/RPO target in [`010.1`](../../../postgresql/reliability-targets.md) is an
+RTO/RPO target in [`010.1`](../../../databases/postgresql/reliability-targets.md) is an
 estimate, and the Barman Cloud Plugin migration cannot be declared
 production-accepted until a plugin-backed backup + restore/PITR drill is
-*completed and recorded* ([`disaster-recovery.md`](../../../postgresql/disaster-recovery.md#barman-cloud-plugin-current-state)).
+*completed and recorded* ([`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#barman-cloud-plugin-current-state)).
 This RFC establishes a **recurring DR-drills program**: a cadence, named roles, a
 scenario catalog (PITR restore, replica promotion/failover, bootstrap-from-object-store),
 and an evidence log — reusing the template already in
@@ -33,18 +33,18 @@ emergency-recovery runbook), but the operational loop that *exercises* it is the
 missing piece. Concretely:
 
 - **RTO/RPO are unproven.** The as-built table in
-  [`010.1`](../../../postgresql/reliability-targets.md#as-built-rporto-today)
+  [`010.1`](../../../databases/postgresql/reliability-targets.md#as-built-rporto-today)
   marks DR promotion and PITR as **"⏳ drills pending"**;
-  the [`disaster-recovery.md` matrix](../../../postgresql/disaster-recovery.md#rporto-matrix) repeats
+  the [`disaster-recovery.md` matrix](../../../databases/postgresql/disaster-recovery.md#rporto-matrix) repeats
   "Requires drill" for every non-trivial scenario.
-- **Drills are not drill-recorded.** [`disaster-recovery.md → Known Gaps`](../../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements)
+- **Drills are not drill-recorded.** [`disaster-recovery.md → Known Gaps`](../../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements)
   lists "Restore drills and DR promotions are not yet recorded as recurring
   evidence" as an open item.
 - **The Barman plugin is blocked on a recorded drill.** Until a plugin-backed
   on-demand backup *and* restore/PITR drill exist and are recorded, the migration
   is "not fully production-accepted" and existing RustFS prefixes must not be
   deleted.
-- **Open reliability commitments.** [`disaster-recovery.md`](../../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements)
+- **Open reliability commitments.** [`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements)
   and the [RFC backlog — Chaos / GameDay](../README.md#backlog--candidate-rfcs) still call
   for PITR drill (end-to-end), DR runbooks codified and periodically tested, and game days
   (kill primary, network partition).
@@ -57,7 +57,7 @@ missing piece. Concretely:
 - An **evidence log** per run — reusing the
   [`010.2` template](../../../runbooks/postgresql/restore-and-failover-drills.md#evidence-log-template) —
   with **measured RTO/RPO per tier**, pass/fail validation, and IC sign-off.
-- **Convert the estimates** in [`010.1`](../../../postgresql/reliability-targets.md)
+- **Convert the estimates** in [`010.1`](../../../databases/postgresql/reliability-targets.md)
   to measured values, updating the as-built rows as drills complete.
 - **Accept the Barman Cloud Plugin** via a recorded plugin-backed backup +
   restore/PITR drill (Drill A on `product-db`).
@@ -66,13 +66,13 @@ missing piece. Concretely:
 
 - **Building new DR infrastructure.** Closing the SPOF / HA gaps is
   [RFC-0005](../RFC-0005/); independent failure domains are the cross-region
-  roadmap ([`010.3`](../../../postgresql/cross-region-dr.md)). This RFC
+  roadmap ([`010.3`](../../../databases/postgresql/cross-region-dr.md)). This RFC
   *exercises* what exists; it does not add capacity.
 - **Full chaos-engineering tooling.** Automated fault injection (Litmus / Chaos
   Mesh) is a *related future step* (see [Alternatives](#alternatives)), not part
   of this program's first iteration.
 - **Re-deriving RPO/RTO math** — that stays in
-  [`reliability-targets.md`](../../../postgresql/reliability-targets.md).
+  [`reliability-targets.md`](../../../databases/postgresql/reliability-targets.md).
 
 ## Proposal
 
@@ -81,14 +81,14 @@ Stand up a **scheduled-and-recorded** drills program on top of the existing
 playbook already defines drills A–D, their cadence, roles, and an evidence-log
 template; this RFC's contribution is to make running them a **standing program**:
 a fixed schedule, an owner, a place evidence lives, explicit pass/fail criteria
-tied to [`010.1`](../../../postgresql/reliability-targets.md), and the
+tied to [`010.1`](../../../databases/postgresql/reliability-targets.md), and the
 acceptance gate for the Barman plugin.
 
 **Cadence and scenario catalog** (mirrors the
 [`010.2` drill calendar](../../../runbooks/postgresql/restore-and-failover-drills.md#drill-calendar),
 extended with Temporal):
 
-| Drill | Cadence | Cluster / target | Scenario | Pass criterion (vs [`010.1`](../../../postgresql/reliability-targets.md)) |
+| Drill | Cadence | Cluster / target | Scenario | Pass criterion (vs [`010.1`](../../../databases/postgresql/reliability-targets.md)) |
 |-------|---------|------------------|----------|------------------------------|
 | **A — PITR restore-test** | Monthly | `product-db` (T0) | Restore base backup + WAL replay to a **throwaway** cluster, validate | ≤ 30 min to validated throwaway; **plugin-backed** (Barman acceptance gate). **First run 2026-08-07** — [`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate): restore **2 m 12 s**, PITR stopped exactly at the target, and it found two never-exercised defects (restore manifest, backup command). **Gate CLOSED** |
 | **B — Planned switchover** | Monthly | `product-db` (T0) | HA failover + app reconnect via PgDog | ≤ 1 min cut-over. **First run 2026-08-06** — recorded as `DR-2026-08-B` in [010.2](../../../runbooks/postgresql/restore-and-failover-drills.md); measured **11.4 s** of app-visible write unavailability, RPO 0. Note `kubectl cnpg switchover` does **not** exist — the plugin has `promote` |
@@ -96,7 +96,7 @@ extended with Temporal):
 | **D — platform-db restore-test** | Quarterly | `platform-db` (T1) | Restore from `s3://pg-backups-cnpg/platform-db/` into a throwaway — same CNPG PITR flow as Drill A, different source `ObjectStore` + namespace ([010.2 § Drill D](../../../runbooks/postgresql/restore-and-failover-drills.md)) | ≤ 30 min to validated throwaway. *(The letter previously named a Zalando WAL-G restore of `auth-db`/`supporting-shared-db`; that scenario died with the RFC-0018 consolidation and the letter was re-used for the cluster that replaced them.)* |
 | **E — Kill-the-worker (GameDay)** | Quarterly | Temporal `order-fulfillment` worker | Durability + mid-saga compensation survive a worker/pod kill | Workflow resumes; order reaches a terminal state. **First run executed 2026-08-06** — [RFC-0021 gameday.md](../RFC-0021/gameday.md) G2, claim held with every side effect exactly once. Application-level scenarios are owned there; this row keeps the quarterly cadence |
 
-**Roles** (per [`disaster-recovery.md` ownership](../../../postgresql/disaster-recovery.md#ownership)):
+**Roles** (per [`disaster-recovery.md` ownership](../../../databases/postgresql/disaster-recovery.md#ownership)):
 incident commander (schedules, owns the timeline, go/no-go), database recovery
 owner (executes, captures timings), service owner (app smoke test), security
 owner (confirms the restore identity / object-store access).
@@ -180,18 +180,18 @@ flowchart TB
   measured RTO/RPO, validations, sign-off). Until a dedicated drill log exists,
   records are appended to the DRP evidence trail and linked from the scheduling
   PR — closing the "recorded as recurring evidence" gap in
-  [`disaster-recovery.md`](../../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements).
+  [`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements).
 - **Pass/fail criteria.** A drill **passes** when its measured RTO is within the
   SLO column above *and* schema, row-count, and app smoke tests pass. A pass
   updates the matching as-built row in
-  [`010.1`](../../../postgresql/reliability-targets.md#as-built-rporto-today)
+  [`010.1`](../../../databases/postgresql/reliability-targets.md#as-built-rporto-today)
   from "⏳ pending" to the measured value; a fail files a follow-up and keeps the
   estimate.
 - **Barman plugin acceptance criteria.** The plugin is **production-accepted**
   once Drill A has been run *plugin-backed* (on-demand backup via the Barman
   `ObjectStore` path **and** a restore/PITR from it) and the evidence recorded.
   Only then may legacy in-tree RustFS prefixes be retired
-  ([`disaster-recovery.md`](../../../postgresql/disaster-recovery.md#barman-cloud-plugin-current-state)).
+  ([`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#barman-cloud-plugin-current-state)).
 - **Ties to other RFCs.** Drill D proves the [RFC-0018](../RFC-0018/)
   consolidation target (`platform-db`) is restorable — the surviving shape of
   what [RFC-0005](../RFC-0005/) wanted for `supporting-shared-db` before that
@@ -216,7 +216,7 @@ Minimal, and mostly confirmatory. Each drill **verifies** the restore used the
 read-only / restore identity (security-owner step in the
 [`010.2` roles](../../../runbooks/postgresql/restore-and-failover-drills.md#roles-per-disaster-recoverymd-ownership)),
 which surfaces the current shared-RustFS-credential gap
-([`disaster-recovery.md` control baseline](../../../postgresql/disaster-recovery.md#control-baseline)).
+([`disaster-recovery.md` control baseline](../../../databases/postgresql/disaster-recovery.md#control-baseline)).
 No new secret, trust boundary, or NetworkPolicy. Throwaway restore clusters live
 in the same namespace as their source and are torn down post-drill.
 
@@ -224,7 +224,7 @@ in the same namespace as their source and are torn down post-drill.
 
 - **Grafana drill annotations.** Mark each drill's start/end as a Grafana
   annotation so the RTO window is visible against the cluster's normal RED/latency
-  panels and the [`010.1`](../../../postgresql/reliability-targets.md) SLO
+  panels and the [`010.1`](../../../databases/postgresql/reliability-targets.md) SLO
   context.
 - **Proof over signal.** `platform-db` has its own per-cluster PrometheusRules
   (`cnpg-platform-db/`), so Drill D is not the only health signal — it is the
@@ -232,7 +232,7 @@ in the same namespace as their source and are torn down post-drill.
   ([`010.2` § Drill D](../../../runbooks/postgresql/restore-and-failover-drills.md#drill-d--restore-test-for-platform-db-quarterly)).
 - **No new SLOs** are created here; the program *measures attainment* of the
   existing per-tier RTO/RPO targets and feeds the numbers back into
-  [`010.1`](../../../postgresql/reliability-targets.md).
+  [`010.1`](../../../databases/postgresql/reliability-targets.md).
 
 ## Rollout & rollback
 
@@ -240,7 +240,7 @@ in the same namespace as their source and are torn down post-drill.
   T0 RTO and is the **Barman plugin acceptance gate**, so it has the highest
   payoff per run.
 - **Phase 1:** schedule + run Drill A (plugin-backed), record evidence, accept
-  the plugin, update [`010.1`](../../../postgresql/reliability-targets.md).
+  the plugin, update [`010.1`](../../../databases/postgresql/reliability-targets.md).
   **Phase 2:** add Drills B and D. **Phase 3:** add quarterly C and E.
 - **Blast radius:** drills restore to throwaway clusters or rehearse against
   restored copies (never the live DR target) — no production write-path impact
@@ -312,8 +312,8 @@ the SLO. A run with no recorded evidence did not happen.
 
 ## Related
 
-- DRP & playbooks: [`disaster-recovery.md`](../../../postgresql/disaster-recovery.md),
-  [`reliability-targets.md`](../../../postgresql/reliability-targets.md),
+- DRP & playbooks: [`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md),
+  [`reliability-targets.md`](../../../databases/postgresql/reliability-targets.md),
   [`runbooks/restore-and-failover-drills.md`](../../../runbooks/postgresql/restore-and-failover-drills.md),
   [`runbooks/emergency-recovery.md`](../../../runbooks/postgresql/emergency-recovery.md).
 - [RFC-0001](../RFC-0001/) — Temporal saga; this program retires its

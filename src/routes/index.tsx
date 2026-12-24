@@ -22,7 +22,7 @@ const sections = [
   [
     'PostgreSQL',
     'Internals, pooling, backups and recovery',
-    'postgresql',
+    'databases/postgresql',
     Database,
   ],
   ['Services & API', 'HTTP and gRPC contracts of every service', 'services', Braces],

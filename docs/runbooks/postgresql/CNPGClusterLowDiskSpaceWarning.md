@@ -30,7 +30,7 @@ kubectl get pvc -n "$NAMESPACE" -l cnpg.io/cluster=$CLUSTER
 ```
 
 Also monitor `cnpg_pg_database_size_bytes` and
-[signals/capacity-planning.md](../../postgresql/monitoring/signals/capacity-planning.md).
+[signals/capacity-planning.md](../../databases/postgresql/monitoring/signals/capacity-planning.md).
 
 ## Mitigation
 
