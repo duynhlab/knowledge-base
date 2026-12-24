@@ -4,7 +4,14 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/client'
-import { config, settings, claudeCli, legacyEntry } from './settings.mjs'
+import {
+  config,
+  settings,
+  claudeCli,
+  legacyEntry,
+  carried,
+  pluginServer,
+} from './settings.mjs'
 import { openStore } from './store.mjs'
 const active = settings()
 if (!active)
@@ -43,9 +50,13 @@ if (client !== 'claude') {
 }
 if (client !== 'codex') {
   validate('.claude/settings.local.json')
+  const plugin = carried(project)
   check(
-    claudeCli(project, ['mcp', 'get', 'duynhlab-kb']).status === 0,
-    'Claude MCP entry in the local scope',
+    claudeCli(project, ['mcp', 'get', plugin ? pluginServer : 'duynhlab-kb'])
+      .status === 0,
+    plugin
+      ? 'Claude MCP server from the duynhlab plugin'
+      : 'Claude MCP entry in the local scope',
   )
   check(
     !fs.existsSync(path.join(project, '.mcp.json')) ||
@@ -61,12 +72,20 @@ const ahead = spawnSync(
   ['-C', project, 'merge-base', '--is-ancestor', snapshot.ref, 'HEAD'],
   { stdio: 'ignore' },
 )
+// The plugin's server reads the checkout's own docs, so the snapshot's
+// age says nothing about its answers.
+const own =
+  client !== 'codex' &&
+  carried(project) &&
+  fs.existsSync(path.join(project, 'docs'))
 console.log(
-  ahead.status === 0
-    ? 'OK Snapshot ' +
+  own
+    ? 'OK The server answers from the docs of the checkout it starts in'
+    : ahead.status === 0
+      ? 'OK Snapshot ' +
         snapshot.ref.slice(0, 12) +
         ' is an ancestor of the project HEAD'
-    : 'WARN Snapshot ' +
+      : 'WARN Snapshot ' +
         snapshot.ref.slice(0, 12) +
         ' (' +
         snapshot.branch +
