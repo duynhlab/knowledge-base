@@ -105,4 +105,4 @@ table that is not an upgrade leftover.
 ## References
 
 - [ClickHouse alert runbooks](README.md)
-- [ClickHouse platform guide — the engine's own log tables](../../clickhouse/README.md#the-engines-own-log-tables)
+- [ClickHouse platform guide — the engine's own log tables](../../databases/clickhouse/README.md#the-engines-own-log-tables)

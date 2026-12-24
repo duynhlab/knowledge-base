@@ -20,7 +20,7 @@ last_updated: "2026-08-28"
 - [x] Owner approved **ready for RFC** (2026-08-28, in-session)
 - Mechanism deep-dive lives in [./research.md](./research.md) — this file only decides
 - Status → **`Accepted`** 2026-08-28. ADR: [`ADR-065`](../../adr/ADR-065-clickhouse-replicated-topology/) — created at `Accepted` with this review. Its one decision is the 1×3 + CHK topology with a **Job-owned** replicated schema; the exporter-owned variant this RFC originally proposed was reversed at implementation (see History). `docs/services/`: N/A — no service contract touches ClickHouse. **Platform docs that MUST move at implementation** (infra-only ≠ docs-free):
-  - `docs/clickhouse/README.md` — quick-facts row ("MergeTree, single shard × single replica"), deployment inventory, and the DDL section (engine becomes `ReplicatedMergeTree`)
+  - `docs/databases/clickhouse/README.md` — quick-facts row ("MergeTree, single shard × single replica"), deployment inventory, and the DDL section (engine becomes `ReplicatedMergeTree`)
   - `docs/observability/tracing/architecture.md` — the accepted-gap line "ClickHouse is a single shard … lost volume is lost traces" is retired for the ClickHouse half (VictoriaTraces stays single-node by design)
   - `docs/platform/setup.md` — the `clickhouse-local` wave description gains the CHK
   - `docs/observability/alerting/alert-catalog.md` — `ClickHouseZooKeeperExceptions` re-enabled + per-replica reachability

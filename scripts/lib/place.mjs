@@ -13,26 +13,41 @@ const guides = new Map(shelves.guides.topics.map((t) => [t.dir, t]))
 const title = (key) =>
   key ? key[0].toUpperCase() + key.slice(1).replaceAll('-', ' ') : ''
 
-// docs/<file> -> { shelf, topic, group }. A folder nobody has given a shelf
-// is an error: a page must have a home before it is built.
+// docs/<file> -> { shelf, topic, part, group }. A topic is a domain; a domain
+// with more than one technology names each as a part, one folder down. A
+// folder nobody has given a shelf is an error: a page must have a home before
+// it is built.
 export function place(file, strict = true) {
   const [top, second, ...rest] = file.replace(/^docs\//, '').split('/')
-  if (second === undefined) return { shelf: 'guides', topic: '', group: '' }
-  if (top === '_templates') return { shelf: 'templates', topic: '', group: '' }
+  const at = (shelf, topic = '', group = '', part = '') => ({
+    shelf,
+    topic,
+    part,
+    group,
+  })
+  if (second === undefined) return at('guides')
+  if (top === '_templates') return at('templates')
   for (const shelf of ['runbooks', 'decisions']) {
     if (top !== shelves[shelf].dir) continue
-    if (!rest.length) return { shelf, topic: '', group: '' }
+    if (!rest.length) return at(shelf)
     if (!shelves[shelf].topics[second] && strict)
       throw Error(
         `No ${shelf} topic for ${file}: add it to knowledge/shelves.json`,
       )
-    return { shelf, topic: second, group: '' }
+    return at(shelf, second)
   }
-  if (!guides.has(top) && strict)
+  const topic = guides.get(top)
+  if (!topic && strict)
     throw Error(
       `No topic for ${file}: add its folder to knowledge/shelves.json`,
     )
-  return { shelf: 'guides', topic: top, group: rest.length ? second : '' }
+  if (rest.length && topic?.parts?.some((x) => x.dir === second))
+    return at('guides', top, rest.length > 1 ? rest[0] : '', second)
+  if (rest.length && topic?.parts && second !== 'diagrams' && strict)
+    throw Error(
+      `No part for ${file}: add docs/${top}/${second} to knowledge/shelves.json`,
+    )
+  return at('guides', top, rest.length ? second : '')
 }
 export const address = (file) =>
   '/docs/' +
@@ -56,20 +71,28 @@ export function navigation(catalog, strict = true) {
   })
   const byTitle = (a, b) => a.title.localeCompare(b.title)
   const hub = (dir) => catalog.find((p) => p.file === `docs/${dir}/README.md`)
-  const guideTopics = shelves.guides.topics.map((t) => {
-    const pages = catalog.filter(
-      (p) => p.shelf === 'guides' && p.topic === t.dir,
-    )
-    const overview = hub(t.dir)
+  const runbooksOf = (dir, deep) =>
+    Object.entries(shelves.runbooks.topics)
+      .filter(
+        ([, r]) => r.guide === dir || (deep && r.guide.startsWith(dir + '/')),
+      )
+      .map(([key, r]) => ({
+        label: r.name + ' runbooks',
+        url: `/docs/runbooks/${key}/`,
+      }))
+  // One folder of guides: its README, the pages it starts with, the rest, and
+  // a group per sub-folder.
+  const section = (dir, t, pages) => {
+    const overview = hub(dir)
     if (!overview) {
-      if (strict) throw Error('A topic needs a README.md: docs/' + t.dir)
+      if (strict) throw Error('A topic needs a README.md: docs/' + dir)
       return undefined
     }
     const start = (t.start || [])
       .map((name) => {
-        const page = pages.find((p) => p.file === `docs/${t.dir}/${name}.md`)
+        const page = pages.find((p) => p.file === `docs/${dir}/${name}.md`)
         if (!page && strict)
-          throw Error(`Unknown start page in ${t.dir}: ${name}`)
+          throw Error(`Unknown start page in ${dir}: ${name}`)
         return page
       })
       .filter(Boolean)
@@ -94,9 +117,7 @@ export function navigation(catalog, strict = true) {
       ...new Set(pages.map((p) => p.group).filter(Boolean)),
     ].sort()) {
       const inside = pages.filter((p) => p.group === key)
-      const lead = inside.find(
-        (p) => p.file === `docs/${t.dir}/${key}/README.md`,
-      )
+      const lead = inside.find((p) => p.file === `docs/${dir}/${key}/README.md`)
       const chapters = inside.filter((p) => numbered(p.file))
       const others = inside
         .filter((p) => p !== lead && !numbered(p.file))
@@ -136,12 +157,33 @@ export function navigation(catalog, strict = true) {
       count: pages.length,
       overview: item(overview, 'Overview'),
       groups,
-      related: Object.entries(shelves.runbooks.topics)
-        .filter(([, r]) => r.guide === t.dir)
-        .map(([key, r]) => ({
-          label: r.name + ' runbooks',
-          url: `/docs/runbooks/${key}/`,
-        })),
+    }
+  }
+  const guideTopics = shelves.guides.topics.map((t) => {
+    const pages = catalog.filter(
+      (p) => p.shelf === 'guides' && p.topic === t.dir,
+    )
+    const own = section(
+      t.dir,
+      t,
+      pages.filter((p) => !p.part),
+    )
+    if (!own) return undefined
+    return {
+      ...own,
+      count: pages.length,
+      parts: (t.parts || [])
+        .map((part) => {
+          const dir = t.dir + '/' + part.dir
+          const made = section(
+            dir,
+            part,
+            pages.filter((p) => p.part === part.dir),
+          )
+          return made && { ...made, related: runbooksOf(dir) }
+        })
+        .filter(Boolean),
+      related: runbooksOf(t.dir, true),
     }
   })
   const runbookTopics = Object.entries(shelves.runbooks.topics).map(
@@ -155,7 +197,9 @@ export function navigation(catalog, strict = true) {
         (p) => p.kind === 'Runbook' && /^[A-Z]/.test(p.file.split('/').pop()),
       )
       const procedures = rest.filter((p) => !alerts.includes(p))
-      const guide = guideTopics.find((g) => g?.key === t.guide)
+      const [domain, sub] = (t.guide || '').split('/')
+      const top = guideTopics.find((g) => g?.key === domain)
+      const guide = sub ? top?.parts.find((x) => x.key === sub) : top
       return {
         key,
         name: t.name,

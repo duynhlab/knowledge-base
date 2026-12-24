@@ -107,7 +107,7 @@ function build() {
             ')'
           : '') +
         ': alert runbooks, API contracts, platform guides and design records (ADR, RFC). ' +
-        'Guides are under a topic folder, runbooks under runbooks/<component>, decisions under decisions/adr and decisions/rfc. ' +
+        'Guides are under a domain folder (databases/postgresql, networking), runbooks under runbooks/<component>, decisions under decisions/adr and decisions/rfc. ' +
         'read_doc opens a page by alert name, record number (ADR-089), path or site address. Call search_docs for a metric, a symptom or a question, and list_docs to see what a folder holds. ' +
         'It never reports live state: a page is what was written, so check the cluster or the working tree before acting, and prefer the working tree when it disagrees.',
     },
@@ -128,6 +128,9 @@ function build() {
     area: z.string().describe('The topic, or the shelf outside guides.'),
     shelf: z.string().describe('guides, runbooks, decisions or templates.'),
     topic: z.string().describe('The topic folder inside the shelf.'),
+    part: z
+      .string()
+      .describe('The technology folder inside a guide domain, or empty.'),
     summary: z.string(),
     kind: z.string(),
     lifecycle: z.string(),
@@ -227,7 +230,13 @@ function build() {
           .string()
           .optional()
           .describe(
-            'Only this topic of a shelf: a guide topic such as postgresql, a runbook component such as keycloak, or adr or rfc.',
+            'Only this topic of a shelf: a guide domain such as databases or networking, a runbook component such as keycloak, or adr or rfc.',
+          ),
+        part: z
+          .string()
+          .optional()
+          .describe(
+            'Only this technology of a guide domain, such as postgresql, clickhouse or valkey under databases.',
           ),
         severity: z.enum(['critical', 'warning', 'info']).optional(),
         status: z
@@ -245,6 +254,7 @@ function build() {
       type,
       shelf,
       topic,
+      part,
       severity,
       status,
     }) => {
@@ -255,6 +265,7 @@ function build() {
           type,
           shelf,
           topic,
+          part,
           severity,
           status,
           scope: includeHistorical ? 'all' : 'live',

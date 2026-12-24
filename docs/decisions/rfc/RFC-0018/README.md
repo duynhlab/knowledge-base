@@ -342,7 +342,7 @@ rg 'auth-db|shared-db|temporal-db|pgdog-auth|pgdog-shared' docs/ kubernetes/ \
   --glob '!**/003.2*' --glob '!**/zalando*'
 
 # Hubs mention new topology
-rg 'platform-db|pgdog-platform' docs/postgresql/architecture.md docs/platform/setup.md
+rg 'platform-db|pgdog-platform' docs/databases/postgresql/architecture.md docs/platform/setup.md
 ```
 
 Render every changed Mermaid block with `mmdc` before merge (AGENTS.md diagram workflow).
@@ -355,12 +355,12 @@ Render every changed Mermaid block with `mmdc` before merge (AGENTS.md diagram w
 
 | File | Primary change |
 |------|----------------|
-| [`docs/postgresql/architecture.md`](../../../postgresql/architecture.md) | 3-cluster / 2-pooler hub; platform-db table; Mermaid |
-| [`docs/postgresql/disaster-recovery.md`](../../../postgresql/disaster-recovery.md) | Cluster inventory and recovery topology |
-| [`docs/postgresql/backup-policy.md`](../../../postgresql/backup-policy.md) | Barman prefixes; temporal on platform-db |
-| [`docs/postgresql/poolers.md`](../../../postgresql/poolers.md) | 2 poolers |
-| [`docs/postgresql/disaster-recovery.md`](../../../postgresql/disaster-recovery.md) | Cluster table; drills |
-| [`docs/postgresql/reliability-targets.md`](../../../postgresql/reliability-targets.md) | Tier mapping |
+| [`docs/databases/postgresql/architecture.md`](../../../databases/postgresql/architecture.md) | 3-cluster / 2-pooler hub; platform-db table; Mermaid |
+| [`docs/databases/postgresql/disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md) | Cluster inventory and recovery topology |
+| [`docs/databases/postgresql/backup-policy.md`](../../../databases/postgresql/backup-policy.md) | Barman prefixes; temporal on platform-db |
+| [`docs/databases/postgresql/poolers.md`](../../../databases/postgresql/poolers.md) | 2 poolers |
+| [`docs/databases/postgresql/disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md) | Cluster table; drills |
+| [`docs/databases/postgresql/reliability-targets.md`](../../../databases/postgresql/reliability-targets.md) | Tier mapping |
 | [`docs/runbooks/postgresql/restore-and-failover-drills.md`](../../../runbooks/postgresql/restore-and-failover-drills.md) | Drill D → platform-db |
 | [`docs/runbooks/postgresql/emergency-recovery.md`](../../../runbooks/postgresql/emergency-recovery.md) | Pooler names; platform cutover |
 | [`docs/platform/setup.md`](../../../platform/setup.md) | Expected cluster state |
@@ -368,10 +368,10 @@ Render every changed Mermaid block with `mmdc` before merge (AGENTS.md diagram w
 | [`docs/services/catalog.md`](../../../services/catalog.md) | Per-service DB endpoints |
 | [`docs/services/communication.md`](../../../services/communication.md) | Topology diagram |
 | [`docs/workflows/temporal.md`](../../../workflows/temporal.md) | Persistence host |
-| [`docs/security/network-policies.md`](../../../security/network-policies.md) | `:6432` → ns `platform` |
+| [`docs/networking/network-policies.md`](../../../networking/network-policies.md) | `:6432` → ns `platform` |
 | [`docs/security/openbao.md`](../../../security/openbao.md) | Path diagram |
 | [`docs/security/secrets.md`](../../../security/secrets.md#kubernetes-secret-catalog) | Secret names |
-| [`docs/postgresql/monitoring/README.md`](../../../postgresql/monitoring/README.md) | Inventory |
+| [`docs/databases/postgresql/monitoring/README.md`](../../../databases/postgresql/monitoring/README.md) | Inventory |
 | [`docs/observability/alerting/alert-catalog.md`](../../../observability/alerting/alert-catalog.md) | Rule ownership |
 | [`docs/observability/alerting/README.md`](../../../observability/alerting/README.md) | Index sync |
 | [`docs/runbooks/postgresql/pooler-operations.md`](../../../runbooks/postgresql/pooler-operations.md) | Add pgdog-platform |
@@ -386,11 +386,11 @@ Render every changed Mermaid block with `mmdc` before merge (AGENTS.md diagram w
 |------|-----|
 | [`docs/runbooks/postgresql/backup-restore.md`](../../../runbooks/postgresql/backup-restore.md) | Zalando → CNPG Barman |
 | [`docs/runbooks/postgresql/rotate-cnpg-service-password.md`](../../../runbooks/postgresql/rotate-cnpg-service-password.md) | `pgdog-cnpg` → `pgdog-product` / `pgdog-platform` |
-| [`docs/postgresql/disaster-recovery.md`](../../../postgresql/disaster-recovery.md) | Stale pooler names |
-| [`docs/postgresql/cloudnativepg.md`](../../../postgresql/cloudnativepg.md) | CNPG on all clusters |
-| [`docs/postgresql/reference/operator-comparison.md`](../../../postgresql/reference/operator-comparison.md) | 3-cluster table |
-| [`docs/postgresql/extensions.md`](../../../postgresql/extensions.md) | platform-db row |
-| [`docs/postgresql/monitoring/custom-metrics.md`](../../../postgresql/monitoring/custom-metrics.md) | PodMonitor paths |
+| [`docs/databases/postgresql/disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md) | Stale pooler names |
+| [`docs/databases/postgresql/cloudnativepg.md`](../../../databases/postgresql/cloudnativepg.md) | CNPG on all clusters |
+| [`docs/databases/postgresql/reference/operator-comparison.md`](../../../databases/postgresql/reference/operator-comparison.md) | 3-cluster table |
+| [`docs/databases/postgresql/extensions.md`](../../../databases/postgresql/extensions.md) | platform-db row |
+| [`docs/databases/postgresql/monitoring/custom-metrics.md`](../../../databases/postgresql/monitoring/custom-metrics.md) | PodMonitor paths |
 | [`docs/observability/logging/victorialogs.md`](../../../observability/logging/victorialogs.md#stream-catalog) | pgaudit clusters |
 | [`docs/observability/metrics/victoriametrics.md`](../../../observability/metrics/victoriametrics.md) | VMRule dirs |
 
@@ -424,5 +424,5 @@ PostgreSQL fundamentals, product-tier recovery mechanics, `add-service-database.
 - **Supersedes (partial):** [RFC-0005](../RFC-0005/) supporting-shared-db HA goal
 - **Amends persistence host for:** [RFC-0001](../RFC-0001/), [ADR-001](../../adr/ADR-001-adopt-temporal-for-order-fulfillment/), [ADR-002](../../adr/ADR-002-deploy-temporal-via-operator/)
 - **Builds on:** [RFC-0012](../RFC-0012/) triplet pattern, [ADR-013](../../adr/ADR-013-per-service-db-triplet/), [ADR-014](../../adr/ADR-014-pooler-credentials-valuesfrom/), [ADR-015](../../adr/ADR-015-pg-hba-connection-isolation/)
-- **Canonical docs after ship:** [`docs/postgresql/architecture.md`](../../../postgresql/architecture.md), [`docs/postgresql/disaster-recovery.md`](../../../postgresql/disaster-recovery.md)
-- **DR unchanged:** [`docs/postgresql/cross-region-dr.md`](../../../postgresql/cross-region-dr.md) (product line)
+- **Canonical docs after ship:** [`docs/databases/postgresql/architecture.md`](../../../databases/postgresql/architecture.md), [`docs/databases/postgresql/disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md)
+- **DR unchanged:** [`docs/databases/postgresql/cross-region-dr.md`](../../../databases/postgresql/cross-region-dr.md) (product line)

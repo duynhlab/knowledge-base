@@ -35,4 +35,4 @@ Reference workflows for a new repository:
 - [Application delivery](../platform/application-delivery.md) — how a pinned image tag
   becomes a HelmRelease.
 - [Kind E2E audit](../reliability/kind-e2e-audit.md) — the cluster gate a release must pass.
-- [Kyverno](../platform/kyverno.md) — the admission rules every pinned image must meet.
+- [Kyverno](../security/kyverno.md) — the admission rules every pinned image must meet.

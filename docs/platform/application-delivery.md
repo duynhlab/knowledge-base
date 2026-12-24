@@ -266,7 +266,7 @@ All 5 domain ResourceSets share the same `resourcesTemplate`. This is duplicated
 
 ### Pinned Tags (Current Default)
 
-Each service's `ResourceSetInputProvider` supplies an explicit `image_tag` input that the domain ResourceSet renders into the HelmRelease (`tag: "<< inputs.image_tag >>"`). Tags are pinned to a specific `sha-<short>` or `X.Y.Z` per service — `:latest` is banned as a **platform rule** (AGENTS.md admission rules) and never used. Note the Kyverno `disallow-latest-tag` policy (a `ValidatingPolicy` since ADR-078) currently runs in **Audit** mode (`validationActions: [Audit]`): a `:latest` tag would be reported in PolicyReports, not blocked at admission. Flipping it to Enforce is planned per the [Kyverno rollout strategy](kyverno.md#rollout-strategy).
+Each service's `ResourceSetInputProvider` supplies an explicit `image_tag` input that the domain ResourceSet renders into the HelmRelease (`tag: "<< inputs.image_tag >>"`). Tags are pinned to a specific `sha-<short>` or `X.Y.Z` per service — `:latest` is banned as a **platform rule** (AGENTS.md admission rules) and never used. Note the Kyverno `disallow-latest-tag` policy (a `ValidatingPolicy` since ADR-078) currently runs in **Audit** mode (`validationActions: [Audit]`): a `:latest` tag would be reported in PolicyReports, not blocked at admission. Flipping it to Enforce is planned per the [Kyverno rollout strategy](../security/kyverno.md#rollout-strategy).
 
 ### Run dev images on Kind
 

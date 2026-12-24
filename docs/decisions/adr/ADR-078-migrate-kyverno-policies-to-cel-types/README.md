@@ -6,7 +6,7 @@ decision_date: "2026-09-30"
 owners: "`duynhne`"
 deciders: "`duynhne`"
 scope: "The policy objects under `kubernetes/infra/configs/kyverno/` (cluster policies, the cleanup policy, the exceptions) and their CLI fixtures; not the Kyverno controllers' deployment, not which rules the platform enforces"
-affected_components: "`kyverno-policies-local` wave, 6 deployed `ClusterPolicy` objects, 1 `ClusterCleanupPolicy`, 2 `PolicyException` objects, `kubernetes/infra/configs/kyverno/tests/`, `scripts/flux-validate.sh`, Policy Reporter, `docs/platform/kyverno.md`, `docs/security/policy-*.md`"
+affected_components: "`kyverno-policies-local` wave, 6 deployed `ClusterPolicy` objects, 1 `ClusterCleanupPolicy`, 2 `PolicyException` objects, `kubernetes/infra/configs/kyverno/tests/`, `scripts/flux-validate.sh`, Policy Reporter, `docs/security/kyverno.md`, `docs/security/policy-*.md`"
 related_rfc: "— (standalone; set aside as \"its own record\" by [RFC-0032](../../rfc/RFC-0032/))"
 related_research: "[RFC-0032 research.md](../../rfc/RFC-0032/research.md) (Kyverno 1.19 / legacy API section)"
 implementation_tracking: "One homelab PR per policy family, after this record is Accepted"
@@ -67,7 +67,7 @@ their namespaced variants).
   (`pss-baseline`, `default-deny-networkpolicy`, the cleanup policy).
 - Keeping the `Excluded`-result guard in `scripts/flux-validate.sh`, or its
   equivalent for the new result shape.
-- Docs: `docs/platform/kyverno.md`, `docs/security/policy-catalog.md`,
+- Docs: `docs/security/kyverno.md`, `docs/security/policy-catalog.md`,
   `docs/security/policy-exceptions.md`, and `AGENTS.md`'s admission-rules
   section.
 
@@ -243,7 +243,7 @@ fix ships only on 1.20 or later.
 
 - Kyverno documentation: migration to CEL policies (`docs/guides/migration-to-cel`).
 - Kyverno project milestone "Kyverno Release 1.20.0".
-- [docs/platform/kyverno.md](../../../platform/kyverno.md), [policy catalog](../../../security/policy-catalog.md), [policy exceptions](../../../security/policy-exceptions.md).
+- [docs/security/kyverno.md](../../../security/kyverno.md), [policy catalog](../../../security/policy-catalog.md), [policy exceptions](../../../security/policy-exceptions.md).
 
 ## History
 

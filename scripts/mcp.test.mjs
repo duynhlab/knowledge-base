@@ -290,7 +290,10 @@ test('A page opens by alert name, record number, site address or old path', asyn
     alert,
   )
   assert.ok((await read('ADR-089')).startsWith('docs/decisions/adr/ADR-089-'))
-  assert.equal(await read('postgresql/poolers'), 'docs/postgresql/poolers.md')
+  assert.equal(
+    await read('postgresql/poolers'),
+    'docs/databases/postgresql/poolers.md',
+  )
   const unknown = await client.callTool({
     name: 'read_doc',
     arguments: { file: 'NoSuchAlert' },
@@ -312,6 +315,13 @@ test('search_docs filters by shelf and topic, and list_docs shows a folder', asy
     assert.equal(hit.shelf, 'runbooks')
     assert.equal(hit.topic, 'postgresql')
   }
+  const pg = await call('search_docs', {
+    query: 'checkpoint',
+    topic: 'databases',
+    part: 'postgresql',
+  })
+  assert.ok(pg.length)
+  for (const hit of pg) assert.equal(hit.part, 'postgresql')
   const top = await call('list_docs', {})
   assert.ok(top.folders.some((f) => f.path === 'runbooks'))
   const folder = await call('list_docs', { path: 'runbooks/keda' })

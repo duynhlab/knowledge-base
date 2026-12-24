@@ -1,8 +1,8 @@
 {
   "docs/services/diagrams/platform-api.drawio": 11,
   "docs/services/diagrams/product-cache-miss.drawio": 0,
-  "docs/postgresql/diagrams/cdc.drawio": 3,
-  "docs/postgresql/diagrams/topology.drawio": 29,
+  "docs/databases/postgresql/diagrams/cdc.drawio": 3,
+  "docs/databases/postgresql/diagrams/topology.drawio": 29,
   "docs/observability/diagrams/clickhouse-engine.drawio": 4,
   "docs/observability/diagrams/delivery.drawio": 8,
   "docs/observability/diagrams/signal-flow.drawio": 15,
@@ -11,11 +11,11 @@
   "docs/platform/diagrams/rfc0011-network-osi.drawio": 0,
   "docs/platform/diagrams/rfc0011-platform-stack.drawio": 0,
   "docs/platform/diagrams/topology.drawio": 14,
-  "docs/security/diagrams/secrets/pipeline.drawio": 1,
-  "docs/security/diagrams/app-mesh.drawio": 5,
-  "docs/security/diagrams/network-policies.drawio": 26,
-  "docs/security/diagrams/tls-data-tier.drawio": 38,
-  "docs/security/diagrams/tls-pki-edge.drawio": 7,
+  "docs/security/diagrams/pipeline.drawio": 1,
+  "docs/networking/diagrams/app-mesh.drawio": 5,
+  "docs/networking/diagrams/network-policies.drawio": 26,
+  "docs/networking/diagrams/tls-data-tier.drawio": 38,
+  "docs/networking/diagrams/tls-pki-edge.drawio": 7,
   "docs/workflows/diagrams/temporal-keda.drawio": 7,
   "docs/workflows/diagrams/temporal-worker-versions.drawio": 6
 }

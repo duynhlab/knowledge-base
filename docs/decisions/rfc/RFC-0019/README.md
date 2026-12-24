@@ -16,7 +16,7 @@ last_updated: "2026-08-07"
 > runs **alongside** VictoriaLogs/VictoriaTraces; **metrics stay on VictoriaMetrics**. Operator:
 > **Altinity**; storage: **PVC**; retention: **TTL 90d**. See
 > [ADR-023](../../adr/ADR-023-clickhouse-observability-olap/) and the operational guide
-> [clickhouse/README.md](../../../clickhouse/README.md).
+> [clickhouse/README.md](../../../databases/clickhouse/README.md).
 
 > **Tradeoff:** we add a new OLAP runtime (operator, storage, Grafana plugin, Collector
 > exporter) to answer **long-retention SQL on logs and traces** — accepting operational
@@ -38,7 +38,7 @@ duynhlab platform.
 - **Never:** replace CNPG, VictoriaMetrics, VictoriaLogs, or Tempo as sources of truth
   for transactions or ops signals.
 
-Learning guide: [`docs/clickhouse/README.md`](../../../clickhouse/README.md).
+Learning guide: [`docs/databases/clickhouse/README.md`](../../../databases/clickhouse/README.md).
 Background: [`./research.md`](./research.md).
 
 ## Motivation
@@ -171,14 +171,14 @@ flowchart LR
 
 | Date | Note |
 |------|------|
-| 2026-07-17 | RFC opened (`provisional`); learning guide published under `docs/clickhouse/` |
+| 2026-07-17 | RFC opened (`provisional`); learning guide published under `docs/databases/clickhouse/` |
 | 2026-07-19 | Phase B landed: Altinity operator + CHI, OTel exporter tee for logs+traces, Grafana ClickHouse datasource — local-stack and cluster (#560); Kind e2e green ([ADR-023](../../adr/ADR-023-clickhouse-observability-olap/) Adoption: Complete) |
 | 2026-08-07 | Status → `implemented (Phase B)`. Phase A (commerce facts sync + panels) remains optional and out of scope, as scoped at creation |
 
 ## Related
 
 - [./research.md](./research.md)
-- [`docs/clickhouse/README.md`](../../../clickhouse/README.md)
+- [`docs/databases/clickhouse/README.md`](../../../databases/clickhouse/README.md)
 - [`docs/services/README.md`](../../../services/README.md)
 - [RFC-0014](../RFC-0014/) — OTel adoption (Phase B builds on Collector fan-out)
 - [RFC-0018](../RFC-0018/) — platform-db / product-db topology for optional Phase A sync sources

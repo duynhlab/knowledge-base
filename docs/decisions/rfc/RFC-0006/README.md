@@ -53,7 +53,7 @@ hand-assembled:
   (`insecure.NewCredentials()`); see
   [shared API security model](../../../services/communication.md#security).
 - **Network fencing** — NetworkPolicy fences `:9090`
-  ([`network-policies.md`](../../../security/network-policies.md)); kindnet
+  ([`network-policies.md`](../../../networking/network-policies.md)); kindnet
   enforces these policies on the local cluster.
 - **L7 telemetry** — RED metrics, traces, and logs already flow through `pkg/obsx`
   to VictoriaMetrics / Tempo / VictoriaLogs (AGENTS.md observability stack).
@@ -218,7 +218,7 @@ exists.
   enlarges the privileged surface — weigh against the in-process mTLS path, which
   needs **no** exception (two read-only volume mounts).
 - **NetworkPolicy still required.** A mesh proves identity; it does not replace the
-  network fence. Keep [`network-policies.md`](../../../security/network-policies.md).
+  network fence. Keep [`network-policies.md`](../../../networking/network-policies.md).
 
 ## Observability & SLO impact
 
@@ -269,5 +269,5 @@ TBD — provisional; deferred, no implementation. Revisit per the criteria above
   design, now split into RFC-0020 (in-process) + this RFC (mesh).
 - East-west transport & "defer the mesh" rationale:
   [shared API guide](../../../services/communication.md) (runtime, security, and observability).
-- Network fence: [`docs/security/network-policies.md`](../../../security/network-policies.md).
+- Network fence: [`docs/networking/network-policies.md`](../../../networking/network-policies.md).
 - Origin: platform planning backlog; tracked as RFC-0006 (defer).

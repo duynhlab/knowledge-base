@@ -189,7 +189,7 @@ This diagram answers which path each consumer takes to PostgreSQL, today and
 under the contract. Solid edges are routes that exist now; each label names
 today's TLS and, after "planned", the target. Dotted edges are exceptions or
 planned-only changes. Authorization ownership is in ADR-088, the as-built
-topology in [database architecture](../../../postgresql/architecture.md).
+topology in [database architecture](../../../databases/postgresql/architecture.md).
 
 ```mermaid
 flowchart TB
@@ -340,7 +340,7 @@ wiring in the manifests or the shared client. The #1265 Kind audit matched it:
   is the only per-workload dimension in query telemetry.
 
 Since clickhouse-ddl 2.0.0 the
-[query telemetry](../../../postgresql/monitoring/query-telemetry.md)
+[query telemetry](../../../databases/postgresql/monitoring/query-telemetry.md)
 store names the column `application_name` too. The extension still inserts it
 as upstream's `app`, an `EPHEMERAL` column that is never stored, and the
 dashboard filters on `application_name`. The rename was fresh-only, with no
@@ -488,7 +488,7 @@ compatible trust/credential state, then verify new connections. Recreating a
 cluster was the historical disposable-lab cutover approach, not a rollback
 procedure for a populated database. Existing-data ownership transfer remains
 operator-run and was not exercised by the greenfield evidence; see
-[authorization guide](../../../postgresql/authorization.md#rollback-and-existing-data).
+[authorization guide](../../../databases/postgresql/authorization.md#rollback-and-existing-data).
 Never restore a compromised or revoked password as a rollback target.
 
 ## Testing / verification
@@ -573,7 +573,7 @@ Resolved before the access contract and still in force unless noted:
   notification` shipped and was exercised on Kind (flip and revoke both fired
   and resolved); ADR-086 Adoption `Partial`.
 - 2026-10-06 — Phase 1 conventions authored
-  ([`authorization.md`](../../../postgresql/authorization.md)); the open questions
+  ([`authorization.md`](../../../databases/postgresql/authorization.md)); the open questions
   resolved as greenfield, `migratex.WithSetRole`, alert plus gate.
 - 2026-10-08 — Phase 2: `review` converted (homelab #1245, review-service
   `v2.5.0`). Fresh Kind: sweep 84/84, K3.7 2/2, K3.8–K3.9 10/10, `make e2e`
@@ -613,8 +613,8 @@ Resolved before the access contract and still in force unless noted:
 ## Related
 
 - [Research](./research.md) — experiments and historical evidence, including superseded designs
-- [Authorization guide](../../../postgresql/authorization.md) — current ownership and operational evidence
-- [Database architecture](../../../postgresql/architecture.md) — as-built paths, including existing direct consumers
+- [Authorization guide](../../../databases/postgresql/authorization.md) — current ownership and operational evidence
+- [Database architecture](../../../databases/postgresql/architecture.md) — as-built paths, including existing direct consumers
 - [RFC-0020](../RFC-0020/) — internal TLS ownership
 - [RFC-0030](../RFC-0030/) — CDC/analytics integration and downstream contract
 - [Rotate vault_rotator](../../../runbooks/postgresql/rotate-vault-rotator-credential.md)

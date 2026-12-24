@@ -221,7 +221,7 @@ survivor.
 | Gateway + HTTPRoutes for all 31 surfaces; SecurityPolicies (remoteJWKS, claim authz, CIDR, CORS); BTP; Kong deleted from the cluster chain | platform | RFC-0024 P2 | Scripted route-parity diff passes; Kong resources gone |
 | Rewrite the 13 alerts + 20 recording rules on `envoy_*`; dashboards + Vector schema; delete the OTTL Kong filter | platform | RFC-0024 P4 | Alert catalog §2 rewritten; every rewritten alert fired synthetically |
 | Decommission sweep: ESO secret, 11 NetworkPolicies re-pointed, Kyverno exception dropped, scripts re-pointed | platform | RFC-0024 P5 | Connectivity matrix from the EG namespace passes |
-| Docs: create `docs/platform/envoy-gateway.md`; archive `docs/platform/kong-gateway.md` (banner); superseded-by links on ADR-003/006; `docs/services/communication.md` edge-exposure prose | platform | RFC-0024 P5/P6 | No doc describes Kong as current |
+| Docs: create `docs/networking/envoy-gateway.md`; archive `docs/platform/kong-gateway.md` (banner); superseded-by links on ADR-003/006; `docs/services/communication.md` edge-exposure prose | platform | RFC-0024 P5/P6 | No doc describes Kong as current |
 
 ## Validation and compliance
 
@@ -232,7 +232,7 @@ survivor.
 | Service authority | `pkg/authmw` untouched; a request bypassing the edge is still rejected by the service (fail-closed) |
 | No Kong residue | Repo grep: no `konghq.com/*`, `KongClusterPlugin`, `kong.yml`, or `job="kong"` outside archived docs |
 | Telemetry | Trace continuity SPA→edge→service (ParentBased); rewritten alerts fired; probe-filter CEL proven by volume delta |
-| Documentation | `docs/services/communication.md` edge exposure and `docs/platform/envoy-gateway.md` link this ADR |
+| Documentation | `docs/services/communication.md` edge exposure and `docs/networking/envoy-gateway.md` link this ADR |
 
 ## Amendments
 
@@ -524,5 +524,5 @@ Two consequences worth knowing before anyone reads a dashboard:
 | 2026-08-11 | Accepted / Not started | Accepted with RFC-0024; numbering assigned 044–046 because ADR-039/040 were consumed by unrelated decisions (RFC text had said 045–047) |
 | 2026-08-17 | Accepted / Partial | Amended: CRD delivery moves from a HelmRelease to vendored manifests applied server-side, after the first Kind bring-up proved the Helm path exceeds the 1 MiB `Secret` limit |
 | 2026-08-18 | Accepted / Partial | Amended: Envoy Gateway v1.8.3 → v1.9.0 with Gateway API v1.6.1 (mandatory for the TCPRoute/UDPRoute `v1` move); adopted `crds.enabled: false`; re-verified Amendment #1's subchart rejection against both chart packages and recorded the upstream evidence |
-| 2026-08-24 | Accepted / Partial | Documentation validation row satisfied: [`docs/platform/envoy-gateway.md`](../../../platform/envoy-gateway.md) now links this ADR (and 045/046) and carries a Design decisions section for both amendments — it had linked neither since it was created. Its resource counts were also trued up against the manifests, and both amendments' live constraints written down. Remaining for `Complete`: the Kind K-row gate pass |
+| 2026-08-24 | Accepted / Partial | Documentation validation row satisfied: [`docs/networking/envoy-gateway.md`](../../../networking/envoy-gateway.md) now links this ADR (and 045/046) and carries a Design decisions section for both amendments — it had linked neither since it was created. Its resource counts were also trued up against the manifests, and both amendments' live constraints written down. Remaining for `Complete`: the Kind K-row gate pass |
 | 2026-08-25 | Accepted / **Complete** | Kind gate passed. **The Documentation row is closed for real this time** — `docs/services/communication.md` now links this ADR; the 2026-08-24 entry claimed that row was satisfied while only `envoy-gateway.md` linked it. |

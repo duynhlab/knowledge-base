@@ -90,28 +90,28 @@ are follow-up review candidates, not a request to add empty boilerplate.
 | [docs/observability/alerting/slo-burn-rate-alerts.md](../alerting/slo-burn-rate-alerts.md) | Platform/backend | Structure only | — |
 | [docs/observability/audits/2026-09-16-telemetry-standards.md](2026-09-16-telemetry-standards.md) | Historical evidence/reference | Structure only | — |
 | [docs/observability/audits/2026-10-23-telemetry-implementation.md](2026-10-23-telemetry-implementation.md) | Historical evidence/reference | Structure only | — |
-| [docs/clickhouse/README.md](../../clickhouse/README.md) | Platform/backend | Focused edit | — |
-| [docs/clickhouse/audits/2026-09-10-kind.md](../../clickhouse/audits/2026-09-10-kind.md) | Historical evidence/reference | Structure only | — |
-| [docs/clickhouse/audits/README.md](../../clickhouse/audits/README.md) | Historical evidence/reference | Structure only | — |
-| [docs/clickhouse/fundamentals.md](../../clickhouse/fundamentals.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/01-architecture.md](../../clickhouse/internals/01-architecture.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/02-query-pipeline.md](../../clickhouse/internals/02-query-pipeline.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/03-mergetree.md](../../clickhouse/internals/03-mergetree.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/04-parts-and-merges.md](../../clickhouse/internals/04-parts-and-merges.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/05-replication.md](../../clickhouse/internals/05-replication.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/06-keeper.md](../../clickhouse/internals/06-keeper.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/07-sharding.md](../../clickhouse/internals/07-sharding.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/08-ingestion-pipeline.md](../../clickhouse/internals/08-ingestion-pipeline.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/09-materialized-views.md](../../clickhouse/internals/09-materialized-views.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/10-storage-s3.md](../../clickhouse/internals/10-storage-s3.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/11-failure-recovery.md](../../clickhouse/internals/11-failure-recovery.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/12-scaling.md](../../clickhouse/internals/12-scaling.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/internals/README.md](../../clickhouse/internals/README.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/README.md](../../databases/clickhouse/README.md) | Platform/backend | Focused edit | — |
+| [docs/databases/clickhouse/audits/2026-09-10-kind.md](../../databases/clickhouse/audits/2026-09-10-kind.md) | Historical evidence/reference | Structure only | — |
+| [docs/databases/clickhouse/audits/README.md](../../databases/clickhouse/audits/README.md) | Historical evidence/reference | Structure only | — |
+| [docs/databases/clickhouse/fundamentals.md](../../databases/clickhouse/fundamentals.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/01-architecture.md](../../databases/clickhouse/internals/01-architecture.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/02-query-pipeline.md](../../databases/clickhouse/internals/02-query-pipeline.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/03-mergetree.md](../../databases/clickhouse/internals/03-mergetree.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/04-parts-and-merges.md](../../databases/clickhouse/internals/04-parts-and-merges.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/05-replication.md](../../databases/clickhouse/internals/05-replication.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/06-keeper.md](../../databases/clickhouse/internals/06-keeper.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/07-sharding.md](../../databases/clickhouse/internals/07-sharding.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/08-ingestion-pipeline.md](../../databases/clickhouse/internals/08-ingestion-pipeline.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/09-materialized-views.md](../../databases/clickhouse/internals/09-materialized-views.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/10-storage-s3.md](../../databases/clickhouse/internals/10-storage-s3.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/11-failure-recovery.md](../../databases/clickhouse/internals/11-failure-recovery.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/12-scaling.md](../../databases/clickhouse/internals/12-scaling.md) | Learner / concepts | Structure only | — |
+| [docs/databases/clickhouse/internals/README.md](../../databases/clickhouse/internals/README.md) | Learner / concepts | Structure only | — |
 | [docs/_templates/clickhouse-chapter.md](../../_templates/clickhouse-chapter.md) | Learner / concepts | Structure only | — |
-| [docs/clickhouse/materialized-views.md](../../clickhouse/materialized-views.md) | Platform/backend | Structure only | — |
-| [docs/clickhouse/operations.md](../../clickhouse/operations.md) | Platform/backend | Structure only | — |
-| [docs/clickhouse/parts-merges-and-ttl.md](../../clickhouse/parts-merges-and-ttl.md) | Platform/backend | Structure only | — |
-| [docs/clickhouse/schema-and-queries.md](../../clickhouse/schema-and-queries.md) | Platform/backend | Structure only | — |
+| [docs/databases/clickhouse/materialized-views.md](../../databases/clickhouse/materialized-views.md) | Platform/backend | Structure only | — |
+| [docs/databases/clickhouse/operations.md](../../databases/clickhouse/operations.md) | Platform/backend | Structure only | — |
+| [docs/databases/clickhouse/parts-merges-and-ttl.md](../../databases/clickhouse/parts-merges-and-ttl.md) | Platform/backend | Structure only | — |
+| [docs/databases/clickhouse/schema-and-queries.md](../../databases/clickhouse/schema-and-queries.md) | Platform/backend | Structure only | — |
 | [docs/observability/grafana/README.md](../grafana/README.md) | Platform/backend | Focused edit | — |
 | docs/observability/grafana/dashboard-reference-legacy.md (removed 2026-12; in git history) | Historical evidence/reference | Structure only | — |
 | [docs/observability/grafana/dashboard-reference.md](../grafana/dashboard-reference.md) | Platform/backend | Focused edit | — |
@@ -128,12 +128,12 @@ are follow-up review candidates, not a request to add empty boilerplate.
 | [docs/observability/metrics/metrics-apps.md](../metrics/metrics-apps.md) | Platform/backend | Structure only | — |
 | [docs/observability/metrics/metrics-catalog.md](../metrics/metrics-catalog.md) | Platform/backend | Structure only | — |
 | [docs/observability/metrics/metrics-infra.md](../metrics/metrics-infra.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/README.md](../../postgresql/monitoring/README.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/builtin-metrics.md](../../postgresql/monitoring/builtin-metrics.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/custom-metrics.md](../../postgresql/monitoring/custom-metrics.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/query-telemetry.md](../../postgresql/monitoring/query-telemetry.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/signals/capacity-planning.md](../../postgresql/monitoring/signals/capacity-planning.md) | Platform/backend | Structure only | — |
-| [docs/postgresql/monitoring/signals/index-hygiene.md](../../postgresql/monitoring/signals/index-hygiene.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/README.md](../../databases/postgresql/monitoring/README.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/builtin-metrics.md](../../databases/postgresql/monitoring/builtin-metrics.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/custom-metrics.md](../../databases/postgresql/monitoring/custom-metrics.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/query-telemetry.md](../../databases/postgresql/monitoring/query-telemetry.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/signals/capacity-planning.md](../../databases/postgresql/monitoring/signals/capacity-planning.md) | Platform/backend | Structure only | — |
+| [docs/databases/postgresql/monitoring/signals/index-hygiene.md](../../databases/postgresql/monitoring/signals/index-hygiene.md) | Platform/backend | Structure only | — |
 | [docs/observability/metrics/promql-guide.md](../metrics/promql-guide.md) | Platform/backend | Structure only | — |
 | [docs/observability/metrics/streaming-aggregation.md](../metrics/streaming-aggregation.md) | Platform/backend | Structure only | — |
 | [docs/observability/metrics/victoriametrics.md](../metrics/victoriametrics.md) | Platform/backend | Structure only | — |

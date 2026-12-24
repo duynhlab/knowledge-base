@@ -15,7 +15,7 @@ last_updated: "2026-10-24"
 > feeds the ClickHouse `analytics` database, and the consumer half —
 > `analytics-service`, the `api-analytics-protected` route and the Backoffice
 > `/analytics` page (phases 8–10) — reads it. local-stack keeps a fixture in
-> place of CDC. Operations: [Commerce CDC](../../../postgresql/cdc/README.md).
+> place of CDC. Operations: [Commerce CDC](../../../databases/postgresql/cdc/README.md).
 > PostgreSQL stays authoritative; ClickHouse is a rebuildable,
 > bounded-eventual read model.
 
@@ -206,7 +206,7 @@ for the fresh-project requirement and historical-evidence boundary.
 This diagram answers one question: **what is the trust and data path?** Every
 node is deployed on Kind (2026-10-23); local-stack replaces the product-db →
 ClickHouse half with a fixture. Day-2 detail lives in
-[Commerce CDC](../../../postgresql/cdc/README.md).
+[Commerce CDC](../../../databases/postgresql/cdc/README.md).
 
 ```mermaid
 flowchart LR
@@ -658,7 +658,7 @@ by ADR-089; dependent RFC-0030 tasks reuse its access/rotation evidence.
 ## Implementation history
 
 - 2026-10-23 — Phase 7 and the cold bring-up: drills G7.1–G7.8 passed and are
-  recorded in the [CDC hub](../../../postgresql/cdc/README.md); PeerDB metrics and
+  recorded in the [CDC hub](../../../databases/postgresql/cdc/README.md); PeerDB metrics and
   eleven CDC and analytics alerts (#1373); failover slots that survive a
   promotion (#1376); the CDC grants follow the publications, which moved to the
   `cdc-local` wave after a cold `make up` deadlocked (#1378). ADR-066/067/068 are
@@ -672,7 +672,7 @@ by ADR-089; dependent RFC-0030 tasks reuse its access/rotation evidence.
   session-mode PgBouncer CDC pooler (replication through it verified, U1), and
   three mirrors into a Replicated `analytics` database. The Kind fixture is
   retired; local-stack keeps its own. Phase 7 (drills, alerts, dashboard)
-  remains. Operations: [docs/postgresql/cdc](../../../postgresql/cdc/README.md).
+  remains. Operations: [docs/databases/postgresql/cdc](../../../databases/postgresql/cdc/README.md).
 
 - 2026-10-23 — Read-path follow-up: the serving views read `FINAL` over
   `ReplacingMergeTree(_peerdb_version)` instead of a per-call `argMax`
@@ -733,15 +733,15 @@ by ADR-089; dependent RFC-0030 tasks reuse its access/rotation evidence.
 - [ADR-068 — Schedule CDC Freshness Heartbeats with pg_cron](../../adr/ADR-068-schedule-cdc-heartbeats-with-pg-cron/)
 - [ADR-069 — Serve Commerce Analytics through a Read-Only Service](../../adr/ADR-069-serve-commerce-analytics-through-read-only-service/)
 - [Admin consumer contract](../../../services/api/admin.md)
-- [PostgreSQL extension policy and inventory](../../../postgresql/extensions.md)
+- [PostgreSQL extension policy and inventory](../../../databases/postgresql/extensions.md)
 - [`pg_cron` scheduler and operations](https://github.com/citusdata/pg_cron)
 - [CNPG shared preload configuration](https://cloudnative-pg.io/docs/1.30/postgresql_conf/#shared-preload-libraries)
-- [ClickHouse platform guide](../../../clickhouse/README.md)
+- [ClickHouse platform guide](../../../databases/clickhouse/README.md)
 
 ## Analytics telemetry qualification
 
 The [ADR-069 telemetry decision](../../adr/ADR-069-serve-commerce-analytics-through-read-only-service/)
-and [operations guide](../../../clickhouse/analytics/) define the deployed
+and [operations guide](../../../databases/clickhouse/analytics/) define the deployed
 idle sampler, standard DB instrumentation, bounded diagnostics and C22/G8/G10
-checks. Source review is recorded in the [telemetry audit](../../../clickhouse/analytics/audit.md).
+checks. Source review is recorded in the [telemetry audit](../../../databases/clickhouse/analytics/audit.md).
 Implementation evidence does not complete Adoption or the Linux runtime gates.

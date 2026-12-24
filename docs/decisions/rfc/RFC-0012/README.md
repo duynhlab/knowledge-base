@@ -239,7 +239,7 @@ recorded as ADRs when their phase merges.
 | **P0** | Bump operator 1.29.1 → 1.30.x in the HelmRelease (`cloudnative-pg-operator.yaml`). Standalone value: three security fixes | `DatabaseRole` CRD served; both CNPG clusters (`cnpg-db`, `cnpg-db-replica`) reconcile clean; `cnpg_*` alerts quiet for 24h |
 | **P1** | Pilot on `payment` (already has ESO Secret + `Database` CR): add a fully-specified `DatabaseRole`, then remove the `managed.roles` entry in the same PR | `status.applied: true`; `\du payment` attributes unchanged before/after; payment e2e (auth/capture/refund) passes via pooler |
 | **P2** | Migrate `cart` + `order`: new ESO basic-auth Secrets (reference: payment's), fully-specified `DatabaseRole`s, **rotate both passwords in OpenBAO** so the Git-cleartext values die with the migration | Both roles adopted (`applied: true`); apps reconnect with rotated credentials; old passwords rejected (`psql` negative test) |
-| **P3** | Remove the `postInitSQL` block (dead config once P2 lands) and the migration-era comments; write the "add a service database" recipe into `docs/postgresql/`; update `docs/README.md` | `grep` finds no `WITH PASSWORD` anywhere; `make validate` passes; **kind-rebuild drill**: from-scratch bring-up converges to all four roles/databases with OpenBAO-sourced credentials only |
+| **P3** | Remove the `postInitSQL` block (dead config once P2 lands) and the migration-era comments; write the "add a service database" recipe into `docs/databases/postgresql/`; update `docs/README.md` | `grep` finds no `WITH PASSWORD` anywhere; `make validate` passes; **kind-rebuild drill**: from-scratch bring-up converges to all four roles/databases with OpenBAO-sourced credentials only |
 | **P4** | Connection isolation: declarative `pg_hba` rules in `Cluster.spec.postgresql.pg_hba` — one `hostssl <db> <user> all scram-sha-256` allow per service pair, then `host all all all reject` to cut PUBLIC cross-connects | `psql` matrix: each role connects to its own DB, is rejected on every other; poolers, metrics, replication, and DR streaming unaffected; alerts quiet |
 
 **P4 mechanism rationale.** PostgreSQL's default `CONNECT` grant to `PUBLIC`
@@ -430,7 +430,7 @@ flowchart TB
   (`services/payment.yaml`), inline `managed.roles` removed from
   `instance.yaml`; pattern recorded as
   [ADR-013](../../adr/ADR-013-per-service-db-triplet/); deep-dive doc
-  `docs/postgresql/declarative-role-management.md` added. Live-cluster
+  `docs/databases/postgresql/declarative-role-management.md` added. Live-cluster
   adoption verification (pg_authid snapshot diff, `applied: true`, payment
   e2e) pending the next kind bring-up.
 - 2026-07-08 — **P2 landed:** cart + order migrated to triplets
@@ -475,7 +475,7 @@ flowchart TB
   ESO pattern this RFC generalizes, and of the ADR-when-phase-lands policy
 - [RFC-0011](../RFC-0011/) — bare-metal migration; Tailscale + `DatabaseRole`
   human-access roles are a natural future combination
-- [`docs/postgresql/architecture.md`](../../../postgresql/architecture.md)
+- [`docs/databases/postgresql/architecture.md`](../../../databases/postgresql/architecture.md)
   — current database integration guide (P3 updates it)
 - [`docs/security/secrets.md`](../../../security/secrets.md) — OpenBAO + ESO flow
 - CloudNativePG v1.30.0 release notes and the 1.30 declarative role/database

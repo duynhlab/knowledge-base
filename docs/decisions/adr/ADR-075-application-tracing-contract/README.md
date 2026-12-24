@@ -223,7 +223,7 @@ A changed decision requires a new ADR that supersedes this one.
 - [ADR-057 — Span metrics in the Collector](../ADR-057-span-metrics-in-collector/)
 - [ADR-058 — Retire Jaeger](../ADR-058-retire-jaeger/) · [ADR-059 — Retire Tempo](../ADR-059-retire-tempo/)
 - [Tracing contract (as-built)](../../../observability/instrumentation/tracing.md)
-- [Platform edge guide](../../../platform/envoy-gateway.md)
+- [Platform edge guide](../../../networking/envoy-gateway.md)
 
 ## History
 

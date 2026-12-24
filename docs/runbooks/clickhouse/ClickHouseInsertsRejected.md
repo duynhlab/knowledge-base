@@ -74,7 +74,7 @@ otelcol_exporter_queue_size{exporter="clickhouse"}
 Same levers as [ClickHouseTooManyPartsPerPartition](ClickHouseTooManyPartsPerPartition.md),
 in the same order: fix failing merges, then insert cadence, and only then a
 targeted `OPTIMIZE TABLE ... PARTITION` under the conditions of the
-[correct response order](../../clickhouse/parts-merges-and-ttl.md#correct-response-order). Two things specific to rejection:
+[correct response order](../../databases/clickhouse/parts-merges-and-ttl.md#correct-response-order). Two things specific to rejection:
 
 1. If only one replica rejects, it is behind on merges — often the one that
    was readonly or restarted recently. Its peers keep ingesting; do not touch

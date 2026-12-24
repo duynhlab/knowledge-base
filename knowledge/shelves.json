@@ -2,16 +2,100 @@
   "guides": {
     "name": "Guides",
     "topics": [
-      { "dir": "platform", "name": "Platform & GitOps", "start": ["setup", "application-delivery", "envoy-gateway", "keycloak", "kyverno"] },
-      { "dir": "ci-cd", "name": "CI/CD", "start": ["standard", "pipeline", "branching-and-release", "rulesets", "testing-and-quality"] },
-      { "dir": "services", "name": "Services & API", "start": ["communication", "catalog", "identity", "graceful-shutdown", "pkg"] },
-      { "dir": "workflows", "name": "Temporal & workflows", "start": ["temporal", "registry", "worker-autoscaling"] },
-      { "dir": "postgresql", "name": "PostgreSQL" },
-      { "dir": "clickhouse", "name": "ClickHouse" },
-      { "dir": "caching", "name": "Caching & Valkey", "start": ["application-caching"] },
-      { "dir": "observability", "name": "Observability" },
-      { "dir": "reliability", "name": "Reliability & testing", "start": ["k6", "kind-e2e-audit"] },
-      { "dir": "security", "name": "Security & secrets", "start": ["network-policies", "policy-catalog", "policy-exceptions", "secrets", "openbao", "cert-manager"] }
+      {
+        "dir": "platform",
+        "name": "Platform & GitOps",
+        "start": [
+          "setup",
+          "application-delivery"
+        ]
+      },
+      {
+        "dir": "ci-cd",
+        "name": "CI/CD",
+        "start": [
+          "standard",
+          "pipeline",
+          "branching-and-release",
+          "rulesets",
+          "testing-and-quality"
+        ]
+      },
+      {
+        "dir": "services",
+        "name": "Services & API",
+        "start": [
+          "communication",
+          "catalog",
+          "identity",
+          "graceful-shutdown",
+          "pkg"
+        ]
+      },
+      {
+        "dir": "workflows",
+        "name": "Temporal & workflows",
+        "start": [
+          "temporal",
+          "registry",
+          "worker-autoscaling"
+        ]
+      },
+      {
+        "dir": "databases",
+        "name": "Databases",
+        "parts": [
+          {
+            "dir": "postgresql",
+            "name": "PostgreSQL"
+          },
+          {
+            "dir": "clickhouse",
+            "name": "ClickHouse"
+          },
+          {
+            "dir": "valkey",
+            "name": "Valkey",
+            "start": [
+              "application-caching"
+            ]
+          }
+        ]
+      },
+      {
+        "dir": "networking",
+        "name": "Networking",
+        "start": [
+          "envoy-gateway",
+          "network-policies",
+          "cert-manager",
+          "gke-internal-dns"
+        ]
+      },
+      {
+        "dir": "observability",
+        "name": "Observability"
+      },
+      {
+        "dir": "reliability",
+        "name": "Reliability & testing",
+        "start": [
+          "k6",
+          "kind-e2e-audit"
+        ]
+      },
+      {
+        "dir": "security",
+        "name": "Security & identity",
+        "start": [
+          "policy-catalog",
+          "policy-exceptions",
+          "kyverno",
+          "keycloak",
+          "secrets",
+          "openbao"
+        ]
+      }
     ],
     "groups": {
       "api": "Service contracts",
@@ -25,28 +109,74 @@
     "name": "Runbooks",
     "dir": "runbooks",
     "topics": {
-      "clickhouse": { "name": "ClickHouse", "guide": "clickhouse" },
-      "envoy-gateway": { "name": "Envoy Gateway", "guide": "platform" },
-      "gitops": { "name": "GitOps", "guide": "platform" },
-      "keda": { "name": "KEDA", "guide": "workflows" },
-      "keycloak": { "name": "Keycloak", "guide": "platform" },
-      "kubernetes": { "name": "Kubernetes", "guide": "platform" },
-      "kyverno": { "name": "Kyverno", "guide": "security" },
-      "observability": { "name": "Observability stack", "guide": "observability" },
-      "postgresql": { "name": "PostgreSQL", "guide": "postgresql" },
-      "secrets": { "name": "Secrets", "guide": "security" },
-      "services": { "name": "Services", "guide": "services" },
-      "temporal": { "name": "Temporal", "guide": "workflows" },
-      "valkey": { "name": "Valkey", "guide": "caching" },
-      "victoriametrics": { "name": "VictoriaMetrics", "guide": "observability" }
+      "clickhouse": {
+        "name": "ClickHouse",
+        "guide": "databases/clickhouse"
+      },
+      "envoy-gateway": {
+        "name": "Envoy Gateway",
+        "guide": "networking"
+      },
+      "gitops": {
+        "name": "GitOps",
+        "guide": "platform"
+      },
+      "keda": {
+        "name": "KEDA",
+        "guide": "workflows"
+      },
+      "keycloak": {
+        "name": "Keycloak",
+        "guide": "security"
+      },
+      "kubernetes": {
+        "name": "Kubernetes",
+        "guide": "platform"
+      },
+      "kyverno": {
+        "name": "Kyverno",
+        "guide": "security"
+      },
+      "observability": {
+        "name": "Observability stack",
+        "guide": "observability"
+      },
+      "postgresql": {
+        "name": "PostgreSQL",
+        "guide": "databases/postgresql"
+      },
+      "secrets": {
+        "name": "Secrets",
+        "guide": "security"
+      },
+      "services": {
+        "name": "Services",
+        "guide": "services"
+      },
+      "temporal": {
+        "name": "Temporal",
+        "guide": "workflows"
+      },
+      "valkey": {
+        "name": "Valkey",
+        "guide": "databases/valkey"
+      },
+      "victoriametrics": {
+        "name": "VictoriaMetrics",
+        "guide": "observability"
+      }
     }
   },
   "decisions": {
     "name": "Decisions",
     "dir": "decisions",
     "topics": {
-      "adr": { "name": "ADR" },
-      "rfc": { "name": "RFC" }
+      "adr": {
+        "name": "ADR"
+      },
+      "rfc": {
+        "name": "RFC"
+      }
     }
   }
 }

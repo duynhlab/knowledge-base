@@ -13,8 +13,8 @@ Applications consume Kubernetes Secrets that External Secrets Operator (ESO) syn
 | Understand the whole homelab secrets/TLS/trust chain | [Platform pipeline](#platform-pipeline) |
 | Understand OpenBAO internals: HA/Raft, seal, auth, engines, policies | [OpenBAO Architecture](./openbao.md) |
 | Add, rotate, or troubleshoot an ESO-managed secret | [Runbooks](../runbooks/secrets/) |
-| Understand cert-manager, Let's Encrypt DNS-01, and `platform-edge-tls` | [cert-manager + Let's Encrypt](./cert-manager.md) |
-| Understand `homelab-ca-bundle`, namespace opt-in, and CA rotation | [cert-manager §11 — trust-manager](./cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle) |
+| Understand cert-manager, Let's Encrypt DNS-01, and `platform-edge-tls` | [cert-manager + Let's Encrypt](../networking/cert-manager.md) |
+| Understand `homelab-ca-bundle`, namespace opt-in, and CA rotation | [cert-manager §11 — trust-manager](../networking/cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle) |
 | Study production hardening targets | [§ Current boundaries & hardening](#current-boundaries--production-hardening) and [RFC-0008](../decisions/rfc/RFC-0008/) |
 | Review accepted decisions | [ADR-004](../decisions/adr/ADR-004-enable-openbao-audit-logging/) and [ADR-005](../decisions/adr/ADR-005-openbao-ha-raft/) |
 
@@ -103,9 +103,9 @@ It follows the manifests where the Mermaid is looser: the listener is plain HTTP
 (TLS is planned), and the CA bundle reaches only `monitoring`, with no consumer
 yet.
 
-[![Secrets, TLS and trust pipeline: floci and the bootstrap Job keep OpenBao running; ESO turns KV and static creds into Kubernetes Secrets for services, platform components, CNPG and cert-manager](diagrams/secrets/pipeline.svg)](diagrams/secrets/pipeline.svg)
+[![Secrets, TLS and trust pipeline: floci and the bootstrap Job keep OpenBao running; ESO turns KV and static creds into Kubernetes Secrets for services, platform components, CNPG and cert-manager](diagrams/pipeline.svg)](diagrams/pipeline.svg)
 
-Source: [`secrets/pipeline.drawio`](diagrams/secrets/pipeline.drawio) · [PNG](diagrams/secrets/img/pipeline.png)
+Source: [`secrets/pipeline.drawio`](diagrams/pipeline.drawio) · [PNG](diagrams/img/pipeline.png)
 
 ### ESO sync path
 
@@ -379,6 +379,6 @@ present as active).
 
 - [OpenBAO Architecture](./openbao.md) — OpenBAO internals and learning notes.
 - [Runbooks](../runbooks/secrets/) — add, rotate, bootstrap, and troubleshoot secrets.
-- [cert-manager + Let's Encrypt + trust-manager](./cert-manager.md) — TLS issuance for `platform-edge-tls` and CA bundle distribution (§11); [§12 TLS topology](./cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — which hops are TLS today and whether they are verified.
+- [cert-manager + Let's Encrypt + trust-manager](../networking/cert-manager.md) — TLS issuance for `platform-edge-tls` and CA bundle distribution (§11); [§12 TLS topology](../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — which hops are TLS today and whether they are verified.
 - [OpenBAO file reference](./openbao.md#16-file-reference) — canonical manifest paths.
 - [RFC-0008](../decisions/rfc/RFC-0008/) — production secrets hardening and parity matrix.

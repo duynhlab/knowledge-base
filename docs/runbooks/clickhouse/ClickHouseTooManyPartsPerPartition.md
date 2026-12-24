@@ -89,7 +89,7 @@ ClickHouseMetrics_Merge{job="clickhouse-server"}
 4. `OPTIMIZE TABLE otel.<table> PARTITION '<day>'` forces a merge pass on one
    partition. It is the last step, after 1–3: it treats the symptom, spends the
    merge I/O the backlog lacks, and cannot be undone — conditions in the
-   [correct response order](../../clickhouse/parts-merges-and-ttl.md#correct-response-order).
+   [correct response order](../../databases/clickhouse/parts-merges-and-ttl.md#correct-response-order).
 5. Do **not** raise `parts_to_throw_insert` to make room. The guard protects
    query performance and merge memory; raising it moves the failure to reads.
 

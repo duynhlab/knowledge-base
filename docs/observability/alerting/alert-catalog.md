@@ -307,25 +307,25 @@ checked here. Every guarded edge and its expected options are listed in the quer
 `prometheusrules/postgres/cdc-alerts.yaml` reads the three PeerDB slots from
 CNPG's exporter, primary's view only, and PeerDB's own OTLP metrics.
 `prometheusrules/microservices/analytics-alerts.yaml` reads the analytics
-sampler. All twelve share the [CDC operations](../../postgresql/cdc/README.md#operations)
-and [analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) runbooks.
+sampler. All twelve share the [CDC operations](../../databases/postgresql/cdc/README.md#operations)
+and [analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) runbooks.
 The older `CNPGInactiveSlotRetainingWAL` cannot cover these slots: it waits for
 1 GiB, and `max_slot_wal_keep_size` invalidates them at 1 GB.
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| CDCReplicationSlotInactive | warning | `cnpg_pg_replication_slots_active` = 0 on a `peerflow_slot_analytics_service_*` slot | No consumer; WAL piles up. Mirrors still report RUNNING | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| CDCReplicationSlotRetentionHigh | warning | `cnpg_pg_replication_slots_pg_wal_lsn_diff` > 512 MiB | Half-way to slot invalidation | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| CDCReplicationSlotNearInvalidation | critical | same > 900 MiB | The next step is a full resync | 1m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| CDCReplicationSlotMissing | warning | fewer than 3 CDC slots on product-db | A mirror was terminated or never created | 15m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies (#1377) | 15m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| PeerDBMirrorNotRunning | warning | `peerdb_flow_status{flowStatus!="STATUS_RUNNING"}` | Mirror paused, resyncing or failed | 10m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| PeerDBMetricsMissing | warning | `absent_over_time(peerdb_instance_status[10m])` | flow-worker or its export is down; mirror alerts blind | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
-| AnalyticsSourceStale | warning | `analytics_source_state_ratio{analytics_source_state="stale"}` | A source heartbeat is 120–300 s old | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
-| AnalyticsSourceUnavailable | critical | same, `unavailable` | Heartbeat > 300 s; the API answers 503 | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
-| AnalyticsFreshnessUnknown | warning | same, `unknown` | The sampler cannot certify freshness | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
-| AnalyticsSamplerMissing | warning | runtime series without sampler series | The sampler stopped inside a live pod | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
-| AnalyticsServiceMissing | critical | `absent_over_time(go_goroutine_count{service_name="analytics"}[2m])` | analytics-service or its telemetry is gone | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
+| CDCReplicationSlotInactive | warning | `cnpg_pg_replication_slots_active` = 0 on a `peerflow_slot_analytics_service_*` slot | No consumer; WAL piles up. Mirrors still report RUNNING | 5m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotRetentionHigh | warning | `cnpg_pg_replication_slots_pg_wal_lsn_diff` > 512 MiB | Half-way to slot invalidation | 5m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotNearInvalidation | critical | same > 900 MiB | The next step is a full resync | 1m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotMissing | warning | fewer than 3 CDC slots on product-db | A mirror was terminated or never created | 15m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies (#1377) | 15m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| PeerDBMirrorNotRunning | warning | `peerdb_flow_status{flowStatus!="STATUS_RUNNING"}` | Mirror paused, resyncing or failed | 10m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| PeerDBMetricsMissing | warning | `absent_over_time(peerdb_instance_status[10m])` | flow-worker or its export is down; mirror alerts blind | 5m | [CDC operations](../../databases/postgresql/cdc/README.md#operations) |
+| AnalyticsSourceStale | warning | `analytics_source_state_ratio{analytics_source_state="stale"}` | A source heartbeat is 120–300 s old | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsSourceUnavailable | critical | same, `unavailable` | Heartbeat > 300 s; the API answers 503 | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsFreshnessUnknown | warning | same, `unknown` | The sampler cannot certify freshness | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsSamplerMissing | warning | runtime series without sampler series | The sampler stopped inside a live pod | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsServiceMissing | critical | `absent_over_time(go_goroutine_count{service_name="analytics"}[2m])` | analytics-service or its telemetry is gone | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
 
 ## 5. Kubernetes
 
@@ -999,7 +999,7 @@ implemented yet — they are recommendations.
 | TemporalSyncMatchRateLow | Temporal | `poll_success_sync / poll_success < 0.95` | warning | Tasks not handed off synchronously → added latency | ✅ context7 `/temporalio/documentation` |
 | ValkeyReplicationLinkDown | Valkey | `redis_master_link_up==0` | critical | Replica link loss — data durability/HA failure | general (redis_exporter community) |
 | ~~CNPGContinuousArchivingFailing~~ ✅ shipped as `CNPGWALArchiveFailing` (§4b) | CNPG | archiver failed-count rising / `last_archived_wal` stalled | critical | PITR silently broken while backup-age looks healthy | ✅ context7 `/cloudnative-pg/cloudnative-pg` |
-| pg_stat_io-based IO alerts (fsync-time spikes, eviction pressure) | CNPG | `cnpg_pg_stat_io_*` (exported 2026-08-25, `pg-io-waits` board) | warning | **Deliberately observe-first** — the signal is new here; alert thresholds come after a baseline period, not before | this repo's own custom query ([custom-metrics.md](../../postgresql/monitoring/custom-metrics.md#io--waits)) |
+| pg_stat_io-based IO alerts (fsync-time spikes, eviction pressure) | CNPG | `cnpg_pg_stat_io_*` (exported 2026-08-25, `pg-io-waits` board) | warning | **Deliberately observe-first** — the signal is new here; alert thresholds come after a baseline period, not before | this repo's own custom query ([custom-metrics.md](../../databases/postgresql/monitoring/custom-metrics.md#io--waits)) |
 | KubePersistentVolumeInodesFillingUp | Kubernetes | `kubelet_volume_stats_inodes_free / kubelet_volume_stats_inodes < 0.03` | warning/critical | A PV can wedge on inodes while bytes look fine | general (k8s mixin) |
 | KubeClientCertificateExpiration | Control plane | `apiserver_client_certificate_expiration_seconds` < 7d / 24h | warning/critical | In-cluster PKI expiry silently breaks the cluster | general (k8s mixin) |
 | NodeClockNotSynchronizing / NodeClockSkewDetected | Node | `node_timex_sync_status==0`; skew > 0.05s | warning | Skew corrupts cert validation, distributed locks, metric timestamps | general (node-exporter mixin) |
@@ -1012,7 +1012,7 @@ implemented yet — they are recommendations.
 
 ### Already-tracked DB gaps (from the DR review)
 
-Recorded in [disaster-recovery.md → Known Gaps](../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements):
+Recorded in [disaster-recovery.md → Known Gaps](../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements):
 
 - **`platform-db-replica` DR cluster for platform tier** — not deployed in RFC-0018; product line retains `product-db-replica`.
 - **`payment` reconciliation gaps are closed.** RFC-0021 phase 6 added the

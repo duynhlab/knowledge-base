@@ -38,7 +38,7 @@ All datasources are managed as `GrafanaDatasource` CRDs (GitOps, no manual confi
 | VictoriaMetrics (Prometheus) | `prometheus` | No | same VMSingle URL | prometheus-TYPE alias — what `query: prometheus` datasource variables (Envoy Gateway, Temporal, cert-manager, VM self-boards) resolve against |
 | VictoriaLogs | `victoriametrics-logs-datasource` | No | `vlsingle-victoria-logs:9428` | Log queries (LogsQL), trace correlation, [plugin](https://grafana.com/grafana/plugins/victoriametrics-logs-datasource/) |
 | VictoriaTraces | `jaeger` | No | `vtsingle…:10428/select/jaeger` | Trace queries + node graph. The **type** stays `jaeger` — that is the query API VictoriaTraces serves, not a leftover deployment ([RFC-0027](../../decisions/rfc/RFC-0027/README.md)) |
-| ClickHouse | `grafana-clickhouse-datasource` | No | `clickhouse…:9000` | SQL over `otel.otel_logs` / `otel.otel_traces` (RFC-0019) — [ClickHouse Grafana chapter](../../clickhouse/README.md#grafana), [schema-and-queries](../../clickhouse/schema-and-queries.md) |
+| ClickHouse | `grafana-clickhouse-datasource` | No | `clickhouse…:9000` | SQL over `otel.otel_logs` / `otel.otel_traces` (RFC-0019) — [ClickHouse Grafana chapter](../../databases/clickhouse/README.md#grafana), [schema-and-queries](../../databases/clickhouse/schema-and-queries.md) |
 | Pyroscope | `grafana-pyroscope-datasource` | No | `pyroscope:4040` | Flamegraphs |
 
 See [datasources.md](datasources.md) for metrics datasource details and Grafana Alerting UI notes.
@@ -150,7 +150,7 @@ Three things follow from that and are easy to get wrong:
 
 The boards that remain as in-repo JSON are the ones nothing has ported: the ClickHouse
 suite (ours; the six datasource-plugin boards are fetched by `spec.url`, see the
-[ClickHouse hub](../../clickhouse/README.md#plugin-bundled-dashboards-fetched-by-url-on-the-cluster)), the vendored Envoy Gateway set, `service-graph`, `cloudnative-pg`, `redis`, and the
+[ClickHouse hub](../../databases/clickhouse/README.md#plugin-bundled-dashboards-fetched-by-url-on-the-cluster)), the vendored Envoy Gateway set, `service-graph`, `cloudnative-pg`, `redis`, and the
 grafana.com / flux2-monitoring-example boards fetched by `spec.url`.
 
 **Folders belong to the artifact.** The six folders (`api-gateway`, `databases`,

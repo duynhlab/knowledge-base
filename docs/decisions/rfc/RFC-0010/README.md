@@ -524,7 +524,7 @@ new-code coverage, `go test -race`, golangci-lint, agent-skills review.
   platform has. Mitigations until RFC-0002 lands: NetworkPolicy fence (only
   `order` namespace may reach payment `:9090`; enforcement by kindnet is
   **verified on the local cluster, K8s 1.34.3** —
-  [network-policies.md](../../../security/network-policies.md); note
+  [network-policies.md](../../../networking/network-policies.md); note
   the transport documentation still carried a stale "kindnet does not
   enforce" line to be corrected in P3's doc sweep), and payment validates
   `order_id`/`user_id` consistency on every RPC. RFC-0002 is an explicit

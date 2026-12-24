@@ -4,13 +4,13 @@ summary: "Recovery drills test PostgreSQL restores and failovers against the dis
 
 # Restore and failover drills
 
-Child playbook of the [PostgreSQL Disaster Recovery Plan](../../postgresql/disaster-recovery.md). The DRP
+Child playbook of the [PostgreSQL Disaster Recovery Plan](../../databases/postgresql/disaster-recovery.md). The DRP
 defines *what* recovery looks like and the
-[evidence checklist](../../postgresql/disaster-recovery.md#compliance-and-evidence-checklist); this page
+[evidence checklist](../../databases/postgresql/disaster-recovery.md#compliance-and-evidence-checklist); this page
 defines *how often* we rehearse, *who* runs it, and *what proof* each run leaves
 behind. A backup you have never restored is a hypothesis, not a backup — these
 drills are the only thing that turns the estimated RTOs in
-[reliability targets](../../postgresql/reliability-targets.md) into measured ones.
+[reliability targets](../../databases/postgresql/reliability-targets.md) into measured ones.
 
 It is the canonical owner of drill cadence, roles, procedures, and sign-off
 records.
@@ -27,7 +27,7 @@ records.
 Each run produces one [evidence record](#evidence-log-template). A drill with no
 recorded evidence did not happen.
 
-## Roles (per [disaster-recovery.md ownership](../../postgresql/disaster-recovery.md#ownership))
+## Roles (per [disaster-recovery.md ownership](../../databases/postgresql/disaster-recovery.md#ownership))
 
 | Role | Responsibility during a drill |
 |------|-------------------------------|
@@ -103,7 +103,7 @@ promote is named explicitly. `switchover` returns
 Then confirm PgDog still routes and the app reconnects cleanly (service owner),
 and that CDC followed the primary: the three `peerflow_slot_*` slots are active
 on the new primary, and the demoted instance holds no non-synced copy
-([after every switchover](../../postgresql/cdc/README.md#operations), #1377).
+([after every switchover](../../databases/postgresql/cdc/README.md#operations), #1377).
 Record the observed cut-over time against the **≤ 1 min** SLO. Measure it with a
 write probe rather than the cluster `phase`: on the recorded run the phase
 reported `healthy` at +30.5 s while writes had already recovered at +12.2 s.
@@ -113,7 +113,7 @@ reported `healthy` at +30.5 s while writes had already recovered at +12.2 s.
 Rehearses recovery from **whole-cluster loss** using `product-db-replica`. Do **not**
 promote the live DR target during a routine drill — rehearse against a restored
 copy so the real DR replica keeps following the primary. Go/no-go first
-(see [disaster-recovery.md](../../postgresql/disaster-recovery.md#dr-promotion-outline)):
+(see [disaster-recovery.md](../../databases/postgresql/disaster-recovery.md#dr-promotion-outline)):
 
 - Primary cluster confirmed down or intentionally frozen — no split-brain risk.
 - DR replica replay point is within the incident RPO.
@@ -146,7 +146,7 @@ backups are restorable rather than being their only health signal.
 ## Evidence log template
 
 Copy one block per drill into the drill record. This is the artifact the
-[disaster-recovery.md evidence checklist](../../postgresql/disaster-recovery.md#compliance-and-evidence-checklist)
+[disaster-recovery.md evidence checklist](../../databases/postgresql/disaster-recovery.md#compliance-and-evidence-checklist)
 asks for.
 
 | Field | Value |
@@ -199,7 +199,7 @@ which arrives with the bare-metal migration ([RFC-0011](../../decisions/rfc/RFC-
 Until a dedicated drill log exists, append completed records to the DRP's
 evidence trail and link them from the PR that schedules the drill. Recording
 drills as recurring evidence is an open item in
-[disaster-recovery.md → Known Gaps](../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements).
+[disaster-recovery.md → Known Gaps](../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements).
 
 ### Completed records
 
@@ -215,7 +215,7 @@ artifact.
 
 ## References
 
-- [disaster-recovery.md](../../postgresql/disaster-recovery.md) — DRP, decision flow, evidence checklist.
-- [reliability-targets.md](../../postgresql/reliability-targets.md) — the targets these drills verify.
+- [disaster-recovery.md](../../databases/postgresql/disaster-recovery.md) — DRP, decision flow, evidence checklist.
+- [reliability-targets.md](../../databases/postgresql/reliability-targets.md) — the targets these drills verify.
 - [Emergency recovery](./emergency-recovery.md) — the real-incident version of these procedures.
 - [Backup and restore](./backup-restore.md) — full backup/restore runbook.

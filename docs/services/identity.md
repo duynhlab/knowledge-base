@@ -7,8 +7,8 @@ summary: "Services and workers verify tokens against the appropriate Keycloak re
 The verification contract every service and worker follows — two Keycloak realms, where a token is checked and by whom, the claim that becomes `user_id`, and the `OIDC_*` env pair that decides whether a pod can verify anything at all.
 
 > **Platform ops** (Keycloak deployment, realm import, database, alerts,
-> runbooks) live in [Keycloak (platform)](../platform/keycloak.md). Edge routing
-> and policy attachment: [Envoy Gateway](../platform/envoy-gateway.md). The
+> runbooks) live in [Keycloak (platform)](../security/keycloak.md). Edge routing
+> and policy attachment: [Envoy Gateway](../networking/envoy-gateway.md). The
 > hand-rolled issuer it replaced is described in [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/).
 
 | Attribute | Value | RFC / ADR |
@@ -78,7 +78,7 @@ to roles/policies. They serve tools, not the platform APIs — no
 Realm JSON is imported, not managed live —
 `kubernetes/infra/controllers/keycloak/configmap-realm.yaml` holds both realms.
 Import is one-shot; see
-[Keycloak (platform) § Realm delivery](../platform/keycloak.md#realm-delivery).
+[Keycloak (platform) § Realm delivery](../security/keycloak.md#realm-delivery).
 
 ## Two layers, and what each one actually checks
 
@@ -180,7 +180,7 @@ Ten services verify customer tokens; seven of the eleven verify staff tokens
 (analytics verifies only the staff realm). That list is load-bearing beyond the
 env: the `identity` NetworkPolicy allows JWKS egress from **exactly these eleven
 namespaces**, so adding a twelfth consumer means editing the policy too — see
-[Keycloak (platform) § Network reachability](../platform/keycloak.md#network-reachability).
+[Keycloak (platform) § Network reachability](../security/keycloak.md#network-reachability).
 
 `frontend` and `backoffice` get no `OIDC_*` env: they are browsers. The realm,
 client, and Keycloak origin are baked into their images at build time.
@@ -226,9 +226,9 @@ demo identities in `scripts/k6/lib/config.js`. Demo login is by **username**
 
 ## References
 
-- [Keycloak (platform)](../platform/keycloak.md) — deployment, realm import, database, alerts, runbooks
+- [Keycloak (platform)](../security/keycloak.md) — deployment, realm import, database, alerts, runbooks
 - [api.md § Authentication](./communication.md#authentication) — where this contract meets the shared HTTP rules
-- [Envoy Gateway](../platform/envoy-gateway.md) — edge policy attachment and route inventory
+- [Envoy Gateway](../networking/envoy-gateway.md) — edge policy attachment and route inventory
 - [pkg.md](./pkg.md) — `authmw` and `idempotency` module contracts
 - [RFC-0022](../decisions/rfc/RFC-0022/) — identity design record · [RFC-0024](../decisions/rfc/RFC-0024/) — the cutover that executed it
 - [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) · [ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/) · [ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)

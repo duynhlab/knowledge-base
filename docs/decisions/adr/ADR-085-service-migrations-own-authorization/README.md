@@ -138,7 +138,7 @@ removed.
 |------------|-------|----------|-------------------|
 | Authorization migration in `review-service` | review-service | canary PR | defaults present in the catalog |
 | Decide and verify how the migration tool reaches `SET ROLE` | platform | decided 2026-10-06: `migratex.WithSetRole` (duynhlab/pkg) fed by `DB_MIGRATION_ROLE`; canary PR verifies | objects created by the Job are owned by `review_owner` |
-| A reusable SQL snippet in the database runbooks | platform | [`authorization.md`](../../../postgresql/authorization.md#the-migration-contract-service-repos) | second service copies it |
+| A reusable SQL snippet in the database runbooks | platform | [`authorization.md`](../../../databases/postgresql/authorization.md#the-migration-contract-service-repos) | second service copies it |
 | `docs/services` | — | N/A | no route or RPC change |
 
 ## Validation and compliance
@@ -175,6 +175,6 @@ requires a new ADR that supersedes this one.
 |------|-------------------|--------|
 | 2026-10-06 | Proposed / Not started | Drafted from RFC-0029 |
 | 2026-10-06 | Accepted / Not started | Accepted with RFC-0029 |
-| 2026-10-06 | Accepted / Not started | **Amended** (owner, RFC-0029 Phase 1): the mechanism is `migratex.WithSetRole` in `duynhlab/pkg` (fails hard when `SET ROLE` is denied or the role is empty), chosen over a catalog `ALTER ROLE … SET role` default and over pgroles; no backfill on this platform (greenfield). The `0001_authorization` snippet is in [`authorization.md`](../../../postgresql/authorization.md) |
+| 2026-10-06 | Accepted / Not started | **Amended** (owner, RFC-0029 Phase 1): the mechanism is `migratex.WithSetRole` in `duynhlab/pkg` (fails hard when `SET ROLE` is denied or the role is empty), chosen over a catalog `ALTER ROLE … SET role` default and over pgroles; no backfill on this platform (greenfield). The `0001_authorization` snippet is in [`authorization.md`](../../../databases/postgresql/authorization.md) |
 | 2026-10-08 | Accepted / Partial | review-service `v2.5.0` ships `000004_authorization` and migrates and seeds through `migratex.WithSetRole`; on a fresh Kind cluster every relation in `public` belongs to `review_owner` (extension views excepted) and `review_runtime` holds CRUD on `reviews` only |
 | 2026-10-12 | Superseded | Owner paused Phase 3: role knowledge does not belong in service repos. Its premise was also wrong: a member of the owner with INHERIT sets the owner's default privileges with `FOR ROLE`, and `ALTER ROLE … SET role` makes the migrator the owner without code. Superseded by [ADR-088](../ADR-088-platform-owns-database-authorization/); `WithSetRole` removed in `migratex/v0.39.0`, review-service `#208` drops `000004_authorization` |

@@ -200,7 +200,7 @@ A changed decision requires a new ADR that supersedes this one.
 
 - [RFC-0030](../../rfc/RFC-0030/)
 - [RFC-0030 research](../../rfc/RFC-0030/research.md)
-- [PostgreSQL extension policy](../../../postgresql/extensions.md)
+- [PostgreSQL extension policy](../../../databases/postgresql/extensions.md)
 - [`pg_cron`](https://github.com/citusdata/pg_cron)
 - [CloudNativePG shared preload configuration](https://cloudnative-pg.io/docs/1.30/postgresql_conf/#shared-preload-libraries)
 

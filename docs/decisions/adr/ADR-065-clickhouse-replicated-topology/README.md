@@ -302,7 +302,7 @@ the two options on parts-count and schema-evolution and never surfaced it.
 | The collector owns no schema | `create_schema: false` in the collector values, and no `cluster_name` / `table_engine` / `ttl` — those only ever fed the DDL path. TTL lives in the committed DDL |
 | The insert contract holds | The committed DDL satisfies upstream `logs_insert.sql` (15 columns + the `EventName` feature column) and `traces_insert.sql` (22 columns). Re-check on any collector image bump |
 | The wave really gates | `clickhouse-local` must not carry `wait: true`: it is mutually exclusive with `healthChecks` and wins, and that overlay applies only custom resources whose status kstatus cannot assess. Measured with `wait` set: reconcile finished in 371 ms with zero StatefulSets in existence. `clickhouse-schema-local` is the opposite case — it applies a Job, which kstatus does assess, so it uses `wait: true` |
-| Documentation | `docs/clickhouse/README.md` and the tracing architecture doc describe the replicated topology; this ADR is linked from RFC-0028 |
+| Documentation | `docs/databases/clickhouse/README.md` and the tracing architecture doc describe the replicated topology; this ADR is linked from RFC-0028 |
 
 ## Revisit triggers
 
@@ -338,7 +338,7 @@ a new ADR that supersedes this one.
 - [ADR-023](../ADR-023-clickhouse-observability-olap/) — why ClickHouse exists on this platform
 - [ADR-061](../ADR-061-edge-log-routing/) — why the edge access log is ClickHouse-only, and therefore why this durability gap mattered most there
 - [RFC-0019](../../rfc/RFC-0019/) — the observability OLAP program this extends
-- [ClickHouse operations](../../../clickhouse/README.md) — the as-built store, its schema, and its runbook
+- [ClickHouse operations](../../../databases/clickhouse/README.md) — the as-built store, its schema, and its runbook
 - [Tracing architecture](../../../observability/tracing/architecture.md) — the accepted-gap list this decision edits
 
 ## History

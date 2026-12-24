@@ -102,7 +102,7 @@ comparison on identical workloads.
 - [ADR-014](../ADR-014-pooler-credentials-valuesfrom/) (PgDog `valuesFrom` creds — superseded on platform-db)
 - [ADR-015](../ADR-015-pg-hba-connection-isolation/) (pg_hba reject — the interaction to verify)
 - [ADR-025](../ADR-025-pgdog-passthrough-dynamic-db-creds/) (dynamic creds via PgDog passthrough — auth_query is the PgBouncer counterpart)
-- [`docs/postgresql/poolers.md`](../../../postgresql/poolers.md), [`architecture.md`](../../../postgresql/architecture.md)
+- [`docs/databases/postgresql/poolers.md`](../../../databases/postgresql/poolers.md), [`architecture.md`](../../../databases/postgresql/architecture.md)
 
 ## History
 

@@ -91,4 +91,4 @@ keeps its static `deny-all-ingress` there).
 
 **Full reference** — per-service caller matrix, allowed-ingress topology,
 kindnet enforcement status, and GitOps wiring:
-[`network-policies.md`](network-policies.md).
+[`network-policies.md`](../networking/network-policies.md).

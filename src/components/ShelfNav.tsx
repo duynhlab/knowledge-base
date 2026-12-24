@@ -20,7 +20,7 @@ type Group = {
   lead?: Item
   items: Item[]
 }
-type Topic = {
+type Section = {
   key: string
   name: string
   count: number
@@ -28,6 +28,8 @@ type Topic = {
   groups: Group[]
   related: { label: string; url: string }[]
 }
+// A guide domain may hold one section per technology.
+type Topic = Section & { parts?: Section[] }
 type Shelf = {
   key: string
   name: string
@@ -42,17 +44,21 @@ export function locate(p: Page) {
   const shelf = all.find((s) => s.key === p.shelf) ?? all[0]
   const index = shelf.topics.findIndex((t) => t.key === p.topic)
   const topic = shelf.topics[index]
-  const group = topic?.groups.find(
+  const part = topic?.parts?.find((x) => x.key === p.part)
+  // The section the page is listed in: the technology, else the topic.
+  const home: Section | undefined = part ?? topic
+  const group = home?.groups.find(
     (g) => g.lead?.file === p.file || g.items.some((x) => x.file === p.file),
   )
   const pos = group?.numbered
     ? group.items.findIndex((x) => x.file === p.file)
     : -1
-  return { shelf, index, topic, group, pos }
+  return { shelf, index, topic, part, home, group, pos }
 }
 export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
-  const { shelf, index } = locate(page)
+  const { shelf, index, part } = locate(page)
   const [opened, setOpened] = useState(index)
+  const [openPart, setOpenPart] = useState(part?.key ?? '')
   const [filter, setFilter] = useState('')
   const mobile = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -81,6 +87,36 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
         )}
       </a>
     )
+  }
+  function groups(section: Section) {
+    return section.groups.map((g) => {
+      const done = g.items.filter((c) => read.includes(c.file)).length
+      return (
+        <div key={g.key} className="navgroup">
+          {g.numbered ? (
+            <>
+              <div className="chapter-line">
+                <label>{g.name}</label>
+                <span>
+                  {done} / {g.items.length} read
+                </span>
+              </div>
+              <progress
+                aria-label={g.name + ' reading progress'}
+                max={g.items.length}
+                value={done}
+              />
+            </>
+          ) : (
+            <label>
+              {g.name} · {g.items.length + (g.lead ? 1 : 0)}
+            </label>
+          )}
+          {g.lead && entry(g.lead)}
+          {g.items.map((x, n) => entry(x, g.numbered ? n : undefined))}
+        </div>
+      )
+    })
   }
   const inShelf = catalog.filter((p) => p.shelf === shelf.key)
   const found = filter.trim()
@@ -130,38 +166,27 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
             {opened === i && (
               <div className="sub">
                 {topic.overview && entry(topic.overview)}
-                {topic.groups.map((g) => {
-                  const done = g.items.filter((c) =>
-                    read.includes(c.file),
-                  ).length
-                  return (
-                    <div key={g.key} className="navgroup">
-                      {g.numbered ? (
-                        <>
-                          <div className="chapter-line">
-                            <label>{g.name}</label>
-                            <span>
-                              {done} / {g.items.length} read
-                            </span>
-                          </div>
-                          <progress
-                            aria-label={g.name + ' reading progress'}
-                            max={g.items.length}
-                            value={done}
-                          />
-                        </>
-                      ) : (
-                        <label>
-                          {g.name} · {g.items.length + (g.lead ? 1 : 0)}
-                        </label>
-                      )}
-                      {g.lead && entry(g.lead)}
-                      {g.items.map((x, n) =>
-                        entry(x, g.numbered ? n : undefined),
-                      )}
-                    </div>
-                  )
-                })}
+                {groups(topic)}
+                {topic.parts?.map((x) => (
+                  <div key={x.key} className="navpart">
+                    <button
+                      aria-expanded={openPart === x.key}
+                      onClick={() =>
+                        setOpenPart(openPart === x.key ? '' : x.key)
+                      }
+                    >
+                      {x.name}
+                      <span>{x.count}</span>
+                      <ChevronRight size={14} />
+                    </button>
+                    {openPart === x.key && (
+                      <>
+                        {x.overview && entry(x.overview)}
+                        {groups(x)}
+                      </>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -202,7 +227,7 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
   )
 }
 export function Breadcrumb({ page }: { page: Page }) {
-  const { shelf, topic, group } = locate(page)
+  const { shelf, topic, part, group } = locate(page)
   const overview = topic?.overview
   return (
     <div className="crumb">
@@ -214,6 +239,16 @@ export function Breadcrumb({ page }: { page: Page }) {
             <a href={overview.url}>{topic.name}</a>
           ) : (
             topic.name
+          )}
+        </>
+      )}
+      {part && (
+        <>
+          {' / '}
+          {part.overview && part.overview.file !== page.file ? (
+            <a href={part.overview.url}>{part.name}</a>
+          ) : (
+            part.name
           )}
         </>
       )}
@@ -249,7 +284,7 @@ export function ChapterInfo({
   )
 }
 export function Pager({ page }: { page: Page }) {
-  const { topic, group, pos } = locate(page)
+  const { home: topic, group, pos } = locate(page)
   const first = topic?.groups.find((g) => g.numbered)
   const opening = topic?.overview?.file === page.file && first
   if (!opening && (!group || pos < 0)) return null
@@ -280,7 +315,7 @@ export function Pager({ page }: { page: Page }) {
 // Where to go next from a page: the runbooks of a guide's topic, or the
 // guides that explain a runbook's component.
 export function Related({ page }: { page: Page }) {
-  const { topic } = locate(page)
+  const { home: topic } = locate(page)
   if (!topic?.related.length) return null
   return (
     <div className="related">

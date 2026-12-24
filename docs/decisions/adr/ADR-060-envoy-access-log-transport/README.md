@@ -240,7 +240,7 @@ a new ADR that supersedes this one.
 
 - [RFC-0027](../../rfc/RFC-0027/)
 - [RFC-0027 research](../../rfc/RFC-0027/research.md)
-- [`docs/platform/envoy-gateway.md`](../../../platform/envoy-gateway.md)
+- [`docs/networking/envoy-gateway.md`](../../../networking/envoy-gateway.md)
 - [`docs/observability/logging/README.md`](../../../observability/logging/README.md)
 
 ## History

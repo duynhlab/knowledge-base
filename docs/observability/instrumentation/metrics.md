@@ -336,7 +336,7 @@ double as the availability heartbeat (see  [Availability](../metrics/metrics-app
 > tracer (per-operation metrics + query spans) and `RecordStats` (pool
 > metrics) onto the same OTLP stream. This is the **app-side** view — what the
 > service experiences; the server-side view (postgres_exporter, CNPG) lives in
->  [Database metrics](../../postgresql/monitoring/README.md).
+>  [Database metrics](../../databases/postgresql/monitoring/README.md).
 
 **Per-operation (synchronous, from the tracer):**
 

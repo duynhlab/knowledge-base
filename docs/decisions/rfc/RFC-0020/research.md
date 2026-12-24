@@ -341,7 +341,7 @@ T3 (cert-auth) is the endpoint where a service could stop using a password entir
   by this RFC), [RFC-0006](../RFC-0006/) (mesh
   evaluation), [ADR-005](../../adr/ADR-005-openbao-ha-raft/), [ADR-015](../../adr/ADR-015-pg-hba-connection-isolation/),
   [ADR-025](../../adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), and the cert-manager guide
-  [`docs/security/cert-manager.md`](../../../security/cert-manager.md).
+  [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md).
 
 ---
 

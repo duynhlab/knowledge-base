@@ -22,7 +22,7 @@ covers what differs.
 | Pool mode | `transaction`; every database points at the `-rw` primary only (ADR-089: no automatic read split) |
 | Credentials | None stored. Passthrough auth (`enabled_allow_change`, ADR-025): each client's password is checked against PostgreSQL at its first login and cached per replica |
 
-Concepts, trade-offs, and deployed topology live in [poolers.md](../../postgresql/poolers.md);
+Concepts, trade-offs, and deployed topology live in [poolers.md](../../databases/postgresql/poolers.md);
 this page is purely operational.
 
 ## Health & status
@@ -134,7 +134,7 @@ The full new-service flow (triplet, HBA, seeds) is [add-service-database.md](add
 
 ## References
 
-- [poolers.md](../../postgresql/poolers.md) — architecture, pooling semantics, and PgBouncer/PgDog comparison
+- [poolers.md](../../databases/postgresql/poolers.md) — architecture, pooling semantics, and PgBouncer/PgDog comparison
 - [add-service-database.md](add-service-database.md), [rotate-cnpg-service-password.md](rotate-cnpg-service-password.md)
 - PgDog docs: https://docs.pgdog.dev/
 
@@ -152,7 +152,7 @@ tool with different day-2 mechanics — do not carry PgDog habits across.
 | Topology | `type: rw` — **all** traffic to the primary. No read/write split, no replica load-balancing (the pilot's accepted tradeoff) |
 | Credentials | None stored. CNPG configures `auth_query`: PgBouncer looks each login up in `pg_shadow` via a generated `user_search` function, authenticating itself with a TLS client certificate |
 | Metrics | `enablePodMonitor: true` → the PgBouncer exporter on `:9127` (`pgbouncer_` prefix), scraped by VMAgent |
-| Client TLS | `clientTLSSecret: platform-db-pooler-tls`, `client_tls_sslmode: require`, `server_tls_sslmode: verify-full`. Clients verify with `sslmode=verify-full` against `platform-db-ca-trust`. A renewal reloads in place, no roll ([poolers](../../postgresql/poolers.md#pgbouncer-platform-db)) |
+| Client TLS | `clientTLSSecret: platform-db-pooler-tls`, `client_tls_sslmode: require`, `server_tls_sslmode: verify-full`. Clients verify with `sslmode=verify-full` against `platform-db-ca-trust`. A renewal reloads in place, no roll ([poolers](../../databases/postgresql/poolers.md#pgbouncer-platform-db)) |
 
 ### Status
 

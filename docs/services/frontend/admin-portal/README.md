@@ -233,7 +233,7 @@ Each verified against the manifests:
 - [Browser applications](../README.md) — the area hub, and the build-arg contract in full
 - [Admin Portal API consumption](../../api/admin.md) — the 26 operations it calls, by service and screen
 - [Identity and tokens](../../identity.md) — edge vs in-service verification
-- [Keycloak](../../../platform/keycloak.md) — realms, clients, and the one-shot import
-- [Envoy Gateway](../../../platform/envoy-gateway.md) — routes, SecurityPolicy, CORS
+- [Keycloak](../../../security/keycloak.md) — realms, clients, and the one-shot import
+- [Envoy Gateway](../../../networking/envoy-gateway.md) — routes, SecurityPolicy, CORS
 - [RFC-0023](../../../decisions/rfc/RFC-0023/README.md) — the RFC that introduced the portal and `/protected/`
 - [RFC-0025](../../../decisions/rfc/RFC-0025/README.md) — the storefront's convergence onto this stack

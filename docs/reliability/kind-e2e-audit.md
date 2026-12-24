@@ -644,7 +644,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   > This row used to say the opposite. On 2026-08-21 a pod in `user` reached
   > `inventory:8080` and the row concluded that kindnet ships no NetworkPolicy
   > controller. That measurement is superseded: the same probe is closed on 1.35.8,
-  > and [`network-policies.md`](../security/network-policies.md) had recorded
+  > and [`network-policies.md`](../networking/network-policies.md) had recorded
   > enforcement on 1.34.3. Treat enforcement as something each run re-measures.
   Manifest mode below is still the isolation evidence the sweep gives; the probe
   above is what proves the policies are applied.
@@ -761,7 +761,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   **FAIL:** a failed run. The log names the service and the statement; a
   `permission denied to revoke privileges granted by role "postgres"` is drift
   only an operator can remove (see
-  [`authorization.md`](../postgresql/authorization.md#the-role-catalog-job)).
+  [`authorization.md`](../databases/postgresql/authorization.md#the-role-catalog-job)).
 
 - [ ] **K3.11** The pgroles policies converged (ADR-088).
   `kubectl get postgrespolicies -A` lists one policy per pgroles-owned
@@ -813,7 +813,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   ```
   **FAIL:** a slot with `failover = f`, or a standby missing a synced copy. A
   standby holding a NON-synced copy is the post-switchover state of #1377: run
-  the guarded drop in the [CDC hub](../postgresql/cdc/README.md#operations).
+  the guarded drop in the [CDC hub](../databases/postgresql/cdc/README.md#operations).
 
 ## K4 — The real edge and identity
 
@@ -1505,7 +1505,7 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   two docs that say
   expression tuning happens here
   ([`alert-catalog.md`](../observability/alerting/alert-catalog.md),
-  [`clickhouse/README.md`](../clickhouse/README.md)):
+  [`clickhouse/README.md`](../databases/clickhouse/README.md)):
 
   | Marker | Question | How to answer |
   |---|---|---|
@@ -1783,7 +1783,7 @@ Findings:
    2026-10-18 (admin-service#52): `sha-bae236d` runs unsigned on Kind.
 
 Rows not run: K4.12's probe-pod check was run once before the route landed;
-the alert and dashboard promotion for analytics (`docs/clickhouse/analytics/`)
+the alert and dashboard promotion for analytics (`docs/databases/clickhouse/analytics/`)
 stays planned.
 
 **Decision: BLOCKED** for the analytics-service tag (G8.5); the route, the
@@ -1837,7 +1837,7 @@ touches; K4/K5 ran only through `make e2e`
 | K1 bring-up | PASS, after findings 1–2 | `make up` exit 0; **30/30 Ready**; `kind-seed.sh` 8/8 |
 | K3 admission/secrets | PASS | 48/48 ExternalSecrets synced; db-isolation platform-db **105/105** (16 allow / 89 reject), product-db 36/36; K3.7 **5/5**; K3.8–K3.9 **48/48**; K3.10 Job and CronJob Complete, `authz applied: roles [review user shipping notification] grants [review]`; K3.11 three `PostgresPolicy` Ready, no drift |
 | K4/K5 via k6 | PASS | saga 4/4 (9/9), smoke 16/16 (55/55), staff 5/5 (59/59), operator 1/1 (26/26) |
-| Drift drill | PASS | pgroles reverted a revoke, an extra grant and a default-ACL change within one interval; the Job restored `role=`; a `postgres`-granted membership failed `roles/shipping` alone and fired `KubeJobFailed` ([evidence](../postgresql/authorization.md#evidence)) |
+| Drift drill | PASS | pgroles reverted a revoke, an extra grant and a default-ACL change within one interval; the Job restored `role=`; a `postgres`-granted membership failed `roles/shipping` alone and fired `KubeJobFailed` ([evidence](../databases/postgresql/authorization.md#evidence)) |
 
 Findings:
 
@@ -1866,7 +1866,7 @@ touches, listed below; K4/K5 ran only through `make e2e`
 | K2 delivery | PASS | review pod on `review-service:2.6.0`; 7/7 ResourceSets Ready |
 | K3 admission/secrets | PASS, after finding 1 | 42/42 ExternalSecrets synced (incl. `platform-db-db-authz-secret`); db-isolation **99/99** (`db_authz` allowed only `postgres` and `review`); K3.7 **5/5**; K3.8–K3.9 **12/12**; K3.10 Job and first CronJob run Complete, `authz applied: roles [review] grants [review]` |
 | K4/K5 via k6 | PASS, after finding 2 | saga 4/4 (9/9), smoke 16/16 (55/55), staff 5/5 (59/59), operator 1/1 (26/26) |
-| Drift drill | PASS | four in-reach drifts repaired by one run, guards 1 → 0 within a minute each way, three alerts pending; a `postgres`-granted membership failed the run and the next scheduled one, `KubeJobFailed` firing after 5 min, recovered after a manual revoke ([evidence](../postgresql/authorization.md#evidence)) |
+| Drift drill | PASS | four in-reach drifts repaired by one run, guards 1 → 0 within a minute each way, three alerts pending; a `postgres`-granted membership failed the run and the next scheduled one, `KubeJobFailed` firing after 5 min, recovered after a manual revoke ([evidence](../databases/postgresql/authorization.md#evidence)) |
 
 Findings:
 
@@ -2196,7 +2196,7 @@ A/B/C audit ran first on the same pinned tags, as the preconditions require.
    `--ignore-certificate-errors`, `--ignore-certificate-errors-spki-list` (leaf
    *and* CA SPKI), and a dedicated `--profile`. The working step is now in
    [K4.6](#k4--the-real-edge-and-identity) and in
-   [`cert-manager.md`](../security/cert-manager.md).
+   [`cert-manager.md`](../networking/cert-manager.md).
 2. **The ADR-045 rate-limit row.** `make e2e-ratelimit GATE=kind` drove under and
    over the ceiling and returned 429 with draft-03 `X-RateLimit-*` headers. That
    ADR's own 2026-08-22 amendment admits the row "was never exercised" — it is a
@@ -2302,10 +2302,10 @@ Also from this run: the two podman sysctls now in
 - [Setup guide](../platform/setup.md) — bring-up commands, podman prerequisites, seed data, the full Flux graph
 - [Platform hub](../platform/README.md) — deployed vs planned, doc map
 - [Application delivery](../platform/application-delivery.md) — ResourceSets, image pins, domain labels
-- [Envoy Gateway](../platform/envoy-gateway.md) — the edge resource model and failure modes
+- [Envoy Gateway](../networking/envoy-gateway.md) — the edge resource model and failure modes
 - [MCP servers](../platform/mcp-servers.md) — the four servers, access model, the Grafana token
 - [Alert catalog](../observability/alerting/alert-catalog.md) — including the rows inactive on Kind
-- [ClickHouse](../clickhouse/README.md) — the engine board, and the tuning deferred to this gate
+- [ClickHouse](../databases/clickhouse/README.md) — the engine board, and the tuning deferred to this gate
 - [Policy catalog](../security/policy-catalog.md) · [Policy exceptions](../security/policy-exceptions.md)
-- [Network policies](../security/network-policies.md) — what the isolation sweeps assert
+- [Network policies](../networking/network-policies.md) — what the isolation sweeps assert
 - [OpenBAO](../security/openbao.md) — break-glass when a secret is missing

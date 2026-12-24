@@ -42,7 +42,7 @@ last_updated: "2026-08-25"
   [./research.md](./research.md) — this file decides.
 - When Status → **`Accepted`**: expected ADRs in [Resulting decisions](#resulting-decisions);
   `docs/services/` impact is limited to `api.md` edge-exposure prose (routes/payloads
-  unchanged); platform docs gain `docs/platform/envoy-gateway.md` and
+  unchanged); platform docs gain `docs/networking/envoy-gateway.md` and
   `docs/platform/kong-gateway.md` is **archived read-only**.
 
 ## Summary
@@ -471,7 +471,7 @@ edge ADRs took 044–046; RFC-0023's future ADRs shift to 047–049.
   the `AGENTS.md` Kustomization count was stale, and K4.6/K4.7 were blocked by
   an undocumented keychain step.
 - 2026-08-24 — **Docs obligations closed.**
-  [`docs/platform/keycloak.md`](../../../platform/keycloak.md) created (the
+  [`docs/security/keycloak.md`](../../../security/keycloak.md) created (the
   deliverable named by ADR-041 and RFC-0022) and
   [`docs/services/identity.md`](../../../services/identity.md) added as the identity
   contract `docs/services/` never had. `envoy-gateway.md` gained the ADR-044/045/046
@@ -497,7 +497,7 @@ present tense.
 
 When Status → implemented, confirm:
 - [x] Linked ADR(s) Adoption → Complete — all six on the 2026-08-25 Kind gate pass
-- [x] `docs/services/communication.md` edge-exposure prose updated; `docs/platform/envoy-gateway.md`
+- [x] `docs/services/communication.md` edge-exposure prose updated; `docs/networking/envoy-gateway.md`
       created; `docs/platform/kong-gateway.md` archived banner in place
 - [x] Runbooks: edge runbook replaced; alert catalog §2 rewritten; rotation runbook
       edge step deleted from `docs/security/openbao.md`
@@ -515,4 +515,4 @@ When Status → implemented, confirm:
 - [RFC-0023 — Backoffice + protected APIs](../RFC-0023/README.md) — receives its identity prerequisites from this program; `protected` routes gain the edge role gate
 - [RFC-0009](../RFC-0009/README.md) / [ADR-006](../../adr/ADR-006-rs256-jwt-kong-edge-auth/) — the Kong edge design being superseded in its vehicle, preserved in its principle
 - `docs/platform/kong-gateway.md` (removed 2026-12; in git history) — archived read-only (2026-08-12)
-- [`docs/platform/envoy-gateway.md`](../../../platform/envoy-gateway.md) · [`docs/platform/keycloak.md`](../../../platform/keycloak.md) · [`docs/services/identity.md`](../../../services/identity.md) — the as-built platform and contract docs
+- [`docs/networking/envoy-gateway.md`](../../../networking/envoy-gateway.md) · [`docs/security/keycloak.md`](../../../security/keycloak.md) · [`docs/services/identity.md`](../../../services/identity.md) — the as-built platform and contract docs

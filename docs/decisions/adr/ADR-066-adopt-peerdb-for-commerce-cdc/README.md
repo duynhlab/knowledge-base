@@ -79,7 +79,7 @@ database and role. PeerDB control APIs and UI stay cluster-internal.
 > **As built (2026-10-23):** the qualified profile is `product-db-pooler-cdc`
 > (CNPG PgBouncer, session mode, client TLS required, verify-full to the
 > primary); replication through it passed G3.1–G3.6. Operations:
-> [Commerce CDC](../../../postgresql/cdc/README.md).
+> [Commerce CDC](../../../databases/postgresql/cdc/README.md).
 
 Resource names follow [RFC-0030](../../rfc/RFC-0030/README.md#resource-naming):
 the destination peer is `analytics_service`, the ClickHouse database is
@@ -207,8 +207,8 @@ A changed decision requires a new ADR that supersedes this one.
 
 - [RFC-0030](../../rfc/RFC-0030/)
 - [RFC-0030 research](../../rfc/RFC-0030/research.md)
-- [ClickHouse platform guide](../../../clickhouse/README.md)
-- [Database architecture](../../../postgresql/architecture.md)
+- [ClickHouse platform guide](../../../databases/clickhouse/README.md)
+- [Database architecture](../../../databases/postgresql/architecture.md)
 
 ## History
 

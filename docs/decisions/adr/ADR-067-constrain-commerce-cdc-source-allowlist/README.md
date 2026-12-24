@@ -172,7 +172,7 @@ A changed decision requires a new ADR that supersedes this one.
 
 - [RFC-0030](../../rfc/RFC-0030/)
 - [RFC-0030 research](../../rfc/RFC-0030/research.md)
-- [PostgreSQL extension and database platform](../../../postgresql/architecture.md)
+- [PostgreSQL extension and database platform](../../../databases/postgresql/architecture.md)
 
 ## History
 

@@ -12,10 +12,10 @@ alerts, and operator health. One file per alert name — each file covers both
 |---|---|
 | Alert rules | [`prometheusrules/postgres/`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/) |
 | Alert catalog | [§4 / §4b](../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg) |
-| Metrics reference | [postgresql/custom-metrics.md](../../postgresql/monitoring/custom-metrics.md) |
+| Metrics reference | [postgresql/custom-metrics.md](../../databases/postgresql/monitoring/custom-metrics.md) |
 | Emergency triage | [runbooks/emergency-recovery.md](emergency-recovery.md) |
 | Pooler ops | [pooler-operations.md](pooler-operations.md) |
-| Troubleshooting map | [Database observability](../../postgresql/observability-and-troubleshooting.md) |
+| Troubleshooting map | [Database observability](../../databases/postgresql/observability-and-troubleshooting.md) |
 | Validation contract | [Alert lifecycle and runbook engineering](../../observability/alerting/alert-lifecycle-and-runbooks.md) |
 
 ## Index
@@ -94,7 +94,7 @@ domain's additions.
 
 - **Extra quick-facts rows:** `Clusters` (which of `platform-db` / `product-db`
   the alert can fire on) and `Custom queries` (the
-  [custom-metrics.md](../../postgresql/monitoring/custom-metrics.md) query behind a
+  [custom-metrics.md](../../databases/postgresql/monitoring/custom-metrics.md) query behind a
   deep-signal metric).
 - **Diagnosis dialect:** SQL-first — `kubectl exec` into the primary and query
   `pg_stat_*`; `auto_explain` and `pgaudit` output lands in VictoriaLogs when a

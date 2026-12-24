@@ -13,7 +13,7 @@ HBA allow rule in `instance.yaml` before its terminal reject.
 | **Pattern** | Per-service triplet ([ADR-013](../../decisions/adr/ADR-013-per-service-db-triplet/)) on the owner / migrator / runtime split ([ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/), [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/)) |
 | **Time** | ~15 minutes + one PR |
 | **Reference service** | `kubernetes/infra/configs/databases/clusters/product-db/services/cart.yaml` |
-| **Concepts** | [012 — Declarative Role & Database Management](../../postgresql/declarative-role-management.md) |
+| **Concepts** | [012 — Declarative Role & Database Management](../../databases/postgresql/declarative-role-management.md) |
 | **Three-role services** | Every service on both clusters (RFC-0029) — see [Three-role service](#three-role-service) |
 
 ## Steps
@@ -35,7 +35,7 @@ shape as `cart` or `inventory`:
    - The service connects to PgDog with `sslmode=verify-full` and
      `db_ca_secret: product-db-ca-trust`; add a `product-db-ca-trust`
      Certificate for its namespace in `poolers/ca-trust.yaml`
-     ([poolers](../../postgresql/poolers.md#tls)). PgDog refuses plaintext.
+     ([poolers](../../databases/postgresql/poolers.md#tls)). PgDog refuses plaintext.
 
 3. **pg_hba (connection isolation is live — RFC-0012 P4):** add the service's
    runtime, migrator and `db_authz` allow rules in `instance.yaml` above the
@@ -62,7 +62,7 @@ shape as `cart` or `inventory`:
 
 The platform creates the owner and migrator and applies the grants; the service
 repo gets two credentials. One PR, no manual SQL ([Database
-authorization](../../postgresql/authorization.md)):
+authorization](../../databases/postgresql/authorization.md)):
 
 `<cluster>` is `platform-db` or `product-db`.
 

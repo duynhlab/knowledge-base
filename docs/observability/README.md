@@ -14,8 +14,8 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 | Check how an alert reaches on-call | [Alerting](alerting/README.md) for threshold and SLO burn-rate rules |
 | Set service targets and error budgets | [SLOs](../reliability/slo/README.md) for Sloth and PrometheusServiceLevel CRDs |
 | Find dashboards, variables and data sources | [Grafana](grafana/README.md) and the [dashboard reference](grafana/dashboard-reference.md) |
-| Query logs and traces beyond seven days | [ClickHouse](../clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
-| Investigate commerce analytics | [Analytics telemetry](../clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and Linux qualification. The dashboard remains a candidate |
+| Query logs and traces beyond seven days | [ClickHouse](../databases/clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
+| Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and Linux qualification. The dashboard remains a candidate |
 
 ## The Four Pillars
 

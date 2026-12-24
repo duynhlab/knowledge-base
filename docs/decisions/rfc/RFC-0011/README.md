@@ -66,7 +66,7 @@ cluster audit. Historical runtime evidence remains in the linked records.
 | Edge and identity | Envoy Gateway, Keycloak; application authorization remains in its existing owners | [ADR-044](../../adr/ADR-044-envoy-gateway-platform-edge/), [identity contract](../../../services/identity.md) |
 | Workloads | 10 service InputProviders, storefront, back-office portal, Temporal and workers | [Service declarations](../../../../kubernetes/apps/services/), [workflow registry](../../../workflows/registry.md) |
 | Observability | VictoriaMetrics, VictoriaLogs, VictoriaTraces, ClickHouse/Keeper, Grafana, Vector, OTel Collector and Pyroscope | [Observability hub](../../../observability/README.md), [ADR-059](../../adr/ADR-059-retire-tempo/), [ADR-065](../../adr/ADR-065-clickhouse-replicated-topology/) |
-| Data | CNPG `platform-db` and `product-db` (three instances each), separate DR configuration, PgDog, Barman backup integration, RustFS and Valkey | [Database architecture](../../../postgresql/architecture.md), [database declarations](../../../../kubernetes/infra/configs/databases/kustomization.yaml), [storage wave](../../../../kubernetes/clusters/local/storage.yaml) |
+| Data | CNPG `platform-db` and `product-db` (three instances each), separate DR configuration, PgDog, Barman backup integration, RustFS and Valkey | [Database architecture](../../../databases/postgresql/architecture.md), [database declarations](../../../../kubernetes/infra/configs/databases/kustomization.yaml), [storage wave](../../../../kubernetes/clusters/local/storage.yaml) |
 | Secrets and trust | OpenBAO Raft, Kind-specific floci auto-unseal, ESO, cert-manager and CA consumers | [Secrets hub](../../../security/secrets.md), [ADR-024](../../adr/ADR-024-floci-kms-emulator-auto-unseal/), [certificate declarations](../../../../kubernetes/infra/configs/cert-manager/) |
 | Human authorization | Staff-realm groups mapped to tool permissions | [ADR-062](../../adr/ADR-062-staff-groups-sso/) |
 
@@ -155,7 +155,7 @@ items; an in-cluster Connector does not satisfy independent recovery.
 Before moving data that must be retained, specify the maximum acceptable data loss
 (**RPO**) and time to restore service (**RTO**) for each data class, then measure
 both in a restore drill. Hardware-specific recovery objectives are not accepted yet. Start from the existing
-[database reliability targets](../../../postgresql/reliability-targets.md) and
+[database reliability targets](../../../databases/postgresql/reliability-targets.md) and
 record which targets the new substrate can actually meet; do not erase prior
 Kind drill evidence or treat it as a hardware result.
 
@@ -240,7 +240,7 @@ declarations and certificate trust consumers. The current Kind CNI is kindnet,
 which does not enforce NetworkPolicy; a policy-enforcing hardware CNI changes
 actual connectivity and requires both allow and deny tests. See the
 [policy catalog](../../../security/policy-catalog.md) and
-[network policy guide](../../../security/network-policies.md).
+[network policy guide](../../../networking/network-policies.md).
 “No internal mTLS” does not justify removing the CA. Any privileges required by a
 new CNI, CSI or connector must use the repository's scoped exception process;
 do not weaken global admission policies to make the installation pass.
@@ -315,7 +315,7 @@ A successful one-time migration does not replace that recurring program.
 
 - [Platform hub](../../../platform/README.md)
 - [Secrets and recovery](../../../security/openbao.md)
-- [Certificate management](../../../security/cert-manager.md)
+- [Certificate management](../../../networking/cert-manager.md)
 - [Lenovo ThinkCentre M720 Tiny specifications](https://psrefstuff.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M720_Tiny/ThinkCentre_M720_Tiny_Spec.pdf)
 - [Rook Ceph prerequisites](https://www.rook.io/docs/rook/latest/Getting-Started/Prerequisites/prerequisites/)
 - [Talos machine configuration (scheduling on control-plane nodes)](https://docs.siderolabs.com/talos/v1.9/reference/configuration/v1alpha1/config) — mechanism reference, not a selected Talos version

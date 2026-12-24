@@ -432,7 +432,7 @@ path, and the status column shows which mounts this platform enables.
 |--------|-------|--------------|----------------|
 | KV (v2) | `secret/` | Static secret storage with optional versioning | Deployed: static credentials, §5.1 |
 | Database | `database/` | Generates or rotates credentials for databases | Deployed: static roles rotate 10 runtime logins (720h). Per-request dynamic roles are planned, §5.2. |
-| PKI | `pki/` | Certificate Authority that issues TLS certificates | Not used: certificates come from cert-manager ([cert-manager.md](cert-manager.md)) |
+| PKI | `pki/` | Certificate Authority that issues TLS certificates | Not used: certificates come from cert-manager ([cert-manager.md](../networking/cert-manager.md)) |
 | Transit | `transit/` | Encryption as a Service: encrypt and decrypt data without storing keys in the caller | Planned, unused (see §2 diagram) |
 | SSH | `ssh/` | Signs SSH keys and issues one-time passwords | Not used |
 
@@ -456,7 +456,7 @@ secret/{environment}/{category}/{service}/{resource}
 
 **Current KV paths** (seeded at bootstrap). Each service has one
 `secret/local/databases/<cluster>/<svc>-migrator` entry, random per cluster
-([Database authorization](../postgresql/authorization.md#naming)); its runtime
+([Database authorization](../databases/postgresql/authorization.md#naming)); its runtime
 password is not in KV but in the static role `database/static-creds/<svc>-runtime`
 (§5.2). `product-db/product` remains only for the NOLOGIN bootstrap role
 `product`.
@@ -708,7 +708,7 @@ flowchart TD
 **Planned** user model. Today the application user is the fixed
 `<svc>_runtime` login whose password a static role rotates (§5.2), and the
 owner is a `NOLOGIN` `<svc>_owner` that the migrator becomes at login
-([authorization](../postgresql/authorization.md)).
+([authorization](../databases/postgresql/authorization.md)).
 
 ```mermaid
 erDiagram
@@ -1260,8 +1260,8 @@ gantt
 
 - [RFC-0008 — Production secrets hardening](../decisions/rfc/RFC-0008/) (+ [research.md](../decisions/rfc/RFC-0008/research.md) — deep dive, auto-unseal PoC, DB redesign)
 - [Secrets hub](./secrets.md#secret-organization) — ESO patterns, path conventions, secret catalog
-- [cert-manager](./cert-manager.md) — Certificate issuers and `platform-edge-tls` wildcard pipeline
-- [Trust Distribution](./cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle) — trust-manager `homelab-ca-bundle` distribution
+- [cert-manager](../networking/cert-manager.md) — Certificate issuers and `platform-edge-tls` wildcard pipeline
+- [Trust Distribution](../networking/cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle) — trust-manager `homelab-ca-bundle` distribution
 - [Secrets proposals](../decisions/) — ADR-004/005 (audit, HA) + RFC backlog (rotation, PushSecret, hardening)
 - [OpenBAO Documentation](https://openbao.org/docs)
 - [OpenBAO Helm Chart](https://openbao.org/docs/platform/k8s/helm)

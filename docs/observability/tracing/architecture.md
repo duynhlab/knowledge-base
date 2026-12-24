@@ -127,7 +127,7 @@ behavior that makes this reliable.
   across `otel_logs` ↔ `otel_traces` is possible in a single query
 - **Config**: the collector's `clickhouse` exporter (see below);
   [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/),
-  [clickhouse](../../clickhouse/README.md)
+  [clickhouse](../../databases/clickhouse/README.md)
 
 ## Why Two Backends?
 
@@ -151,7 +151,7 @@ answers a question the other answers badly.
      this week*, *how many traces touched this customer*
    - The only place a `trace_id` JOIN across `otel_logs` ↔ `otel_traces` is
      possible in one query ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/),
-     [clickhouse](../../clickhouse/README.md))
+     [clickhouse](../../databases/clickhouse/README.md))
 
 ### How it got here
 

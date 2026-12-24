@@ -15,7 +15,7 @@ because the investigation is identical and only the urgency differs.
 | Data-plane scrape | [`podmonitors/envoy-gateway-proxy.yaml`](../../../kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml) — `job="envoy-gateway"` |
 | Control-plane scrape | [`servicemonitors/envoy-gateway-controller.yaml`](../../../kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml) — `job="envoy-gateway-controller"` |
 | Alert catalog | [§ Envoy Gateway edge](../../observability/alerting/alert-catalog.md) |
-| Edge architecture | [`platform/envoy-gateway.md`](../../platform/envoy-gateway.md) |
+| Edge architecture | [`platform/envoy-gateway.md`](../../networking/envoy-gateway.md) |
 
 ## Two jobs, two failure stories
 

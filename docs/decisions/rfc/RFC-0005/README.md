@@ -24,10 +24,10 @@ the supporting tier (T2)**, and recommends scaling the existing cluster to a
 
 The DRP explicitly lists `supporting-shared-db` as a **known gap** — a
 single-node SPOF with "no automatic database failover"
-([`disaster-recovery.md`](../../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements)),
+([`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements)),
 and the RPO/RTO planning page records its as-built posture as **"1 node (SPOF) …
 No DB failover; manual restore only"**
-([`reliability-targets.md`](../../../postgresql/reliability-targets.md#as-built-rporto-today)).
+([`reliability-targets.md`](../../../databases/postgresql/reliability-targets.md#as-built-rporto-today)).
 Concretely:
 
 - **Shared blast radius.** Four otherwise-independent services share one
@@ -47,7 +47,7 @@ the only operational cluster with no HA at all.
 
 - **Remove the single-instance SPOF** for `user`, `notification`, `shipping`, `review`.
 - **Define and document a T2 RPO/RTO** the data owners accept, matching the
-  target table in [`010.1`](../../../postgresql/reliability-targets.md#target-rporto-by-tier).
+  target table in [`010.1`](../../../databases/postgresql/reliability-targets.md#target-rporto-by-tier).
 - **Prove failover with a recorded drill** (ties to the DR-drills backlog,
   [`010.2`](../../../runbooks/postgresql/restore-and-failover-drills.md)).
 - **No application changes** — services keep using `supporting-shared-db-pooler.user:5432`.
@@ -55,7 +55,7 @@ the only operational cluster with no HA at all.
 ### Non-Goals
 
 - **Cross-region / cross-cluster DR** — independent failure domains are a
-  separate roadmap item ([`010.3`](../../../postgresql/cross-region-dr.md)).
+  separate roadmap item ([`010.3`](../../../databases/postgresql/cross-region-dr.md)).
 - **Migrating `cnpg-db`** or changing the T0 topology.
 - Re-litigating the operator choice for clusters other than this one.
 
@@ -133,7 +133,7 @@ flowchart LR
 - **Failover.** Patroni handles leader election and promotion (target **< 1 min**,
   matching `auth-db`); the Kubernetes API serves as the DCS. No operator
   availability is required for failover (a Zalando/Patroni strength —
-  [`reference/operator-comparison.md`](../../../postgresql/reference/operator-comparison.md)).
+  [`reference/operator-comparison.md`](../../../databases/postgresql/reference/operator-comparison.md)).
 - **Replication / durability.** Today `synchronous_commit: local` (async). For
   T2 metadata, async is the accepted default; if the owner wants RPO-0 on
   acknowledged commits, switch to synchronous replication explicitly and accept
@@ -205,10 +205,10 @@ and PSS posture are unchanged (same pod spec, more replicas). No Kyverno impact
 
 ## Related
 
-- DRP: [`disaster-recovery.md`](../../../postgresql/disaster-recovery.md) (Known Gaps, Zalando DRP section).
-- RPO/RTO planning: [`reliability-targets.md`](../../../postgresql/reliability-targets.md).
+- DRP: [`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md) (Known Gaps, Zalando DRP section).
+- RPO/RTO planning: [`reliability-targets.md`](../../../databases/postgresql/reliability-targets.md).
 - Drills: [`runbooks/restore-and-failover-drills.md`](../../../runbooks/postgresql/restore-and-failover-drills.md).
-- Operator comparison: [`reference/operator-comparison.md`](../../../postgresql/reference/operator-comparison.md).
-- DB integration: [`architecture.md`](../../../postgresql/architecture.md).
+- Operator comparison: [`reference/operator-comparison.md`](../../../databases/postgresql/reference/operator-comparison.md).
+- DB integration: [`architecture.md`](../../../databases/postgresql/architecture.md).
 - Scaling runbook: `reference/zalando/ha-scaling.md` (removed 2026-12; in git history).
 - Manifest: `kubernetes/infra/configs/databases/clusters/supporting-shared-db/instance.yaml` (retired).

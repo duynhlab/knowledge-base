@@ -97,4 +97,4 @@ alert covered that failure then.
 
 - [`CNPGClusterPhysicalReplicationLagWarning`](CNPGClusterPhysicalReplicationLagWarning.md) / [`Critical`](CNPGClusterPhysicalReplicationLagCritical.md) — byte lag while still connected
 - [`CNPGClusterHAWarning`](CNPGClusterHAWarning.md) — the streaming-replica count, which drops for the same reason
-- [`docs/postgresql/disaster-recovery.md`](../../postgresql/disaster-recovery.md)
+- [`docs/databases/postgresql/disaster-recovery.md`](../../databases/postgresql/disaster-recovery.md)

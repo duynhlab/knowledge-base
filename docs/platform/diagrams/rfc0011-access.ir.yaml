@@ -1,6 +1,6 @@
 # RFC-0011 / ADR-087 reference target, reviewed 2026-10-12. Not installed.
 # Sources: kubernetes/clusters/local; infra/controllers and configs; docs/services/communication.md;
-# docs/observability/README.md; docs/postgresql/architecture.md.
+# docs/observability/README.md; docs/databases/postgresql/architecture.md.
 diagram:
   id: rfc0011-access
   title: 03 / duynhlab — Private and web access

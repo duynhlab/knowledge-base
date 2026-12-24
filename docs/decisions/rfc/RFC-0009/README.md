@@ -500,7 +500,7 @@ Kong `proxy-cache` for public catalog GETs was considered. Re-evaluation:
   two independent caches, ~50% hit rate, double the memory, inconsistent TTLs. A
   Redis/Valkey cache strategy would share it but is **Enterprise-only**.
 - We **already** have application-level Cache-Aside on Valkey inside the services
-  (`docs/caching/`), which is shared, observable, and invalidatable.
+  (`docs/databases/valkey/`), which is shared, observable, and invalidatable.
 - **Decision (review): do not add `proxy-cache` in this RFC.** The edge cache
   duplicates a layer we already do better at the service, and the per-pod split is a
   footgun in DB-less. It is **parked in a future "gateway improvements" RFC**

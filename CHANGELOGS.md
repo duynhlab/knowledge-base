@@ -4,6 +4,10 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- **Breaking:** a guide topic is a domain, and a domain with more than one technology holds one folder each. `databases/` holds `postgresql/`, `clickhouse/` and `valkey/` (was `postgresql/`, `clickhouse/`, `caching/`). `networking/` is new and holds Envoy Gateway, NetworkPolicies, cert-manager and GKE DNS with their diagrams. Kyverno and Keycloak moved from `platform/` to `security/`. Every earlier address, under `/guides/` or `/docs/`, redirects straight to the page.
+- A new technology is a folder under its domain and one line in `knowledge/shelves.json` (`parts`). A folder under a domain that the file does not name stops the build.
+- The sidebar opens a domain to its technologies; the breadcrumb reads Guides / Databases / PostgreSQL / Internals. Docs server: `search_docs` takes `part` (`postgresql`) beside `topic` (`databases`).
+
 - **Breaking:** the docs are filed by reader, not by history. Ten topic folders hold the guides (`platform`, `ci-cd`, `services`, `workflows`, `postgresql`, `clickhouse`, `caching`, `observability`, `reliability`, `security`), `runbooks/<component>/` holds every alert runbook and procedure, and `decisions/adr|rfc/` holds the records. 557 pages changed path.
 - **Breaking:** a page's address is its file path: `/docs/<path>/` replaces `/guides/<path>/`. Every old address redirects, from `knowledge/redirects.json`.
 - The sidebar shows the shelf in view as one tree; the Modules and Reference tabs are gone. `knowledge/shelves.json` replaces `knowledge/modules.json`, and `scripts/lib/place.mjs` is the one place that says where a page belongs. A folder without a topic stops the build.
