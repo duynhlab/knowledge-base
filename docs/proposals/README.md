@@ -15,9 +15,9 @@ split by artifact type:
   [`adr/README.md`](adr/README.md). Copy source: [`ADR-0000-template/`](adr/ADR-0000-template/).
 
 Agents author these records with the
-[homelab-proposals](../../.agents/skills/homelab-proposals/SKILL.md) skill, which
+[homelab-proposals](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-proposals/SKILL.md) skill, which
 picks the next legal step; the research phase runs in the
-[proposals-researcher](../../.agents/agents/proposals-researcher.md) sub-agent.
+[proposals-researcher](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/agents/proposals-researcher.md) sub-agent.
 
 Operational progress lives in [Platform work](../platform/work-tracking.md).
 

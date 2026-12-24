@@ -2,7 +2,7 @@
 """Fail when the event catalog in docs/api/logs.md disagrees with the registry.
 
 The registry (duynhlab/pkg semconv/) generates semconv/docs/event-catalog.md;
-`make semconv-catalog-refresh` vendors that file here at a pinned pkg commit.
+`npm run docs:events:refresh` vendors that file here at a pinned pkg commit.
 logs.md keeps the richer hand-written table (enum values, links); this check
 holds the two to the same names, classes, attribute sets and owners so prose and
 registry cannot drift apart (ADR-076).

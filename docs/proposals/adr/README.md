@@ -15,7 +15,7 @@ cannot.
 | Proposals hub | [`docs/proposals/README.md`](../README.md) |
 | RFC process | [`rfc/README.md`](../rfc/README.md) |
 | As-built contracts | [`docs/api/`](../../api/README.md) |
-| Agent skill | [homelab-proposals](../../../.agents/skills/homelab-proposals/SKILL.md) |
+| Agent skill | [homelab-proposals](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-proposals/SKILL.md) |
 | Runbooks (by topic) | [`docs/observability/runbooks/`](../../observability/runbooks/), [`docs/databases/runbooks/`](../../databases/runbooks/) |
 
 ## Contents

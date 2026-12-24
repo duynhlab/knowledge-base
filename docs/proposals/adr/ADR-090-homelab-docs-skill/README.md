@@ -146,7 +146,7 @@ A changed decision requires a new ADR that supersedes this one.
 
 - [ADR-083](../ADR-083-documentation-steward/)
 - [RFC-0033](../../rfc/RFC-0033/)
-- [homelab-docs skill](../../../../.agents/skills/homelab-docs/SKILL.md)
+- [homelab-docs skill](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/SKILL.md)
 - [platform-engineer skill, last version before its removal](https://github.com/duynhlab/homelab/blob/4d080563dc2e3f84137f4a249d0795b7f077fafa/.agents/skills/platform-engineer/SKILL.md)
 - [duynhlab/skills](https://github.com/duynhlab/skills), the plugin whose `platform-mode` router dispatches now
 
