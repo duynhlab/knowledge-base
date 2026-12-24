@@ -275,3 +275,23 @@ test('Graph indexes complete directed Markdown links and both layouts with no pr
   }
   assert.ok(!fs.existsSync('dist/client/__local'))
 })
+test('The store counts tickets by how they ended, and keeps nothing else about them', () => {
+  const db = openStore(project())
+  try {
+    db.finish({ ticket: db.start('one'), lessons: [] })
+    db.finish({ ticket: db.start('two'), lessons: [] })
+    db.finish({ ticket: db.start('three'), lessons: [example] })
+    db.start('four')
+    db.remind('four')
+    assert.deepEqual(db.usage(7), {
+      days: 7,
+      opened: 4,
+      empty: 2,
+      lessons: 1,
+      reminded: 1,
+      unanswered: 1,
+    })
+  } finally {
+    db.close()
+  }
+})

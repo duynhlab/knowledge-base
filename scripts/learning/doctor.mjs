@@ -83,6 +83,20 @@ try {
     '\nTopics:',
     db.report().length,
   )
+  const week = db.usage(7)
+  console.log(
+    'Tickets, last 7 days:',
+    week.opened,
+    'opened ·',
+    week.empty,
+    'closed empty ·',
+    week.lessons,
+    'closed with lessons ·',
+    week.unanswered,
+    'never closed ·',
+    week.reminded,
+    'needed a reminder',
+  )
 } finally {
   db.close()
 }

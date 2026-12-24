@@ -79,6 +79,7 @@ export function openStore(root) {
  revision TEXT, state TEXT, created INTEGER, reviewed INTEGER);
  CREATE TABLE IF NOT EXISTS history(id TEXT, state TEXT, at INTEGER);
  CREATE TABLE IF NOT EXISTS automatic(id TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS tally(day TEXT, outcome TEXT, n INTEGER, PRIMARY KEY(day,outcome));
  CREATE TRIGGER IF NOT EXISTS log_create AFTER INSERT ON lessons BEGIN INSERT INTO history VALUES(new.id,new.state,new.created); END;
  CREATE TRIGGER IF NOT EXISTS log_change AFTER UPDATE OF state ON lessons BEGIN INSERT INTO history VALUES(new.id,new.state,new.reviewed); END;
  CREATE UNIQUE INDEX IF NOT EXISTS one_active ON lessons(topic) WHERE state='approved';
@@ -154,6 +155,36 @@ export function openStore(root) {
       Date.now() - 86400000,
     )?.ticket
   }
+  // How tickets end, per day: a count and nothing about the work itself. It
+  // answers whether asking on every prompt earns its cost.
+  const count = (outcome) =>
+    run(
+      'INSERT INTO tally VALUES(?,?,1) ON CONFLICT(day,outcome) DO UPDATE SET n=n+1',
+      new Date().toISOString().slice(0, 10),
+      outcome,
+    )
+  function usage(days) {
+    const since = new Date(Date.now() - (days - 1) * 86400000)
+      .toISOString()
+      .slice(0, 10)
+    const n = (outcome) =>
+      get(
+        'SELECT COALESCE(SUM(n),0) AS n FROM tally WHERE outcome=? AND day>=?',
+        outcome,
+        since,
+      ).n
+    const opened = n('opened'),
+      empty = n('empty'),
+      lessons = n('lessons')
+    return {
+      days,
+      opened,
+      empty,
+      lessons,
+      reminded: n('reminded'),
+      unanswered: opened - empty - lessons,
+    }
+  }
   function start(session) {
     return transaction(() => {
       run('DELETE FROM turns WHERE started < ?', Date.now() - 86400000)
@@ -165,6 +196,7 @@ export function openStore(root) {
         Date.now(),
         'open',
       )
+      count('opened')
       return ticket
     })
   }
@@ -177,6 +209,7 @@ export function openStore(root) {
       )
       if (!row) return null
       run("UPDATE turns SET state='reminded' WHERE ticket=?", row.ticket)
+      count('reminded')
       return row.ticket
     })
   }
@@ -239,6 +272,7 @@ export function openStore(root) {
         JSON.stringify({ key, result }),
         ticket,
       )
+      count(lessons.length ? 'lessons' : 'empty')
       return result
     })
   }
@@ -434,6 +468,7 @@ export function openStore(root) {
     ticketFor,
     file,
     start,
+    usage,
     finish: update(finish),
     consolidate,
     similar,
