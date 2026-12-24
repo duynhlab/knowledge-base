@@ -4,6 +4,7 @@ A reading site, a search index and a local MCP server over the documentation of 
 
 | I want to                                    | Go to                                                                                     |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Use it day to day                            | [Usage](#usage)                                                                           |
 | Read the docs in a browser                   | [Run locally](#run-locally), or the [beta site](https://knowledge-base.duyne.workers.dev) |
 | Let an AI assistant search and cite the docs | [The MCP server](guide/mcp.md)                                                            |
 | Keep lessons between agent sessions          | [Private project learning](guide/learning.md)                                             |
@@ -11,6 +12,55 @@ A reading site, a search index and a local MCP server over the documentation of 
 | See what is planned                          | [Roadmap](ROADMAP.md)                                                                     |
 | See what changed                             | [Changelog](CHANGELOGS.md)                                                                |
 | Work on this repository as an agent          | [AGENTS.md](AGENTS.md)                                                                    |
+
+## Usage
+
+Three things to use, from least to most setup. Each needs the one before it only where it says so.
+
+### 1. Read the site
+
+Open the [beta site](https://knowledge-base.duyne.workers.dev), or run it on your machine with [Run locally](#run-locally).
+
+- Press Cmd/Ctrl + K and type an alert name, a metric, a component or a decision number. An exact alert or page name comes first.
+- The footer shows the homelab commit the pages were copied from; `/version.json` has the full commit and the build.
+- A page is what was written at that commit, not the state of a cluster.
+
+### 2. Ask an agent
+
+Connect a project once. Run this in the knowledge-base directory, with the path of the checkout you start your client in:
+
+```sh
+npm run setup -- ../homelab claude   # or codex, or both
+npm run doctor
+```
+
+Restart the client in that checkout, then check that `/mcp` lists `duynhlab-kb` and `/hooks` lists the two hooks. Each git worktree needs its own setup run with its own path. Then ask in plain words; the agent searches, reads the section it needs and cites the file:
+
+- "What does the KedaScaledObjectErrors runbook tell me to check first?"
+- "Why did we pick Envoy Gateway? Cite the ADR."
+- "Before I change the wave order, which pages describe it?"
+
+Every answer names the commit, the branch and whether it came from the synced snapshot or from the checkout's own `docs/`. A connected checkout that has a `docs/` folder is read as it is on disk when the client starts, uncommitted edits included, so restart the client after you switch branch or edit a page. Tools, filters and the fallback rules are in [The MCP server](guide/mcp.md).
+
+### 3. Keep lessons between sessions
+
+Setup also turns on project learning: at the end of a turn the agent may save a short lesson, and a later session recalls it. Notes stay on your machine, outside `docs/`, the site and Git.
+
+| I want to                          | Do this                                                               |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| See what was saved                 | `npm run dev`, then open Knowledge or Timeline                        |
+| Approve or reject a note           | `npm run review -- "$PROJECT" list`, then `approve ID` or `reject ID` |
+| Skip saving for one turn           | Put `[no-kb]` in the prompt                                           |
+| Check the connection and the count | `npm run doctor`                                                      |
+| Disconnect a checkout              | `npm run disconnect -- ../homelab`, then restart the client           |
+
+`$PROJECT` is the checkout's real path: `PROJECT="$(cd ../homelab && pwd -P)"`. Treat a recalled note as a lead to verify, not as a fact. The full flow is in [Private project learning](guide/learning.md).
+
+### Keep it current
+
+- **After homelab docs change:** `npm run sync -- ../homelab` copies them here; see [Update the docs](#update-the-docs). The site shows them after the next build and deploy.
+- **After pulling this repository:** `npm ci`, then restart the client so it starts the new server.
+- **When an answer looks wrong:** run `npm run doctor`, then check the commit and `tree` the answer names against the checkout you are in. The working tree wins when they disagree.
 
 ## Run locally
 
