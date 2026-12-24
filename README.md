@@ -141,11 +141,15 @@ Before asking for sign-off:
 - [ ] Read-only MCP and the opt-in hooks work with both clients: project isolation, opt-out, recall and disconnect. `dist/client` holds no private data.
 - [ ] The snapshot is compared with homelab `main`, and the owner's approval is recorded.
 
-After sign-off:
+After sign-off, in one step, with no period where both copies exist (owner decision, 2026-12-24):
 
-1. Sync from homelab `main` in a reviewed cutover pull request and move the documentation checks here, secret scanning included.
-2. Update homelab's README, AGENTS.md, `.agents/skills`, `docs-check.sh`, Makefile and CI in a cross-linked pull request. `local-stack/docs/` stays in homelab.
-3. Make this repository the only place docs are edited. Remove the old copy after a separate review.
+1. Sync from homelab `main` in a reviewed cutover pull request and move the documentation checks here, secret scanning included. Build, test and deploy it.
+2. One homelab pull request, cross-linked to the first, deletes `docs/` and everything that needs it there:
+   - the links into `docs/` from manifests, skills, scripts, README and AGENTS.md point at the site instead;
+   - `docs-check.sh`, the Markdown link and diagram jobs, the alert-catalog count and the event-catalog generator and check move here or are removed;
+   - `CHANGELOG.md` keeps its old lines, and the link check stops reading them.
+     `local-stack/docs/` stays in homelab.
+3. This repository is then the only place docs are edited. A rollback is a revert of the homelab pull request.
 
 ## Known gaps (fix in homelab)
 
