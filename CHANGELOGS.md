@@ -6,6 +6,18 @@ Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally 
 
 By [@duynhne](https://github.com/duynhne).
 
+- One reading of a page feeds the site, search, the graph, llms.txt and MCP (`scripts/meta.mjs`). Type, status and severity are kept as written and apart from the labels derived from them. A status is one value from the set of its type, the sets homelab's `scripts/docs-statuscheck.py` enforces, so `inactive` is never `active` and a page without one is unknown, not active. The index stops on a status outside the set.
+- A superseded, withdrawn or archived page links what replaced it: `superseded_by` is read as Markdown links, several when the content was split, and `related_docs` returns them as `replacements`. `replaced_by` is no longer read.
+- Search is ranked by one rule on the site and in MCP (`src/search.ts`): an exact alert or page name first, then title, metric, summary and text, ranked before the list is cut. Archived, superseded and withdrawn pages and templates are left out unless History is ticked or a status is asked for.
+- The search box is driven by the keyboard: Up, Down, Enter and Esc, with the highlighted row announced to assistive technology and Enter ignored while an input method is composing. Results show type, severity and status, mark the matched words, and filter by type, area, severity and status.
+- A runbook that covers a warning and a critical rule is found under either severity; a runbook without a severity gets none.
+- `read_doc` cites its source: file, anchor, page status, the homelab revision and a fingerprint of the synced content. `search_docs` filters by `domain`, `severity` and `status`.
+- A summary falls back from `summary` to the first sentence of Meaning, the older `meaning` key, "Meaning and impact", then the first paragraph, skipping code and tables. The generated event catalog has a title and a label of its own.
+- The graph keeps its view in the address: page, 2D or 3D, hops, area and the hub filter survive a reload, Back and Forward. At two hops, Skip hubs stops walking through the most linked catalogs and audits and says how many pages it left out. A link to a page that is not in the index says so.
+- `knowledge/redirects.json` records headings that were renamed and pages that moved: the site and `read_doc` still answer to the old anchor, and a moved page gets a redirect rule.
+- `npm run sync` copies the checkout as it is on disk, new files included, and records a fingerprint of the content and whether the commit is uncommitted or not yet on a remote.
+- llms.txt links are absolute to the origin in `knowledge/site.json` (or `SITE_URL`) and list no empty group. The published `_headers` sets UTF-8 for llms.txt and for Markdown under `/raw/`, leaving images there with their own type.
+- Knowledge and Timeline are linked only by the local dev server, where their data lives. The home page links to Browse guides.
 - Pages carry YAML frontmatter. The site shows type, status and severity as tags and the remaining keys in a Page details block; `search_docs` returns them and can filter by `type`.
 - `read_doc` lists the outline of a page and reads one section by its heading id, so a long page no longer takes a dozen calls. `search_docs` names the best matching section of each hit.
 - `npm run sync -- <homelab checkout>` replaces `docs/` and records the source commit; the commit is no longer hardcoded.

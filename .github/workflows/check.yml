@@ -14,5 +14,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The homelab revision the committed docs came from; the tests hold the
+      # build to it. A pull request only builds and tests: nothing is published.
+      - run: cat knowledge/source.json
       - run: npm run build
       - run: npm test

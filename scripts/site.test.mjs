@@ -52,7 +52,7 @@ test('Read-only MCP over stdio', async () => {
       query: 'ClickHouseDiskCritical',
       type: 'runbook',
     })
-    assert.equal(alert.severity, 'critical')
+    assert.deepEqual(alert.severity, ['critical'])
     const start = await call('read_doc', { file: alert.file })
     assert.ok(!start.markdown.startsWith('---'))
     assert.ok(start.facts.Source)
@@ -160,4 +160,256 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   assert.ok(fs.statSync('dist/client/search.json').size < 4_000_000)
   const { ref } = JSON.parse(fs.readFileSync('knowledge/source.json'))
   assert.match(ref, /^[0-9a-f]{40}$/)
+})
+
+const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
+const record = (file) =>
+  json('.generated/pages/' + file.slice(5).replaceAll('/', '~') + '.json')
+const origin = json('knowledge/source.json')
+async function withMcp(run) {
+  const client = new Client({ name: 'check', version: '1' })
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['scripts/mcp.mjs'],
+    }),
+  )
+  try {
+    await run(async (name, args) =>
+      JSON.parse(
+        (await client.callTool({ name, arguments: args })).content[0].text,
+      ),
+    )
+  } finally {
+    await client.close()
+  }
+}
+const keda = 'docs/observability/runbooks/keda/'
+
+test('MCP search ranks alert names, metrics and symptoms from the shared index', async () => {
+  await withMcp(async (call) => {
+    const files = async (args) =>
+      (await call('search_docs', args)).map((p) => p.file)
+    assert.equal(
+      (await files({ query: 'KedaScaledObjectErrors' }))[0],
+      keda + 'KedaScaledObjectErrors.md',
+    )
+    assert.equal(
+      (await files({ query: 'keda_scaler_detail_errors_total' }))[0],
+      keda + 'KedaScalerErrors.md',
+    )
+    assert.ok(
+      (await files({ query: 'KEDA not scaling' }))
+        .slice(0, 5)
+        .some((f) => f.startsWith(keda) && !f.endsWith('README.md')),
+    )
+    // One runbook, two levels: either filter finds it.
+    const cert = 'docs/observability/runbooks/envoy-gateway/EdgeCertExpiry.md'
+    for (const severity of ['warning', 'critical'])
+      assert.equal(
+        (await files({ query: 'EdgeCertExpiry', severity }))[0],
+        cert,
+      )
+    assert.deepEqual(
+      (await call('search_docs', { query: 'Watchdog', type: 'runbook' }))[0]
+        .severity,
+      [],
+    )
+    // History is left out until it is asked for.
+    const kong = 'docs/platform/kong-gateway.md'
+    assert.ok(!(await files({ query: 'kong gateway' })).includes(kong))
+    assert.ok(
+      (await files({ query: 'kong gateway', status: 'archived' })).includes(
+        kong,
+      ),
+    )
+    assert.ok(
+      (
+        await files({ query: 'kong gateway', includeHistorical: true })
+      ).includes(kong),
+    )
+    for (const hit of await call('search_docs', {
+      query: 'alert',
+      status: 'active',
+    }))
+      assert.equal(hit.lifecycle, 'active')
+    assert.ok(
+      !(await call('search_docs', { query: 'template' })).some(
+        (p) => p.type === 'template',
+      ),
+    )
+  })
+})
+
+test('MCP reads one section and cites file, anchor, status and revision', async () => {
+  await withMcp(async (call) => {
+    const file = keda + 'KedaScaledObjectErrors.md'
+    const part = await call('read_doc', { file, section: 'diagnosis' })
+    assert.ok(part.markdown.startsWith('## Diagnosis'))
+    assert.ok(part.markdown.includes('### kubectl / logs'))
+    assert.ok(!part.markdown.includes('## Mitigation'))
+    assert.equal(part.markdown.match(/^```/gm).length % 2, 0)
+    assert.ok(
+      part.markdown.includes('rate(keda_scaled_object_errors_total[5m])) > 0'),
+    )
+    assert.equal(part.source.file, file)
+    assert.equal(part.source.anchor, '#diagnosis')
+    assert.equal(part.source.status, 'active')
+    assert.equal(part.source.revision, origin.ref)
+    assert.equal(part.source.fingerprint, origin.fingerprint)
+    assert.match(
+      part.source.url,
+      /^https:\/\/.+\/KedaScaledObjectErrors\/#diagnosis$/,
+    )
+    assert.ok(!JSON.stringify(part).includes('verified'))
+    // The same bytes the site serves as raw Markdown.
+    assert.ok(fs.readFileSync(file, 'utf8').includes(part.markdown))
+    // No status on the page: unknown, never active.
+    const quiet = json('.generated/catalog.json').find(
+      (p) => p.type === 'runbook' && !p.status,
+    )
+    assert.equal(
+      (await call('read_doc', { file: quiet.file })).source.status,
+      'unknown',
+    )
+    const view = await call('read_doc', {
+      file: 'docs/observability/clickhouse/README.md',
+      section: '5-the-trace_id-materialized-view',
+    })
+    assert.match(view.markdown, /^### 5\. The .?trace_id.? materialized view/)
+    // An anchor from before a heading was renamed still answers.
+    const audit = await call('read_doc', {
+      file: 'docs/platform/kind-e2e-audit.md',
+      section: 'previous-runs',
+    })
+    assert.equal(audit.section, 'kind-audit-history')
+  })
+})
+
+test('One classification feeds pages, catalog, llms.txt and headers', () => {
+  const catalog = json('.generated/catalog.json')
+  const by = new Map(catalog.map((p) => [p.file, p]))
+  const hub = by.get('docs/platform/README.md')
+  assert.equal(hub.type, undefined)
+  assert.equal(hub.kind, 'Index')
+  const generated = record('docs/api/event-catalog.generated.md')
+  assert.equal(generated.kind, 'Generated')
+  assert.equal(generated.title, 'Event catalog')
+  assert.ok(!generated.summary.startsWith('|'))
+  const chapter = by.get(
+    'docs/databases/fundamentals/04-wal-and-checkpoints.md',
+  )
+  assert.equal(chapter.kind, 'Chapter')
+  const kong = record('docs/platform/kong-gateway.md')
+  assert.ok(kong.historical && kong.replacement.endsWith('/envoy-gateway/'))
+  const split = record('docs/proposals/rfc/RFC-0002/README.md')
+  assert.deepEqual(
+    split.replacements.map((r) => r.title.slice(0, 8)),
+    ['RFC-0020', 'RFC-0006'],
+  )
+  assert.equal(
+    record('docs/proposals/adr/ADR-083-documentation-steward/README.md')
+      .replacement,
+    undefined,
+  )
+  assert.equal(
+    record('docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md')
+      .summaryFrom,
+    'Meaning',
+  )
+  for (const p of catalog) {
+    assert.ok(!p.summary.startsWith('---'), p.file)
+    assert.ok(!/^(type|status|severity): /.test(p.summary), p.file)
+  }
+  // Links written in frontmatter are edges, resolved from the page.
+  const links = (file) => record(file).links
+  assert.ok(
+    links(
+      'docs/proposals/adr/ADR-054-temporal-worker-controller/README.md',
+    ).some((f) => f.includes('/rfc/RFC-0026/')),
+  )
+  const adr2 = catalog.find((p) => p.file.includes('/adr/ADR-002-'))
+  assert.ok(links(adr2.file).some((f) => f.includes('/adr/ADR-030-')))
+  for (const p of catalog)
+    assert.equal(new Set(links(p.file)).size, links(p.file).length, p.file)
+  assert.match(
+    record('docs/api/api.md').html,
+    /<img src="\/raw\/docs\/[^"]+\.svg"/,
+  )
+
+  const llms = fs.readFileSync('dist/client/llms.txt', 'utf8')
+  const site = json('knowledge/site.json').url
+  for (const line of llms.split('\n').filter((l) => l.startsWith('- [')))
+    assert.ok(line.includes('](' + site + '/raw/docs/'), line)
+  assert.ok(!/^## .+\n\n## /m.test(llms))
+  assert.ok(!llms.includes('_templates'))
+  assert.ok(
+    Buffer.from(llms, 'utf8').toString('utf8') === llms && llms.includes('·'),
+  )
+  const headers = fs.readFileSync('dist/client/_headers', 'utf8')
+  assert.match(
+    headers,
+    /\/llms\.txt\n  Content-Type: text\/plain; charset=utf-8/,
+  )
+  assert.match(
+    headers,
+    /\/raw\/\*\.md\n  Content-Type: text\/markdown; charset=utf-8/,
+  )
+  assert.ok(!/\/raw\/\*\n/.test(headers))
+  assert.ok(headers.split('\n\n').length <= 100)
+})
+
+test('Renamed anchors and the source revision are on record', () => {
+  const moved = json('knowledge/redirects.json')
+  for (const [file, anchors] of Object.entries(moved.anchors)) {
+    const page = record(file)
+    for (const [from, to] of Object.entries(anchors)) {
+      assert.ok(
+        page.headings.some((h) => h.id === to),
+        file + '#' + to,
+      )
+      assert.ok(!page.headings.some((h) => h.id === from), file + '#' + from)
+      assert.equal(page.aliases[from], to)
+    }
+  }
+  assert.deepEqual(json('.generated/source.json'), origin)
+  assert.match(origin.fingerprint, /^[0-9a-f]{16}$/)
+  assert.equal(typeof origin.uncommitted, 'boolean')
+})
+
+test('Production pages hide links that only work on this machine', () => {
+  const home = fs.readFileSync('dist/client/index.html', 'utf8')
+  const guide = fs.readFileSync(
+    'dist/client/guides/platform/envoy-gateway/index.html',
+    'utf8',
+  )
+  for (const html of [home, guide]) {
+    const nav = html.split('<nav')[1].split('</nav>')[0]
+    assert.ok(nav.includes('href="/graph/"'))
+    assert.ok(!nav.includes('/knowledge/') && !nav.includes('/timeline/'))
+  }
+  assert.ok(home.includes('Browse guides'))
+  assert.ok(!/All <!-- -->\d+<!-- --> pages|All \d+ pages/.test(home))
+  assert.match(
+    fs.readFileSync('dist/client/knowledge/index.html', 'utf8'),
+    /only available in the local development server/,
+  )
+  const cert = fs.readFileSync(
+    'dist/client/guides/observability/runbooks/envoy-gateway/EdgeCertExpiry/index.html',
+    'utf8',
+  )
+  assert.match(cert, /data-tag="severity" data-value="warning"/)
+  assert.match(cert, /data-tag="severity" data-value="critical"/)
+  const watchdog = fs.readFileSync(
+    'dist/client/guides/observability/runbooks/observability/Watchdog/index.html',
+    'utf8',
+  )
+  assert.ok(!watchdog.includes('data-tag="severity"'))
+  for (const name of fs.readdirSync('dist/client/assets'))
+    assert.ok(
+      !/\/Users\/|\/home\/[a-z]/.test(
+        fs.readFileSync('dist/client/assets/' + name, 'utf8'),
+      ),
+      name,
+    )
 })

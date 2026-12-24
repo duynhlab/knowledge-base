@@ -7,10 +7,19 @@ import Slugger from 'github-slugger'
 import hljs from 'highlight.js/lib/common'
 import mermaid from 'mermaid'
 import { createHash } from 'node:crypto'
+import {
+  frontmatter,
+  body,
+  classify,
+  outline,
+  summarize,
+  readable,
+  successors,
+} from './meta.mjs'
 
-const { repository: github, ref } = JSON.parse(
-  fs.readFileSync('knowledge/source.json', 'utf8'),
-)
+const origin = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
+const { repository: github, ref } = origin
+const moved = JSON.parse(fs.readFileSync('knowledge/redirects.json', 'utf8'))
 const list = fs.readdirSync('docs', { recursive: true, withFileTypes: true })
 const files = new Set(
   list
@@ -82,6 +91,7 @@ async function diagrams(html, file) {
   return out
 }
 const failed = []
+const drift = []
 const catalog = [],
   incoming = new Map(),
   outside = new Set(),
@@ -90,50 +100,16 @@ const save = (file, value) =>
   fs.writeFileSync(data + '/' + file, JSON.stringify(value))
 const fulltext = {},
   words = {}
-// Frontmatter is one `key: value` per line; a value is plain text or a
-// JSON string. homelab's docs check enforces the same shape.
-function frontmatter(source, file) {
-  const meta = {}
-  if (!source.startsWith('---\n')) return meta
-  const end = source.indexOf('\n---\n', 3)
-  if (end < 0) throw Error('Unclosed frontmatter in ' + file)
-  for (const line of source.slice(4, end).split('\n')) {
-    if (!line.trim()) continue
-    const pair = line.match(/^([a-z][a-z0-9_]*):\s*(.*)$/)
-    if (!pair) throw Error('Bad frontmatter line in ' + file + ': ' + line)
-    meta[pair[1]] = pair[2].startsWith('"') ? JSON.parse(pair[2]) : pair[2]
-  }
-  return meta
-}
-const chips = ['type', 'status', 'severity', 'category', 'audience', 'adoption']
-const hidden = new Set(['title', 'summary', 'replaced_by', ...chips])
-const sentence = (value) => {
-  const lead = value.replace(/\s+/g, ' ').trim()
-  const first = lead.match(/^.{24,}?[.?!](?=\s|$)/)?.[0] || lead
-  return first.length <= 200
-    ? first
-    : first.slice(0, 199).replace(/\s+\S*$/, '') + '…'
-}
+const chips = ['type', 'status', 'category', 'audience', 'adoption']
+const hidden = new Set(['title', 'summary', ...chips])
 const text = (n) => n.value ?? (n.children || []).map(text).join('')
 const escaped = (code) =>
   code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 for (const file of pages) {
   const source = fs.readFileSync(file, 'utf8')
   const meta = frontmatter(source, file)
-  const status = (meta.status || '').toLowerCase()
-  const state =
-    meta.type === 'template'
-      ? 'Template'
-      : status === 'archived'
-        ? 'Archived'
-        : status.startsWith('not deployed')
-          ? 'Not deployed'
-          : /^(proposed|draft)\b/.test(status)
-            ? 'Proposed'
-            : ['adr', 'rfc', 'research'].includes(meta.type) ||
-                file.startsWith('docs/proposals/')
-              ? 'Design record'
-              : 'Guide'
+  const kind = classify(meta, file)
+  const state = kind.state
   const slugger = new Slugger()
   const ast = parseMarkdown(source, {
     headingIds: (title) => slugger.slug(title),
@@ -142,9 +118,7 @@ for (const file of pages) {
     .filter((n) => n.type === 'heading')
     .map((n) => ({ title: text(n), id: n.id, level: n.depth }))
   const title =
-    meta.title ||
-    headings.find((h) => h.level === 1)?.title ||
-    path.basename(file, '.md')
+    meta.title || headings.find((h) => h.level === 1)?.title || readable(file)
   const url = routes.get(file)
   const section = file.split('/')[1].replace('README.md', 'overview')
   const links = new Set()
@@ -205,14 +179,17 @@ for (const file of pages) {
     }),
     file,
   )
-  const blocks = ast.children
-  const meaning = blocks.findIndex(
-    (n) => n.type === 'heading' && text(n) === 'Meaning',
+  const markdown = body(source)
+  const sections = outline(
+    markdown,
+    headings.map((h) => h.id),
   )
-  const first = blocks.find(
-    (n, i) => i > meaning && n.type === 'paragraph' && text(n).length > 32,
-  )
-  const summary = meta.summary || sentence(first ? text(first) : title)
+  if (sections.length !== headings.length) drift.push(file)
+  const lead = summarize(meta, markdown, sections, title)
+  const summary =
+    lead.from === 'title' && kind.kind === 'Generated'
+      ? 'Generated reference. Change its generator, not this file.'
+      : lead.summary
   const inline = (value) => {
     const part = parseMarkdown(String(value))
     walk(part)
@@ -221,7 +198,13 @@ for (const file of pages) {
       .replace(/^<p>([\s\S]*)<\/p>$/, '$1')
   }
   const facts = Object.entries(meta)
-    .filter(([key]) => !hidden.has(key))
+    .filter(
+      ([key, value]) =>
+        !hidden.has(key) &&
+        // A severity that is only its levels is already shown as chips.
+        (key !== 'severity' ||
+          value.replace(/critical|warning|info|[\s,/]/gi, '')),
+    )
     .map(([key, value]) => ({
       label: key[0].toUpperCase() + key.slice(1).replaceAll('_', ' '),
       html: inline(value),
@@ -229,25 +212,57 @@ for (const file of pages) {
   const tags = Object.fromEntries(
     chips.filter((key) => meta[key]).map((key) => [key, meta[key]]),
   )
-  const replacedBy = meta.replaced_by && 'docs/' + meta.replaced_by
-  if (replacedBy && !routes.has(replacedBy))
-    throw Error('Unknown replaced_by in ' + file)
-  const page = {
+  // A current page may name a partial successor; only a retired one sends
+  // its reader on.
+  const next = successors(meta).map(({ title, href }) => {
+    const dest = path
+      .resolve('/', path.dirname(file), href.split('#')[0])
+      .slice(1)
+    const target = [dest, dest + '/README.md'].find((d) => routes.has(d))
+    if (!target) throw Error('Unknown superseded_by in ' + file + ': ' + href)
+    return { title, url: routes.get(target) }
+  })
+  const replacements = kind.historical ? next : []
+  const aliases = moved.anchors[file] || {}
+  for (const id of Object.values(aliases))
+    if (!sections.some((x) => x.id === id))
+      throw Error('Redirect to a missing anchor in ' + file + ': ' + id)
+  const entry = {
     file,
     url,
     title,
     section,
     state,
     summary,
-    replacement: routes.get(replacedBy),
+    kind: kind.kind,
+    lifecycle: kind.lifecycle,
+    severity: kind.severity,
+    historical: kind.historical,
+    current: kind.current,
+    ...tags,
+    metrics: meta.metrics || meta.metric,
+  }
+  const page = {
+    ...entry,
+    summaryFrom: lead.from,
+    replacement: replacements[0]?.url,
+    replacements,
     tags,
     facts,
     headings,
+    outline: sections.map(({ id, title, level, start, end }) => ({
+      id,
+      title,
+      level,
+      start,
+      end,
+    })),
+    aliases,
     html,
     links: [...links],
   }
   save('pages/' + file.slice(5).replaceAll('/', '~') + '.json', page)
-  catalog.push({ file, url, title, section, state, summary, ...tags })
+  catalog.push(entry)
   fulltext[file] = source.toLowerCase()
   // The site's index keeps each word of a page once: enough to match
   // every query word, a fraction of the full text.
@@ -264,7 +279,11 @@ save('catalog.json', catalog)
 save('incoming.json', Object.fromEntries(incoming))
 save('fulltext.json', fulltext)
 save('public/search.json', words)
-const base = (process.env.SITE_URL || '').replace(/\/$/, '')
+// llms.txt links are absolute: SITE_URL, or the production origin on record.
+const base = (
+  process.env.SITE_URL ||
+  JSON.parse(fs.readFileSync('knowledge/site.json', 'utf8')).url
+).replace(/\/$/, '')
 const lines = [
   '# Duy · Engineering knowledge base',
   '',
@@ -272,10 +291,10 @@ const lines = [
   '',
 ]
 for (const s of new Set(catalog.map((c) => c.section))) {
+  const listed = catalog.filter((c) => c.section === s && c.type !== 'template')
+  if (!listed.length) continue
   lines.push('## ' + s, '')
-  for (const p of catalog.filter(
-    (c) => c.section === s && c.state !== 'Template',
-  )) {
+  for (const p of listed)
     lines.push(
       '- [' +
         p.title +
@@ -284,20 +303,39 @@ for (const s of new Set(catalog.map((c) => c.section))) {
         '/raw/' +
         p.file +
         ') · ' +
-        (p.type && p.state === 'Guide' ? p.type : p.state) +
+        [p.kind, p.lifecycle].filter(Boolean).join(', ') +
         ' — ' +
         p.summary,
     )
-  }
   lines.push('')
 }
 fs.writeFileSync(data + '/public/llms.txt', lines.join('\n'))
-// Beta: keep the hosted site out of search engines. Remove at public launch.
-fs.writeFileSync(data + '/public/_headers', '/*\n  X-Robots-Tag: noindex\n')
+// Static assets take their headers from this file. The noindex rule is for
+// the beta: remove it at public launch. Raw pages are Markdown in UTF-8;
+// images under /raw/ keep the type of their extension.
+fs.writeFileSync(
+  data + '/public/_headers',
+  [
+    '/*\n  X-Robots-Tag: noindex',
+    '/llms.txt\n  Content-Type: text/plain; charset=utf-8',
+    '/raw/*.md\n  Content-Type: text/markdown; charset=utf-8',
+  ].join('\n\n') + '\n',
+)
+// A page that moved keeps its old address.
+const hops = []
+for (const [from, to] of Object.entries(moved.pages)) {
+  if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
+  if (routes.has(from)) throw Error('Redirect from a page that exists: ' + from)
+  hops.push(route(from) + ' ' + routes.get(to) + ' 301')
+  hops.push('/raw/' + from + ' /raw/' + to + ' 301')
+}
+if (hops.length)
+  fs.writeFileSync(data + '/public/_redirects', hops.join('\n') + '\n')
+save('source.json', origin)
 save('public/catalog.json', catalog)
 save('link-report.json', {
-  source: github,
-  ref,
+  ...origin,
+  outline: drift,
   outside: [...outside],
   unresolved: [...unresolved],
 })
@@ -308,6 +346,8 @@ console.log({
   outside: outside.size,
   unresolved: unresolved.size,
   diagramsFailed: failed.length,
+  outlineDrift: drift.length,
+  redirects: hops.length / 2,
 })
 
 const modules = JSON.parse(fs.readFileSync('knowledge/modules.json', 'utf8'))

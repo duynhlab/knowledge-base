@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Press Cmd/Ctrl + K to search for “Envoy Gateway”. Opening search loads about 3 MiB, the distinct words of each page. Use Reference to filter by title or path. Mark chapters as read to track progress in this browser. Open Local graph for nearby pages or `/graph/` for the full map.
+Open the URL printed by Vite. Press Cmd/Ctrl + K to search for “Envoy Gateway”. Move through results with Up and Down, open with Enter, and narrow by type, area, severity or status; tick History to include archived and superseded pages. Opening search loads about 3 MiB, the distinct words of each page. Use Reference to filter by title or path. Mark chapters as read to track progress in this browser. Open Local graph for nearby pages or `/graph/` for the full map.
 
 ## Verify and preview the static site
 

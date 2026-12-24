@@ -1,7 +1,7 @@
 ---
 summary: "The archive explains how the former Kong OSS gateway handled edge traffic."
 status: archived
-replaced_by: platform/envoy-gateway.md
+superseded_by: "[Envoy Gateway](envoy-gateway.md)"
 ---
 
 # Kong API Gateway
@@ -47,28 +47,6 @@ Recorded so the migration's reasons survive the migration
 ---
 
 Kong Ingress Controller (KIC) runs in **DB-less mode** — all configuration is declarative via Kubernetes CRDs and Ingress resources, reconciled by Flux.
-
----
-
-## Table of Contents
-
-- [What is an API gateway?](#what-is-an-api-gateway)
-- [Why Kong?](#why-kong)
-- [Architecture](#architecture)
-- [Domain Routing Strategy](#domain-routing-strategy)
-- [Rate Limiting Deep Dive](#rate-limiting-deep-dive)
-- [Edge Resilience](#edge-resilience)
-- [Plugin Ecosystem](#plugin-ecosystem)
-- [Observability](#observability)
-- [Components](#components)
-- [Local Access](#local-access)
-- [TLS / cert-manager](#tls--cert-manager)
-- [Routing Rules](#routing-rules)
-- [Flux Dependency Chain](#flux-dependency-chain)
-- [Verification Runbook](#verification-runbook)
-- [Troubleshooting](#troubleshooting)
-- [Design Decisions](#design-decisions)
-- [Future Roadmap](#future-roadmap)
 
 ---
 

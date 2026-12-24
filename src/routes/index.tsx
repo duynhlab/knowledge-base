@@ -123,7 +123,7 @@ function Home() {
       </section>
       <div className="sectiontitle">
         <h2>Knowledge base</h2>
-        <a href="/guides/">All {catalog.length} pages →</a>
+        <a href="/guides/">Browse guides →</a>
       </div>
       <div className="grid">
         {sections.map(([title, desc, slug, Icon]) => (

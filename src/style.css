@@ -251,6 +251,7 @@ aside a,
 }
 aside a:hover,
 .matches a:hover,
+.matches a[aria-selected='true'],
 .selected {
   background: var(--pale);
   color: var(--accent);
@@ -406,6 +407,36 @@ dialog::backdrop {
 }
 small {
   display: block;
+}
+.matches .excerpt {
+  color: var(--muted);
+}
+.matches mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.filters select {
+  max-width: 132px;
+  padding: 4px 6px;
+}
+.filters label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+}
+.filters input {
+  width: auto;
+  padding: 0;
 }
 @media (max-width: 1060px) {
   .toc {
@@ -1129,4 +1160,13 @@ figure button {
     grid-template-columns: 1fr;
     gap: 2px;
   }
+}
+
+.graph-note {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
 }
