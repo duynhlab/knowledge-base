@@ -77,3 +77,44 @@ test('Nothing imports the v1 SDK', () => {
     [],
   )
 })
+// One request and one answer on a fresh process, with no handshake first.
+const raw = (message) =>
+  JSON.parse(
+    execFileSync(process.execPath, ['scripts/mcp.mjs'], {
+      input: JSON.stringify(message) + '\n',
+      encoding: 'utf8',
+    })
+      .trim()
+      .split('\n')[0],
+  )
+const modern = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientInfo': { name: 'mcp-test', version: '1' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+test('A 2026-07-28 client discovers the server without a handshake', () => {
+  const { result, error } = raw({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'server/discover',
+    params: { _meta: modern },
+  })
+  assert.equal(error, undefined)
+  assert.ok(result.supportedVersions.includes('2026-07-28'))
+  assert.match(result.instructions, /search_docs/)
+})
+test('A 2026-07-28 call answers with a complete result', () => {
+  const { result, error } = raw({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'search_docs',
+      arguments: { query: 'envoy gateway' },
+      _meta: modern,
+    },
+  })
+  assert.equal(error, undefined)
+  assert.equal(result.resultType, 'complete')
+  assert.ok(JSON.parse(result.content[0].text).length)
+})
