@@ -21,7 +21,7 @@ step, and stop at that file's own gate. The lifecycle itself lives in
 restate the process, because a second copy of a checklist drifts from the one
 reviewers actually enforce.
 
-Read [AGENTS.md § Working in this repo](../../../AGENTS.md#working-in-this-repo)
+Read [AGENTS.md § Working in this repo](https://github.com/duynhlab/homelab/blob/main/AGENTS.md#working-in-this-repo)
 first for repo scope, the gate for each kind of change, and API truth. That
 section decides *whether* a change needs a design record; this skill decides
 *which* proposal file to write once it does.
@@ -42,7 +42,7 @@ linked file, and do what that file's gate requires before moving down.
 | Only `research.md`, status `researching` | Delegate to the [`proposals-researcher`](../../agents/proposals-researcher.md) sub-agent (see [Delegate research](#delegate-research)); review its report, keep the index row, get owner **ready for RFC** before copying `README.md` | [`RFC-0000/research.md`](../../../docs/proposals/rfc/RFC-0000/research.md) + its [review gate](../../../docs/proposals/rfc/RFC-0000/research.md#research-review-gate) |
 | `README.md` at `provisional` | Fill the RFC from research (do not re-teach the mechanism); split independent decisions into one ADR each at `Proposed` | [`RFC-0000/README.md`](../../../docs/proposals/rfc/RFC-0000/README.md) + [`adr/README.md`](../../../docs/proposals/adr/README.md#process) § Process |
 | RFC filled, owner wants an area guide | Optional domain doc `docs/<area>/<topic>/README.md` distilled from research; write it with [homelab-docs](../homelab-docs/SKILL.md) and link it from the RFC | [`rfc/README.md`](../../../docs/proposals/rfc/README.md) § Process step 4 |
-| RFC approved | Move RFC and its ADRs to `Accepted`, Adoption `Not started`; link an initiative or independent ADR tracker with verifiable task outcomes | [`adr/README.md`](../../../docs/proposals/adr/README.md#status-and-adoption) + [`.github/ISSUE_TEMPLATE/adr-tracking.yml`](../../../.github/ISSUE_TEMPLATE/adr-tracking.yml) |
+| RFC approved | Move RFC and its ADRs to `Accepted`, Adoption `Not started`; link an initiative or independent ADR tracker with verifiable task outcomes | [`adr/README.md`](../../../docs/proposals/adr/README.md#status-and-adoption) + [`.github/ISSUE_TEMPLATE/adr-tracking.yml`](https://github.com/duynhlab/homelab/blob/main/.github/ISSUE_TEMPLATE/adr-tracking.yml) |
 | ADR `Accepted`, work landing | Append-only edits only; log unsettled tradeoffs on the tracking issue, not in the ADR | [`adr/README.md`](../../../docs/proposals/adr/README.md#append-only-rules) § Append-only rules + § Working log |
 | Small, clear, few alternatives | Skip the RFC; write one standalone ADR | [`adr/README.md`](../../../docs/proposals/adr/README.md#when-to-create-an-adr) § When to create an ADR |
 

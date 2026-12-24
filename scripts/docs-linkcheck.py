@@ -64,19 +64,19 @@ def exact_case(dest: Path) -> bool:
     return True
 
 
-def elsewhere(dest: Path) -> Path:
-    """A path outside docs/, looked up in the platform repository.
+def elsewhere(page: Path, dest: Path) -> Path:
+    """Where a link that leaves docs/ points, for a page under docs/.
 
-    Pages link to manifests, scripts, README.md and AGENTS.md by relative
-    path. They mean the platform repository's files: a checkout beside this
-    one, or $HOMELAB.
+    Such a page links to manifests, scripts, README.md and AGENTS.md by
+    relative path and means the platform repository's files: a checkout beside
+    this one, or $HOMELAB. Any other page links inside this repository.
     """
     try:
         inside = dest.relative_to(ROOT)
+        source = page.relative_to(ROOT)
     except ValueError:
         return dest
-    # docs/ is this repository's; the fixtures link inside their own tree.
-    if inside.parts[:1] == ("docs",) or inside.parts[:2] == ("scripts", "testdata"):
+    if source.parts[:1] != ("docs",) or inside.parts[:1] == ("docs",):
         return dest
     return HOMELAB / inside
 
@@ -97,7 +97,7 @@ def check(file: str) -> int:
                 continue  # external, or a template placeholder such as {link}
             rel, _, anchor = target.partition("#")
             dest = (path.parent / rel).resolve() if rel else path.resolve()
-            dest = elsewhere(dest)
+            dest = elsewhere(path.resolve(), dest)
             if not dest.exists() or not exact_case(dest):
                 print(f"{file}:{lineno} link target missing: {target}")
                 broken += 1

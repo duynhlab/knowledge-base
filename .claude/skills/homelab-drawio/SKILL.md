@@ -59,7 +59,7 @@ scenario whose tiers, phases or product logos carry meaning. Branches (`alt`,
    not decoration.
    - Cross-check every box and edge against the manifests and
      [`docs/api/`](../../../docs/api/README.md), the API source of truth (see
-     [AGENTS.md § Working in this repo](../../../AGENTS.md#working-in-this-repo)).
+     [AGENTS.md § Working in this repo](https://github.com/duynhlab/homelab/blob/main/AGENTS.md#working-in-this-repo)).
    - [`references/domains.md`](references/domains.md) says, per area, where to
      look and what is easy to get wrong.
    - Anything not deployed is `status: planned`: the generator dashes it and

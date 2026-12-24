@@ -61,7 +61,7 @@ do:
   plain words. Say what does *not* fire it when that prevented noise before.
 - **Impact**: link the alert catalog row instead of repeating it.
 - **Safety**: which steps change state and need approval
-  ([homelab-troubleshooting](../../homelab-troubleshooting/SKILL.md) owns the
+  ([homelab-troubleshooting](https://github.com/duynhlab/homelab/blob/main/.agents/skills/homelab-troubleshooting/SKILL.md) owns the
   approval gates).
 - **Diagnosis**: possible causes, then the commands and queries that
   distinguish them. Every command was run on Kind or local-stack. Use

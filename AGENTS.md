@@ -23,3 +23,7 @@ The docs skills live here, under `.claude/skills/`: `homelab-docs` for pages, `h
 
 - `npm run docs:check` checks the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter, inbound links. `npm run docs:status`, `docs:alerts`, `docs:events` and `docs:selftest` are the whole-tree checks CI runs.
 - A page links to manifests, scripts and the platform's README by relative path. Those files, and the alert rules a runbook quotes, are read from a homelab checkout beside this one, or from the directory `HOMELAB` names.
+
+### Skill versioning
+
+Each skill keeps a semver `metadata.version` in its `SKILL.md` frontmatter and a `CHANGELOG.md` beside it. Bump it in the pull request that changes the skill: patch for wording or a link, minor for a new reference, trap, eval or mode, major for a changed contract or required input. A lesson found mid-task goes under `## [Unreleased]` until the next pull request releases it.
