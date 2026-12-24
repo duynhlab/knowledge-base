@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- The cutover plan keeps a `backup/docs-before-cutover` branch in homelab at the commit before `docs/` is deleted.
 - The cutover plan is one step: the homelab pull request that repoints the links also deletes `docs/` there, so the two copies never exist side by side.
 - Setup registers nothing for a worktree whose branch does not enable the plugin yet when its main checkout does: the two share one local entry, so the worktree's registration gave the main checkout a second server.
 - Where a project enables the duynhlab plugin, the plugin carries the MCP server and setup registers nothing for Claude Code: it removes the entry it registered before and writes the hooks. `npm run doctor` checks the plugin's server there. Before, one local-scope entry served a repository and all its worktrees, so the last worktree set up decided which docs every one of them read.
