@@ -362,6 +362,34 @@ blockquote {
   padding: 2px 18px;
   border-left: 3px solid var(--accent);
 }
+.markdown-alert {
+  margin: 20px 0;
+  padding: 2px 18px;
+  border-left: 3px solid var(--accent);
+  background: var(--wash);
+  border-radius: 0 8px 8px 0;
+}
+.markdown-alert-title {
+  margin: 12px 0 0;
+  font-weight: 650;
+  color: var(--accent);
+}
+.markdown-alert-warning,
+.markdown-alert-caution {
+  border-left-color: #c2410c;
+}
+.markdown-alert-warning .markdown-alert-title,
+.markdown-alert-caution .markdown-alert-title {
+  color: #c2410c;
+}
+:root[data-dark='true'] .markdown-alert-warning,
+:root[data-dark='true'] .markdown-alert-caution {
+  border-left-color: #fb923c;
+}
+:root[data-dark='true'] .markdown-alert-warning .markdown-alert-title,
+:root[data-dark='true'] .markdown-alert-caution .markdown-alert-title {
+  color: #fb923c;
+}
 figure {
   background: #fff;
   border-radius: 8px;
