@@ -14,6 +14,7 @@ import {
   outline,
   summarize,
   readable,
+  successors,
 } from './meta.mjs'
 
 const origin = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
@@ -100,7 +101,7 @@ const save = (file, value) =>
 const fulltext = {},
   words = {}
 const chips = ['type', 'status', 'category', 'audience', 'adoption']
-const hidden = new Set(['title', 'summary', 'replaced_by', ...chips])
+const hidden = new Set(['title', 'summary', ...chips])
 const text = (n) => n.value ?? (n.children || []).map(text).join('')
 const escaped = (code) =>
   code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -211,9 +212,17 @@ for (const file of pages) {
   const tags = Object.fromEntries(
     chips.filter((key) => meta[key]).map((key) => [key, meta[key]]),
   )
-  const replacedBy = meta.replaced_by && 'docs/' + meta.replaced_by
-  if (replacedBy && !routes.has(replacedBy))
-    throw Error('Unknown replaced_by in ' + file)
+  // A current page may name a partial successor; only a retired one sends
+  // its reader on.
+  const next = successors(meta).map(({ title, href }) => {
+    const dest = path
+      .resolve('/', path.dirname(file), href.split('#')[0])
+      .slice(1)
+    const target = [dest, dest + '/README.md'].find((d) => routes.has(d))
+    if (!target) throw Error('Unknown superseded_by in ' + file + ': ' + href)
+    return { title, url: routes.get(target) }
+  })
+  const replacements = kind.historical ? next : []
   const aliases = moved.anchors[file] || {}
   for (const id of Object.values(aliases))
     if (!sections.some((x) => x.id === id))
@@ -236,7 +245,8 @@ for (const file of pages) {
   const page = {
     ...entry,
     summaryFrom: lead.from,
-    replacement: routes.get(replacedBy),
+    replacement: replacements[0]?.url,
+    replacements,
     tags,
     facts,
     headings,

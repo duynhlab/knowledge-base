@@ -6,7 +6,8 @@ Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally 
 
 By [@duynhne](https://github.com/duynhne).
 
-- One reading of a page feeds the site, search, the graph, llms.txt and MCP (`scripts/meta.mjs`). Type, status and severity are kept as written and apart from the labels derived from them. A status is read by its whole first word, so `inactive` is never `active`, and a page without one is unknown, not active.
+- One reading of a page feeds the site, search, the graph, llms.txt and MCP (`scripts/meta.mjs`). Type, status and severity are kept as written and apart from the labels derived from them. A status is one value from the set of its type, the sets homelab's `scripts/docs-statuscheck.py` enforces, so `inactive` is never `active` and a page without one is unknown, not active. The index stops on a status outside the set.
+- A superseded, withdrawn or archived page links what replaced it: `superseded_by` is read as Markdown links, several when the content was split, and `related_docs` returns them as `replacements`. `replaced_by` is no longer read.
 - Search is ranked by one rule on the site and in MCP (`src/search.ts`): an exact alert or page name first, then title, metric, summary and text, ranked before the list is cut. Archived, superseded and withdrawn pages and templates are left out unless History is ticked or a status is asked for.
 - The search box is driven by the keyboard: Up, Down, Enter and Esc, with the highlighted row announced to assistive technology and Enter ignored while an input method is composing. Results show type, severity and status, mark the matched words, and filter by type, area, severity and status.
 - A runbook that covers a warning and a critical rule is found under either severity; a runbook without a severity gets none.

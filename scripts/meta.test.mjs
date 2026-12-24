@@ -4,6 +4,7 @@ import {
   frontmatter,
   body,
   lifecycle,
+  successors,
   classify,
   outline,
   summarize,
@@ -11,14 +12,36 @@ import {
 } from './meta.mjs'
 import { search, score, label } from '../src/search.ts'
 
-test('A status is read by its whole first word', () => {
-  assert.equal(lifecycle('inactive on Kind'), 'inactive')
-  assert.equal(lifecycle('Active / gated'), 'active')
-  assert.equal(lifecycle('not deployed — compose only'), 'not deployed')
-  assert.equal(lifecycle('superseded by ADR-030'), 'superseded')
-  assert.equal(lifecycle('the routing layer'), '')
+test('A status is one value from the closed set', () => {
+  assert.equal(lifecycle('inactive'), 'inactive')
+  assert.equal(lifecycle('not deployed'), 'not deployed')
   assert.equal(lifecycle(undefined), '')
-  assert.equal(lifecycle('activefoo'), '')
+  for (const status of ['inactive on Kind', 'implementable', 'Active'])
+    assert.throws(() => lifecycle(status, 'docs/x.md'), /Unknown status/)
+  assert.throws(
+    () => classify({ type: 'runbook', status: 'accepted' }, 'docs/x.md'),
+    /Unknown status/,
+  )
+  assert.equal(
+    classify({ type: 'template', status: 'active / gated' }, 'docs/t.md').state,
+    'Template',
+  )
+  assert.ok(
+    classify({ type: 'rfc', status: 'rejected' }, 'docs/r.md').historical,
+  )
+})
+test('A successor is every Markdown link in superseded_by', () => {
+  assert.deepEqual(
+    successors({
+      superseded_by:
+        '[RFC-0020](../RFC-0020/research.md), [RFC-0006](../RFC-0006/README.md)',
+    }),
+    [
+      { title: 'RFC-0020', href: '../RFC-0020/research.md' },
+      { title: 'RFC-0006', href: '../RFC-0006/README.md' },
+    ],
+  )
+  assert.deepEqual(successors({}), [])
 })
 test('Type, status and severity stay apart from the labels derived from them', () => {
   const runbook = classify(
@@ -39,7 +62,7 @@ test('Type, status and severity stay apart from the labels derived from them', (
   const hub = classify({}, 'docs/platform/README.md')
   assert.equal(hub.kind, 'Index')
   const old = classify(
-    { type: 'adr', status: 'superseded by ADR-030' },
+    { type: 'adr', status: 'superseded' },
     'docs/proposals/adr/ADR-002/README.md',
   )
   assert.ok(old.historical && !old.current)
@@ -49,7 +72,7 @@ test('Type, status and severity stay apart from the labels derived from them', (
     'Archived',
   )
   assert.equal(
-    classify({ status: 'inactive on Kind', type: 'runbook' }, 'docs/a.md')
+    classify({ status: 'inactive', type: 'runbook' }, 'docs/a.md')
       .historical,
     false,
   )

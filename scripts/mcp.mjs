@@ -178,10 +178,11 @@ server.registerTool(
   },
   async ({ file }) => {
     if (!docs.has(file)) return missing()
-    const { links, replacement } = record(file)
+    const { links, replacement, replacements } = record(file)
     return respond({
       file,
       replacement,
+      replacements,
       links,
       linkedFrom: incoming[file] || [],
     })

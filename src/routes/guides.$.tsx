@@ -16,6 +16,7 @@ type Page = (typeof catalog)[number] & {
   html: string
   links: string[]
   replacement?: string
+  replacements?: { title: string; url: string }[]
   tags: Record<string, string>
   facts: { label: string; html: string }[]
   aliases: Record<string, string>
@@ -145,11 +146,17 @@ function Guide() {
             details below for what replaced it.
           </blockquote>
         )}
-        {p.replacement && (
+        {p.replacements?.length ? (
           <blockquote>
-            Archived. <a href={p.replacement}>Read the current guide →</a>
+            {p.state}. Read what replaced it:{' '}
+            {p.replacements.map((r, i) => (
+              <span key={r.url}>
+                {i > 0 && ', '}
+                <a href={r.url}>{r.title}</a>
+              </span>
+            ))}
           </blockquote>
-        )}
+        ) : null}
         <article ref={article} dangerouslySetInnerHTML={{ __html: p.html }} />
         {p.facts.length > 0 && (
           <details className="facts">

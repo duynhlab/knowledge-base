@@ -23,45 +23,57 @@ export function body(source) {
   const end = source.startsWith('---\n') ? source.indexOf('\n---\n', 3) : -1
   return end < 0 ? source : source.slice(end + 5)
 }
-const lifecycles = [
-  'not deployed',
-  'active',
-  'inactive',
-  'inert',
-  'gated',
+// The sets homelab's scripts/docs-statuscheck.py enforces, by page type.
+const design = [
+  'proposed',
+  'researching',
+  'provisional',
   'accepted',
   'implemented',
-  'implementable',
-  'provisional',
-  'researching',
-  'proposed',
-  'draft',
-  'frozen',
-  'as-executed',
   'superseded',
   'withdrawn',
+  'rejected',
+  'deferred',
   'deprecated',
-  'archived',
 ]
-const past = new Set(['archived', 'superseded', 'withdrawn', 'deprecated'])
-const pending = new Set(['proposed', 'draft', 'not deployed'])
+const sets = {
+  adr: design,
+  rfc: design,
+  research: [...design, 'frozen'],
+  runbook: ['active', 'inactive', 'inert', 'gated', 'not deployed'],
+}
+const other = ['active', 'archived', 'not deployed', 'as-executed']
+const past = new Set([
+  'archived',
+  'superseded',
+  'withdrawn',
+  'rejected',
+  'deprecated',
+])
+const pending = new Set(['proposed', 'deferred', 'not deployed'])
 const names = { adr: 'ADR', rfc: 'RFC', 'how-to': 'How-to' }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
-// A status is a lifecycle word followed by free text. The word must match
-// whole, so `inactive on Kind` never reads as active; anything else is
-// unknown, not active.
-export function lifecycle(status = '') {
-  const value = status.toLowerCase().trim()
-  return (
-    lifecycles.find(
-      (word) =>
-        value === word ||
-        (value.startsWith(word) && /[^a-z-]/.test(value[word.length])),
-    ) || ''
-  )
+// A status outside the set of its type stops the index: a guessed state
+// would rank a retired page as current.
+export function lifecycle(status = '', file = '', type = '') {
+  if (!status || type === 'template' || /(^|\/)_template/i.test(file)) return ''
+  const allowed = type
+    ? sets[type] || other
+    : [...design, ...sets.runbook, ...other, 'frozen']
+  if (!allowed.includes(status))
+    throw Error(
+      `Unknown status "${status}" in ${file}; expected one of: ${allowed.join(', ')}`,
+    )
+  return status
+}
+// The targets a superseded or archived page names, as written.
+export function successors(meta) {
+  return [
+    ...(meta.superseded_by || '').matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g),
+  ].map((m) => ({ title: m[1], href: m[2] }))
 }
 export function classify(meta, file) {
-  const state = lifecycle(meta.status)
+  const state = lifecycle(meta.status, file, meta.type)
   const generated = /\.generated\.md$/.test(file)
   const hub = /(^|\/)README\.md$/i.test(file)
   const kind = meta.type
@@ -89,7 +101,7 @@ export function classify(meta, file) {
       meta.type === 'template'
         ? 'Template'
         : past.has(state) || pending.has(state)
-          ? cap(state === 'draft' ? 'proposed' : state)
+          ? cap(state)
           : ['adr', 'rfc', 'research'].includes(meta.type) ||
               file.startsWith('docs/proposals/')
             ? 'Design record'

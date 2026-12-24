@@ -302,6 +302,16 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   assert.equal(chapter.kind, 'Chapter')
   const kong = record('docs/platform/kong-gateway.md')
   assert.ok(kong.historical && kong.replacement.endsWith('/envoy-gateway/'))
+  const split = record('docs/proposals/rfc/RFC-0002/README.md')
+  assert.deepEqual(
+    split.replacements.map((r) => r.title.slice(0, 8)),
+    ['RFC-0020', 'RFC-0006'],
+  )
+  assert.equal(
+    record('docs/proposals/adr/ADR-083-documentation-steward/README.md')
+      .replacement,
+    undefined,
+  )
   assert.equal(
     record('docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md')
       .summaryFrom,
