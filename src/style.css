@@ -370,6 +370,25 @@ figure {
 article img {
   max-width: 100%;
 }
+/* An adaptive SVG in an <img> picks its light or dark colours from the
+   image's own color-scheme, which otherwise follows the OS. */
+article img[src$='.svg'],
+.diagram-view img[src$='.svg'] {
+  color-scheme: light;
+}
+:root[data-dark='true'] article img[src$='.svg'],
+:root[data-dark='true'] .diagram-view img[src$='.svg'] {
+  color-scheme: dark;
+}
+:root[data-dark='true'] figure.diagram,
+:root[data-dark='true'] .diagram-view div:last-child {
+  background: var(--wash);
+}
+figure.drawn > a {
+  display: inline-block;
+  margin: 10px 12px;
+  font-size: 12px;
+}
 details {
   border-top: 1px solid var(--line);
   padding-top: 24px;

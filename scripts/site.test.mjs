@@ -157,6 +157,42 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   )
   assert.match(html, /data-tag="severity" data-value="critical"/)
   assert.match(html, /Page details/)
+  // Diagrams take their theme from the site toggle, never from the OS.
+  const css = fs
+    .readdirSync('dist/client/assets')
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => fs.readFileSync('dist/client/assets/' + f, 'utf8'))
+    .join('')
+  assert.match(
+    css,
+    /img\[src\$=['"]?\\?\.svg['"]?\][^{}]*\{[^}]*color-scheme:\s*light/,
+  )
+  assert.match(
+    css,
+    /\[data-dark=['"]?true['"]?\][^{}]*img\[src\$=['"]?\\?\.svg['"]?\][^{}]*\{[^}]*color-scheme:\s*dark/,
+  )
+  const drawn = fs
+    .readdirSync('.generated/pages')
+    .map((f) => fs.readFileSync('.generated/pages/' + f, 'utf8'))
+  assert.equal(
+    drawn.filter((t) => t.includes('prefers-color-scheme')).length,
+    0,
+  )
+  assert.ok(
+    drawn.filter((t) => t.includes(":root[data-dark='true'] svg[data-p="))
+      .length > 100,
+  )
+  // A Draw.io image is a diagram too: it gets the zoom figure, and the raw
+  // file is a link beside it, not the click on the image.
+  const topology = fs.readFileSync(
+    'dist/client/guides/architecture/platform/index.html',
+    'utf8',
+  )
+  assert.match(
+    topology,
+    /<figure class="diagram drawn"><img src="\/raw\/docs\/architecture\/platform\/topology\.svg"[^>]*><a href="\/raw\/docs\/architecture\/platform\/topology\.svg">Open SVG<\/a><\/figure>/,
+  )
+  assert.doesNotMatch(topology, /<a href="[^"]*\.svg"><img/)
   // Served by the host for an unknown path, with status 404.
   const lost = fs.readFileSync('dist/client/404.html', 'utf8')
   assert.match(lost, /Page not found/)
