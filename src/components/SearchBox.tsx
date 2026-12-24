@@ -3,9 +3,11 @@ import Fuse from 'fuse.js'
 import data from '../../.generated/catalog.json'
 import {
   search,
+  expandIndex,
   allowed,
   label,
   terms,
+  type Doc,
   type Entry,
   type Filter,
 } from '../search'
@@ -48,7 +50,7 @@ export function SearchBox({
 }) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>({})
-  const [body, setBody] = useState<Record<string, string>>({})
+  const [body, setBody] = useState<Record<string, Doc>>({})
   const [picked, setPicked] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const query = q.trim()
@@ -82,10 +84,11 @@ export function SearchBox({
     if (!Object.keys(body).length)
       fetch('/search.json')
         .then((r) => r.json())
+        .then(expandIndex)
         .then(setBody)
         .catch(() => {})
   }
-  const row = (p: Entry) => 'hit-' + catalog.indexOf(p)
+  const row = (p: Entry) => 'hit-' + p.file
   return (
     <dialog
       ref={dialog}

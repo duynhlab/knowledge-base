@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { body as strip } from './meta.mjs'
-import { search, terms } from '../src/search.ts'
+import { search } from '../src/search.ts'
 const read = (file) =>
   fs.readFileSync(new URL('../.generated/' + file, import.meta.url), 'utf8')
 const index = JSON.parse(read('catalog.json'))
@@ -59,7 +59,7 @@ server.registerTool(
   'search_docs',
   {
     description:
-      'Search the homelab docs. Use English terms, alert names or metric names. Each hit names the best matching section: pass it to read_doc. Archived, superseded and proposed pages and templates are left out unless includeHistorical is set or a status is asked for. Proposals do not establish live state.',
+      'Search the homelab docs. Use English terms, alert names or metric names. Each hit names the best matching section: pass matchedSection.id as section to read_doc. Archived, superseded and proposed pages and templates are left out unless includeHistorical is set or a status is asked for. Proposals do not establish live state.',
     inputSchema: {
       query: z.string().trim().min(1).max(160),
       includeHistorical: z.boolean().default(false),
@@ -83,8 +83,6 @@ server.registerTool(
     },
   },
   async ({ query, includeHistorical, type, domain, severity, status }) => {
-    const phrase = query.toLowerCase()
-    const words = terms(phrase)
     const top = search(
       index,
       query,
@@ -97,24 +95,7 @@ server.registerTool(
       },
       body,
       8,
-    ).map((p) => ({ ...p }))
-    for (const hit of top) {
-      const { text, sections } = outline(hit.file)
-      let best
-      for (const s of sections) {
-        if (s.level === 1) continue
-        const part = text.slice(s.start, s.end).toLowerCase()
-        const title = s.title.toLowerCase()
-        const rank =
-          words.filter((w) => part.includes(w)).length * 2 +
-          words.filter((w) => title.includes(w)).length * 3 +
-          Number(part.includes(phrase)) * 4 -
-          s.level / 10
-        if (rank > 2 && (!best || rank > best.rank)) best = { ...s, rank }
-      }
-      if (best) hit.section = { id: best.id, title: best.title }
-      hit.revision = origin.ref
-    }
+    ).map((p) => ({ ...p, revision: origin.ref }))
     return respond(top)
   },
 )

@@ -1,3 +1,4 @@
+import { terms } from '../src/search.ts'
 import { graph } from './graph.mjs'
 import fs from 'node:fs'
 import path from 'node:path/posix'
@@ -98,6 +99,7 @@ const catalog = [],
   unresolved = new Set()
 const save = (file, value) =>
   fs.writeFileSync(data + '/' + file, JSON.stringify(value))
+const descriptions = new Map()
 const fulltext = {},
   words = {}
 const chips = ['type', 'status', 'category', 'audience', 'adoption']
@@ -166,6 +168,22 @@ for (const file of pages) {
       if (Array.isArray(field)) field.flat().forEach(walk)
   }
   walk(ast)
+  // Guide tables often describe a task more directly than the linked title.
+  if (kind.current)
+    for (const table of ast.children.filter((n) => n.type === 'table')) {
+      for (const [first, second, ...rest] of table.rows) {
+        const link = first.children[0]
+        if (
+          rest.length ||
+          !second ||
+          link?.type !== 'link' ||
+          !link.href.startsWith('/')
+        )
+          continue
+        if (!descriptions.has(link.href)) descriptions.set(link.href, new Set())
+        descriptions.get(link.href).add(text(second))
+      }
+    }
   for (const key of links) {
     if (!incoming.has(key)) incoming.set(key, [])
     incoming.get(key).push(file)
@@ -263,17 +281,36 @@ for (const file of pages) {
   }
   save('pages/' + file.slice(5).replaceAll('/', '~') + '.json', page)
   catalog.push(entry)
-  fulltext[file] = source.toLowerCase()
-  // The site's index keeps each word of a page once: enough to match
-  // every query word, a fraction of the full text.
-  words[file] = [
-    ...new Set(
-      source
-        .replace(/```mermaid[\s\S]*?```/g, ' ')
-        .toLowerCase()
-        .match(/[a-z0-9][a-z0-9_.:\/-]{1,39}/g) || [],
-    ),
-  ].join(' ')
+  // Keep disjoint passages so nested headings don't duplicate their parents.
+  const parts = sections.filter((s) => s.level > 1)
+  const starts = [
+    0,
+    ...parts.map((s) => source.length - markdown.length + s.start),
+  ]
+  const passages = starts.map((start, i) =>
+    source.slice(start, starts[i + 1]).toLowerCase(),
+  )
+  const heads = parts.map(({ id, title }) => ({ id, title }))
+  fulltext[file] = { parts: passages, headings: heads }
+  // Group tokens by frequency for the browser. A pipe advances the
+  // count by one, keeping the common singletons free of numeric tags.
+  words[file] = { headings: heads }
+  words[file].parts = passages.map((part) => {
+    const counts = new Map()
+    for (const word of terms(part.replace(/```mermaid[\s\S]*?```/g, ' '))) {
+      counts.set(word, (counts.get(word) ?? 0) + 1)
+    }
+    const groups = []
+    for (const [word, count] of counts) {
+      const group = (groups[count - 1] ??= [])
+      group.push(word)
+    }
+    return groups.map((group) => group.join(' ')).join('|')
+  })
+}
+for (const entry of catalog) {
+  const hints = descriptions.get(entry.url)
+  if (hints) fulltext[entry.file].hints = words[entry.file].hints = [...hints]
 }
 save('catalog.json', catalog)
 save('incoming.json', Object.fromEntries(incoming))
