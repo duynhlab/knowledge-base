@@ -1,3 +1,4 @@
+import { revision } from './revision.mjs'
 import { terms } from '../src/search.ts'
 import { graph } from './graph.mjs'
 import fs from 'node:fs'
@@ -21,8 +22,15 @@ import {
   successors,
 } from './meta.mjs'
 
-const origin = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
-const { repository: github, ref } = origin
+// The docs are this repository's own: their revision is its commit. A
+// working tree indexed for the MCP server brings its own record.
+const origin = fs.existsSync('knowledge/source.json')
+  ? JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
+  : revision('.')
+// Links that leave docs/ point at the platform repository.
+const { repository: github, ref } = JSON.parse(
+  fs.readFileSync('knowledge/platform.json', 'utf8'),
+)
 const moved = JSON.parse(fs.readFileSync('knowledge/redirects.json', 'utf8'))
 const list = fs.readdirSync('docs', { recursive: true, withFileTypes: true })
 const files = new Set(
@@ -367,8 +375,8 @@ try {
   ).trim()
 } catch {}
 save('public/version.json', {
+  // No repository: the site is public and the docs repository is not.
   docs: {
-    repository: origin.repository,
     ref: origin.ref,
     branch: origin.branch,
     uncommitted: origin.uncommitted,
@@ -454,6 +462,12 @@ for (const [from, to] of Object.entries(moved.pages)) {
 }
 if (hops.length)
   fs.writeFileSync(data + '/public/_redirects', hops.join('\n') + '\n')
+if (origin.fingerprint === undefined) {
+  const hash = createHash('sha256')
+  for (const file of [...files].sort())
+    hash.update(file + '\0').update(fs.readFileSync(file))
+  origin.fingerprint = hash.digest('hex').slice(0, 16)
+}
 save('source.json', origin)
 save('public/catalog.json', catalog)
 save('link-report.json', {

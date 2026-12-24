@@ -1,3 +1,4 @@
+import { revision } from '../revision.mjs'
 import { checkLocal } from './fallback.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -64,14 +65,11 @@ if (client !== 'codex') {
     'No machine path in the shared .mcp.json',
   )
 }
-// The snapshot answers for a commit. When the project is not on a
-// descendant of it, the docs on disk and the answers can disagree.
-const snapshot = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
-const ahead = spawnSync(
-  'git',
-  ['-C', project, 'merge-base', '--is-ancestor', snapshot.ref, 'HEAD'],
-  { stdio: 'ignore' },
-)
+// A project without docs/ is answered from this checkout's last index.
+const snapshot = fs.existsSync('.generated/source.json')
+  ? JSON.parse(fs.readFileSync('.generated/source.json', 'utf8'))
+  : null
+const head = revision('.').ref
 // The plugin's server reads the checkout's own docs, so the snapshot's
 // age says nothing about its answers.
 const own =
@@ -81,15 +79,16 @@ const own =
 console.log(
   own
     ? 'OK The server answers from the docs of the checkout it starts in'
-    : ahead.status === 0
-      ? 'OK Snapshot ' +
-        snapshot.ref.slice(0, 12) +
-        ' is an ancestor of the project HEAD'
-      : 'WARN Snapshot ' +
-        snapshot.ref.slice(0, 12) +
-        ' (' +
-        snapshot.branch +
-        ') is not an ancestor of the project HEAD: start the server with --docs <project>/docs, or run npm run sync',
+    : !snapshot
+      ? 'WARN No index here: run npm run index'
+      : snapshot.ref === head && !snapshot.uncommitted
+        ? 'OK The index is of this checkout at ' + head.slice(0, 12)
+        : 'WARN The index is of ' +
+          snapshot.ref.slice(0, 12) +
+          (snapshot.uncommitted ? ' with uncommitted docs' : '') +
+          ', this checkout is at ' +
+          head.slice(0, 12) +
+          ': run npm run index',
 )
 const db = openStore(project)
 try {

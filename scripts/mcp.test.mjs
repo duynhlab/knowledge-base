@@ -146,7 +146,7 @@ test('A 2026-07-28 call answers with a complete result', () => {
   assert.ok(JSON.parse(result.content[0].text).length)
 })
 test('Every answer names the ref and branch it was read from', async () => {
-  const source = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
+  const source = JSON.parse(fs.readFileSync('.generated/source.json', 'utf8'))
   assert.ok(client.getInstructions().includes(source.branch))
   const { data } = await call('search_docs', { query: 'envoy gateway' })
   assert.equal(data[0].revision, source.ref)

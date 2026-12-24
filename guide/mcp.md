@@ -41,7 +41,7 @@ The resource `kb://guides` is one line per area, with its hub page. The full lis
 
 Every answer carries its source: the commit, the branch, and `tree`, which is `snapshot` or `working tree`.
 
-- **Snapshot (default):** the docs last copied by `npm run sync`. The site is built from these.
+- **Snapshot (default):** this checkout's `docs/` as last indexed by `npm run index` or `npm run build`. The site is built from these.
 - **Working tree:** start the server with `--docs <checkout>/docs`. It indexes those files as they are on disk at startup, which takes about three seconds, and keeps the result under `~/.local/share/duynhlab-kb/trees/`. Uncommitted edits are included. Restart the client to pick up later edits.
 
 - **Wherever the client started:** `--here` takes the project from `CLAUDE_PROJECT_DIR`, which Claude Code sets for a stdio server, or from the working directory. A `docs/` folder there is read as the working tree. One configuration then serves a checkout and each of its worktrees.

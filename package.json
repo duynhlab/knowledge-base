@@ -7,7 +7,6 @@
     "node": ">=26"
   },
   "scripts": {
-    "sync": "node scripts/sync.mjs",
     "index": "node scripts/index.mjs",
     "dev": "npm run index && vite",
     "build": "npm run index && vite build && tsc --noEmit",

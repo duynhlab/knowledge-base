@@ -244,23 +244,32 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   const version = JSON.parse(fs.readFileSync('dist/client/version.json'))
   assert.equal(
     version.docs.ref,
-    JSON.parse(fs.readFileSync('knowledge/source.json')).ref,
+    JSON.parse(fs.readFileSync('.generated/source.json')).ref,
   )
   assert.match(version.build, /^[0-9a-f]{40}$/)
+  // The site is public and the docs repository is not: nothing names it.
+  for (const file of fs.readdirSync('dist/client', { recursive: true })) {
+    const at = 'dist/client/' + file
+    if (/\.(js|json|html)$/.test(at) && fs.statSync(at).size < 3_000_000)
+      assert.ok(
+        !fs.readFileSync(at, 'utf8').includes('duynhlab/knowledge-base'),
+        at,
+      )
+  }
   assert.match(
     fs.readFileSync('dist/client/index.html', 'utf8'),
     new RegExp('docs ' + version.docs.ref.slice(0, 7)),
   )
   // Loaded on the first search only: words by section, with counts.
   assert.ok(fs.statSync('dist/client/search.json').size < 4_500_000)
-  const { ref } = JSON.parse(fs.readFileSync('knowledge/source.json'))
+  const { ref } = JSON.parse(fs.readFileSync('.generated/source.json'))
   assert.match(ref, /^[0-9a-f]{40}$/)
 })
 
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 const record = (file) =>
   json('.generated/pages/' + file.slice(5).replaceAll('/', '~') + '.json')
-const origin = json('knowledge/source.json')
+const origin = json('.generated/source.json')
 async function withMcp(run) {
   const client = new Client({ name: 'check', version: '1' })
   await client.connect(
@@ -467,7 +476,9 @@ test('Renamed anchors and the source revision are on record', () => {
       assert.equal(page.aliases[from], to)
     }
   }
-  assert.deepEqual(json('.generated/source.json'), origin)
+  // The docs are this repository's; links out of them go to the platform's.
+  assert.ok(!fs.existsSync('knowledge/source.json'))
+  assert.match(json('knowledge/platform.json').repository, /homelab$/)
   assert.match(origin.fingerprint, /^[0-9a-f]{16}$/)
   assert.equal(typeof origin.uncommitted, 'boolean')
 })
