@@ -34,7 +34,7 @@ const body = JSON.parse(read('fulltext.json'))
 const incoming = JSON.parse(read('incoming.json'))
 const origin = JSON.parse(read('source.json'))
 // Where every answer was read from: a commit, its branch, and whether the
-// files were the synced snapshot or a checkout's working tree.
+// files were this checkout's last index or a project's working tree.
 const source = {
   ref: origin.ref,
   branch: origin.branch,
@@ -60,7 +60,7 @@ function build() {
       instructions:
         'The duynhlab homelab documentation, read from ' +
         (source.tree === 'snapshot'
-          ? 'a synced snapshot of commit '
+          ? 'the snapshot the knowledge-base checkout last indexed, commit '
           : 'the working tree at commit ') +
         origin.ref.slice(0, 12) +
         ' on branch ' +

@@ -1,7 +1,8 @@
 // Index the docs of a checkout as they are on disk, so the MCP server can
 // answer from the branch being worked on. The result lives in the user's
-// data folder, never in this repository: the site is built from the synced
-// snapshot only.
+// data folder, never in this repository: the site is built from this
+// repository's own docs only.
+import { revision } from './revision.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -49,11 +50,7 @@ export function workingTree(docs) {
   fs.writeFileSync(
     dir + '/knowledge/source.json',
     JSON.stringify({
-      repository: 'https://github.com/duynhlab/homelab',
-      ref: git('rev-parse', 'HEAD') || 'unknown',
-      branch: git('rev-parse', '--abbrev-ref', 'HEAD') || 'unknown',
-      uncommitted: Boolean(git('status', '--porcelain', '--', '.')),
-      published: false,
+      ...revision(root, '.'),
       fingerprint: '',
       tree: 'working tree',
     }),

@@ -1,6 +1,6 @@
 # duynhlab · Knowledge base
 
-A reading site, a search index and a local MCP server over the documentation of [duynhlab/homelab](https://github.com/duynhlab/homelab). **Beta:** `homelab/docs` stays the source. `docs/` here is a copy made by `npm run sync`, and [knowledge/source.json](knowledge/source.json) records the commit it came from.
+A reading site, a search index and a local MCP server over the documentation of [duynhlab/homelab](https://github.com/duynhlab/homelab). The pages live here, under `docs/`, and are edited here; homelab keeps the manifests they describe. A page's revision is this repository's commit.
 
 | I want to                                    | Go to                                                                                     |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -40,7 +40,7 @@ Restart the client in that checkout, then check that `/mcp` lists `duynhlab-kb` 
 - "Why did we pick Envoy Gateway? Cite the ADR."
 - "Before I change the wave order, which pages describe it?"
 
-Every answer names the commit, the branch and whether it came from the synced snapshot or from the checkout's own `docs/`. A connected checkout that has a `docs/` folder is read as it is on disk when the client starts, uncommitted edits included, so restart the client after you switch branch or edit a page. Tools, filters and the fallback rules are in [The MCP server](guide/mcp.md).
+Every answer names the commit, the branch and whether it came from this checkout's last index or from the project's own `docs/`. A connected checkout that has a `docs/` folder is read as it is on disk when the client starts, uncommitted edits included, so restart the client after you switch branch or edit a page. Tools, filters and the fallback rules are in [The MCP server](guide/mcp.md).
 
 ### 3. Keep lessons between sessions
 
@@ -58,7 +58,7 @@ Setup also turns on project learning: at the end of a turn the agent may save a 
 
 ### Keep it current
 
-- **After homelab docs change:** `npm run sync -- ../homelab` copies them here; see [Update the docs](#update-the-docs). The site shows them after the next build and deploy.
+- **After a page changes here:** `npm run index` refreshes what the MCP server answers for a project without its own `docs/`, such as homelab; see [Update the docs](#update-the-docs). The site shows the change after the next build and deploy.
 - **After pulling this repository:** `npm ci`, then restart the client so it starts the new server.
 - **When an answer looks wrong:** run `npm run doctor`, then check the commit and `tree` the answer names against the checkout you are in. The working tree wins when they disagree.
 
@@ -82,13 +82,14 @@ Open the URL Vite prints. Run the site on your own machine only.
 
 ## Update the docs
 
-During the beta, never edit `docs/` here. Change the page in a homelab checkout, then copy it:
+Edit the page under `docs/` in a branch of this repository, with the `homelab-docs` skill, and open a pull request. Before pushing:
 
 ```sh
-npm run sync -- ../homelab
+npm run docs:check
+npm run build && npm test
 ```
 
-Sync replaces `docs/` with the files of that checkout and writes the commit, branch and a content fingerprint to `knowledge/source.json`. When homelab renames a heading or moves a page, record old to new in [knowledge/redirects.json](knowledge/redirects.json) so old links keep working.
+`docs:check` reads the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter and inbound links. A page links to manifests, scripts and the platform's README by relative path; the checks resolve those in a homelab checkout beside this one, or in the directory `HOMELAB` names, and the site sends them to the repository in [knowledge/platform.json](knowledge/platform.json). When a heading is renamed or a page moves, record old to new in [knowledge/redirects.json](knowledge/redirects.json) so old links keep working.
 
 ## Build, test and deploy
 
@@ -132,28 +133,15 @@ flowchart TD
 
 ## Beta exit and cutover
 
-The order of work is in [issue 20](https://github.com/duynhlab/knowledge-base/issues/20). The beta ends when its phases 0 to 3 are closed, the search eval passes, and the owner signs off moving docs ownership here.
+Docs ownership moved here on 2026-12-24 (owner decision, one step, no period with two editable copies). The order of work is in [issue 20](https://github.com/duynhlab/knowledge-base/issues/20) and the cutover itself in [issue 56](https://github.com/duynhlab/knowledge-base/issues/56).
 
-Before asking for sign-off:
+- Done here: the documentation checks and their CI jobs, and the end of the sync from homelab.
+- Left in homelab, one pull request: delete `docs/`, point the links into it at the site, and remove the checks that moved. `CHANGELOG.md` keeps its old lines and `local-stack/docs/` stays. The commit that pull request starts from is pushed first as the branch `backup/docs-before-cutover`; a rollback is a revert.
+- Codex is not a condition: its gaps are debt in [issue 53](https://github.com/duynhlab/knowledge-base/issues/53).
 
-- [ ] `npm run build` and `npm test` pass locally and in CI; `.generated/link-report.json` has no unresolved path.
-- [ ] Search, diagrams, mobile navigation and the graph work in the static preview.
-- [ ] Read-only MCP and the opt-in hooks work in Claude Code: project isolation, opt-out, recall and disconnect. `dist/client` holds no private data. Codex is not a condition: its gaps are debt in [issue 53](https://github.com/duynhlab/knowledge-base/issues/53).
-- [ ] The snapshot is compared with homelab `main`, and the owner's approval is recorded.
+## Known gaps
 
-After sign-off, in one step, with no period where both copies exist (owner decision, 2026-12-24):
-
-1. Sync from homelab `main` in a reviewed cutover pull request and move the documentation checks here, secret scanning included. Build, test and deploy it.
-2. One homelab pull request, cross-linked to the first, deletes `docs/` and everything that needs it there:
-   - the links into `docs/` from manifests, skills, scripts, README and AGENTS.md point at the site instead;
-   - `docs-check.sh`, the Markdown link and diagram jobs, the alert-catalog count and the event-catalog generator and check move here or are removed;
-   - `CHANGELOG.md` keeps its old lines, and the link check stops reading them.
-     `local-stack/docs/` stays in homelab.
-3. This repository is then the only place docs are edited. Before the homelab pull request merges, the commit it starts from is pushed as the branch `backup/docs-before-cutover`, so the deleted tree keeps a name. A rollback is a revert of the homelab pull request.
-
-## Known gaps (fix in homelab)
-
-The `docs/` snapshot still contains Vietnamese text in the locations below. Make corrections in `homelab/docs`. They will arrive here with the next snapshot. Paths are relative to `docs/`.
+`docs/` still contains Vietnamese text in the locations below. Paths are relative to `docs/`.
 
 | Path                                                                 | Text to translate                                              |
 | -------------------------------------------------------------------- | -------------------------------------------------------------- |
