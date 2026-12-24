@@ -4,6 +4,8 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+## v0.5.0-beta.2
+
 By [@duynhne](https://github.com/duynhne).
 
 - A guide page ships its article once. The article is no longer repeated inside the data the page hydrates from: the setup guide went from 174 KB to 98 KB, and inline script from 46% of the page to 5%. The browser reads the article back from the page it loaded.
