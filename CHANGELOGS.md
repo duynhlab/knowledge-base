@@ -6,6 +6,7 @@ Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally 
 
 By [@duynhne](https://github.com/duynhne).
 
+- Hosted the static site on Cloudflare at https://knowledge-base.duyne.workers.dev, marked noindex during beta.
 - Linked git worktrees now share the memory, tickets and hooks of their main checkout. Run setup with a worktree path to connect it.
 - The build draws Mermaid diagrams as SVG. Pages no longer download a 2.6 MB diagram runtime.
 - Prerendering retries a page up to three times.

@@ -229,6 +229,8 @@ for (const s of new Set(catalog.map((c) => c.section))) {
   lines.push('')
 }
 fs.writeFileSync(data + '/public/llms.txt', lines.join('\n'))
+// Beta: keep the hosted site out of search engines. Remove at public launch.
+fs.writeFileSync(data + '/public/_headers', '/*\n  X-Robots-Tag: noindex\n')
 save('public/catalog.json', catalog)
 save('link-report.json', {
   source: github,

@@ -3,6 +3,7 @@ dist/
 .tanstack/
 .output/
 .generated/
+.cloudflare/
 .env*
 .DS_Store
 

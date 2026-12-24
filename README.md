@@ -29,7 +29,14 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/client
 
 Open http://127.0.0.1:4173/. [CI](.github/workflows/check.yml) runs `npm ci`, the build and tests on pushes and pull requests. To serve this site, use dist/client at a domain root with directory indexes enabled. Paths assume the site lives at / and will need adjustment on a project subpath. Set SITE_URL to your origin before building if you want absolute links in llms.txt.
 
-**Publication boundary.** The build includes every file under docs/, including historical material, raw downloads, demo configuration and search data. Review it before hosting. Search filters are not access controls. Keep company data in an independently secured repository and build. No remote MCP endpoint or deployment is configured.
+**Publication boundary.** The build includes every file under docs/, including historical material, raw downloads, demo configuration and search data. Review it before hosting. Search filters are not access controls. Keep company data in an independently secured repository and build. No remote MCP endpoint is configured.
+
+**Beta site.** The static build is hosted at https://knowledge-base.duyne.workers.dev as an assets-only Cloudflare Worker. During beta every response carries `X-Robots-Tag: noindex`; remove the `_headers` line in [scripts/index.mjs](scripts/index.mjs) at public launch. Knowledge, Timeline and MCP stay local. To publish a new build, run:
+
+```sh
+npm run build && npm test
+cf deploy dist/client
+```
 
 ## Connect an AI assistant locally
 
