@@ -1,0 +1,218 @@
+{
+  "pages": {},
+  "anchors": {
+    "docs/api/README.md": {
+      "documentation-map": "find-a-shared-contract"
+    },
+    "docs/api/api.md": {
+      "overview": "http-and-grpc-contract-layers"
+    },
+    "docs/api/caching.md": {
+      "overview": "product-catalog-caching-with-valkey"
+    },
+    "docs/api/graceful-shutdown.md": {
+      "overview": "how-services-drain-in-flight-requests"
+    },
+    "docs/api/identity.md": {
+      "overview": "keycloak-bearer-tokens-and-identity"
+    },
+    "docs/api/logs.md": {
+      "overview": "shared-logging-through-slogx"
+    },
+    "docs/api/observability.md": {
+      "overview": "service-and-worker-instrumentation-through-obsx"
+    },
+    "docs/api/pkg.md": {
+      "overview": "what-the-shared-go-packages-provide"
+    },
+    "docs/api/profiling.md": {
+      "overview": "go-profiling-with-pyroscope"
+    },
+    "docs/api/temporal.md": {
+      "part-2--as-built": "workflows-as-built",
+      "part-3--operations": "temporal-operations",
+      "overview": "why-orders-need-a-saga",
+      "part-1--learn": "learn-temporal-sagas-and-two-phase-commit"
+    },
+    "docs/caching/README.md": {
+      "overview": "valkey-reads-for-the-product-catalog",
+      "overview-1": "how-memory-limits-trigger-eviction"
+    },
+    "docs/databases/observability-and-troubleshooting.md": {
+      "overview": "choosing-a-database-signal"
+    },
+    "docs/databases/runbooks/backup-restore.md": {
+      "overview": "backup-and-restore-methods-by-cluster"
+    },
+    "docs/databases/runbooks/maintenance-and-upgrades.md": {
+      "overview": "operator-and-database-upgrade-risks"
+    },
+    "docs/databases/security-and-access.md": {
+      "overview": "four-checks-for-database-access"
+    },
+    "docs/databases/storage-and-capacity.md": {
+      "overview": "postgresql-concurrency-and-storage-limits"
+    },
+    "docs/frontend/admin-portal/README.md": {
+      "overview": "operator-commands-in-the-portal"
+    },
+    "docs/observability/README.md": {
+      "related-documentation": "index-counts-and-scope"
+    },
+    "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
+      "overview": "from-rule-evaluation-to-incident-response"
+    },
+    "docs/observability/clickhouse/README.md": {
+      "overview": "why-clickhouse-stores-logs-and-traces"
+    },
+    "docs/observability/clickhouse/fundamentals.md": {
+      "overview": "when-to-use-columnar-analytics"
+    },
+    "docs/observability/clickhouse/materialized-views.md": {
+      "overview": "trace-lookup-by-id"
+    },
+    "docs/observability/clickhouse/operations.md": {
+      "overview": "five-layers-of-clickhouse-troubleshooting"
+    },
+    "docs/observability/clickhouse/parts-merges-and-ttl.md": {
+      "overview": "how-inserts-become-mergetree-parts"
+    },
+    "docs/observability/clickhouse/profiling.md": {
+      "overview": "clickhouse-sampling-and-pyroscope"
+    },
+    "docs/observability/clickhouse/schema-and-queries.md": {
+      "overview": "how-sorting-keys-and-codecs-affect-queries"
+    },
+    "docs/observability/grafana/dashboard-reference-legacy.md": {
+      "overview": "legacy-dashboard-layout"
+    },
+    "docs/observability/logging/README.md": {
+      "overview": "application-and-infrastructure-log-paths"
+    },
+    "docs/observability/metrics/README.md": {
+      "overview": "three-layers-of-metrics-coverage"
+    },
+    "docs/observability/metrics/metrics-infra.md": {
+      "overview": "infrastructure-utilization-saturation-and-errors"
+    },
+    "docs/observability/metrics/postgresql/builtin-metrics.md": {
+      "overview": "sources-of-built-in-cnpg-metrics"
+    },
+    "docs/observability/metrics/postgresql/custom-metrics.md": {
+      "overview": "custom-postgresql-monitoring-queries"
+    },
+    "docs/observability/metrics/streaming-aggregation.md": {
+      "overview": "time-series-cost-and-cardinality"
+    },
+    "docs/observability/opentelemetry/collector.md": {
+      "overview": "how-the-collector-processes-telemetry"
+    },
+    "docs/observability/profiling/README.md": {
+      "overview": "what-continuous-profiling-measures"
+    },
+    "docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": {
+      "meaning-and-impact": "meaning"
+    },
+    "docs/observability/runbooks/clickhouse/ClickHouseSystemTablesLarge.md": {
+      "meaning-and-impact": "meaning"
+    },
+    "docs/observability/runbooks/keda/KedaMetricsApiServerDown.md": {
+      "resolution": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/InventoryGrpcErrorRatio.md": {
+      "read-this-before-escalating": "meaning"
+    },
+    "docs/observability/runbooks/microservices/InventoryReservationInfraErrors.md": {
+      "why-this-fires": "meaning"
+    },
+    "docs/observability/runbooks/microservices/InventoryReserveUnknownSKU.md": {
+      "why-this-pages": "meaning"
+    },
+    "docs/observability/runbooks/microservices/OrderCancellationOutboxStalled.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/OrderManualReviewBacklog.md": {
+      "diagnosis--start-in-the-portal": "start-in-the-portal",
+      "recovery--the-operator-decision-tree": "the-operator-decision-tree"
+    },
+    "docs/observability/runbooks/microservices/OrderProjectionWritesFailing.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/OrderStuckCancelling.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentAttemptEvidenceLost.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentDoubtBacklogGrowing.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentDoubtStale.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentDoubtSweepFailing.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentProviderUnknownRate.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentReconciliationDiscrepancy.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentReconciliationStale.md": {
+      "recovery": "mitigation"
+    },
+    "docs/observability/runbooks/microservices/PaymentReconciliationWindowViolation.md": {
+      "why-this-exists": "meaning"
+    },
+    "docs/observability/runbooks/observability/Watchdog.md": {
+      "impact-of-its-absence": "impact",
+      "diagnosis--when-it-goes-missing": "when-it-goes-missing"
+    },
+    "docs/observability/runbooks/postgresql/CNPGClusterStandbyNotStreaming.md": {
+      "resolution": "mitigation"
+    },
+    "docs/observability/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md": {
+      "resolution": "mitigation"
+    },
+    "docs/observability/slo/README.md": {
+      "overview": "automated-service-level-monitoring"
+    },
+    "docs/observability/slo/error_budget_policy.md": {
+      "overview": "how-to-calculate-an-error-budget"
+    },
+    "docs/observability/slo/getting_started.md": {
+      "overview": "how-the-helm-chart-generates-slos"
+    },
+    "docs/observability/tracing/architecture.md": {
+      "overview": "trace-fan-out-to-victoriatraces-and-clickhouse"
+    },
+    "docs/observability/tracing/jaeger.md": {
+      "overview": "jaeger-before-retirement"
+    },
+    "docs/platform/README.md": {
+      "overview": "delivery-facts"
+    },
+    "docs/platform/ci-cd/standard.md": {
+      "overview": "pull-request-and-build-workflows"
+    },
+    "docs/platform/kind-e2e-audit.md": {
+      "previous-runs": "kind-audit-history"
+    },
+    "docs/platform/mcp-servers.md": {
+      "overview": "observability-and-gitops-through-mcp"
+    },
+    "docs/platform/setup.md": {
+      "overview": "service-seed-commands-and-demo-data"
+    },
+    "docs/platform/worker-autoscaling.md": {
+      "overview": "worker-scaling-evidence-from-the-kind-drill"
+    },
+    "docs/secrets/README.md": {
+      "overview": "openbao-and-eso-responsibilities"
+    },
+    "docs/secrets/openbao.md": {
+      "overview": "how-openbao-authenticates-clients"
+    }
+  }
+}

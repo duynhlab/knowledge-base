@@ -1,6 +1,8 @@
 {
   "repository": "https://github.com/duynhlab/homelab",
-  "ref": "39b6c370bb00676cdac80d37030affaf38aeaa88",
+  "ref": "7b66f0024f34f7da50c1932f5490dadb5221500c",
   "branch": "docs/web-mcp-ready",
-  "uncommitted": false
+  "uncommitted": false,
+  "published": false,
+  "fingerprint": "251c5505b9bea5b3"
 }
