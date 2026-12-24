@@ -56,6 +56,8 @@ const data = '.generated'
 fs.rmSync(data, { recursive: true, force: true })
 fs.mkdirSync(data + '/pages', { recursive: true })
 fs.mkdirSync(data + '/public/raw', { recursive: true })
+fs.mkdirSync(data + '/public/fragments', { recursive: true })
+fs.mkdirSync(data + '/meta', { recursive: true })
 for (const file of files) {
   const out = data + '/public/raw/' + file
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -309,7 +311,13 @@ for (const file of pages) {
     html,
     links: [...links],
   }
-  save('pages/' + file.slice(5).replaceAll('/', '~') + '.json', page)
+  const name = file.slice(5).replaceAll('/', '~')
+  save('pages/' + name + '.json', page)
+  // The site reads the article and the rest apart, so a prerendered page
+  // does not carry its article a second time inside its hydration data.
+  const { html: article, outline: _, ...rest } = page
+  save('meta/' + name + '.json', rest)
+  fs.writeFileSync(data + '/public/fragments/' + name + '.txt', article)
   catalog.push(entry)
   // Keep disjoint passages so nested headings don't duplicate their parents.
   const parts = sections.filter((s) => s.level > 1)

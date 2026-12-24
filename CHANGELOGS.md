@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- A guide page ships its article once. The article is no longer repeated inside the data the page hydrates from: the setup guide went from 174 KB to 98 KB, and inline script from 46% of the page to 5%. Navigation inside the site fetches the article alone from `/fragments/`.
 - The site publishes `/version.json` with the docs commit and branch and the knowledge-base commit it was built from, and shows the docs commit in the footer.
 - The entry chunk every page downloads no longer carries page summaries and metric names: 794 KB (184 KB gzip), down from 870 KB (208 KB gzip). Search and the graph panel load them on first use. A test holds the gzip size under 195 KB.
 - The learning store counts tickets per day by how they ended: opened, closed empty, closed with lessons, reminded. It keeps numbers only. `npm run doctor` prints the last seven days, which is the data for deciding when the hook should ask.
