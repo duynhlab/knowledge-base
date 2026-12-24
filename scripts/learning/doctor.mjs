@@ -1,6 +1,7 @@
 import { checkLocal } from './fallback.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/client'
 import { config, settings } from './settings.mjs'
@@ -41,6 +42,25 @@ if (client !== 'codex') {
     'Claude MCP entry',
   )
 }
+// The snapshot answers for a commit. When the project is not on a
+// descendant of it, the docs on disk and the answers can disagree.
+const snapshot = JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
+const ahead = spawnSync(
+  'git',
+  ['-C', project, 'merge-base', '--is-ancestor', snapshot.ref, 'HEAD'],
+  { stdio: 'ignore' },
+)
+console.log(
+  ahead.status === 0
+    ? 'OK Snapshot ' +
+        snapshot.ref.slice(0, 12) +
+        ' is an ancestor of the project HEAD'
+    : 'WARN Snapshot ' +
+        snapshot.ref.slice(0, 12) +
+        ' (' +
+        snapshot.branch +
+        ') is not an ancestor of the project HEAD: start the server with --docs <project>/docs, or run npm run sync',
+)
 const db = openStore(project)
 try {
   db.sync()
