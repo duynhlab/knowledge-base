@@ -48,6 +48,24 @@ test('Read-only MCP over stdio', async () => {
     assert.ok(
       (await call('related_docs', { file: result[0].file })).linkedFrom.length,
     )
+    const [alert] = await call('search_docs', {
+      query: 'ClickHouseDiskCritical',
+      type: 'runbook',
+    })
+    assert.equal(alert.severity, 'critical')
+    const start = await call('read_doc', { file: alert.file })
+    assert.ok(!start.markdown.startsWith('---'))
+    assert.ok(start.facts.Source)
+    const part = start.outline.find((s) => s.id === 'meaning')
+    const meaning = await call('read_doc', {
+      file: alert.file,
+      section: 'meaning',
+    })
+    assert.ok(meaning.markdown.startsWith('## Meaning'))
+    assert.equal(meaning.markdown.length, Math.min(part.chars, 12000))
+    assert.ok(!meaning.markdown.includes('## Impact'))
+    const long = await call('search_docs', { query: 'kind e2e audit seed' })
+    assert.ok(long.some((p) => p.section))
     assert.match(
       await call('read_doc', { file: '../package.json' }),
       /Unknown file/,
@@ -110,4 +128,36 @@ test('Diagrams are drawn at build time and no diagram runtime is shipped', () =>
     assert.ok(!page.html.includes('data-lang="mermaid"'), name)
   }
   assert.ok(drawn > 400)
+})
+
+test('Pages carry frontmatter as data and diagram images, not their sources', () => {
+  const page = (name) =>
+    JSON.parse(fs.readFileSync('.generated/pages/' + name + '.json'))
+  const adr = page('proposals~adr~ADR-055-keda-worker-autoscaling~README.md')
+  assert.equal(adr.tags.type, 'adr')
+  assert.equal(adr.tags.status, 'accepted')
+  assert.ok(
+    adr.facts.some((f) => f.label === 'Scope' && f.html.includes('<a ')),
+  )
+  assert.ok(!adr.html.includes('Decision date'))
+  const diagrams = page('architecture~api~README.md')
+  assert.match(
+    diagrams.html,
+    /<img src="\/raw\/docs\/architecture\/api\/platform-api\.svg"/,
+  )
+  assert.ok(
+    fs.existsSync('dist/client/raw/docs/architecture/api/platform-api.svg'),
+  )
+  assert.ok(
+    !fs.existsSync('dist/client/raw/docs/architecture/api/platform-api.drawio'),
+  )
+  const html = fs.readFileSync(
+    'dist/client/guides/observability/runbooks/clickhouse/ClickHouseDiskCritical/index.html',
+    'utf8',
+  )
+  assert.match(html, /data-tag="severity" data-value="critical"/)
+  assert.match(html, /Page details/)
+  assert.ok(fs.statSync('dist/client/search.json').size < 4_000_000)
+  const { ref } = JSON.parse(fs.readFileSync('knowledge/source.json'))
+  assert.match(ref, /^[0-9a-f]{40}$/)
 })

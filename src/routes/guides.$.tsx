@@ -16,6 +16,8 @@ type Page = (typeof catalog)[number] & {
   html: string
   links: string[]
   replacement?: string
+  tags: Record<string, string>
+  facts: { label: string; html: string }[]
 }
 const pages = import.meta.glob<Page>('../../.generated/pages/*.json', {
   import: 'default',
@@ -118,13 +120,33 @@ function Guide() {
           </button>
         </div>
         <ChapterInfo page={p} mark={mark} done={done} />
-        {p.state !== 'Guide' && <label className="status">{p.state}</label>}
+        <p className="tags">
+          {p.state !== 'Guide' && <label className="status">{p.state}</label>}
+          {Object.entries(p.tags).map(([key, value]) => (
+            <label key={key} data-tag={key} data-value={value}>
+              {key === 'type' ? value : key + ': ' + value}
+            </label>
+          ))}
+        </p>
         {p.replacement && (
           <blockquote>
             Archived. <a href={p.replacement}>Read the current guide →</a>
           </blockquote>
         )}
         <article ref={article} dangerouslySetInnerHTML={{ __html: p.html }} />
+        {p.facts.length > 0 && (
+          <details className="facts">
+            <summary>Page details</summary>
+            <dl>
+              {p.facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd dangerouslySetInnerHTML={{ __html: fact.html }} />
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
         <Pager page={p} />
         <Connections file={p.file} links={p.links} />
       </div>

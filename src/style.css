@@ -1072,3 +1072,61 @@ figure button {
   font-size: 14px;
   margin: 10px 0;
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.tags:empty {
+  display: none;
+}
+.tags label {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tags label.status {
+  margin: 0;
+}
+.tags [data-tag='severity'][data-value^='critical'] {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+.tags [data-tag='severity'][data-value^='warning'] {
+  border-color: #b7791f;
+  color: #b7791f;
+}
+.facts {
+  margin: 32px 0 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  font-size: 14px;
+}
+.facts summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.facts dl div {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .facts dl div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

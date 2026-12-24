@@ -6,6 +6,11 @@ Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally 
 
 By [@duynhne](https://github.com/duynhne).
 
+- Pages carry YAML frontmatter. The site shows type, status and severity as tags and the remaining keys in a Page details block; `search_docs` returns them and can filter by `type`.
+- `read_doc` lists the outline of a page and reads one section by its heading id, so a long page no longer takes a dozen calls. `search_docs` names the best matching section of each hit.
+- `npm run sync -- <homelab checkout>` replaces `docs/` and records the source commit; the commit is no longer hardcoded.
+- Architecture diagrams render: pages embed the SVG with Markdown. Diagram sources and duplicate PNGs are no longer served.
+- The search index of the site keeps each word of a page once: 3 MiB instead of 7 MiB.
 - Hosted the static site on Cloudflare at https://knowledge-base.duyne.workers.dev, marked noindex during beta.
 - Linked git worktrees now share the memory, tickets and hooks of their main checkout. Run setup with a worktree path to connect it.
 - The build draws Mermaid diagrams as SVG. Pages no longer download a 2.6 MB diagram runtime.

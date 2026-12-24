@@ -1,6 +1,6 @@
 # duynhlab · Knowledge base
 
-**v0.5.0-beta.1 is under test.** [homelab/docs](https://github.com/duynhlab/homelab/tree/main/docs) remains canonical. During beta, do not edit `docs/` here. It is a [pinned snapshot](https://github.com/duynhlab/homelab/tree/3e98eeb73a1ed783062342031a7867dc932d8527/docs). Ownership changes only after the owner signs off.
+**v0.5.0-beta.1 is under test.** [homelab/docs](https://github.com/duynhlab/homelab/tree/main/docs) remains canonical. During beta, do not edit `docs/` here: change the page in a homelab checkout, then run `npm run sync -- <path to that checkout>`. The command replaces `docs/` with the files tracked there and records the commit in [knowledge/source.json](knowledge/source.json). Ownership changes only after the owner signs off.
 
 This TanStack Start site includes a local MCP server and optional project learning hooks.
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Press Cmd/Ctrl + K to search for “Envoy Gateway”. Opening search loads about 7 MiB. Use Reference to filter by title or path. Mark chapters as read to track progress in this browser. Open Local graph for nearby pages or `/graph/` for the full map.
+Open the URL printed by Vite. Press Cmd/Ctrl + K to search for “Envoy Gateway”. Opening search loads about 3 MiB, the distinct words of each page. Use Reference to filter by title or path. Mark chapters as read to track progress in this browser. Open Local graph for nearby pages or `/graph/` for the full map.
 
 ## Verify and preview the static site
 
@@ -88,7 +88,7 @@ flowchart TD
     H --> F
 ```
 
-- scripts/index.mjs parses Markdown, assigns heading IDs, builds links and extracts page summaries. Directory README files map to directory URLs. The build draws Mermaid diagrams as SVG, so pages ship no diagram runtime. A diagram that fails to parse keeps its source block. Badge images matching `/badge.svg` become text. Raw HTML and uncommon Markdown constructs may render differently than GitHub.
+- scripts/index.mjs parses Markdown, assigns heading IDs, builds links and reads each page's frontmatter: `summary`, `type`, `status` and the other keys become tags and a Page details block, and the search and MCP results. A page without a summary gets its first sentence; a runbook gets the first sentence of Meaning. Directory README files map to directory URLs. The build draws Mermaid diagrams as SVG, so pages ship no diagram runtime. A diagram that fails to parse keeps its source block. Badge images matching `/badge.svg` become text. Raw HTML is shown as text, so pages embed images with Markdown. Diagram sources (`.drawio`, `.ir.yaml`) and PNG copies of an SVG are not served: their links go to GitHub.
 - The site transforms relative links to files outside docs/ into links pinned to the source commit. Relative links in original Markdown remain unchanged, so a standalone GitHub or offline Markdown reader cannot follow cross-repo links automatically. Directory references without a README open a path filter. Template placeholders are ignored. The path report does not validate every fragment or external URL.
 - State labels come from known replacements and text patterns. Check adoption, supersession and the actual manifests. “Guide” is a content category. It does not assert current deployment.
 - [Module configuration](knowledge/modules.json) controls chapter order. Restart dev and reconnect MCP after rebuilding the index.

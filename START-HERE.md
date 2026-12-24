@@ -1,6 +1,6 @@
 # Knowledge Base v0.5.0-beta.1
 
-**Beta testing is underway.** `homelab/docs` remains the canonical source. Do not edit `docs/` here during beta. This pinned snapshot contains 700 files. [Transfer ownership](README.md#beta-exit-and-cutover) only after the repository owner approves. See the [source revision](README.md).
+**Beta testing is underway.** `homelab/docs` remains the canonical source. Do not edit `docs/` here during beta: edit in a homelab checkout and run `npm run sync -- <path>`. The copy contains 700 files. [Transfer ownership](README.md#beta-exit-and-cutover) only after the repository owner approves. See the [source revision](README.md).
 
 [Release history and upgrade instructions](CHANGELOGS.md)
 

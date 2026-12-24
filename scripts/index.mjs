@@ -8,8 +8,9 @@ import hljs from 'highlight.js/lib/common'
 import mermaid from 'mermaid'
 import { createHash } from 'node:crypto'
 
-const github = 'https://github.com/duynhlab/homelab'
-const ref = '3e98eeb73a1ed783062342031a7867dc932d8527'
+const { repository: github, ref } = JSON.parse(
+  fs.readFileSync('knowledge/source.json', 'utf8'),
+)
 const list = fs.readdirSync('docs', { recursive: true, withFileTypes: true })
 const files = new Set(
   list
@@ -18,6 +19,16 @@ const files = new Set(
     .sort(),
 )
 const pages = [...files].filter((p) => p.endsWith('.md'))
+const kept = new Set()
+// Diagram sources and PNG copies of an SVG stay in the repository.
+for (const f of [...files])
+  if (
+    /\.(drawio|ir\.yaml)$/.test(f) ||
+    f.endsWith('validate-baseline.json') ||
+    (/\/img\/[^/]+\.png$/.test(f) &&
+      files.has(f.replace('/img/', '/').replace(/\.png$/, '.svg')))
+  )
+    files.delete(f) && kept.add(f)
 const route = (file) =>
   '/guides/' +
   file
@@ -77,35 +88,50 @@ const catalog = [],
   unresolved = new Set()
 const save = (file, value) =>
   fs.writeFileSync(data + '/' + file, JSON.stringify(value))
-const fulltext = {}
-const labels = {
-  'docs/platform/kong-gateway.md': 'docs/platform/envoy-gateway.md',
-  'docs/api/auth.md': 'docs/api/identity.md',
-  'docs/observability/tracing/jaeger.md':
-    'docs/observability/tracing/victoriatraces.md',
-  'docs/observability/tracing/tempo.md':
-    'docs/observability/tracing/victoriatraces.md',
+const fulltext = {},
+  words = {}
+// Frontmatter is one `key: value` per line; a value is plain text or a
+// JSON string. homelab's docs check enforces the same shape.
+function frontmatter(source, file) {
+  const meta = {}
+  if (!source.startsWith('---\n')) return meta
+  const end = source.indexOf('\n---\n', 3)
+  if (end < 0) throw Error('Unclosed frontmatter in ' + file)
+  for (const line of source.slice(4, end).split('\n')) {
+    if (!line.trim()) continue
+    const pair = line.match(/^([a-z][a-z0-9_]*):\s*(.*)$/)
+    if (!pair) throw Error('Bad frontmatter line in ' + file + ': ' + line)
+    meta[pair[1]] = pair[2].startsWith('"') ? JSON.parse(pair[2]) : pair[2]
+  }
+  return meta
+}
+const chips = ['type', 'status', 'severity', 'category', 'audience', 'adoption']
+const hidden = new Set(['title', 'summary', 'replaced_by', ...chips])
+const sentence = (value) => {
+  const lead = value.replace(/\s+/g, ' ').trim()
+  const first = lead.match(/^.{24,}?[.?!](?=\s|$)/)?.[0] || lead
+  return first.length <= 200
+    ? first
+    : first.slice(0, 199).replace(/\s+\S*$/, '') + '…'
 }
 const text = (n) => n.value ?? (n.children || []).map(text).join('')
 const escaped = (code) =>
   code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 for (const file of pages) {
   const source = fs.readFileSync(file, 'utf8')
-  const short = source.slice(0, 1500)
-  const proposed =
-    /^\|\s*(?:\*\*)?Status(?:\*\*)?\s*\|\s*(?:\*\*)?(?:Proposed|Draft)\b/im.test(
-      short,
-    )
+  const meta = frontmatter(source, file)
+  const status = (meta.status || '').toLowerCase()
   const state =
-    labels[file] || /^>\s*\*\*Archived/im.test(short)
-      ? 'Archived'
-      : /Not deployed since/i.test(short)
-        ? 'Not deployed'
-        : /\/_|template/i.test(file)
-          ? 'Template'
-          : proposed
+    meta.type === 'template'
+      ? 'Template'
+      : status === 'archived'
+        ? 'Archived'
+        : status.startsWith('not deployed')
+          ? 'Not deployed'
+          : /^(proposed|draft)\b/.test(status)
             ? 'Proposed'
-            : file.startsWith('docs/proposals/')
+            : ['adr', 'rfc', 'research'].includes(meta.type) ||
+                file.startsWith('docs/proposals/')
               ? 'Design record'
               : 'Guide'
   const slugger = new Slugger()
@@ -116,7 +142,9 @@ for (const file of pages) {
     .filter((n) => n.type === 'heading')
     .map((n) => ({ title: text(n), id: n.id, level: n.depth }))
   const title =
-    headings.find((h) => h.level === 1)?.title || path.basename(file, '.md')
+    meta.title ||
+    headings.find((h) => h.level === 1)?.title ||
+    path.basename(file, '.md')
   const url = routes.get(file)
   const section = file.split('/')[1].replace('README.md', 'overview')
   const links = new Set()
@@ -146,7 +174,8 @@ for (const file of pages) {
     ) {
       return '/guides/?q=' + encodeURIComponent(dest + '/')
     }
-    if (dest.startsWith('docs/')) unresolved.add(file + ' -> ' + href)
+    if (kept.has(dest)) {
+    } else if (dest.startsWith('docs/')) unresolved.add(file + ' -> ' + href)
     else outside.add(file + ' -> ' + dest)
     const kind = /\.[a-z0-9]+$/i.test(path.basename(dest)) ? 'blob' : 'tree'
     return github + '/' + kind + '/' + ref + '/' + dest + suffix
@@ -176,12 +205,33 @@ for (const file of pages) {
     }),
     file,
   )
-  const first = ast.children.find(
-    (n) => n.type === 'paragraph' && text(n).length > 32,
+  const blocks = ast.children
+  const meaning = blocks.findIndex(
+    (n) => n.type === 'heading' && text(n) === 'Meaning',
   )
-  const lead = (first ? text(first) : title).replace(/\s+/g, ' ').trim()
-  const summary =
-    lead.length <= 170 ? lead : lead.slice(0, 169).replace(/\s+\S*$/, '') + '…'
+  const first = blocks.find(
+    (n, i) => i > meaning && n.type === 'paragraph' && text(n).length > 32,
+  )
+  const summary = meta.summary || sentence(first ? text(first) : title)
+  const inline = (value) => {
+    const part = parseMarkdown(String(value))
+    walk(part)
+    return renderHtml(part)
+      .trim()
+      .replace(/^<p>([\s\S]*)<\/p>$/, '$1')
+  }
+  const facts = Object.entries(meta)
+    .filter(([key]) => !hidden.has(key))
+    .map(([key, value]) => ({
+      label: key[0].toUpperCase() + key.slice(1).replaceAll('_', ' '),
+      html: inline(value),
+    }))
+  const tags = Object.fromEntries(
+    chips.filter((key) => meta[key]).map((key) => [key, meta[key]]),
+  )
+  const replacedBy = meta.replaced_by && 'docs/' + meta.replaced_by
+  if (replacedBy && !routes.has(replacedBy))
+    throw Error('Unknown replaced_by in ' + file)
   const page = {
     file,
     url,
@@ -189,18 +239,31 @@ for (const file of pages) {
     section,
     state,
     summary,
-    replacement: routes.get(labels[file]),
+    replacement: routes.get(replacedBy),
+    tags,
+    facts,
     headings,
     html,
     links: [...links],
   }
   save('pages/' + file.slice(5).replaceAll('/', '~') + '.json', page)
-  catalog.push({ file, url, title, section, state, summary })
+  catalog.push({ file, url, title, section, state, summary, ...tags })
   fulltext[file] = source.toLowerCase()
+  // The site's index keeps each word of a page once: enough to match
+  // every query word, a fraction of the full text.
+  words[file] = [
+    ...new Set(
+      source
+        .replace(/```mermaid[\s\S]*?```/g, ' ')
+        .toLowerCase()
+        .match(/[a-z0-9][a-z0-9_.:\/-]{1,39}/g) || [],
+    ),
+  ].join(' ')
 }
 save('catalog.json', catalog)
 save('incoming.json', Object.fromEntries(incoming))
-save('public/search.json', fulltext)
+save('fulltext.json', fulltext)
+save('public/search.json', words)
 const base = (process.env.SITE_URL || '').replace(/\/$/, '')
 const lines = [
   '# Duy · Engineering knowledge base',
@@ -221,7 +284,7 @@ for (const s of new Set(catalog.map((c) => c.section))) {
         '/raw/' +
         p.file +
         ') · ' +
-        p.state +
+        (p.type && p.state === 'Guide' ? p.type : p.state) +
         ' — ' +
         p.summary,
     )

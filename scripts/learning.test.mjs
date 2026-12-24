@@ -161,7 +161,8 @@ test('Checkpoint survives, exact paragraph can be accepted locally and novel cla
   const target = 'docs/platform/envoy-gateway.md'
   const finding = fs
     .readFileSync(target, 'utf8')
-    .split(/\r?\n\r?\n/)[1]
+    .split(/\r?\n\r?\n/)
+    .find((block) => /^[A-Z]/.test(block))
     .replace(/\s+/g, ' ')
     .trim()
   const excerpt = {

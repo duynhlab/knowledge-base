@@ -47,10 +47,13 @@ function Root() {
   const [body, setBody] = useState<Record<string, string>>({})
   const [dark, setDark] = useState(false)
   const query = q.trim().toLowerCase()
+  const terms = query.split(/\s+/)
   const hits = query ? fuse.search(query, { limit: 12 }).map((r) => r.item) : []
   if (query.length > 2 && hits.length < 12)
     for (const p of catalog) {
-      if (!hits.includes(p) && body[p.file]?.includes(query)) hits.push(p)
+      const text = body[p.file]
+      if (!hits.includes(p) && text && terms.every((w) => text.includes(w)))
+        hits.push(p)
       if (hits.length === 12) break
     }
   function open() {
