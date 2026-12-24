@@ -157,6 +157,11 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   )
   assert.match(html, /data-tag="severity" data-value="critical"/)
   assert.match(html, /Page details/)
+  // Served by the host for an unknown path, with status 404.
+  const lost = fs.readFileSync('dist/client/404.html', 'utf8')
+  assert.match(lost, /Page not found/)
+  assert.match(lost, /href="\/guides\/"/)
+  assert.match(lost, /noindex/)
   // Loaded on the first search only: words by section, with counts.
   assert.ok(fs.statSync('dist/client/search.json').size < 4_500_000)
   const { ref } = JSON.parse(fs.readFileSync('knowledge/source.json'))

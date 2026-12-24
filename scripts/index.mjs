@@ -347,6 +347,30 @@ for (const s of new Set(catalog.map((c) => c.section))) {
   lines.push('')
 }
 fs.writeFileSync(data + '/public/llms.txt', lines.join('\n'))
+// What the host answers for a path it does not hold. It stands alone: no
+// script or stylesheet of the site is needed to read it.
+fs.writeFileSync(
+  data + '/public/404.html',
+  `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found · duynhlab</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 34rem; margin: 18vh auto; padding: 0 1.5rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
+  p { margin: 0 0 1.25rem; opacity: 0.8; }
+  a { margin-right: 1.25rem; }
+</style>
+<h1>Page not found</h1>
+<p>No page lives at this address. It may have moved or been renamed.</p>
+<a href="/guides/">Browse all guides</a>
+<a href="/">Home</a>
+</html>
+`,
+)
 // Static assets take their headers from this file. The noindex rule is for
 // the beta: remove it at public launch. Raw pages are Markdown in UTF-8;
 // images under /raw/ keep the type of their extension.
