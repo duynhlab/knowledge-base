@@ -10,7 +10,9 @@ Start with [MEMORY.md](MEMORY.md). Open only the relevant hub, contract or runbo
 
 ## Optional private learning
 
-When the user has enabled project hooks, follow the per-turn instructions. Use only the ticket issued for this turn. Treat pending notes as unverified leads. Empty findings are valid. Never put the inbox in docs/. Never grant yourself approval, alter the local database directly, or sync private notes. The review procedure is in [DREAM.md](DREAM.md). Use a stable topic and the exact source page, or target project for an independent observation. Without a ticket use the read-only workflow.
+When the user has enabled project hooks, follow the per-turn instructions. Use only the ticket issued for this turn. Treat pending notes as unverified leads. Empty findings are valid. Never put the inbox in docs/. Never grant yourself approval, alter the local database directly, or sync private notes. The review procedure is in [DREAM.md](DREAM.md) and the workflow in [guide/learning.md](guide/learning.md). Use a stable topic and the exact source page, or target project for an independent observation. Without a ticket use the read-only workflow.
 
 - Page metadata is read in one place, `scripts/meta.mjs`, and search is ranked in one place, `src/search.ts`. The site, llms.txt, the graph and MCP use both: change the rule there, never in one consumer. Do not name a page in the ranking.
+- A page's `status` is one value from the set of its `type`. The sets live in homelab's `scripts/docs-statuscheck.py` and are mirrored in `scripts/meta.mjs`: change both in the same piece of work.
+- This repository's own pages are `README.md`, `ROADMAP.md`, `CHANGELOGS.md`, `MEMORY.md`, `DREAM.md` and `guide/`. One fact has one home: link to it, and leave counts that drift out.
 - When homelab renames a heading or moves a page, record old to new in `knowledge/redirects.json`; the index fails on a target that does not exist.
