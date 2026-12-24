@@ -1,0 +1,52 @@
+{
+  "guides": {
+    "name": "Guides",
+    "topics": [
+      { "dir": "platform", "name": "Platform & GitOps", "start": ["setup", "application-delivery", "envoy-gateway", "keycloak", "kyverno"] },
+      { "dir": "ci-cd", "name": "CI/CD", "start": ["standard", "pipeline", "branching-and-release", "rulesets", "testing-and-quality"] },
+      { "dir": "services", "name": "Services & API", "start": ["communication", "catalog", "identity", "graceful-shutdown", "pkg"] },
+      { "dir": "workflows", "name": "Temporal & workflows", "start": ["temporal", "registry", "worker-autoscaling"] },
+      { "dir": "postgresql", "name": "PostgreSQL" },
+      { "dir": "clickhouse", "name": "ClickHouse" },
+      { "dir": "caching", "name": "Caching & Valkey", "start": ["application-caching"] },
+      { "dir": "observability", "name": "Observability" },
+      { "dir": "reliability", "name": "Reliability & testing", "start": ["k6", "kind-e2e-audit"] },
+      { "dir": "security", "name": "Security & secrets", "start": ["network-policies", "policy-catalog", "policy-exceptions", "secrets", "openbao", "cert-manager"] }
+    ],
+    "groups": {
+      "api": "Service contracts",
+      "cdc": "CDC",
+      "slo": "SLOs",
+      "opentelemetry": "OpenTelemetry",
+      "internals": "Internals"
+    }
+  },
+  "runbooks": {
+    "name": "Runbooks",
+    "dir": "runbooks",
+    "topics": {
+      "clickhouse": { "name": "ClickHouse", "guide": "clickhouse" },
+      "envoy-gateway": { "name": "Envoy Gateway", "guide": "platform" },
+      "gitops": { "name": "GitOps", "guide": "platform" },
+      "keda": { "name": "KEDA", "guide": "workflows" },
+      "keycloak": { "name": "Keycloak", "guide": "platform" },
+      "kubernetes": { "name": "Kubernetes", "guide": "platform" },
+      "kyverno": { "name": "Kyverno", "guide": "security" },
+      "observability": { "name": "Observability stack", "guide": "observability" },
+      "postgresql": { "name": "PostgreSQL", "guide": "postgresql" },
+      "secrets": { "name": "Secrets", "guide": "security" },
+      "services": { "name": "Services", "guide": "services" },
+      "temporal": { "name": "Temporal", "guide": "workflows" },
+      "valkey": { "name": "Valkey", "guide": "caching" },
+      "victoriametrics": { "name": "VictoriaMetrics", "guide": "observability" }
+    }
+  },
+  "decisions": {
+    "name": "Decisions",
+    "dir": "decisions",
+    "topics": {
+      "adr": { "name": "ADR" },
+      "rfc": { "name": "RFC" }
+    }
+  }
+}

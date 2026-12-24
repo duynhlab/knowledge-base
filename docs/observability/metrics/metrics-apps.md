@@ -18,41 +18,41 @@ stack, and the other layers, start at the [metrics hub](README.md).
 | **East-west** | gRPC RED on the *same* OTLP stream via `pkg/obsx` / `pkg/grpcx` |
 | **App labels** | `http_request_method`, `http_route`, `http_response_status_code` |
 | **Provenance** | `app` / `namespace` from OTLP resource attributes + vmagent relabel |
-| **Correlation** | `trace_id` field in VictoriaLogs + VictoriaTraces (exemplars lost — [D-14](../../proposals/rfc/RFC-0014/README.md)) |
+| **Correlation** | `trace_id` field in VictoriaLogs + VictoriaTraces (exemplars lost — [D-14](../../decisions/rfc/RFC-0014/README.md)) |
 | **Dashboard** | Microservices dashboard (see [§ Dashboard](#dashboard)) |
-| **Runbooks** | [`../runbooks/microservices/README.md`](../runbooks/microservices/README.md) (one file per alert + workflows & tuning) |
+| **Runbooks** | [`../runbooks/microservices/README.md`](../../runbooks/services/README.md) (one file per alert + workflows & tuning) |
 
 ---
 
 ## Learning path
 
-1. **RED on one histogram** — read [Application metrics](../../api/metrics.md) (authoring), then this doc for alerts/dashboards.
-2. **East-west gRPC** — [Application metrics § gRPC](../../api/metrics.md) (authoring); alert map below for on-call.
+1. **RED on one histogram** — read [Application metrics](../instrumentation/metrics.md) (authoring), then this doc for alerts/dashboards.
+2. **East-west gRPC** — [Application metrics § gRPC](../instrumentation/metrics.md) (authoring); alert map below for on-call.
 3. **Runtime USE** — [Availability heartbeat](#availability--the-heartbeat-not-up) + [Memory leak & GC](#memory-leak--gc-diagnosis) (platform ops).
-4. **App-side DB** — [Application metrics § Database client](../../api/metrics.md); server-side [PostgreSQL runbooks](../runbooks/postgresql/README.md).
-5. **When an alert fires** — open the matching file in [`runbooks/microservices/`](../runbooks/microservices/README.md); use its [investigation workflows](../runbooks/microservices/README.md#investigation-workflows) for cross-signal triage.
+4. **App-side DB** — [Application metrics § Database client](../instrumentation/metrics.md); server-side [PostgreSQL runbooks](../../runbooks/postgresql/README.md).
+5. **When an alert fires** — open the matching file in [`runbooks/microservices/`](../../runbooks/services/README.md); use its [investigation workflows](../../runbooks/services/README.md#investigation-workflows) for cross-signal triage.
 
 ## Signal → alert map
 
 | Symptom / signal | Primary metrics | Layer-1 alert(s) | Runbook |
 |------------------|-----------------|------------------|---------|
-| Instance stopped reporting | `go_goroutine_count` heartbeat | `MicroserviceDown` | [MicroserviceDown](../runbooks/microservices/MicroserviceDown.md) |
-| All pods silent | heartbeat per `(app,namespace)` | `MicroserviceAllInstancesDown` | [MicroserviceAllInstancesDown](../runbooks/microservices/MicroserviceAllInstancesDown.md) |
-| Collector blind | `otelcol_exporter_send_failed_metric_points` | `OtelMetricsPipelineExportFailures` | [OtelMetricsPipelineExportFailures](../runbooks/microservices/OtelMetricsPipelineExportFailures.md) |
-| HTTP 5xx spike | `http_server_request_duration_seconds_count` | `MicroserviceHighErrorRate` / `MicroserviceErrorRateCritical` | [HighErrorRate](../runbooks/microservices/MicroserviceHighErrorRate.md) |
-| Zero 2xx | same + status filter | `MicroserviceNoSuccessfulRequests` | [NoSuccessfulRequests](../runbooks/microservices/MicroserviceNoSuccessfulRequests.md) |
-| gRPC callee errors | `rpc_server_call_duration_seconds_count` | `GrpcServerHighErrorRate` | [GrpcServerHighErrorRate](../runbooks/microservices/GrpcServerHighErrorRate.md) |
-| Slow HTTP | `http_server_request_duration_seconds_bucket` | P95/P99 / `MicroserviceLatencyCritical` | [HighLatencyP95](../runbooks/microservices/MicroserviceHighLatencyP95.md) |
-| Slow gRPC | `rpc_server_call_duration_seconds_bucket` | `GrpcServerHighLatencyP95` | [GrpcServerHighLatencyP95](../runbooks/microservices/GrpcServerHighLatencyP95.md) |
-| Routing / upstream | request rate → 0 | `MicroserviceNoTraffic` | [MicroserviceNoTraffic](../runbooks/microservices/MicroserviceNoTraffic.md) |
-| User-perceived slowness | Apdex recording rule | `MicroserviceApdexCritical` | [MicroserviceApdexCritical](../runbooks/microservices/MicroserviceApdexCritical.md) |
-| Goroutine climb | `go_goroutine_count` + `deriv()` | `MicroserviceGoroutineLeak` | [MicroserviceGoroutineLeak](../runbooks/microservices/MicroserviceGoroutineLeak.md) |
-| Memory near limit | cAdvisor working-set / limits | `MicroserviceHighMemoryUsage` | [MicroserviceHighMemoryUsage](../runbooks/microservices/MicroserviceHighMemoryUsage.md) |
-| Slow SQL (app view) | `db_client_operation_duration_seconds` | `DBClientQueryP95High` | [DBClientQueryP95High](../runbooks/microservices/DBClientQueryP95High.md) |
-| DB errors (app view) | `db_client_operation_errors_total` | `DBClientErrorRate` | [DBClientErrorRate](../runbooks/microservices/DBClientErrorRate.md) |
-| Pool pinned | `pgxpool_acquired_connections` | `PgxPoolNearExhaustion` | [PgxPoolNearExhaustion](../runbooks/microservices/PgxPoolNearExhaustion.md) |
-| Pool waits | `pgxpool_empty_acquire_total` | `PgxPoolAcquireWaitHigh` | [PgxPoolAcquireWaitHigh](../runbooks/microservices/PgxPoolAcquireWaitHigh.md) |
-| Connect failures | `pgx_pool_connect_failures_total` | `PgxPoolConnectFailures` | [PgxPoolConnectFailures](../runbooks/microservices/PgxPoolConnectFailures.md) |
+| Instance stopped reporting | `go_goroutine_count` heartbeat | `MicroserviceDown` | [MicroserviceDown](../../runbooks/services/MicroserviceDown.md) |
+| All pods silent | heartbeat per `(app,namespace)` | `MicroserviceAllInstancesDown` | [MicroserviceAllInstancesDown](../../runbooks/services/MicroserviceAllInstancesDown.md) |
+| Collector blind | `otelcol_exporter_send_failed_metric_points` | `OtelMetricsPipelineExportFailures` | [OtelMetricsPipelineExportFailures](../../runbooks/services/OtelMetricsPipelineExportFailures.md) |
+| HTTP 5xx spike | `http_server_request_duration_seconds_count` | `MicroserviceHighErrorRate` / `MicroserviceErrorRateCritical` | [HighErrorRate](../../runbooks/services/MicroserviceHighErrorRate.md) |
+| Zero 2xx | same + status filter | `MicroserviceNoSuccessfulRequests` | [NoSuccessfulRequests](../../runbooks/services/MicroserviceNoSuccessfulRequests.md) |
+| gRPC callee errors | `rpc_server_call_duration_seconds_count` | `GrpcServerHighErrorRate` | [GrpcServerHighErrorRate](../../runbooks/services/GrpcServerHighErrorRate.md) |
+| Slow HTTP | `http_server_request_duration_seconds_bucket` | P95/P99 / `MicroserviceLatencyCritical` | [HighLatencyP95](../../runbooks/services/MicroserviceHighLatencyP95.md) |
+| Slow gRPC | `rpc_server_call_duration_seconds_bucket` | `GrpcServerHighLatencyP95` | [GrpcServerHighLatencyP95](../../runbooks/services/GrpcServerHighLatencyP95.md) |
+| Routing / upstream | request rate → 0 | `MicroserviceNoTraffic` | [MicroserviceNoTraffic](../../runbooks/services/MicroserviceNoTraffic.md) |
+| User-perceived slowness | Apdex recording rule | `MicroserviceApdexCritical` | [MicroserviceApdexCritical](../../runbooks/services/MicroserviceApdexCritical.md) |
+| Goroutine climb | `go_goroutine_count` + `deriv()` | `MicroserviceGoroutineLeak` | [MicroserviceGoroutineLeak](../../runbooks/services/MicroserviceGoroutineLeak.md) |
+| Memory near limit | cAdvisor working-set / limits | `MicroserviceHighMemoryUsage` | [MicroserviceHighMemoryUsage](../../runbooks/services/MicroserviceHighMemoryUsage.md) |
+| Slow SQL (app view) | `db_client_operation_duration_seconds` | `DBClientQueryP95High` | [DBClientQueryP95High](../../runbooks/services/DBClientQueryP95High.md) |
+| DB errors (app view) | `db_client_operation_errors_total` | `DBClientErrorRate` | [DBClientErrorRate](../../runbooks/services/DBClientErrorRate.md) |
+| Pool pinned | `pgxpool_acquired_connections` | `PgxPoolNearExhaustion` | [PgxPoolNearExhaustion](../../runbooks/services/PgxPoolNearExhaustion.md) |
+| Pool waits | `pgxpool_empty_acquire_total` | `PgxPoolAcquireWaitHigh` | [PgxPoolAcquireWaitHigh](../../runbooks/services/PgxPoolAcquireWaitHigh.md) |
+| Connect failures | `pgx_pool_connect_failures_total` | `PgxPoolConnectFailures` | [PgxPoolConnectFailures](../../runbooks/services/PgxPoolConnectFailures.md) |
 
 Full catalog: [alert-catalog §1](../alerting/alert-catalog.md#1-microservices-red-metrics).
 
@@ -60,14 +60,14 @@ Full catalog: [alert-catalog §1](../alerting/alert-catalog.md#1-microservices-r
 
 > **Service authors:** instrument names, cardinality rules, business metric
 > authoring, and middleware wiring are canonical in
-> [**Application metrics**](../../api/metrics.md). This doc keeps the **platform
+> [**Application metrics**](../instrumentation/metrics.md). This doc keeps the **platform
 > view** — alert map, dashboards, troubleshooting, and manifest paths.
 
 Microservices are measured with the **RED method** on a single OTLP-exported
 histogram (`http_server_request_duration_seconds`). East-west gRPC follows the
 same model on `rpc_*` instruments. For the full authoring reference (HTTP RED,
 labels, DB client metrics, gRPC, business metrics, instrumentation wiring, and
-correlation workflow), see [**Application metrics**](../../api/metrics.md).
+correlation workflow), see [**Application metrics**](../instrumentation/metrics.md).
 
 Per-service business instrument catalog (all 34 shipped metrics):
 [metrics-catalog.md](metrics-catalog.md).
@@ -179,14 +179,14 @@ live with the [OpenTelemetry](../opentelemetry/README.md) setup. There is no app
   and [Alerting Strategy](../alerting/README.md#layer-1-threshold-alerts-immediate-detection).
 - **SLOs** — rendered per service by the `slo` chart (a `<service>-slo`
   HelmRelease, not a repo path) and expanded by Sloth into recording rules; the
-  chart's own `PrometheusRule` carries the burn-rate alerts. See [SLO docs](../slo/README.md).
+  chart's own `PrometheusRule` carries the burn-rate alerts. See [SLO docs](../../reliability/slo/README.md).
 
-Runbooks: [`runbooks/microservices/README.md`](../runbooks/microservices/README.md) (per alert, plus workflows & tuning).
+Runbooks: [`runbooks/microservices/README.md`](../../runbooks/services/README.md) (per alert, plus workflows & tuning).
 
 ## References
 
-- [Metrics hub](README.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics](postgresql/README.md)
-- [OpenTelemetry setup](../opentelemetry/README.md) · [RFC-0014: full OpenTelemetry adoption](../../proposals/rfc/RFC-0014/README.md)
-- [API → gRPC runtime model](../../api/api.md#grpc-runtime-model) · [API reference](../../api/api.md)
-- [PromQL Guide](promql-guide.md) · [SLO Documentation](../slo/README.md)
+- [Metrics hub](README.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics](../../postgresql/monitoring/README.md)
+- [OpenTelemetry setup](../opentelemetry/README.md) · [RFC-0014: full OpenTelemetry adoption](../../decisions/rfc/RFC-0014/README.md)
+- [API → gRPC runtime model](../../services/communication.md#grpc-runtime-model) · [API reference](../../services/communication.md)
+- [PromQL Guide](promql-guide.md) · [SLO Documentation](../../reliability/slo/README.md)
 - [Grafana Dashboard Guide](../grafana/dashboard-reference.md) · [Variables & Regex Guide](../grafana/variables.md)

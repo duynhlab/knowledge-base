@@ -58,6 +58,6 @@ flowchart LR
 
 - [AGENTS.md § Kyverno admission rules](../../AGENTS.md) — the operative contract for every manifest
 - [docs/platform/kyverno.md](../platform/kyverno.md) — controller deployment, rollout history
-- [docs/api/api.md § edge exposure](../api/api.md) — audience doctrine the fences implement
+- [docs/services/communication.md § edge exposure](../services/communication.md) — audience doctrine the fences implement
 - [docs/platform/keycloak.md](../platform/keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling
-- [docs/api/identity.md](../api/identity.md) — where a token is verified, and why the edge is not authoritative
+- [docs/services/identity.md](../services/identity.md) — where a token is verified, and why the edge is not authoritative

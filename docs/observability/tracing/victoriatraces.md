@@ -13,9 +13,9 @@ engine) as metrics (`VMSingle`) and logs (`VLSingle`), with **no object-storage
 dependency**.
 
 > **It started as a pilot.** Tempo was the primary store and Jaeger the secondary
-> UI until [RFC-0027](../../proposals/rfc/RFC-0027/README.md) retired both
-> ([ADR-058](../../proposals/adr/ADR-058-retire-jaeger/),
-> [ADR-059](../../proposals/adr/ADR-059-retire-tempo/)). VictoriaTraces is
+> UI until [RFC-0027](../../decisions/rfc/RFC-0027/README.md) retired both
+> ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/),
+> [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). VictoriaTraces is
 > still **`v0.x` (pre-GA)** — that risk was accepted rather than eliminated, and
 > the cost we accepted is TraceQL: see
 > [backends-comparison § Trade-offs](./backends-comparison.md#trade-offs-we-accepted).
@@ -100,7 +100,7 @@ exporters:
   `-servicegraph.enableTask=true` in the CR. The task runs on a 1-minute interval
   with a 1-minute lookbehind and is **not retroactive**: before it was enabled the
   endpoint answered `200` with an empty list, which reads exactly like "no
-  dependencies" ([ADR-059](../../proposals/adr/ADR-059-retire-tempo/)).
+  dependencies" ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
 - **UI / API** — exposed at `victoriatraces.duynh.me` (the `victoriatraces` HTTPRoute → `:10428`).
   Since v0.12.0 the built-in UI is **VTUI**, a trace explorer; the earlier
   log-style UI is gone, and raw spans are read through LogsQL below.

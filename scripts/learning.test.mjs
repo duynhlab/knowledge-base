@@ -17,7 +17,7 @@ fs.mkdirSync(other)
 after(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const note = {
   topic: 'keda-object-reconcile',
-  target: 'docs/observability/runbooks/keda/KedaScaledObjectErrors.md',
+  target: 'docs/runbooks/keda/KedaScaledObjectErrors.md',
   finding: 'Reconcile errors can indicate a missing scale target.',
   evidence: 'Kind fixture. The target was absent in a simulated drill.',
   nextCheck:

@@ -150,7 +150,7 @@ bring-up before any manifest is involved:
 
 - kubelet 1.36/1.37 crash-loops with `failed to get rootfs info` on ZFS
   (kind#4229), so `scripts/kind-up.sh` pins `kindest/node:v1.35.8`. Keep that
-  pin until cAdvisor ships the fix ([RFC-0032](../proposals/rfc/RFC-0032/README.md)).
+  pin until cAdvisor ships the fix ([RFC-0032](../decisions/rfc/RFC-0032/README.md)).
 - An uncapped ZFS ARC can hold ~11 GB and push the host into swap mid-bring-up.
   Check `/sys/module/zfs/parameters/zfs_arc_max` first; a 4 GB cap
   (`options zfs zfs_arc_max=4294967296` in `/etc/modprobe.d/zfs.conf`) left
@@ -267,7 +267,7 @@ kubectl get prometheusservicelevel -n monitoring
 > were none, and every order sat `pending` with the pod `Ready` and nothing
 > logged. The fix was a hand-run Job, on **every** bring-up.
 >
-> Since [ADR-054](../proposals/adr/ADR-054-temporal-worker-controller/) the
+> Since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/) the
 > Temporal Worker Controller registers the version and sets Current itself, so
 > activation is desired state reconciled from git. **Do not run an activation
 > Job** — the CronJob is deleted, and a hand-run `set-current-version` now
@@ -282,9 +282,9 @@ kubectl get prometheusservicelevel -n monitoring
 > ```
 >
 > `CURRENT` populated with no human step is the whole point, and it is what audit
-> row [K1.7](kind-e2e-audit.md#k1--bring-up) now proves. If it is empty, suspect
+> row [K1.7](../reliability/kind-e2e-audit.md#k1--bring-up) now proves. If it is empty, suspect
 > the controller or the `ClusterConnection` before the saga —
-> [`OrderSagaNotCompleting`](../observability/runbooks/microservices/OrderSagaNotCompleting.md).
+> [`OrderSagaNotCompleting`](../runbooks/services/OrderSagaNotCompleting.md).
 
 ---
 
@@ -350,7 +350,7 @@ KC_URL=https://id.duynh.me USERNAME=alice PASSWORD=password123 \
 
 > On Kind this flow is a row of the cluster gate (K4.5), which has passed end to
 > end since the RFC-0024 bring-up — see
-> [kind-e2e-audit.md § Kind audit history](kind-e2e-audit.md#kind-audit-history). On
+> [kind-e2e-audit.md § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history). On
 > local-stack the same flow is verified end to end (`KC_URL` defaults to
 > `http://localhost:8081`).
 
@@ -584,7 +584,7 @@ homelab/
     CHI behind this wave removes the race instead of betting on that timeout.
     Same `wait`/`healthChecks` rule as 8b. Depends on `controllers-local`,
     `secrets-local`.
-8b. `clickhouse-local`: ClickHouse OLAP for OTel logs+traces SQL — the `ClickHouseInstallation` at 1 shard × 3 replicas. This wave deliberately carries **no `wait: true`**: `wait` and `healthChecks` are mutually exclusive in Flux and `wait` wins, and because this overlay applies only custom resources — whose status kstatus cannot assess — `wait` made it report Ready in 371 ms with zero StatefulSets in existence. Its three explicit health checks (the ClickHouse StatefulSets, operator-created and so never in the applied set) are the only thing that can gate the wave, and they matter: releasing `tracing-local` early let the collector run `CREATE ... ON CLUSTER` before every replica had joined the distributed-DDL queue ([RFC-0028](../proposals/rfc/RFC-0028/README.md)). Depends on `controllers-local`, `secrets-local`, **`clickhouse-keeper-local`**, and — since the RustFS cold tier — `storage-local`, because the S3 disk's startup access check needs the `clickhouse-otel` bucket before the first replica can start.
+8b. `clickhouse-local`: ClickHouse OLAP for OTel logs+traces SQL — the `ClickHouseInstallation` at 1 shard × 3 replicas. This wave deliberately carries **no `wait: true`**: `wait` and `healthChecks` are mutually exclusive in Flux and `wait` wins, and because this overlay applies only custom resources — whose status kstatus cannot assess — `wait` made it report Ready in 371 ms with zero StatefulSets in existence. Its three explicit health checks (the ClickHouse StatefulSets, operator-created and so never in the applied set) are the only thing that can gate the wave, and they matter: releasing `tracing-local` early let the collector run `CREATE ... ON CLUSTER` before every replica had joined the distributed-DDL queue ([RFC-0028](../decisions/rfc/RFC-0028/README.md)). Depends on `controllers-local`, `secrets-local`, **`clickhouse-keeper-local`**, and — since the RustFS cold tier — `storage-local`, because the S3 disk's startup access check needs the `clickhouse-otel` bucket before the first replica can start.
 8c. `clickhouse-schema-local`: the **DDL bootstrap Job** for the `otel` database
     and its tables (`configs/clickhouse-schema`). Its own wave because it needs
     `wait: true` to gate anything, while `clickhouse-local` must NOT have it —
@@ -592,17 +592,17 @@ homelab/
     the schema exist; it creates the database on each replica individually (no
     `ON CLUSTER`, so the distributed-DDL queue is never involved) and the tables
     once inside a `Replicated` database. Depends on `clickhouse-local`,
-    `secrets-local` ([ADR-065](../proposals/adr/ADR-065-clickhouse-replicated-topology/README.md)).
-9. `tracing-local`: OTel Collector config — the only workload left after [RFC-0027](../proposals/rfc/RFC-0027/README.md) retired Tempo and Jaeger. Depends on **`clickhouse-schema-local`** (the collector no longer creates schema, so it must not start before the schema exists — it can no longer self-heal by creating what it is missing) and **`secrets-local`** (a non-optional `secretKeyRef` on the ESO-managed `clickhouse-credentials`). `storage-local` was dropped 2026-08-24 — it dated from Tempo's RustFS buckets and nothing here reads S3 any more.
+    `secrets-local` ([ADR-065](../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md)).
+9. `tracing-local`: OTel Collector config — the only workload left after [RFC-0027](../decisions/rfc/RFC-0027/README.md) retired Tempo and Jaeger. Depends on **`clickhouse-schema-local`** (the collector no longer creates schema, so it must not start before the schema exists — it can no longer self-heal by creating what it is missing) and **`secrets-local`** (a non-optional `secretKeyRef` on the ESO-managed `clickhouse-credentials`). `storage-local` was dropped 2026-08-24 — it dated from Tempo's RustFS buckets and nothing here reads S3 any more.
 10. `profiling-local`: Pyroscope (depends on `secrets-local`, `storage-local`).
 11. `cnpg-barman-plugin-local`: CNPG Barman Cloud Plugin + `ObjectStore` CRD (depends on `controllers-local`, `cert-manager-local`).
 11a. `pgroles-operator-local`: the pgroles operator and its `PostgresPolicy` CRD (ADR-088), ahead of the policies in `databases-local` (depends on `controllers-local`).
 12. `databases-local`: CNPG `platform-db` and `product-db` clusters (depends on `secrets-local`, `monitoring-local`, `cnpg-barman-plugin-local`, `pgroles-operator-local`, `storage-local`, `network-policies-local`). It must apply nothing that names an app table: it has `wait: true`, and those tables exist only after `apps-local`'s migrations.
 13. `databases-cnpg-dr-local`: CNPG DR replica (depends on `databases-local`, `secrets-local`, `apps-local`). It is the last wave: nothing depends on it, and by the time the apps are up product-db's first base backup exists for the replica to restore from.
-13b. `keda-local`: KEDA 2.20.2 — the `temporal` scaler that sizes the versioned workers from task-queue backlog ([ADR-055](../proposals/adr/ADR-055-keda-worker-autoscaling/README.md)); its own wave because the chart ships a ServiceMonitor (depends on `controllers-local`, `monitoring-local`). `temporal-local` depends on it so the controller's `scaledobjects.keda.sh` RBAC names an API group that exists, and `apps-local` depends on it so the `WorkerResourceTemplate`s can render a `ScaledObject`.
+13b. `keda-local`: KEDA 2.20.2 — the `temporal` scaler that sizes the versioned workers from task-queue backlog ([ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/README.md)); its own wave because the chart ships a ServiceMonitor (depends on `controllers-local`, `monitoring-local`). `temporal-local` depends on it so the controller's `scaledobjects.keda.sh` RBAC names an API group that exists, and `apps-local` depends on it so the `WorkerResourceTemplate`s can render a `ScaledObject`.
 14. `temporal-local`: Temporal server via the official `temporalio` HelmRelease (server 1.31.2 — ADR-030), `mop` namespace created by the chart's namespace Job, persistence on `platform-db-rw.platform:5432` (depends on `controllers-local`, `databases-local`, `monitoring-local`, `keda-local`). **Also ships the Temporal Worker Controller** — CRDs chart first via `dependsOn`, then the manager (ADR-054). That placement is load-bearing: `apps-local` `dependsOn: temporal-config-local`, which in turn depends on `temporal-local` — and that chain is the only thing ordering the CRDs and manager before any `WorkerDeployment` is applied. Note the `healthChecks` list names only the Temporal HelmRelease and frontend Deployment, so `wait: true` — not a health check — is what covers the manager.
 14a. `temporal-config-local`: the Temporal config half (`./configs/temporal` — server alerts + the `temporal-search-attributes` Job registering the custom Search Attributes `OrderId`/`SessionId` on namespace `mop` and `MirrorName` on namespace `peerdb`; the Web UI HTTPRoute lives in `configs/envoy-gateway/routes/temporal.yaml`) (depends on `temporal-local`).
-14b. `cdc-local`: PeerDB (upstream chart), the CDC publications on product-db (`configs/cdc/source/`) and the `peerdb-bootstrap` + `analytics-views` Jobs ([Commerce CDC](../databases/cdc/README.md)). Depends on `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local`; health-checks the `peerdb` HelmRelease, no `wait`. It must **not** depend on `apps-local`: analytics-service's readiness reads the views this wave creates. The publications converge once the migrations have created the tables, and `peerdb-bootstrap` waits for them.
+14b. `cdc-local`: PeerDB (upstream chart), the CDC publications on product-db (`configs/cdc/source/`) and the `peerdb-bootstrap` + `analytics-views` Jobs ([Commerce CDC](../postgresql/cdc/README.md)). Depends on `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local`; health-checks the `peerdb` HelmRelease, no `wait`. It must **not** depend on `apps-local`: analytics-service's readiness reads the views this wave creates. The publications converge once the migrations have created the tables, and `peerdb-bootstrap` waits for them.
 15. `kyverno-policies-local`: Admission policies (depends on `controllers-local`, `monitoring-local`). See [kyverno.md](kyverno.md).
 15a. `mcp-local`: MCP servers (depends on `monitoring-local`) — **not applied**: commented out of `kustomization.yaml` since 2026-08-21. See [mcp-servers.md](mcp-servers.md).
 15b. `policy-reporter-local`: Policy Reporter UI for Kyverno's PolicyReports (depends on `kyverno-policies-local`).
@@ -616,5 +616,5 @@ homelab/
 
 ---
 
-For detailed API specifications, refer to [api.md](../api/api.md).  
-For persistence layer details, refer to [architecture.md](../databases/architecture.md).
+For detailed API specifications, refer to [api.md](../services/communication.md).  
+For persistence layer details, refer to [architecture.md](../postgresql/architecture.md).

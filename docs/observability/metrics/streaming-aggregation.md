@@ -7,13 +7,13 @@ summary: "The at-scale metrics playbook."
 How a metrics pipeline survives 1000+ microservices: aggregate series **in
 flight** — before they ever become storage cardinality — instead of paying to
 store per-instance data nobody queries. This is the playbook layer above
-[app-side cardinality control](../../api/metrics.md#app-side-cardinality-control):
+[app-side cardinality control](../instrumentation/metrics.md#app-side-cardinality-control):
 app hygiene bounds *what one replica emits*; streaming aggregation bounds *what
 the fleet costs*.
 
 | | |
 |---|---|
-| **Status** | **At-scale playbook** — shadow pilot per [RFC-0013](../../proposals/rfc/RFC-0013/README.md) P3; **not** the default pipeline in this homelab |
+| **Status** | **At-scale playbook** — shadow pilot per [RFC-0013](../../decisions/rfc/RFC-0013/README.md) P3; **not** the default pipeline in this homelab |
 | **Engine** | vmagent / VictoriaMetrics single-node streaming aggregation |
 | **Config surface** | `VMAgent` CR `remoteWrite[].streamAggrConfig` (VM Operator) |
 | **Problem it solves** | Per-instance label cardinality × replicas × churn at fleet scale |
@@ -349,4 +349,4 @@ the flux-system/monitoring pipeline):
 - VictoriaMetrics — [Streaming aggregation](https://docs.victoriametrics.com/victoriametrics/stream-aggregation/)
 - VictoriaMetrics — [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/) (`remoteWrite.shardByURL`, `shardByURL.ignoreLabels`)
 - VictoriaMetrics Operator — [API: `StreamAggrConfig` / `StreamAggrRule`](https://docs.victoriametrics.com/operator/api/)
-- In-repo: [metrics hub](README.md) · [metrics-apps.md](metrics-apps.md) · [RFC-0013](../../proposals/rfc/RFC-0013/README.md)
+- In-repo: [metrics hub](README.md) · [metrics-apps.md](metrics-apps.md) · [RFC-0013](../../decisions/rfc/RFC-0013/README.md)

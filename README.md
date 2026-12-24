@@ -76,7 +76,7 @@ npm run dev
 Open the URL Vite prints. Run the site on your own machine only.
 
 - **Search:** press Cmd/Ctrl + K. Move with Up and Down, open with Enter, and narrow by type, area, severity or status. Tick History to include archived and superseded pages. Opening search loads about 4 MiB: the words of each section of each page.
-- **Modules:** the sidebar groups chapters in the order [knowledge/modules.json](knowledge/modules.json) gives. Mark a chapter as read to track progress in this browser.
+- **Shelves:** Guides, Runbooks and Decisions each have their own sidebar, built from the folders under `docs/`. [knowledge/shelves.json](knowledge/shelves.json) names the topics and their order. Mark a chapter as read to track progress in this browser.
 - **Graph:** each page shows its neighbours; `/graph/` shows the whole map in 2D or 3D, one or two hops from a page, with the most linked hubs skipped on request. Only resolved Markdown links make edges.
 - **Knowledge and Timeline** appear on the dev server only. They show private notes once [project learning](guide/learning.md) is enabled.
 
@@ -129,7 +129,7 @@ flowchart TD
 - `scripts/index.mjs` parses Markdown, assigns heading IDs, builds links and reads each page's frontmatter: `summary`, `type`, `status` and the other keys become tags and a Page details block, and the search and MCP results. A page without a summary gets its first sentence; a runbook gets the first sentence of Meaning. Directory README files map to directory URLs. The build draws Mermaid diagrams as SVG, so pages ship no diagram runtime. A diagram that fails to parse keeps its source block. Badge images matching `/badge.svg` become text. Raw HTML is shown as text, so pages embed images with Markdown. Diagram sources (`.drawio`, `.ir.yaml`) and PNG copies of an SVG are not served: their links go to GitHub.
 - The site transforms relative links to files outside docs/ into links pinned to the source commit. Relative links in original Markdown remain unchanged, so a standalone GitHub or offline Markdown reader cannot follow cross-repo links automatically. Directory references without a README open a path filter. Template placeholders are ignored. The path report does not validate every fragment or external URL.
 - `status` is one value from the set of the page's `type`, the sets homelab's `scripts/docs-statuscheck.py` enforces; the index stops on any other value. A page without one is unknown, not active. Archived, superseded, withdrawn and rejected pages are history and link what replaced them through `superseded_by`. A status is the page's own claim: check adoption and the manifests.
-- [Module configuration](knowledge/modules.json) controls chapter order. Restart dev and reconnect MCP after rebuilding the index.
+- [Shelf configuration](knowledge/shelves.json) names the topics, their order and the pages a topic starts with. A new top-level folder under `docs/` must be added there, or the build stops. Restart dev and reconnect MCP after rebuilding the index.
 
 ## Beta exit and cutover
 
@@ -146,11 +146,11 @@ Docs ownership moved here on 2026-12-24 (owner decision, one step, no period wit
 
 | Path                                                                 | Text to translate                                              |
 | -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `observability/runbooks/postgresql/plan-regression-investigation.md` | A quoted phrase in the Entry points row and in a Mermaid label |
-| `observability/runbooks/clickhouse/slow-query-flame-graph.md`        | A phrase in the Entry points row (line 6)                      |
-| `proposals/adr/ADR-063-temporal-otel-v2/README.md`                   | The owner review page title in 2 places                        |
-| `proposals/adr/ADR-064-all-workers-under-controller/README.md`       | The owner review page title in 2 places                        |
-| `proposals/rfc/RFC-0009/README.md`                                   | 2 quoted phrases                                               |
-| `proposals/rfc/RFC-0026/research.md`                                 | 1 quoted phrase                                                |
-| `proposals/rfc/RFC-0028/README.md`                                   | 1 quoted phrase                                                |
-| `proposals/rfc/RFC-0028/research.md`                                 | The title of a comparison page                                 |
+| `runbooks/postgresql/plan-regression-investigation.md` | A quoted phrase in the Entry points row and in a Mermaid label |
+| `runbooks/clickhouse/slow-query-flame-graph.md`        | A phrase in the Entry points row (line 6)                      |
+| `decisions/adr/ADR-063-temporal-otel-v2/README.md`                   | The owner review page title in 2 places                        |
+| `decisions/adr/ADR-064-all-workers-under-controller/README.md`       | The owner review page title in 2 places                        |
+| `decisions/rfc/RFC-0009/README.md`                                   | 2 quoted phrases                                               |
+| `decisions/rfc/RFC-0026/research.md`                                 | 1 quoted phrase                                                |
+| `decisions/rfc/RFC-0028/README.md`                                   | 1 quoted phrase                                                |
+| `decisions/rfc/RFC-0028/research.md`                                 | The title of a comparison page                                 |

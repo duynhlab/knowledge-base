@@ -5,7 +5,7 @@ summary: "The catalog lists the metric series emitted by Go services for lookup 
 # Application metrics catalog
 
 Every metric series the 10 Go services emit, in lookup-table form — the
-**"what exists"** companion to [Application metrics](../../api/metrics.md) (authoring)
+**"what exists"** companion to [Application metrics](../instrumentation/metrics.md) (authoring)
 and [metrics-apps.md](metrics-apps.md) (platform alert map / ops). All names below are the **Prometheus-rendered** forms as they appear
 in VictoriaMetrics (verified live 2026-07-16); the OTel instrument names are
 listed beside them.
@@ -24,19 +24,19 @@ listed beside them.
 ## Auto-instrumented families (no per-service code)
 
 These come from libraries wired once in `pkg` — never hand-write them
-([Application metrics](../../api/metrics.md) has the full mechanics per family):
+([Application metrics](../instrumentation/metrics.md) has the full mechanics per family):
 
 | Family (PromQL) | Type | Labels | Answers | Deep dive |
 |---|---|---|---|---|
-| `http_server_request_duration_seconds` | Histogram (13 SLO buckets) | `http_request_method`, `http_route`, `http_response_status_code` | RED core: rate, errors, p50/p95/p99, Apdex | [HTTP server metrics](../../api/metrics.md#http-server-metrics-auto-instrumented) |
+| `http_server_request_duration_seconds` | Histogram (13 SLO buckets) | `http_request_method`, `http_route`, `http_response_status_code` | RED core: rate, errors, p50/p95/p99, Apdex | [HTTP server metrics](../instrumentation/metrics.md#http-server-metrics-auto-instrumented) |
 | `http_server_{request,response}_body_size_bytes` | Histogram (byte buckets) | same | RX/TX bandwidth per route | same |
-| `rpc_server_call_duration_seconds` | Histogram | `rpc_method`, `rpc_response_status_code`, `rpc_system_name` | East-west RED, callee side | [gRPC instrumentation](../../api/metrics.md#grpc-instrumentation-east-west) |
+| `rpc_server_call_duration_seconds` | Histogram | `rpc_method`, `rpc_response_status_code`, `rpc_system_name` | East-west RED, callee side | [gRPC instrumentation](../instrumentation/metrics.md#grpc-instrumentation-east-west) |
 | `rpc_client_call_duration_seconds` | Histogram | `rpc_method`, `rpc_response_status_code` (server addr/port dropped by View) | East-west RED, caller side | same |
-| `go_goroutine_count` · `go_memory_used_bytes` · `go_memory_gc_goal_bytes` · `go_memory_limit_bytes` | Gauge | resource attrs only (+ `go_memory_type`) | Runtime health + the D-4 liveness heartbeat | [Go runtime metrics](../../api/metrics.md#go-runtime-metrics) |
-| `db_client_operation_duration_seconds` | Histogram (`DBDurationBuckets`, pkg ≥ v0.24.0) | `pgx_operation_type` = `query`\|`batch`\|`copy`\|`connect`\|`prepare`\|`acquire`, `db_system_name` | App-side DB latency p95/p99 | [DB client metrics](../../api/metrics.md#db-client-metrics-otelpgx) |
+| `go_goroutine_count` · `go_memory_used_bytes` · `go_memory_gc_goal_bytes` · `go_memory_limit_bytes` | Gauge | resource attrs only (+ `go_memory_type`) | Runtime health + the D-4 liveness heartbeat | [Go runtime metrics](../instrumentation/metrics.md#go-runtime-metrics) |
+| `db_client_operation_duration_seconds` | Histogram (`DBDurationBuckets`, pkg ≥ v0.24.0) | `pgx_operation_type` = `query`\|`batch`\|`copy`\|`connect`\|`prepare`\|`acquire`, `db_system_name` | App-side DB latency p95/p99 | [DB client metrics](../instrumentation/metrics.md#db-client-metrics-otelpgx) |
 | `db_client_operation_errors_total` | Counter | same | Non-`ErrNoRows` DB failures | same |
 | `pgxpool_*` (13 series: `acquired/idle/total/max_connections`, `acquires_total`, `empty_acquire_total`, `empty_acquire_wait_time_nanoseconds_total`, …) | Gauges + Counters | pool name, `db_system` | Pool in-flight, saturation, contention | same |
-| `db_client_operation_duration_seconds{db_system_name="redis"}` · `db_client_connection_count` · `db_client_connection_create_time_seconds` | Histogram · Gauge · Histogram | `db_operation_name`; `db_client_connection_state` = `idle`\|`used` | **Valkey cache client** (redisotel-native, product only) — *not Postgres*; select it with `db_system_name="redis"` | [shared names](../../api/metrics.md#db-client-metrics-otelpgx) |
+| `db_client_operation_duration_seconds{db_system_name="redis"}` · `db_client_connection_count` · `db_client_connection_create_time_seconds` | Histogram · Gauge · Histogram | `db_operation_name`; `db_client_connection_state` = `idle`\|`used` | **Valkey cache client** (redisotel-native, product only) — *not Postgres*; select it with `db_system_name="redis"` | [shared names](../instrumentation/metrics.md#db-client-metrics-otelpgx) |
 
 > gRPC note: the two `rpc_*_call_duration_seconds` families are the **only**
 > `rpc_*` series on the platform (verified against the live series list) —
@@ -84,7 +84,7 @@ enum — no ids, no PII; amounts ride in histogram **values**, never labels.
 | `order_reconciler_repairs_total` | `order.reconciler.repairs.total` · Counter | `action` = `committed`\|`released`\|`breach`\|`failed`\|`deferred`\|`unreadable` | Reconciler actions. Reported **once per order**, not once per pass — which is what makes `breach` alertable instead of 1,440 increments/day for one stuck order. A steady `committed`/`released` stream means something upstream is failing regularly |
 | `order_reconciler_passes_truncated_total` | `order.reconciler.passes.truncated.total` · Counter | — | Passes that hit the 200-row batch cap. While non-zero, treat `order_reconciler_backlog` as a **floor** rather than a count |
 | `order_reconciler_participant_disagreements_total` | `order.reconciler.participant_disagreements.total` · Counter | `row_participant` = `product`\|`absent`\|`other` (**normalised** — the raw column value is never a label, precisely because this fires when something is wrong with it) | Orders repaired that hold an inventory reservation while their outbox row does not say inventory-path (RFC-0021 P3). One cause only: a saga start that resolved its branch from a process flag instead of from the order. Reported **once per order**, so any increase is a distinct order and no threshold above zero is honest. Should read flat zero |
-| ~~`product_stock_surface_calls_total`~~ | — | — | **REMOVED in product 1.7.0** with the RPCs it watched (RFC-0021 phase 4). It was the removal gate: two weeks of zero, measured from deployment. That gate was **waived** on 2026-08-05 in favour of code evidence, and the instrument went with the surface — so the gate query now returns *empty*, which is indistinguishable from zero. See [cutover-rollback.md § Contract removal](../../proposals/rfc/RFC-0021/cutover-rollback.md) before reading anything into a flat panel |
+| ~~`product_stock_surface_calls_total`~~ | — | — | **REMOVED in product 1.7.0** with the RPCs it watched (RFC-0021 phase 4). It was the removal gate: two weeks of zero, measured from deployment. That gate was **waived** on 2026-08-05 in favour of code evidence, and the instrument went with the surface — so the gate query now returns *empty*, which is indistinguishable from zero. See [cutover-rollback.md § Contract removal](../../decisions/rfc/RFC-0021/cutover-rollback.md) before reading anything into a flat panel |
 | `order_fulfillment_start_participant_total` | `order.fulfillment.start_participant.total` · Counter | `participant` = `product`\|`inventory`\|`""` · `source` = `recorded`\|`absent`\|`unrecognised` · `result` = `started`\|`refused` | Which branch each start RESOLVED, from what, and whether it was served. Recorded inside the resolver so no start path can omit it. Since RFC-0021 P4 only `inventory` can be served, so read `result="started"` for "which branch are sagas starting on" and `result="refused"` for the population needing a decision (its rows go terminal with `PARTICIPANT_UNSERVABLE`). `participant` is EMPTY when `source="unrecognised"` — nothing may be guessed for a token no build knows |
 | `order_value_minor` | `order.value.minor` · Histogram, unit `1`, money buckets `500…1000000` (cents: $5…$10k) | — (the `totals_source` label was removed with the legacy REST create, v1.11.0 — every total is checkout-quoted) | **AOV / revenue distribution.** Amount is the histogram value. Exactly once per genuine creation — never on idempotent replay |
 | `order_cancellations_total` | `order.cancellations.total` · Counter | `result` = `accepted`\|`replayed`\|`rejected`\|`error` | Cancel API outcomes (RFC-0021 P5). `replayed` = idempotent re-cancel (200); `rejected` = 409 policy/FSM refusals |
@@ -116,7 +116,7 @@ allows no self-registration and has no token-family revocation.
 | Metric (PromQL) | Instrument | Labels | How to read / recorded when |
 |---|---|---|---|
 | `inventory_check_total` | `inventory.check.total` · Counter | `outcome` = `fulfillable`\|`shortage`\|`unknown_sku`\|`error` | Whole-basket availability reads (checkout's fail-closed gate at session create and confirm). `unknown_sku` is split from `shortage` on purpose: one needs a balance row, the other needs a requote, and lumping them made a missing row look like a real stockout. Pairs with `checkout_availability_check_total` — the same question asked from the caller's side |
-| `inventory_reservation_total` | `inventory.reservation.total` · Counter | `operation` = `reserve`\|`release`\|`commit` · `outcome` = `ok`\|`replayed`\|`insufficient`\|`conflict`\|`concurrency`\|`invalid_transition`\|`not_found`\|`unknown_sku`\|`error` | The saga-side stock authority since the RFC-0021 P4 contraction. Every known rejection has its own value, so **`error` is the residual bucket and always actionable** ([`InventoryReservationInfraErrors`](../runbooks/microservices/InventoryReservationInfraErrors.md)). `unknown_sku` (0.4.1+) means no balance row in ANY warehouse — checkout already fails closed on that class, so reaching a reservation with it is a data gap that moved mid-flight, and it pages ([`InventoryReserveUnknownSKU`](../runbooks/microservices/InventoryReserveUnknownSKU.md)). `conflict` (divergent payload under a used key) is distinct from `replayed` (identical retry) |
+| `inventory_reservation_total` | `inventory.reservation.total` · Counter | `operation` = `reserve`\|`release`\|`commit` · `outcome` = `ok`\|`replayed`\|`insufficient`\|`conflict`\|`concurrency`\|`invalid_transition`\|`not_found`\|`unknown_sku`\|`error` | The saga-side stock authority since the RFC-0021 P4 contraction. Every known rejection has its own value, so **`error` is the residual bucket and always actionable** ([`InventoryReservationInfraErrors`](../../runbooks/services/InventoryReservationInfraErrors.md)). `unknown_sku` (0.4.1+) means no balance row in ANY warehouse — checkout already fails closed on that class, so reaching a reservation with it is a data gap that moved mid-flight, and it pages ([`InventoryReserveUnknownSKU`](../../runbooks/services/InventoryReserveUnknownSKU.md)). `conflict` (divergent payload under a used key) is distinct from `replayed` (identical retry) |
 
 ### product (1)
 
@@ -189,7 +189,7 @@ allows no self-registration and has no token-family revocation.
   `_bucket`/`_sum`/`_count`.
 - **Buckets are histogram-only** and any non-HTTP histogram must set them
   explicitly — see the
-  [instrument-types explainer](../../api/metrics.md#otel-instrument-types) for the
+  [instrument-types explainer](../instrumentation/metrics.md#otel-instrument-types) for the
   full rule and the ms-default trap.
 - **Exactly-once discipline** — counters are gated on the transition that
   actually applied (not on stale re-drives); Temporal workflow code adds a
@@ -199,5 +199,5 @@ allows no self-registration and has no token-family revocation.
 
 - [metrics-apps.md](metrics-apps.md) — mechanics per family (pipeline, labels, buckets, correlation)
 - [Alert catalog §1](../alerting/alert-catalog.md#1-microservices-red-metrics) — the alerts consuming these series
-- [RFC-0017](../../proposals/rfc/RFC-0017/README.md) — the design decisions (D-8/D-9) and original catalog (historical)
+- [RFC-0017](../../decisions/rfc/RFC-0017/README.md) — the design decisions (D-8/D-9) and original catalog (historical)
 - [Grafana dashboards](../grafana/README.md#dashboards) — Business KPIs + RED boards built from this catalog

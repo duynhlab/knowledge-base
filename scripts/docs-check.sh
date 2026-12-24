@@ -71,7 +71,7 @@ for f in "${files[@]}"; do [ "$f" != "CHANGELOG.md" ] && link_files+=("$f"); don
 # 1b. alert expressions quoted in runbooks
 book_files=()
 for f in "${files[@]}"; do
-  case "$f" in docs/observability/runbooks/*.md) [ -f "$f" ] && book_files+=("$f") ;; esac
+  case "$f" in docs/runbooks/*.md) [ -f "$f" ] && book_files+=("$f") ;; esac
 done
 [ ${#book_files[@]} -gt 0 ] && { python3 -I scripts/docs-alertcheck.py "${book_files[@]}" >> "$findings" || true; }
 

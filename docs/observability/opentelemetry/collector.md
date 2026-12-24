@@ -40,7 +40,7 @@ to a backend — but at platform scale it earns its place fast:
 
 > **Service authors:** you never talk to the Collector directly — `pkg/obsx`
 > points at it via `OTEL_COLLECTOR_ENDPOINT`. This doc is the platform view;
-> the app contract is [`docs/api/observability.md`](../../api/observability.md).
+> the app contract is [`docs/observability/instrumentation/README.md`](../instrumentation/README.md).
 
 ## Component model
 
@@ -132,7 +132,7 @@ not configured. Adding replicas alone is not a validated scaling procedure.
 | Pipeline | Receivers | Processors (ordered) | Exporters |
 |----------|-----------|----------------------|-----------|
 | `traces` | `otlp` | `memory_limiter` → `transform/privacy` → `batch` | `otlp_http/victoriatraces` · `clickhouse` · **`span_metrics`** (a *connector*, not a store — it feeds the pipeline below) |
-| `logs` | `otlp` | `memory_limiter` → `filter/drop_edge_logs` → `transform/privacy` → `k8sattributes` → `resource/cluster` → `batch` | `otlp_http/victorialogs` (the edge's access log is filtered out here — ClickHouse-only, [ADR-061](../../proposals/adr/ADR-061-edge-log-routing/)) |
+| `logs` | `otlp` | `memory_limiter` → `filter/drop_edge_logs` → `transform/privacy` → `k8sattributes` → `resource/cluster` → `batch` | `otlp_http/victorialogs` (the edge's access log is filtered out here — ClickHouse-only, [ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
 | `logs/clickhouse` | `otlp` | `memory_limiter` → `transform/privacy` → `k8sattributes` → `resource/cluster` → `batch` | `clickhouse` (everything, edge included) |
 | `logs/vector` | `otlp/vector` | `memory_limiter` → `transform/privacy` → `resource/cluster` → `batch` | `clickhouse` (Vector supplies its own VictoriaLogs leg) |
 | `metrics` | `otlp` | `memory_limiter` → `delta_to_cumulative` → `batch` | `otlp_http/victoriametrics` |
@@ -146,7 +146,7 @@ connector**. Connectors are the only component type that changes a signal's
 *type* — this one is listed as an **exporter** on the `traces` pipeline and as the
 **receiver** of the `metrics/spanmetrics` pipeline, which is how spans become
 `spanmetrics_calls_total` and `spanmetrics_duration_milliseconds_*` series in
-VictoriaMetrics ([ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)).
+VictoriaMetrics ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)).
 Its `aggregation_temporality` defaults to cumulative, so this pipeline needs no
 `delta_to_cumulative` — the app pipeline accepts delta inputs defensively, although current Go producers also emit cumulative data. Beyond the built-in
 dimensions it declares `http.route` and **both** method names: the services
@@ -157,7 +157,7 @@ write the stable `http.request.method`, the edge still writes the older
 Service-graph metrics are **not** produced here. `servicegraph` is a separate
 connector and this collector does not run it; the service map comes from
 VictoriaTraces' own background task instead
-([ADR-059](../../proposals/adr/ADR-059-retire-tempo/)).
+([ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
 
 ### Processors, and why the order is law
 
@@ -270,7 +270,7 @@ kubectl -n monitoring port-forward svc/otel-collector-opentelemetry-collector 55
 
 Health: liveness/readiness probe the `health_check` extension on `:13133`.
 Self-metrics on `:8888` feed the
-[`OtelMetricsPipelineExportFailures`](../runbooks/microservices/OtelMetricsPipelineExportFailures.md)
+[`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md)
 alert — watch `otelcol_exporter_send_failed_*` and `otelcol_processor_refused_*`.
 These self-metrics carry **no `_total` suffix** (for example
 `otelcol_exporter_send_failed_metric_points`), and a failure series appears
@@ -290,4 +290,4 @@ only after the first failure, so a query that adds `_total` matches nothing.
 
 - [Resilience](https://opentelemetry.io/docs/collector/resiliency/) · [Scaling stateful components](https://opentelemetry.io/docs/collector/scaling/)
 - [Collector docs](https://opentelemetry.io/docs/collector/) · [Configuration](https://opentelemetry.io/docs/collector/configuration/) · [Deployment patterns](https://opentelemetry.io/docs/collector/deployment/)
-- In-house: [OTel fundamentals](fundamentals.md) (incl. the [RFC-0014 migration story](fundamentals.md#how-this-platform-got-here--rfc-0014-in-pictures)) · [OpenTelemetry (platform)](README.md) · [Logging pipeline](../logging/README.md) · [ClickHouse](../clickhouse/README.md) · [ClickHouse fundamentals](../clickhouse/fundamentals.md)
+- In-house: [OTel fundamentals](fundamentals.md) (incl. the [RFC-0014 migration story](fundamentals.md#how-this-platform-got-here--rfc-0014-in-pictures)) · [OpenTelemetry (platform)](README.md) · [Logging pipeline](../logging/README.md) · [ClickHouse](../../clickhouse/README.md) · [ClickHouse fundamentals](../../clickhouse/fundamentals.md)

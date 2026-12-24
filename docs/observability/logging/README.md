@@ -13,9 +13,9 @@ Go services send logs over OTLP, Vector tails infrastructure logs, and edge acce
 | Filter streams or build a query with pipes | [LogsQL recipes](logsql-guide.md) |
 | Check VLSingle ingestion, retention or scaling | [VictoriaLogs](victorialogs.md) |
 | Diagnose missing infrastructure logs, PostgreSQL plans or pgaudit events | [Vector transforms and self-monitoring](vector.md) |
-| Configure service logging and trace IDs | [Application logging](../../api/logs.md) |
+| Configure service logging and trace IDs | [Application logging](../instrumentation/logs.md) |
 | Follow the OTLP pipeline | [Collector](../opentelemetry/collector.md) |
-| Query 90 days of logs in SQL | [ClickHouse](../clickhouse/README.md), [fundamentals](../clickhouse/fundamentals.md) and [schema](../clickhouse/schema-and-queries.md) |
+| Query 90 days of logs in SQL | [ClickHouse](../../clickhouse/README.md), [fundamentals](../../clickhouse/fundamentals.md) and [schema](../../clickhouse/schema-and-queries.md) |
 | Distinguish access logs from runtime lines | [Edge logs](#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
 
 ## Log delivery facts
@@ -24,13 +24,13 @@ Go services send logs over OTLP, Vector tails infrastructure logs, and edge acce
 |---|---|
 | **App-log path** | otelzap tee → OTLP (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs + ClickHouse (fleet-wide since RFC-0014 P4) |
 | **Infra-log path** | Vector — one cluster-wide **DaemonSet** (`kube-system`) — DBs, PG `auto_explain`, frontend, system pods, **edge runtime lines** (ADR-061) → [`vector.md`](vector.md) |
-| **Edge access log** | OTLP sink → Collector → **ClickHouse only** (90d, JOINs `otel_traces`) — filtered out of the VictoriaLogs leg ([ADR-061](../../proposals/adr/ADR-061-edge-log-routing/)) |
+| **Edge access log** | OTLP sink → Collector → **ClickHouse only** (90d, JOINs `otel_traces`) — filtered out of the VictoriaLogs leg ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
 | **Storage** | VictoriaLogs **VLSingle** `:9428` (`monitoring`, VM Operator CRD) — 7-day retention, 20Gi PVC → [`victorialogs.md`](victorialogs.md) |
 | **Query** | LogsQL → [`logsql-guide.md`](logsql-guide.md) |
 | **Visualization** | Grafana — `victorialogs` datasource (`victoriametrics-logs-datasource`) |
 | **Correlation** | `trace_id` field ↔ VictoriaTraces, both directions in Grafana — see [`victorialogs.md`](victorialogs.md#grafana-datasource--trace-correlation) |
-| **App logging** | Service onboarding, `zapx`, otelzap tee, JSON fields, levels and trace-id wiring → [`../../api/logs.md`](../../api/logs.md) |
-| Second store | Both paths write to ClickHouse `otel_logs` ([ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/)). Vector has used the Collector's `otlp/vector` receiver since 2026-09-29 |
+| **App logging** | Service onboarding, `zapx`, otelzap tee, JSON fields, levels and trace-id wiring → [`../../api/logs.md`](../instrumentation/logs.md) |
+| Second store | Both paths write to ClickHouse `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)). Vector has used the Collector's `otlp/vector` receiver since 2026-09-29 |
 
 ## Application and infrastructure log paths
 
@@ -117,8 +117,8 @@ contracts and stream catalog live in [`victorialogs.md`](victorialogs.md).
 ### Edge logs (ADR-061): access → ClickHouse, runtime → VictoriaLogs
 
 The edge is the one workload whose logs are **routed by class**
-([ADR-061](../../proposals/adr/ADR-061-edge-log-routing/), refining
-[ADR-060](../../proposals/adr/ADR-060-envoy-access-log-transport/)):
+([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/), refining
+[ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/)):
 
 | Edge log class | Store | Path | Why |
 |---|---|---|---|
@@ -167,10 +167,10 @@ Access-log field names remain a parse contract (15 fields: `time`, `client`,
 The platform standardised on VictoriaLogs and **removed Loki** (CHANGELOG
 `v0.83.0` architectural switch, `v0.94.0` dead-manifest cleanup): one **ops** backend
 instead of two, native trace correlation, and `auto_explain` plan analysis out of the box.
-The ClickHouse tier added later by [ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/)
+The ClickHouse tier added later by [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)
 is a deliberate second store for long-retention SQL (`GROUP BY`, correlation over
 90 days), **not** a second LogsQL engine and not a replacement for find/triage —
-[schema-and-queries](../clickhouse/schema-and-queries.md).
+[schema-and-queries](../../clickhouse/schema-and-queries.md).
 
 | | **VictoriaLogs** (chosen) | Loki | ELK / OpenSearch |
 |---|---|---|---|
@@ -275,9 +275,9 @@ blank-Grafana-panel case in
 ## References
 
 - [VictoriaLogs store](victorialogs.md) · [Vector pipeline](vector.md) · [LogsQL guide](logsql-guide.md)
-- [Application logging (app contract)](../../api/logs.md) — includes the [OTel LogRecord data model](../../api/logs.md#otel-log-data-model) every exported record follows (SeverityNumber, Body, Resource, trace correlation)
+- [Application logging (app contract)](../instrumentation/logs.md) — includes the [OTel LogRecord data model](../instrumentation/logs.md#otel-log-data-model) every exported record follows (SeverityNumber, Body, Resource, trace correlation)
 - [OpenTelemetry Collector](../opentelemetry/collector.md) — the logs pipeline this hub's OTLP path runs through (VictoriaLogs + ClickHouse fan-out)
-- [ClickHouse](../clickhouse/README.md) · [fundamentals](../clickhouse/fundamentals.md) · [schema and queries](../clickhouse/schema-and-queries.md)
+- [ClickHouse](../../clickhouse/README.md) · [fundamentals](../../clickhouse/fundamentals.md) · [schema and queries](../../clickhouse/schema-and-queries.md)
 - [Observability overview](../README.md) · [Grafana datasources](../grafana/datasources.md)
 - [External API auth (planned)](../metrics/victoriametrics.md#vmauth--vmauth-planned) — VMAuth in the VictoriaMetrics stack doc
 - [VictoriaLogs docs](https://docs.victoriametrics.com/victorialogs/) · [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/) · [Vector docs](https://vector.dev/docs/)

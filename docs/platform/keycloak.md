@@ -14,15 +14,15 @@ bypassing the connection pooler that every application service goes through.
 | **Image** | `quay.io/keycloak/keycloak:26.8.1`, digest-pinned (same digest in the cluster and local-stack) |
 | **Shape** | Raw `Deployment`, `replicas: 1` — no Helm chart, no Keycloak Operator |
 | **Namespace** | `identity` — a platform component, not an app-tier service |
-| **Realms** | `duynhlab` (customers) · `duynhlab-staff` (workforce, [ADR-050](../proposals/adr/ADR-050-separate-staff-identity-realm/)) |
+| **Realms** | `duynhlab` (customers) · `duynhlab-staff` (workforce, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) |
 | **Database** | `keycloak` on `platform-db`, **direct to `platform-db-rw`**, pooler bypassed |
 | **Edge** | `https://id.duynh.me` — fully public, no auth, no rate limit |
 | **Signals** | ServiceMonitor on `:9000` · 5 alerts + 5 runbooks · Sloth `keycloak-login` · dashboard `keycloak-identity` |
 | **Environments** | Local Kind cluster + local-stack compose. **No production deployment** — `clusters/production/` is a stub |
-| **Design record** | [RFC-0022](../proposals/rfc/RFC-0022/) (design) · [RFC-0024](../proposals/rfc/RFC-0024/) P1/P3/P5 (execution) · [ADR-041](../proposals/adr/ADR-041-keycloak-platform-idp/) |
+| **Design record** | [RFC-0022](../decisions/rfc/RFC-0022/) (design) · [RFC-0024](../decisions/rfc/RFC-0024/) P1/P3/P5 (execution) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) |
 
 > **Application contract** — realms, claims, `user_id`, the `OIDC_*` env pair, and
-> which service verifies what: [Identity and Tokens](../api/identity.md). This
+> which service verifies what: [Identity and Tokens](../services/identity.md). This
 > doc is the **platform view**: how the thing is deployed, operated, and watched.
 
 ---
@@ -41,7 +41,7 @@ because it is much less than Keycloak can do:
 - Publish a JWKS per realm, which the edge and eleven services fetch to verify
   signatures.
 - Hold realm roles (`customer`, `backoffice_admin`) and the demo users.
-- **Staff SSO for infra tools** ([ADR-062](../proposals/adr/ADR-062-staff-groups-sso/)):
+- **Staff SSO for infra tools** ([ADR-062](../decisions/adr/ADR-062-staff-groups-sso/)):
   the staff realm carries the team groups (`infra-team`/`sre-team`/`dev-team`)
   and three confidential clients — `grafana` (generic_oauth, groups → org
   role), `openbao` (auth/oidc, groups → external groups → team policies) and
@@ -55,7 +55,7 @@ because it is much less than Keycloak can do:
 Deliberately **not** used: self-registration, password recovery, identity
 brokering, user federation, fine-grained authorization services, and the Envoy
 Gateway `oidc` filter (the browser drives the flow instead —
-[ADR-043](../proposals/adr/ADR-043-oidc-browser-workload-trust/)).
+[ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/)).
 
 ## Architecture
 
@@ -155,7 +155,7 @@ Keycloak connects **direct to `platform-db-rw:5432`**, not through the PgDog
 pooler that application services use. Its Agroal connection pool needs
 long-lived connections and server-side prepared statements, both of which
 transaction pooling breaks (RFC-0022 OQ#8,
-[ADR-041](../proposals/adr/ADR-041-keycloak-platform-idp/)).
+[ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/)).
 
 This is a deliberate, documented exception. Do not "fix" it by routing Keycloak
 through the pooler for consistency.
@@ -252,7 +252,7 @@ staff realm is broken — always do both.
 
 Direct Access Grants are disabled on both realms, so there is no password grant.
 Use the PKCE helper — see
-[Identity and Tokens § Getting a token](../api/identity.md#getting-a-token-for-tests).
+[Identity and Tokens § Getting a token](../services/identity.md#getting-a-token-for-tests).
 
 ### Check the connection pool
 
@@ -263,7 +263,7 @@ curl -s localhost:9000/metrics | grep -E '^agroal_(active|available|awaiting)_co
 
 **Expected**: `agroal_awaiting_count 0`. A non-zero value for two minutes fires
 `KeycloakDbPoolExhausted` — runbook at
-`docs/observability/runbooks/keycloak/KeycloakDbPoolExhausted.md`.
+`docs/runbooks/keycloak/KeycloakDbPoolExhausted.md`.
 
 ### Rotate the database credential
 
@@ -272,7 +272,7 @@ The credential lives in OpenBAO at
 ExternalSecrets (one per namespace). Rotate at the source, let both refresh, then
 restart the Deployment — Keycloak reads `KC_DB_PASSWORD` from env at startup, so
 a synced secret alone changes nothing. See
-[openbao.md](../secrets/openbao.md).
+[openbao.md](../security/openbao.md).
 
 ### Add a confidential client to a live realm
 
@@ -281,7 +281,7 @@ The realm import is one-shot, so a client added to
 reset procedure below is a full cluster rebuild. The non-nuclear path,
 exercised for `flux-web` (2026-08-27), is to make the live realm match git
 with `kcadm`. Order matters: seed the client secret in OpenBAO first (the
-[live-seed runbook](../secrets/runbooks/add-secret-live-cluster.md)), let ESO
+[live-seed runbook](../runbooks/secrets/add-secret-live-cluster.md)), let ESO
 sync it, then create the client with that same value so both sides agree.
 
 ```bash
@@ -376,7 +376,7 @@ All of this is live in both environments unless noted.
   (logins/min, auth failure ratio, p95, SLO compliance), latency, auth events by
   type/error/realm, and infrastructure (Agroal pool, JVM heap, GC).
 - **Alerts** — five, each with a `runbook_url` and a runbook file under
-  `docs/observability/runbooks/keycloak/`: `KeycloakDown`,
+  `docs/runbooks/keycloak/`: `KeycloakDown`,
   `KeycloakRestartLoop`, `KeycloakLoginFailureRatioHigh`,
   `KeycloakTokenLatencyHigh`, `KeycloakDbPoolExhausted`. Catalogued in
   [alert-catalog.md § 2b](../observability/alerting/alert-catalog.md).
@@ -407,10 +407,10 @@ Stated plainly, because none of these are hidden by the manifests:
 
 ## References
 
-- [Identity and Tokens](../api/identity.md) — the application-facing contract
+- [Identity and Tokens](../services/identity.md) — the application-facing contract
 - [Envoy Gateway](envoy-gateway.md) — edge routing, policy attachment, the JWT policies
 - [setup.md](setup.md) — the full Flux dependency graph
-- [Network policies](../security/network-policies.md) · [OpenBAO](../secrets/openbao.md)
-- [Alert catalog](../observability/alerting/alert-catalog.md) · runbooks in `docs/observability/runbooks/keycloak/`
-- [RFC-0022](../proposals/rfc/RFC-0022/) · [RFC-0024](../proposals/rfc/RFC-0024/) · [ADR-041](../proposals/adr/ADR-041-keycloak-platform-idp/) · [ADR-050](../proposals/adr/ADR-050-separate-staff-identity-realm/)
+- [Network policies](../security/network-policies.md) · [OpenBAO](../security/openbao.md)
+- [Alert catalog](../observability/alerting/alert-catalog.md) · runbooks in `docs/runbooks/keycloak/`
+- [RFC-0022](../decisions/rfc/RFC-0022/) · [RFC-0024](../decisions/rfc/RFC-0024/) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)
 - [Keycloak server documentation](https://www.keycloak.org/documentation)

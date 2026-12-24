@@ -7,7 +7,7 @@ environment: "GitHub organization `duynhlab`; no cluster mutation"
 changes_state: "Issues, relationships, labels, and Project fields"
 evidence_context: "Project and issue inventory inspected 2026-11-01; see linked trackers for current work"
 this_page_owns: "Work intake, selection, progress, and completion"
-not_this_page: "[Design approval](../proposals/README.md), [release gates](../../AGENTS.md#build-test-deploy), or PR text (the duynhlab plugin's `git-pr` skill)"
+not_this_page: "[Design approval](../decisions/README.md), [release gates](../../AGENTS.md#build-test-deploy), or PR text (the duynhlab plugin's `git-pr` skill)"
 ---
 
 # Track platform work

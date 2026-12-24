@@ -13,7 +13,7 @@ PromQL and MetricsQL queries show how service and infrastructure metrics change 
 | Investigate application and east-west gRPC traffic using RED | [Application metrics](metrics-apps.md) |
 | Find an emitted time series or business metric | [Metrics catalog](metrics-catalog.md) |
 | Check infrastructure utilization, saturation and errors | [Infrastructure metrics](metrics-infra.md) |
-| Inspect CNPG scrapes, cluster inventory and custom queries | [PostgreSQL](postgresql/README.md) and [custom metrics](postgresql/custom-metrics.md) |
+| Inspect CNPG scrapes, cluster inventory and custom queries | [PostgreSQL](../../postgresql/monitoring/README.md) and [custom metrics](../../postgresql/monitoring/custom-metrics.md) |
 | Choose a range for counters, `rate()` or `increase()` | [PromQL](promql-guide.md) for `$rate` and `$__range` |
 | Compare explicit and exponential buckets or delta and cumulative data | [Histograms and temporality](histograms.md) |
 | Operate the VM Operator stack and its two sets of CRDs | [VictoriaMetrics](victoriametrics.md) |
@@ -59,7 +59,7 @@ umbrella that both roll up into.
 requests < 500ms", "99.9% availability") are defined per service and compiled by
 the **Sloth** operator into multi-window burn-rate recording + alerting rules
 that run in VMAlert — so an alert fires on *error-budget burn*, not on a raw
-threshold. See [SLO docs](../slo/README.md).
+threshold. See [SLO docs](../../reliability/slo/README.md).
 
 ```mermaid
 flowchart LR
@@ -170,7 +170,7 @@ runbooks:
 | **Applications** | HTTP RED (`http_server_request_duration_seconds`), request/response body size, Go runtime, **gRPC east-west RED**, `trace_id` correlation, instrumentation | RED + Golden | [**metrics-apps.md**](metrics-apps.md) |
 | **Catalog (lookup)** | Every emitted series: auto families + all **34 business instruments** per service, with label values + semantics | — | [**metrics-catalog.md**](metrics-catalog.md) |
 | **Infrastructure** | `up`, container restarts, pod/node/API-server resources, network | USE + Golden | [**metrics-infra.md**](metrics-infra.md) |
-| **Databases** | PostgreSQL (all CloudNativePG), custom queries, PgDog pooler, Valkey | USE | [**postgresql/README.md**](postgresql/README.md) |
+| **Databases** | PostgreSQL (all CloudNativePG), custom queries, PgDog pooler, Valkey | USE | [**postgresql/README.md**](../../postgresql/monitoring/README.md) |
 
 ### Methodology coverage matrix
 
@@ -183,7 +183,7 @@ Status of each methodology across the platform (✅ implemented, ❌ scoped out)
 | **Traffic** | Microservices | ✅ | RPS recording rule + per-endpoint breakdown |
 | **Errors** | Infra / API server / PostgreSQL / Valkey | ✅ | OOMKill, CrashLoop, 5xx rate, ~25 PG alerts, Valkey down/rejected |
 | **Saturation** | Microservices / pods / nodes / API server / PG / Valkey | ✅ | CPU throttle, memory pressure, connections, evictions (app-level `requests_in_flight` retired — no OTel equivalent; apps saturate via container working-set + GC pacing) |
-| **USE** | Pod CPU/mem, node, PVC, network, PostgreSQL, Valkey, workloads | ✅ | See [metrics-infra.md](metrics-infra.md) + [databases](postgresql/README.md) |
+| **USE** | Pod CPU/mem, node, PVC, network, PostgreSQL, Valkey, workloads | ✅ | See [metrics-infra.md](metrics-infra.md) + [databases](../../postgresql/monitoring/README.md) |
 | **SLO** | Microservices + Keycloak | ✅ | 68 Sloth-generated burn-rate rules (34 SLOs × page + ticket) |
 | etcd / kubelet / ingress / node_exporter | Cluster | ❌ | Scoped out for Kind — see [metrics-infra.md](metrics-infra.md#not-covered-scoped-out-for-kind) |
 
@@ -222,9 +222,9 @@ histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_
 ## References
 
 - [VictoriaMetrics Operator Stack](victoriametrics.md) — architecture, dual CRDs, components
-- [Application metrics (RED)](metrics-apps.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics hub](postgresql/README.md)
+- [Application metrics (RED)](metrics-apps.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics hub](../../postgresql/monitoring/README.md)
 - [PromQL Guide](promql-guide.md) — counters, `rate()`/`increase()`, `$rate` vs `$__range`
 - [Streaming Aggregation](streaming-aggregation.md) — cardinality math + at-scale playbook (RFC-0013)
-- [SLO Documentation](../slo/README.md) — SLI mappings, Sloth integration
+- [SLO Documentation](../../reliability/slo/README.md) — SLI mappings, Sloth integration
 - [Grafana Dashboard Guide](../grafana/dashboard-reference.md) · [Datasource Strategy](../grafana/datasources.md)
 - [VictoriaMetrics docs](https://docs.victoriametrics.com/) · [prometheus-operator CRDs](https://prometheus-operator.dev/)

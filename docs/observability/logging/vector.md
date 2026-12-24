@@ -143,7 +143,7 @@ server itself — into a dedicated, queryable VictoriaLogs stream keyed by
 every hop, because two format contracts have to hold for it to work at all.
 What the stream is **for** — the 2am "this query got 10× slower, what plan did
 it run at the time?" investigation — is the
-[plan-regression runbook](../runbooks/postgresql/plan-regression-investigation.md).
+[plan-regression runbook](../../runbooks/postgresql/plan-regression-investigation.md).
 
 ### The two format contracts
 
@@ -365,4 +365,4 @@ Query-side symptoms (logs ingested but blank in Grafana) are
 - [Logging hub](README.md) · [VictoriaLogs store](victorialogs.md) · [LogsQL guide](logsql-guide.md)
 - [Vector docs](https://vector.dev/docs/) ·
   [VictoriaLogs Vector setup](https://docs.victoriametrics.com/victorialogs/data-ingestion/vector)
-- [PostgreSQL metrics hub](../metrics/postgresql/README.md) — the metrics-side view of the same CNPG clusters
+- [PostgreSQL metrics hub](../../postgresql/monitoring/README.md) — the metrics-side view of the same CNPG clusters

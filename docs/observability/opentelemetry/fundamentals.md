@@ -10,7 +10,7 @@ summary: "The primer distinguishes the OpenTelemetry API from the SDK and explai
 > follows the current model as optional background. Start here if the stack is new to you.
 > Platform wiring lives in [README.md](README.md); the day-to-day rules
 > service authors follow are in
-> [`docs/api/observability.md`](../../api/observability.md).
+> [`docs/observability/instrumentation/README.md`](../instrumentation/README.md).
 
 One sentence to anchor everything: **every service and worker hands its
 telemetry to one in-process SDK, which pushes it to a central Collector; the
@@ -42,7 +42,7 @@ and query belong to backends (here: VictoriaMetrics, VictoriaLogs, ClickHouse,
 VictoriaTraces, Pyroscope), and visualization to Grafana. Choosing OTel is what
 lets this platform swap backends (Loki → VictoriaLogs, Tempo + Jaeger →
 VictoriaTraces, the ClickHouse OLAP path) **without touching a single service** —
-[RFC-0027](../../proposals/rfc/RFC-0027/README.md) removed two trace backends and
+[RFC-0027](../../decisions/rfc/RFC-0027/README.md) removed two trace backends and
 changed no application code at all.
 
 A mental model that survives all the jargon — the **central post office**:
@@ -69,7 +69,7 @@ All signals are built on one shared **context propagation** mechanism:
   metadata) on the way out and deserialize it on the way in, so telemetry
   emitted in service B can point at the request that started in service A.
 
-This is why one rule in [`docs/api/`](../../api/observability.md) — *always
+This is why one rule in [`docs/services/`](../instrumentation/README.md) — *always
 propagate `context.Context` into `logic/v1`* — powers everything: trace
 continuity, log↔trace correlation, and baggage all ride the same object.
 
@@ -144,7 +144,7 @@ of code* — see [Profiling](../profiling/README.md).
 
 Don't emit the same fact on two signals: an HTTP request's status belongs to
 the auto-instrumented RED metric and the access log — never also a
-hand-written counter ([`docs/api/metrics.md`](../../api/metrics.md)).
+hand-written counter ([`docs/observability/instrumentation/metrics.md`](../instrumentation/metrics.md)).
 
 ### Events vs logs
 
@@ -152,7 +152,7 @@ In the OTel data model an **event is a log record with a non-empty
 `EventName`** — same pipeline, same LogRecord fields, plus a stable name that
 identifies the event structure. That is exactly what the platform's `event`
 log field convention approximates today
-([`docs/api/logs.md § Event and field naming`](../../api/logs.md#event-and-field-naming)).
+([`docs/observability/instrumentation/logs.md § Event and field naming`](../instrumentation/logs.md#event-and-field-naming)).
 Distinguish these from **span events** (`AddSpanEvent`), which live inside a
 span and die with its sampling decision — use span events for
 trace-local milestones (`payment.authorized`), log events for
@@ -219,12 +219,12 @@ flowchart LR
 Baggage is powerful and dangerous in equal measure — it rides *every*
 outbound call including third-party ones, and backends don't store it. The
 application contract (default: no baggage without review, never PII/secrets)
-is in [`docs/api/tracing.md § Baggage`](../../api/tracing.md#baggage).
+is in [`docs/observability/instrumentation/tracing.md § Baggage`](../instrumentation/tracing.md#baggage).
 
 ## One request, end to end
 
 This sequence shows the instrumented service boundaries of product details;
-[the API call graph](../../api/api.md#current-east-west-call-graph) owns the full
+[the API call graph](../../services/communication.md#current-east-west-call-graph) owns the full
 topology, including repository/cache work omitted here.
 Spans and in-context logs share one `trace_id`; metrics align through the same
 service identity and time window because this platform has no exemplars.
@@ -282,7 +282,7 @@ VictoriaTraces' experimental Tempo API and carries it; see
 Exemplars are **not** used because VictoriaMetrics does not support them —
 trace-to-log navigation is exact by `trace_id`; metric-to-trace navigation is
 a scoped search by service and time (D-14). Normative correlation fields:
-[`docs/api/observability.md § Correlation fields`](../../api/observability.md#correlation-fields).
+[`docs/observability/instrumentation/README.md § Correlation fields`](../instrumentation/README.md#correlation-fields).
 
 ## Semantic conventions
 
@@ -292,7 +292,7 @@ library. That's what makes one Grafana dashboard work for every service,
 and why the platform pins **semconv v1.41** in `pkg/obsx` and treats
 SDK/semconv bumps as a deliberate `obsx` release —
 never set `OTEL_SEMCONV_STABILITY_OPT_IN`
-([`docs/api/observability.md`](../../api/observability.md#platform-instrumentation-policy-rfc-0014--normative)).
+([`docs/observability/instrumentation/README.md`](../instrumentation/README.md#platform-instrumentation-policy-rfc-0014--normative)).
 
 ## What this maps to in this platform
 
@@ -300,10 +300,10 @@ never set `OTEL_SEMCONV_STABILITY_OPT_IN`
 |---------|-------------|
 | SDK setup + providers | `pkg/obsx.SetupObservability` (one call per process) |
 | Auto-instrumentation | `otelgin` (HTTP), `otelgrpc` via `pkg/grpcx`, `otelpgx` via `pkg/dbx`, `runtime` metrics |
-| Log bridge | `slogx` → `otelslog` + stdout, after shared redaction — [`docs/api/logs.md`](../../api/logs.md) |
+| Log bridge | `slogx` → `otelslog` + stdout, after shared redaction — [`docs/observability/instrumentation/logs.md`](../instrumentation/logs.md) |
 | Collector | [collector.md](collector.md) — pipelines, processors, fan-out |
 | Metrics ingest | **vmagent** `:8429` — translates OTLP names to Prometheus style, relabels, remote-writes to VictoriaMetrics; also scrapes infra exporters |
-| Non-SDK logs | **Vector** DaemonSet — ships logs for everything without an OTel SDK (DBs, PG plans, frontend); skips app pods **and the edge** ([ADR-060](../../proposals/adr/ADR-060-envoy-access-log-transport/)) |
+| Non-SDK logs | **Vector** DaemonSet — ships logs for everything without an OTel SDK (DBs, PG plans, frontend); skips app pods **and the edge** ([ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/)) |
 | Backends | VictoriaMetrics (PromQL) · VictoriaLogs (LogsQL, `trace_id` first-class) · VictoriaTraces · ClickHouse OLAP · Pyroscope |
 | UI | **Grafana** — one pane over all backends; pivots between signals via `trace_id` |
 | Sampling | `ParentBased(TraceIDRatioBased)`, `OTEL_SAMPLE_RATE` — [README.md § Sampling](README.md#sampling) |
@@ -382,7 +382,7 @@ What actually moved: **metrics** (pull → push, P3) and **logs** (Vector-only �
 OTLP push, P4). **Traces** were already OTel; RFC-0014 folded their wiring into
 the same one-call setup. At the P3 cutover, checkout-service had not yet been
 deployed to the cluster, so the planned `legacy-checkout` fence was dropped
-([ADR-016](../../proposals/adr/ADR-016-otel-metrics-cutover/)). RFC-0015 P5
+([ADR-016](../../decisions/adr/ADR-016-otel-metrics-cutover/)). RFC-0015 P5
 later deployed checkout and checkout-worker directly on the unified OTel path,
 so there is no exempt application today.
 
@@ -435,7 +435,7 @@ The metric **names** changed too (`request_duration_seconds` →
 `http_server_request_duration_seconds`, labels `code/path/method` →
 `http_response_status_code/http_route/http_request_method`) because OTel uses
 **semantic conventions**. vmagent translates the OTLP names to Prometheus
-style on ingest. Authoring detail: [Application metrics](../../api/metrics.md);
+style on ingest. Authoring detail: [Application metrics](../instrumentation/metrics.md);
 alert map and ops: [metrics-apps.md](../metrics/metrics-apps.md).
 
 ### Logs — Vector-only vs OTLP tee
@@ -553,4 +553,4 @@ the drift the old three-style world suffered from.
 
 - [OpenTelemetry specification](https://opentelemetry.io/docs/specs/otel/) · [Log data model](https://opentelemetry.io/docs/specs/otel/logs/data-model/) · [OTLP](https://opentelemetry.io/docs/specs/otlp/)
 - [W3C Trace Context](https://www.w3.org/TR/trace-context/) · [W3C Baggage](https://www.w3.org/TR/baggage/)
-- In-house: [OpenTelemetry (platform)](README.md) · [Collector](collector.md) · [Application observability](../../api/observability.md) · [RFC-0014](../../proposals/rfc/RFC-0014/) (design record)
+- In-house: [OpenTelemetry (platform)](README.md) · [Collector](collector.md) · [Application observability](../instrumentation/README.md) · [RFC-0014](../../decisions/rfc/RFC-0014/) (design record)

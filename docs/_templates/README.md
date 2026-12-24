@@ -5,7 +5,7 @@ type: template
 # Page templates
 
 Every page in `docs/` serves one dominant reader contract
-([ADR-083](../proposals/adr/ADR-083-documentation-steward/README.md)). Pick the
+([ADR-083](../decisions/adr/ADR-083-documentation-steward/README.md)). Pick the
 contract from the reader's question, copy its template, and remove the author
 comments and the review gate before publishing. The
 [homelab-docs skill](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/SKILL.md) owns how a
@@ -14,9 +14,9 @@ page is written and reviewed; this directory owns only the shapes.
 | Reader question | Contract | Template | Area variants that already implement it |
 |---|---|---|---|
 | Can you walk me to a first success? | Tutorial | [`tutorial.md`](tutorial.md) | — |
-| How do I accomplish or recover from this task? | How-to | [`how-to.md`](how-to.md) | Alert runbooks: [`runbooks/_TEMPLATE.md`](../observability/runbooks/_TEMPLATE.md) |
-| What is the exact contract or value? | Reference | [`reference.md`](reference.md) | Service contracts: [`api/_template-service.md`](../api/_template-service.md) |
-| Why does the system work this way? | Explanation | [`explanation.md`](explanation.md) | Learning chapters: [`databases/fundamentals/_template.md`](../databases/fundamentals/_template.md), [`clickhouse/internals/_template.md`](../observability/clickhouse/internals/_template.md) |
+| How do I accomplish or recover from this task? | How-to | [`how-to.md`](how-to.md) | Alert runbooks: [`runbooks/_TEMPLATE.md`](runbook.md) |
+| What is the exact contract or value? | Reference | [`reference.md`](reference.md) | Service contracts: [`api/_template-service.md`](service-api.md) |
+| Why does the system work this way? | Explanation | [`explanation.md`](explanation.md) | Learning chapters: [`databases/fundamentals/_template.md`](postgresql-chapter.md), [`clickhouse/internals/_template.md`](clickhouse-chapter.md) |
 
 An area variant wins over the generic template when the page belongs to that
 area's series. A hub (an area `README.md`) is navigation, not a contract: it

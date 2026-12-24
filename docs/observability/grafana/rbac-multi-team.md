@@ -52,7 +52,7 @@ Official: [Team sync](https://grafana.com/docs/grafana/latest/setup-grafana/conf
 | SRE full control, others read-only | Named users: SRE = **Admin** or **Editor**; engineers = **Viewer**; use folder permissions for exceptions |
 | Per-team dashboard ownership | **Teams** + folder **Editor** for that team’s folder |
 | Break-glass without SSO | **Local users** in Grafana DB (store passwords via Secret if automated) |
-| Production-grade | **OAuth/OIDC** + **Team sync** or group → role mapping — **this is what the repo runs since [ADR-062](../../proposals/adr/ADR-062-staff-groups-sso/)** (see [This repository](#this-repository-homelab-defaults)) |
+| Production-grade | **OAuth/OIDC** + **Team sync** or group → role mapping — **this is what the repo runs since [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)** (see [This repository](#this-repository-homelab-defaults)) |
 
 ---
 
@@ -73,7 +73,7 @@ The Grafana instance is configured in:
 
 `kubernetes/infra/configs/observability/grafana/grafana.yaml`
 
-Since [ADR-062](../../proposals/adr/ADR-062-staff-groups-sso/) this is the
+Since [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/) this is the
 "production-grade" row of the table above, implemented with Keycloak:
 
 - **`auth.generic_oauth`**: enabled against the `duynhlab-staff` realm.

@@ -190,7 +190,7 @@ function Explorer() {
       {unknown && (
         <p className="graph-note" role="status">
           No page at <code>{view.file}</code> in this index: showing the whole
-          graph. <a href="/guides/">Browse guides</a>
+          graph. <a href="/docs/">Browse guides</a>
         </p>
       )}
       <div className="graph-grid">

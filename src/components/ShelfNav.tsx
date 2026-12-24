@@ -1,0 +1,297 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  Check,
+  CircleCheck,
+  ChevronRight,
+  PanelLeft,
+  X,
+  ArrowLeft,
+  ArrowRight,
+} from 'lucide-react'
+import shelves from '../../.generated/navigation.json'
+import catalog from '../../.generated/nav.json'
+const number = (n: number) => String(n).padStart(2, '0')
+type Item = { url: string; file: string; label: string }
+type Page = (typeof catalog)[number]
+type Group = {
+  key: string
+  name: string
+  numbered?: boolean
+  lead?: Item
+  items: Item[]
+}
+type Topic = {
+  key: string
+  name: string
+  count: number
+  overview?: Item
+  groups: Group[]
+  related: { label: string; url: string }[]
+}
+type Shelf = {
+  key: string
+  name: string
+  url: string
+  numbered: boolean
+  topics: Topic[]
+}
+const all = shelves as Shelf[]
+// The shelf, topic and group a page sits in, and its place in a numbered
+// group. A page outside every shelf (a template) reads as a guide.
+export function locate(p: Page) {
+  const shelf = all.find((s) => s.key === p.shelf) ?? all[0]
+  const index = shelf.topics.findIndex((t) => t.key === p.topic)
+  const topic = shelf.topics[index]
+  const group = topic?.groups.find(
+    (g) => g.lead?.file === p.file || g.items.some((x) => x.file === p.file),
+  )
+  const pos = group?.numbered
+    ? group.items.findIndex((x) => x.file === p.file)
+    : -1
+  return { shelf, index, topic, group, pos }
+}
+export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
+  const { shelf, index } = locate(page)
+  const [opened, setOpened] = useState(index)
+  const [filter, setFilter] = useState('')
+  const mobile = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const query = new URLSearchParams(location.search).get('q')
+    if (query) {
+      setFilter(query)
+      if (matchMedia('(max-width:760px)').matches) mobile.current?.showModal()
+    }
+    const selected = document.querySelector('.side .selected')
+    if (selected && selected.getBoundingClientRect().bottom > innerHeight - 20)
+      selected.scrollIntoView({ block: 'nearest' })
+  }, [page.file])
+  function entry(x: Item, i?: number) {
+    return (
+      <a
+        key={x.file}
+        href={x.url}
+        className={x.file === page.file ? 'selected' : ''}
+        title={x.label}
+        aria-current={x.file === page.file ? 'page' : undefined}
+      >
+        {i !== undefined && <b>{number(i + 1)}</b>}
+        <span>{x.label}</span>
+        {i !== undefined && read.includes(x.file) && (
+          <Check aria-label="Read" className="read-check" size={14} />
+        )}
+      </a>
+    )
+  }
+  const inShelf = catalog.filter((p) => p.shelf === shelf.key)
+  const found = filter.trim()
+    ? inShelf.filter((p) =>
+        (p.file + ' ' + p.title)
+          .toLowerCase()
+          .includes(filter.trim().toLowerCase()),
+      )
+    : []
+  const panel = (
+    <>
+      <a className="kbintro" href={shelf.url}>
+        {shelf.name}
+      </a>
+      <input
+        aria-label={'Filter ' + shelf.name.toLowerCase()}
+        placeholder={
+          shelf.key === 'runbooks'
+            ? 'Filter by alert name'
+            : shelf.key === 'decisions'
+              ? 'Filter by number or title'
+              : 'Filter by title or path'
+        }
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      {filter.trim() ? (
+        <>
+          <small>{found.length} matches</small>
+          <div className="sub">
+            {found.map((p) => entry({ ...p, label: p.title }))}
+          </div>
+        </>
+      ) : (
+        shelf.topics.map((topic, i) => (
+          <section key={topic.key}>
+            <button
+              className={shelf.numbered ? 'mod' : 'mod group'}
+              aria-expanded={opened === i}
+              onClick={() => setOpened(opened === i ? -1 : i)}
+            >
+              {shelf.numbered && <span>{number(i + 1)}</span>}
+              {topic.name}
+              {!shelf.numbered && <span>{topic.count}</span>}
+              <ChevronRight size={15} />
+            </button>
+            {opened === i && (
+              <div className="sub">
+                {topic.overview && entry(topic.overview)}
+                {topic.groups.map((g) => {
+                  const done = g.items.filter((c) =>
+                    read.includes(c.file),
+                  ).length
+                  return (
+                    <div key={g.key} className="navgroup">
+                      {g.numbered ? (
+                        <>
+                          <div className="chapter-line">
+                            <label>{g.name}</label>
+                            <span>
+                              {done} / {g.items.length} read
+                            </span>
+                          </div>
+                          <progress
+                            aria-label={g.name + ' reading progress'}
+                            max={g.items.length}
+                            value={done}
+                          />
+                        </>
+                      ) : (
+                        <label>
+                          {g.name} · {g.items.length + (g.lead ? 1 : 0)}
+                        </label>
+                      )}
+                      {g.lead && entry(g.lead)}
+                      {g.items.map((x, n) =>
+                        entry(x, g.numbered ? n : undefined),
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        ))
+      )}
+    </>
+  )
+  return (
+    <>
+      <aside className="side" data-shelf={shelf.key}>
+        {panel}
+      </aside>
+      <button
+        className="mobileMenu"
+        onClick={() => mobile.current?.showModal()}
+      >
+        <PanelLeft size={15} /> Browse {shelf.name.toLowerCase()}
+      </button>
+      <dialog
+        className="drawer"
+        ref={mobile}
+        onClick={(e) => {
+          if (e.target === mobile.current) mobile.current.close()
+        }}
+      >
+        <section>
+          <button
+            className="dismiss"
+            aria-label="Close menu"
+            onClick={() => mobile.current?.close()}
+          >
+            <X size={16} />
+          </button>
+          {panel}
+        </section>
+      </dialog>
+    </>
+  )
+}
+export function Breadcrumb({ page }: { page: Page }) {
+  const { shelf, topic, group } = locate(page)
+  const overview = topic?.overview
+  return (
+    <div className="crumb">
+      <a href={shelf.url}>{shelf.name}</a>
+      {topic && (
+        <>
+          {' / '}
+          {overview && overview.file !== page.file ? (
+            <a href={overview.url}>{topic.name}</a>
+          ) : (
+            topic.name
+          )}
+        </>
+      )}
+      {group && group.key !== 'more' && ' / ' + group.name}
+    </div>
+  )
+}
+export function ChapterInfo({
+  page,
+  done,
+  mark,
+}: {
+  page: Page
+  done: boolean
+  mark: (done: boolean) => void
+}) {
+  const { group, pos } = locate(page)
+  if (!group || pos < 0) return null
+  return (
+    <div className="chapter-meta">
+      <label>
+        {group.name} · {number(pos + 1)} of {group.items.length}
+      </label>
+      <button
+        aria-pressed={done}
+        onClick={() => mark(!done)}
+        title={done ? 'Mark as unread' : 'Mark as read'}
+      >
+        <CircleCheck size={15} />
+        {done ? 'Read' : 'Mark as read'}
+      </button>
+    </div>
+  )
+}
+export function Pager({ page }: { page: Page }) {
+  const { topic, group, pos } = locate(page)
+  const first = topic?.groups.find((g) => g.numbered)
+  const opening = topic?.overview?.file === page.file && first
+  if (!opening && (!group || pos < 0)) return null
+  const list = opening ? first.items : group!.items
+  const prev = opening ? undefined : pos === 0 ? topic!.overview : list[pos - 1]
+  const next = opening ? list[0] : list[pos + 1]
+  return (
+    <div className="pager">
+      {prev && (
+        <a href={prev.url}>
+          <small>
+            <ArrowLeft size={13} /> Previous
+          </small>
+          {prev.label}
+        </a>
+      )}
+      {next && (
+        <a href={next.url}>
+          <small>
+            Next <ArrowRight size={13} />
+          </small>
+          {next.label}
+        </a>
+      )}
+    </div>
+  )
+}
+// Where to go next from a page: the runbooks of a guide's topic, or the
+// guides that explain a runbook's component.
+export function Related({ page }: { page: Page }) {
+  const { topic } = locate(page)
+  if (!topic?.related.length) return null
+  return (
+    <div className="related">
+      <label>
+        {page.shelf === 'runbooks' ? 'Understand it' : 'Operate it'}
+      </label>
+      {topic.related.map((r) => (
+        <a key={r.url} href={r.url}>
+          {r.label}
+        </a>
+      ))}
+    </div>
+  )
+}

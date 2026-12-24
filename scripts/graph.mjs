@@ -19,12 +19,12 @@ const anchors = {
   RFC: [94, 184, -52],
 }
 function area(p) {
-  if (p.file.includes('/runbooks/')) return 'Operations'
-  if (p.section === 'proposals') return p.file.includes('/rfc/') ? 'RFC' : 'ADR'
-  if (['security', 'secrets'].includes(p.section)) return 'Security'
-  if (['databases', 'caching'].includes(p.section)) return 'Data'
-  if (['api', 'frontend'].includes(p.section)) return 'API'
-  if (p.section === 'observability') return 'Observability'
+  if (p.shelf === 'runbooks') return 'Operations'
+  if (p.shelf === 'decisions') return p.topic === 'rfc' ? 'RFC' : 'ADR'
+  if (p.topic === 'security') return 'Security'
+  if (['postgresql', 'clickhouse', 'caching'].includes(p.topic)) return 'Data'
+  if (['services', 'workflows'].includes(p.topic)) return 'API'
+  if (['observability', 'reliability'].includes(p.topic)) return 'Observability'
   return 'Platform'
 }
 export function graph(catalog, incoming) {

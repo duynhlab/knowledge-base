@@ -21,7 +21,7 @@ expect() { # <label> <expected findings> <actual output>
   fi
 }
 
-books="$root/docs/observability/runbooks"
+books="$root/docs/runbooks"
 expect "alertexpr pass" 0 "$(python3 -I scripts/docs-alertcheck.py --root "$root" "$books"/pass-*.md || true)"
 expect "alertexpr fail" 3 "$(python3 -I scripts/docs-alertcheck.py --root "$root" "$books"/fail-*.md || true)"
 expect "link pass" 0 "$(python3 -I scripts/docs-linkcheck.py "$root/links/pass.md" || true)"

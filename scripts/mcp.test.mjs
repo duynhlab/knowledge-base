@@ -30,6 +30,7 @@ test('The server says what it covers before any tool schema is loaded', () => {
 test('Read tools are titled and marked read-only and closed-world', async () => {
   const { tools } = await client.listTools()
   assert.deepEqual(tools.map((t) => t.name).sort(), [
+    'list_docs',
     'read_doc',
     'related_docs',
     'search_docs',
@@ -51,12 +52,12 @@ test('A type filter the catalog holds returns pages', async () => {
 })
 test('An offset past the end is an error that names the length', async () => {
   const result = await call('read_doc', {
-    file: 'docs/testing/k6.md',
+    file: 'docs/reliability/k6.md',
     offset: 10_000_000,
   })
   assert.equal(result.isError, true)
   assert.ok(result.data.length > 0)
-  const last = await call('read_doc', { file: 'docs/testing/k6.md' })
+  const last = await call('read_doc', { file: 'docs/reliability/k6.md' })
   assert.equal(last.isError, undefined)
 })
 test('The index resource is a short list of areas, not every page', async () => {
@@ -91,7 +92,7 @@ test('search_docs and related_docs declare and return structured results', async
   })
   const hits = found.structuredContent.result ?? found.structuredContent
   assert.deepEqual(hits, JSON.parse(found.content[0].text))
-  assert.equal(hits[0].area, 'api')
+  assert.equal(hits[0].area, 'services')
   assert.ok(hits.every((hit) => !('section' in hit)))
   const related = await client.callTool({
     name: 'related_docs',
@@ -268,4 +269,53 @@ test('--docs falls back to the snapshot and says why when the docs do not index'
     await tree.close()
     fs.rmSync(repo, { recursive: true, force: true })
   }
+})
+
+test('A page opens by alert name, record number, site address or old path', async () => {
+  const read = async (file) =>
+    JSON.parse(
+      (await client.callTool({ name: 'read_doc', arguments: { file } }))
+        .content[0].text,
+    ).file
+  const alert = 'docs/runbooks/postgresql/CNPGClusterHACritical.md'
+  assert.equal(await read('CNPGClusterHACritical'), alert)
+  assert.equal(
+    await read('/docs/runbooks/postgresql/CNPGClusterHACritical/'),
+    alert,
+  )
+  assert.equal(
+    await read(
+      'docs/observability/runbooks/postgresql/CNPGClusterHACritical.md',
+    ),
+    alert,
+  )
+  assert.ok((await read('ADR-089')).startsWith('docs/decisions/adr/ADR-089-'))
+  assert.equal(await read('postgresql/poolers'), 'docs/postgresql/poolers.md')
+  const unknown = await client.callTool({
+    name: 'read_doc',
+    arguments: { file: 'NoSuchAlert' },
+  })
+  assert.ok(unknown.isError)
+})
+test('search_docs filters by shelf and topic, and list_docs shows a folder', async () => {
+  const call = async (name, args) =>
+    JSON.parse(
+      (await client.callTool({ name, arguments: args })).content[0].text,
+    )
+  const hits = await call('search_docs', {
+    query: 'replication',
+    shelf: 'runbooks',
+    topic: 'postgresql',
+  })
+  assert.ok(hits.length)
+  for (const hit of hits) {
+    assert.equal(hit.shelf, 'runbooks')
+    assert.equal(hit.topic, 'postgresql')
+  }
+  const top = await call('list_docs', {})
+  assert.ok(top.folders.some((f) => f.path === 'runbooks'))
+  const folder = await call('list_docs', { path: 'runbooks/keda' })
+  assert.ok(
+    folder.pages.some((p) => p.file.endsWith('/KedaScaledObjectErrors.md')),
+  )
 })

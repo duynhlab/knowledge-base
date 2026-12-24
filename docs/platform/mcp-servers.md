@@ -533,7 +533,7 @@ Two independent controls, both narrower than the alternative:
    of what the credential could do.
 2. **`role: Viewer`** on the Grafana service account.
 
-The second one changed meaning with [ADR-062](../proposals/adr/ADR-062-staff-groups-sso/).
+The second one changed meaning with [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/).
 When this section was written, Grafana ran anonymous with `org_role: Admin`,
 so the Viewer token was a *downgrade* from what an unauthenticated caller
 already had. Since ADR-062, anonymous is **Viewer**
@@ -593,7 +593,7 @@ rather than the same one restored. Nothing to restore, nothing to rotate by
 hand — but also nothing to look up if you go hunting in OpenBAO for it. The
 recovery procedure for a lost token is "let the operator mint another", which is
 a different mental model from every other secret documented in
-[`docs/secrets/`](../secrets/README.md).
+[`docs/security/`](../security/secrets.md).
 
 **2. There is no caller authentication on the MCP endpoint.** mcp-grafana
 supports it (`MCP_GRAFANA_SERVER_TOKEN`, a bearer token every client must

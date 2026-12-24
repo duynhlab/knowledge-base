@@ -21,6 +21,7 @@ import {
   readable,
   successors,
 } from './meta.mjs'
+import { place, address, navigation } from './lib/place.mjs'
 
 // The docs are this repository's own: their revision is its commit. A
 // working tree indexed for the MCP server brings its own record.
@@ -32,6 +33,8 @@ const { repository: github, ref } = JSON.parse(
   fs.readFileSync('knowledge/platform.json', 'utf8'),
 )
 const moved = JSON.parse(fs.readFileSync('knowledge/redirects.json', 'utf8'))
+// The site refuses a page with no home; a project's working tree is read as it is.
+const strict = origin.tree !== 'working tree'
 const list = fs.readdirSync('docs', { recursive: true, withFileTypes: true })
 const files = new Set(
   list
@@ -50,13 +53,7 @@ for (const f of [...files])
       files.has(f.replace('/img/', '/').replace(/\.png$/, '.svg')))
   )
     files.delete(f) && kept.add(f)
-const route = (file) =>
-  '/guides/' +
-  file
-    .substring(5)
-    .replace(/(^|\/)README\.md$/i, '')
-    .replace(/\.md$/, '') +
-  '/'
+const route = address
 const routes = new Map(pages.map((p) => [p, route(p).replace(/\/+/g, '/')]))
 if (new Set(routes.values()).size !== pages.length)
   throw Error('Duplicate page route')
@@ -162,7 +159,10 @@ for (const file of pages) {
   const title =
     meta.title || headings.find((h) => h.level === 1)?.title || readable(file)
   const url = routes.get(file)
-  const section = file.split('/')[1].replace('README.md', 'overview')
+  const home = place(file, strict)
+  // The name older parts of the site group by: the topic, or the shelf.
+  const section =
+    home.shelf === 'guides' ? home.topic || 'overview' : home.shelf
   const links = new Set()
   function resolve(href) {
     if (href?.includes('{')) return ''
@@ -188,7 +188,7 @@ for (const file of pages) {
       dest.startsWith('docs/') &&
       [...files].some((f) => f.startsWith(dest + '/'))
     ) {
-      return '/guides/?q=' + encodeURIComponent(dest + '/')
+      return '/docs/?q=' + encodeURIComponent(dest + '/')
     }
     if (kept.has(dest)) {
     } else if (dest.startsWith('docs/')) unresolved.add(file + ' -> ' + href)
@@ -290,6 +290,7 @@ for (const file of pages) {
     url,
     title,
     section,
+    ...home,
     state,
     summary,
     kind: kind.kind,
@@ -436,7 +437,7 @@ fs.writeFileSync(
 </style>
 <h1>Page not found</h1>
 <p>No page lives at this address. It may have moved or been renamed.</p>
-<a href="/guides/">Browse all guides</a>
+<a href="/docs/">Browse all guides</a>
 <a href="/">Home</a>
 </html>
 `,
@@ -457,9 +458,13 @@ const hops = []
 for (const [from, to] of Object.entries(moved.pages)) {
   if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
   if (routes.has(from)) throw Error('Redirect from a page that exists: ' + from)
-  hops.push(route(from) + ' ' + routes.get(to) + ' 301')
+  hops.push(
+    route(from).replace('/docs/', '/guides/') + ' ' + routes.get(to) + ' 301',
+  )
   hops.push('/raw/' + from + ' /raw/' + to + ' 301')
 }
+// Every other page kept its path when the prefix changed.
+hops.push('/guides/* /docs/:splat 301')
 if (hops.length)
   fs.writeFileSync(data + '/public/_redirects', hops.join('\n') + '\n')
 if (origin.fingerprint === undefined) {
@@ -484,35 +489,8 @@ console.log({
   unresolved: unresolved.size,
   diagramsFailed: failed.length,
   outlineDrift: drift.length,
-  redirects: hops.length / 2,
+  redirects: (hops.length - 1) / 2,
 })
 
-const modules = JSON.parse(fs.readFileSync('knowledge/modules.json', 'utf8'))
-const byFile = new Map(catalog.map((p) => [p.file, p]))
-function navPage(file, label) {
-  const page = byFile.get(file)
-  if (!page || page.state !== 'Guide')
-    throw Error('Missing or inactive module page ' + file)
-  const short = page.title.split(/ — | – /)[0]
-  return { file, url: page.url, label: label || short }
-}
-const nav = modules.map((m) => {
-  const named = (p) => 'docs/' + p + '.md'
-  const chapters = m.numbered
-    ? pages.filter(
-        (f) =>
-          path.dirname(f) === 'docs/' + m.numbered &&
-          /^\d\d-/.test(path.basename(f)),
-      )
-    : m.chapters.map(named)
-  if (m.labels && m.labels.length !== chapters.length)
-    throw Error('Chapter label mismatch: ' + m.name)
-  return {
-    name: m.name,
-    overview: navPage(named(m.overview), 'Overview'),
-    chapters: chapters.map((f, i) => navPage(f, m.labels?.[i])),
-    operations: (m.operations || []).map((p) => navPage(named(p))),
-  }
-})
-save('navigation.json', nav)
+save('navigation.json', navigation(catalog, strict))
 save('graph.json', graph(catalog, incoming))

@@ -5,9 +5,9 @@ summary: "The reference explores internal name resolution with GKE and Cloud DNS
 # GKE internal DNS on GCP
 
 > **Reference only:** GKE + Cloud DNS patterns — **not** the homelab Kind topology.
-> For in-cluster DNS on the deployed platform, see [`api.md`](../api/api.md#hostnames).
+> For in-cluster DNS on the deployed platform, see [`api.md`](../services/communication.md#hostnames).
 
-> **Purpose:** Complements the **internal / in-cluster** section in [`api.md`](../api/api.md#hostnames) — explains Kubernetes default DNS, Cloud DNS **private zones**, and naming split by environment (`dev` / `uat` / `prod`).
+> **Purpose:** Complements the **internal / in-cluster** section in [`api.md`](../services/communication.md#hostnames) — explains Kubernetes default DNS, Cloud DNS **private zones**, and naming split by environment (`dev` / `uat` / `prod`).
 
 ---
 
@@ -26,7 +26,7 @@ A Kubernetes Service has a full DNS name (FQDN) of the form:
 <service-name>.<namespace>.svc.cluster.local
 ```
 
-**Examples** (aligned with [`api.md`](../api/api.md#hostnames)):
+**Examples** (aligned with [`api.md`](../services/communication.md#hostnames)):
 
 | Service | Namespace | FQDN |
 |---------|-----------|------|

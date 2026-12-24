@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when the event catalog in docs/api/logs.md disagrees with the registry.
+"""Fail when the event catalog in docs/observability/instrumentation/logs.md disagrees with the registry.
 
 The registry (duynhlab/pkg semconv/) generates semconv/docs/event-catalog.md;
 `npm run docs:events:refresh` vendors that file here at a pinned pkg commit.
@@ -10,8 +10,8 @@ registry cannot drift apart (ADR-076).
 import re
 import sys
 
-LOGS = "docs/api/logs.md"
-GENERATED = "docs/api/event-catalog.generated.md"
+LOGS = "docs/observability/instrumentation/logs.md"
+GENERATED = "docs/observability/instrumentation/event-catalog.generated.md"
 
 
 def rows(path, heading=None):
