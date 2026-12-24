@@ -14,19 +14,19 @@ superseded_by: "[VictoriaTraces](victoriatraces.md)"
 > SQL). The body below is **frozen history** — never updated; the manifests it
 > describes now live beside their directories as `*.yaml.bak`.
 >
-> Decisions: [ADR-059](../../proposals/adr/ADR-059-retire-tempo/) retired both
-> installs; [ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/) moved
+> Decisions: [ADR-059](../../decisions/adr/ADR-059-retire-tempo/) retired both
+> installs; [ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/) moved
 > the RED span metrics out first, because that was the prerequisite.
 
 ## Why we left (known problems)
 
 Recorded so the reasons survive the removal
-([RFC-0027](../../proposals/rfc/RFC-0027/README.md) has the full analysis):
+([RFC-0027](../../decisions/rfc/RFC-0027/README.md) has the full analysis):
 
 - **The delivery question never landed — twice.**
-  [ADR-032](../../proposals/adr/ADR-032-tempo-operator-monolithic/) proposed the
+  [ADR-032](../../decisions/adr/ADR-032-tempo-operator-monolithic/) proposed the
   `tempo-operator`, was `Withdrawn` in favour of
-  [ADR-040](../../proposals/adr/ADR-040-tempo-community-helm-chart/), and ADR-040
+  [ADR-040](../../decisions/adr/ADR-040-tempo-community-helm-chart/), and ADR-040
   itself sat at `Proposed` with no decision date. Two records about *how* to run
   Tempo, neither resolved. The third record about Tempo retired it.
 - **Two installs, one store.** Both received the same spans through the same
@@ -72,7 +72,7 @@ fails quietly:
 It derived two families of metrics from spans, inside Tempo, after storage:
 
 - **Span metrics** — RED per service and operation. Replaced by the collector's
-  `span_metrics` connector ([ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)),
+  `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)),
   which produces `spanmetrics_calls_total` and `spanmetrics_duration_*` before any
   store is involved.
 - **Service graphs** — metrics about *edges*: `traces_service_graph_request_total{client, server}`,
@@ -91,13 +91,13 @@ dependency-graph API at `/select/jaeger/api/dependencies` behind
 topology and call counts but not per-edge failure or latency; where those are
 needed, the spans themselves are still in ClickHouse for 90 days and a self-join
 recovers the full picture. The trade and the rejected alternatives are recorded in
-[ADR-059](../../proposals/adr/ADR-059-retire-tempo/).
+[ADR-059](../../decisions/adr/ADR-059-retire-tempo/).
 
 ## What was kept from the experience
 
 - **A backend swap is a collector-exporter change, not an app change.** The removal
   surface touched **no file** under `kubernetes/apps/` — no service redeploy, no
-  `pkg` bump. That is [ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/)'s
+  `pkg` bump. That is [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)'s
   principle proving itself in the removal direction.
 - **Derive signals before storage, not inside it.** Any metric an SLO depends on
   should be produced by something whose lifetime is independent of a storage choice.
@@ -108,8 +108,7 @@ recovers the full picture. The trade and the rejected alternatives are recorded 
 
 ## References
 
-- [RFC-0027](../../proposals/rfc/RFC-0027/README.md) — the retirement decision and its rollout
-- [RFC-0027 research](../../proposals/rfc/RFC-0027/research.md) — measurements and Context7 audit
-- [ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/) · [ADR-059](../../proposals/adr/ADR-059-retire-tempo/)
+- [RFC-0027](../../decisions/rfc/RFC-0027/README.md) — the retirement decision and its rollout
+- [RFC-0027 research](../../decisions/rfc/RFC-0027/research.md) — measurements and Context7 audit
+- [ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/) · [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)
 - [VictoriaTraces](victoriatraces.md) · [tracing hub](README.md)
-- [`docs/platform/kong-gateway.md`](../../platform/kong-gateway.md) — the archived-doc pattern this follows

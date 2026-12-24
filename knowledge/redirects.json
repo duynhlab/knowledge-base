@@ -1,34 +1,592 @@
 {
-  "pages": {},
+  "pages": {
+    "docs/api/README.md": "docs/services/README.md",
+    "docs/api/_template-service.md": "docs/_templates/service-api.md",
+    "docs/api/admin.md": "docs/services/api/admin.md",
+    "docs/api/analytics.md": "docs/services/api/analytics.md",
+    "docs/api/api.md": "docs/services/communication.md",
+    "docs/api/auth.md": "docs/services/api/auth.md",
+    "docs/api/caching.md": "docs/caching/application-caching.md",
+    "docs/api/cart.md": "docs/services/api/cart.md",
+    "docs/api/checkout.md": "docs/services/api/checkout.md",
+    "docs/api/event-catalog.generated.md": "docs/observability/instrumentation/event-catalog.generated.md",
+    "docs/api/graceful-shutdown.md": "docs/services/graceful-shutdown.md",
+    "docs/api/identity.md": "docs/services/identity.md",
+    "docs/api/inventory.md": "docs/services/api/inventory.md",
+    "docs/api/logs.md": "docs/observability/instrumentation/logs.md",
+    "docs/api/metrics.md": "docs/observability/instrumentation/metrics.md",
+    "docs/api/microservices.md": "docs/services/catalog.md",
+    "docs/api/notification.md": "docs/services/api/notification.md",
+    "docs/api/observability.md": "docs/observability/instrumentation/README.md",
+    "docs/api/order.md": "docs/services/api/order.md",
+    "docs/api/payments.md": "docs/services/api/payments.md",
+    "docs/api/pkg.md": "docs/services/pkg.md",
+    "docs/api/product.md": "docs/services/api/product.md",
+    "docs/api/profiling.md": "docs/observability/instrumentation/profiling.md",
+    "docs/api/review.md": "docs/services/api/review.md",
+    "docs/api/shipping.md": "docs/services/api/shipping.md",
+    "docs/api/telemetry-implementation.md": "docs/observability/instrumentation/implement-in-go.md",
+    "docs/api/temporal.md": "docs/workflows/temporal.md",
+    "docs/api/tracing.md": "docs/observability/instrumentation/tracing.md",
+    "docs/api/user.md": "docs/services/api/user.md",
+    "docs/api/workflows.md": "docs/workflows/registry.md",
+    "docs/architecture/README.md": "docs/platform/architecture/README.md",
+    "docs/architecture/api/README.md": "docs/services/diagrams/README.md",
+    "docs/architecture/databases/README.md": "docs/postgresql/diagrams/README.md",
+    "docs/architecture/observability/README.md": "docs/observability/diagrams/README.md",
+    "docs/architecture/platform/README.md": "docs/platform/diagrams/README.md",
+    "docs/architecture/secrets/README.md": "docs/security/diagrams/secrets/README.md",
+    "docs/architecture/security/README.md": "docs/security/diagrams/README.md",
+    "docs/architecture/workflows/README.md": "docs/workflows/diagrams/README.md",
+    "docs/databases/README.md": "docs/postgresql/README.md",
+    "docs/databases/architecture.md": "docs/postgresql/architecture.md",
+    "docs/databases/authorization.md": "docs/postgresql/authorization.md",
+    "docs/databases/backup-policy.md": "docs/postgresql/backup-policy.md",
+    "docs/databases/cdc/README.md": "docs/postgresql/cdc/README.md",
+    "docs/databases/cloudnativepg.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/cross-region-dr.md": "docs/postgresql/cross-region-dr.md",
+    "docs/databases/declarative-role-management.md": "docs/postgresql/declarative-role-management.md",
+    "docs/databases/disaster-recovery.md": "docs/postgresql/disaster-recovery.md",
+    "docs/databases/extensions.md": "docs/postgresql/extensions.md",
+    "docs/databases/fundamentals/01-processes-and-memory.md": "docs/postgresql/internals/01-processes-and-memory.md",
+    "docs/databases/fundamentals/02-storage-pages-and-tuples.md": "docs/postgresql/internals/02-storage-pages-and-tuples.md",
+    "docs/databases/fundamentals/03-buffer-manager-and-io.md": "docs/postgresql/internals/03-buffer-manager-and-io.md",
+    "docs/databases/fundamentals/04-wal-and-checkpoints.md": "docs/postgresql/internals/04-wal-and-checkpoints.md",
+    "docs/databases/fundamentals/05-mvcc-and-snapshots.md": "docs/postgresql/internals/05-mvcc-and-snapshots.md",
+    "docs/databases/fundamentals/06-locking-and-wait-events.md": "docs/postgresql/internals/06-locking-and-wait-events.md",
+    "docs/databases/fundamentals/07-vacuum-and-freezing.md": "docs/postgresql/internals/07-vacuum-and-freezing.md",
+    "docs/databases/fundamentals/08-query-processing.md": "docs/postgresql/internals/08-query-processing.md",
+    "docs/databases/fundamentals/09-indexes-and-access-methods.md": "docs/postgresql/internals/09-indexes-and-access-methods.md",
+    "docs/databases/fundamentals/10-schema-and-integrity.md": "docs/postgresql/internals/10-schema-and-integrity.md",
+    "docs/databases/fundamentals/11-partitioning-and-retention.md": "docs/postgresql/internals/11-partitioning-and-retention.md",
+    "docs/databases/fundamentals/12-replication-and-slots.md": "docs/postgresql/internals/12-replication-and-slots.md",
+    "docs/databases/fundamentals/13-backup-and-pitr.md": "docs/postgresql/internals/13-backup-and-pitr.md",
+    "docs/databases/fundamentals/14-monitoring-and-capacity.md": "docs/postgresql/internals/14-monitoring-and-capacity.md",
+    "docs/databases/fundamentals/README.md": "docs/postgresql/internals/README.md",
+    "docs/databases/fundamentals/_template.md": "docs/_templates/postgresql-chapter.md",
+    "docs/databases/observability-and-troubleshooting.md": "docs/postgresql/observability-and-troubleshooting.md",
+    "docs/databases/poolers.md": "docs/postgresql/poolers.md",
+    "docs/databases/reference/README.md": "docs/postgresql/reference/README.md",
+    "docs/databases/reference/backup-tooling-comparison.md": "docs/postgresql/reference/backup-tooling-comparison.md",
+    "docs/databases/reference/further-reading.md": "docs/postgresql/reference/further-reading.md",
+    "docs/databases/reference/operator-comparison.md": "docs/postgresql/reference/operator-comparison.md",
+    "docs/databases/reference/platform-review.md": "docs/postgresql/reference/platform-review.md",
+    "docs/databases/reference/zalando/README.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/reference/zalando/endpoints-to-configmaps.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/reference/zalando/ha-scaling.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/reference/zalando/operator.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/reference/zalando/prepared-databases.md": "docs/postgresql/cloudnativepg.md",
+    "docs/databases/reliability-targets.md": "docs/postgresql/reliability-targets.md",
+    "docs/databases/runbooks/README.md": "docs/runbooks/postgresql/procedures.md",
+    "docs/databases/runbooks/add-service-database.md": "docs/runbooks/postgresql/add-service-database.md",
+    "docs/databases/runbooks/backup-restore.md": "docs/runbooks/postgresql/backup-restore.md",
+    "docs/databases/runbooks/cnpg-dr-replica-bootstrap.md": "docs/runbooks/postgresql/cnpg-dr-replica-bootstrap.md",
+    "docs/databases/runbooks/emergency-recovery.md": "docs/runbooks/postgresql/emergency-recovery.md",
+    "docs/databases/runbooks/maintenance-and-upgrades.md": "docs/runbooks/postgresql/maintenance-and-upgrades.md",
+    "docs/databases/runbooks/pooler-operations.md": "docs/runbooks/postgresql/pooler-operations.md",
+    "docs/databases/runbooks/restore-and-failover-drills.md": "docs/runbooks/postgresql/restore-and-failover-drills.md",
+    "docs/databases/runbooks/rotate-cnpg-service-password.md": "docs/runbooks/postgresql/rotate-cnpg-service-password.md",
+    "docs/databases/runbooks/rotate-vault-rotator-credential.md": "docs/runbooks/postgresql/rotate-vault-rotator-credential.md",
+    "docs/databases/security-and-access.md": "docs/postgresql/security-and-access.md",
+    "docs/databases/storage-and-capacity.md": "docs/postgresql/storage-and-capacity.md",
+    "docs/frontend/README.md": "docs/services/frontend/README.md",
+    "docs/frontend/admin-portal/README.md": "docs/services/frontend/admin-portal/README.md",
+    "docs/observability/analytics/README.md": "docs/clickhouse/analytics/README.md",
+    "docs/observability/analytics/audit.md": "docs/clickhouse/analytics/audit.md",
+    "docs/observability/clickhouse/README.md": "docs/clickhouse/README.md",
+    "docs/observability/clickhouse/audits/2026-09-10-kind.md": "docs/clickhouse/audits/2026-09-10-kind.md",
+    "docs/observability/clickhouse/audits/README.md": "docs/clickhouse/audits/README.md",
+    "docs/observability/clickhouse/fundamentals.md": "docs/clickhouse/fundamentals.md",
+    "docs/observability/clickhouse/internals/01-architecture.md": "docs/clickhouse/internals/01-architecture.md",
+    "docs/observability/clickhouse/internals/02-query-pipeline.md": "docs/clickhouse/internals/02-query-pipeline.md",
+    "docs/observability/clickhouse/internals/03-mergetree.md": "docs/clickhouse/internals/03-mergetree.md",
+    "docs/observability/clickhouse/internals/04-parts-and-merges.md": "docs/clickhouse/internals/04-parts-and-merges.md",
+    "docs/observability/clickhouse/internals/05-replication.md": "docs/clickhouse/internals/05-replication.md",
+    "docs/observability/clickhouse/internals/06-keeper.md": "docs/clickhouse/internals/06-keeper.md",
+    "docs/observability/clickhouse/internals/07-sharding.md": "docs/clickhouse/internals/07-sharding.md",
+    "docs/observability/clickhouse/internals/08-ingestion-pipeline.md": "docs/clickhouse/internals/08-ingestion-pipeline.md",
+    "docs/observability/clickhouse/internals/09-materialized-views.md": "docs/clickhouse/internals/09-materialized-views.md",
+    "docs/observability/clickhouse/internals/10-storage-s3.md": "docs/clickhouse/internals/10-storage-s3.md",
+    "docs/observability/clickhouse/internals/11-failure-recovery.md": "docs/clickhouse/internals/11-failure-recovery.md",
+    "docs/observability/clickhouse/internals/12-scaling.md": "docs/clickhouse/internals/12-scaling.md",
+    "docs/observability/clickhouse/internals/README.md": "docs/clickhouse/internals/README.md",
+    "docs/observability/clickhouse/internals/_template.md": "docs/_templates/clickhouse-chapter.md",
+    "docs/observability/clickhouse/materialized-views.md": "docs/clickhouse/materialized-views.md",
+    "docs/observability/clickhouse/operations.md": "docs/clickhouse/operations.md",
+    "docs/observability/clickhouse/parts-merges-and-ttl.md": "docs/clickhouse/parts-merges-and-ttl.md",
+    "docs/observability/clickhouse/profiling.md": "docs/clickhouse/profiling.md",
+    "docs/observability/clickhouse/schema-and-queries.md": "docs/clickhouse/schema-and-queries.md",
+    "docs/observability/grafana/dashboard-reference-legacy.md": "docs/observability/grafana/dashboard-reference.md",
+    "docs/observability/metrics/postgresql/README.md": "docs/postgresql/monitoring/README.md",
+    "docs/observability/metrics/postgresql/builtin-metrics.md": "docs/postgresql/monitoring/builtin-metrics.md",
+    "docs/observability/metrics/postgresql/custom-metrics.md": "docs/postgresql/monitoring/custom-metrics.md",
+    "docs/observability/metrics/postgresql/query-telemetry.md": "docs/postgresql/monitoring/query-telemetry.md",
+    "docs/observability/metrics/postgresql/signals/capacity-planning.md": "docs/postgresql/monitoring/signals/capacity-planning.md",
+    "docs/observability/metrics/postgresql/signals/index-hygiene.md": "docs/postgresql/monitoring/signals/index-hygiene.md",
+    "docs/observability/runbooks/README.md": "docs/runbooks/README.md",
+    "docs/observability/runbooks/_TEMPLATE.md": "docs/_templates/runbook.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md": "docs/runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseDiskAlmostFull.md": "docs/runbooks/clickhouse/ClickHouseDiskAlmostFull.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseDiskCritical.md": "docs/runbooks/clickhouse/ClickHouseDiskCritical.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseExporterUnhealthy.md": "docs/runbooks/clickhouse/ClickHouseExporterUnhealthy.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseInsertsDelayed.md": "docs/runbooks/clickhouse/ClickHouseInsertsDelayed.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseInsertsFailing.md": "docs/runbooks/clickhouse/ClickHouseInsertsFailing.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseInsertsRejected.md": "docs/runbooks/clickhouse/ClickHouseInsertsRejected.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseKeeperNoLeader.md": "docs/runbooks/clickhouse/ClickHouseKeeperNoLeader.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseKeeperQuorumDegraded.md": "docs/runbooks/clickhouse/ClickHouseKeeperQuorumDegraded.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseKeeperSessionLost.md": "docs/runbooks/clickhouse/ClickHouseKeeperSessionLost.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseOperatorDown.md": "docs/runbooks/clickhouse/ClickHouseOperatorDown.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseOperatorReconcileErrors.md": "docs/runbooks/clickhouse/ClickHouseOperatorReconcileErrors.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": "docs/runbooks/clickhouse/ClickHouseOtelTTLLagging.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseReadonlyReplica.md": "docs/runbooks/clickhouse/ClickHouseReadonlyReplica.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseReplicaUnreachable.md": "docs/runbooks/clickhouse/ClickHouseReplicaUnreachable.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseReplicatedDataLoss.md": "docs/runbooks/clickhouse/ClickHouseReplicatedDataLoss.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseReplicationLag.md": "docs/runbooks/clickhouse/ClickHouseReplicationLag.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseS3Errors.md": "docs/runbooks/clickhouse/ClickHouseS3Errors.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseServerErrorsElevated.md": "docs/runbooks/clickhouse/ClickHouseServerErrorsElevated.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseServerNotScraped.md": "docs/runbooks/clickhouse/ClickHouseServerNotScraped.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseSystemTablesLarge.md": "docs/runbooks/clickhouse/ClickHouseSystemTablesLarge.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseTooManyParts.md": "docs/runbooks/clickhouse/ClickHouseTooManyParts.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseTooManyPartsPerPartition.md": "docs/runbooks/clickhouse/ClickHouseTooManyPartsPerPartition.md",
+    "docs/observability/runbooks/clickhouse/ClickHouseZooKeeperExceptions.md": "docs/runbooks/clickhouse/ClickHouseZooKeeperExceptions.md",
+    "docs/observability/runbooks/clickhouse/README.md": "docs/runbooks/clickhouse/README.md",
+    "docs/observability/runbooks/clickhouse/slow-query-flame-graph.md": "docs/runbooks/clickhouse/slow-query-flame-graph.md",
+    "docs/observability/runbooks/envoy-gateway/Edge429RatioHigh.md": "docs/runbooks/envoy-gateway/Edge429RatioHigh.md",
+    "docs/observability/runbooks/envoy-gateway/Edge5xxRatio.md": "docs/runbooks/envoy-gateway/Edge5xxRatio.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeAuthDeniedRatioHigh.md": "docs/runbooks/envoy-gateway/EdgeAuthDeniedRatioHigh.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeCertExpiry.md": "docs/runbooks/envoy-gateway/EdgeCertExpiry.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeDown.md": "docs/runbooks/envoy-gateway/EdgeDown.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeJWKSFetchFailing.md": "docs/runbooks/envoy-gateway/EdgeJWKSFetchFailing.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeLatencyP95.md": "docs/runbooks/envoy-gateway/EdgeLatencyP95.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeNoTraffic.md": "docs/runbooks/envoy-gateway/EdgeNoTraffic.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeUpstreamNoHealthyEndpoints.md": "docs/runbooks/envoy-gateway/EdgeUpstreamNoHealthyEndpoints.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeUpstreamTimeoutRatioHigh.md": "docs/runbooks/envoy-gateway/EdgeUpstreamTimeoutRatioHigh.md",
+    "docs/observability/runbooks/envoy-gateway/EdgeUpstreamUnhealthy.md": "docs/runbooks/envoy-gateway/EdgeUpstreamUnhealthy.md",
+    "docs/observability/runbooks/envoy-gateway/EnvoyGatewayControllerDown.md": "docs/runbooks/envoy-gateway/EnvoyGatewayControllerDown.md",
+    "docs/observability/runbooks/envoy-gateway/EnvoyGatewayReconcileErrors.md": "docs/runbooks/envoy-gateway/EnvoyGatewayReconcileErrors.md",
+    "docs/observability/runbooks/envoy-gateway/README.md": "docs/runbooks/envoy-gateway/README.md",
+    "docs/observability/runbooks/gitops/CertManagerCertExpiringSoon.md": "docs/runbooks/gitops/CertManagerCertExpiringSoon.md",
+    "docs/observability/runbooks/gitops/CertManagerCertExpiryCritical.md": "docs/runbooks/gitops/CertManagerCertExpiryCritical.md",
+    "docs/observability/runbooks/gitops/CertManagerCertNotReady.md": "docs/runbooks/gitops/CertManagerCertNotReady.md",
+    "docs/observability/runbooks/gitops/FluxHelmReleaseNotReady.md": "docs/runbooks/gitops/FluxHelmReleaseNotReady.md",
+    "docs/observability/runbooks/gitops/FluxKustomizationNotReady.md": "docs/runbooks/gitops/FluxKustomizationNotReady.md",
+    "docs/observability/runbooks/gitops/FluxReconcileDurationHigh.md": "docs/runbooks/gitops/FluxReconcileDurationHigh.md",
+    "docs/observability/runbooks/gitops/FluxReconciliationFailure.md": "docs/runbooks/gitops/FluxReconciliationFailure.md",
+    "docs/observability/runbooks/gitops/FluxSourceNotReady.md": "docs/runbooks/gitops/FluxSourceNotReady.md",
+    "docs/observability/runbooks/gitops/FluxSuspendedResource.md": "docs/runbooks/gitops/FluxSuspendedResource.md",
+    "docs/observability/runbooks/keda/KedaMetricsApiServerDown.md": "docs/runbooks/keda/KedaMetricsApiServerDown.md",
+    "docs/observability/runbooks/keda/KedaOperatorDown.md": "docs/runbooks/keda/KedaOperatorDown.md",
+    "docs/observability/runbooks/keda/KedaScaledObjectErrors.md": "docs/runbooks/keda/KedaScaledObjectErrors.md",
+    "docs/observability/runbooks/keda/KedaScalerErrors.md": "docs/runbooks/keda/KedaScalerErrors.md",
+    "docs/observability/runbooks/keda/README.md": "docs/runbooks/keda/README.md",
+    "docs/observability/runbooks/keycloak/KeycloakDbPoolExhausted.md": "docs/runbooks/keycloak/KeycloakDbPoolExhausted.md",
+    "docs/observability/runbooks/keycloak/KeycloakDown.md": "docs/runbooks/keycloak/KeycloakDown.md",
+    "docs/observability/runbooks/keycloak/KeycloakLoginFailureRatioHigh.md": "docs/runbooks/keycloak/KeycloakLoginFailureRatioHigh.md",
+    "docs/observability/runbooks/keycloak/KeycloakRestartLoop.md": "docs/runbooks/keycloak/KeycloakRestartLoop.md",
+    "docs/observability/runbooks/keycloak/KeycloakTokenLatencyHigh.md": "docs/runbooks/keycloak/KeycloakTokenLatencyHigh.md",
+    "docs/observability/runbooks/kubernetes/CoreDNSDown.md": "docs/runbooks/kubernetes/CoreDNSDown.md",
+    "docs/observability/runbooks/kubernetes/CoreDNSHighErrorRate.md": "docs/runbooks/kubernetes/CoreDNSHighErrorRate.md",
+    "docs/observability/runbooks/kubernetes/EtcdHighCommitDurations.md": "docs/runbooks/kubernetes/EtcdHighCommitDurations.md",
+    "docs/observability/runbooks/kubernetes/EtcdHighFsyncDurations.md": "docs/runbooks/kubernetes/EtcdHighFsyncDurations.md",
+    "docs/observability/runbooks/kubernetes/EtcdHighNumberOfLeaderChanges.md": "docs/runbooks/kubernetes/EtcdHighNumberOfLeaderChanges.md",
+    "docs/observability/runbooks/kubernetes/EtcdMembersDown.md": "docs/runbooks/kubernetes/EtcdMembersDown.md",
+    "docs/observability/runbooks/kubernetes/KubeAPIServerDown.md": "docs/runbooks/kubernetes/KubeAPIServerDown.md",
+    "docs/observability/runbooks/kubernetes/KubeAPIServerErrorRate.md": "docs/runbooks/kubernetes/KubeAPIServerErrorRate.md",
+    "docs/observability/runbooks/kubernetes/KubeAPIServerHighInflight.md": "docs/runbooks/kubernetes/KubeAPIServerHighInflight.md",
+    "docs/observability/runbooks/kubernetes/KubeAPIServerHighLatency.md": "docs/runbooks/kubernetes/KubeAPIServerHighLatency.md",
+    "docs/observability/runbooks/kubernetes/KubeContainerNetworkErrors.md": "docs/runbooks/kubernetes/KubeContainerNetworkErrors.md",
+    "docs/observability/runbooks/kubernetes/KubeDeploymentReplicasMismatch.md": "docs/runbooks/kubernetes/KubeDeploymentReplicasMismatch.md",
+    "docs/observability/runbooks/kubernetes/KubeHPAMaxedOut.md": "docs/runbooks/kubernetes/KubeHPAMaxedOut.md",
+    "docs/observability/runbooks/kubernetes/KubeJobFailed.md": "docs/runbooks/kubernetes/KubeJobFailed.md",
+    "docs/observability/runbooks/kubernetes/KubeNodeDiskPressure.md": "docs/runbooks/kubernetes/KubeNodeDiskPressure.md",
+    "docs/observability/runbooks/kubernetes/KubeNodeMemoryPressure.md": "docs/runbooks/kubernetes/KubeNodeMemoryPressure.md",
+    "docs/observability/runbooks/kubernetes/KubeNodeNotReady.md": "docs/runbooks/kubernetes/KubeNodeNotReady.md",
+    "docs/observability/runbooks/kubernetes/KubeNodePIDPressure.md": "docs/runbooks/kubernetes/KubeNodePIDPressure.md",
+    "docs/observability/runbooks/kubernetes/KubeNodeUnschedulable.md": "docs/runbooks/kubernetes/KubeNodeUnschedulable.md",
+    "docs/observability/runbooks/kubernetes/KubePersistentVolumeFillingUp.md": "docs/runbooks/kubernetes/KubePersistentVolumeFillingUp.md",
+    "docs/observability/runbooks/kubernetes/KubePersistentVolumeFillingUpCritical.md": "docs/runbooks/kubernetes/KubePersistentVolumeFillingUpCritical.md",
+    "docs/observability/runbooks/kubernetes/KubePodCPUThrottlingHigh.md": "docs/runbooks/kubernetes/KubePodCPUThrottlingHigh.md",
+    "docs/observability/runbooks/kubernetes/KubePodCrashLooping.md": "docs/runbooks/kubernetes/KubePodCrashLooping.md",
+    "docs/observability/runbooks/kubernetes/KubePodMemoryNearLimit.md": "docs/runbooks/kubernetes/KubePodMemoryNearLimit.md",
+    "docs/observability/runbooks/kubernetes/KubePodNotReady.md": "docs/runbooks/kubernetes/KubePodNotReady.md",
+    "docs/observability/runbooks/kubernetes/KubePodOOMKilled.md": "docs/runbooks/kubernetes/KubePodOOMKilled.md",
+    "docs/observability/runbooks/kubernetes/KubeStatefulSetReplicasMismatch.md": "docs/runbooks/kubernetes/KubeStatefulSetReplicasMismatch.md",
+    "docs/observability/runbooks/kubernetes/KubeletDown.md": "docs/runbooks/kubernetes/KubeletDown.md",
+    "docs/observability/runbooks/kubernetes/KubeletTooManyPods.md": "docs/runbooks/kubernetes/KubeletTooManyPods.md",
+    "docs/observability/runbooks/kubernetes/README.md": "docs/runbooks/kubernetes/README.md",
+    "docs/observability/runbooks/kyverno/KyvernoAdmissionDenying.md": "docs/runbooks/kyverno/KyvernoAdmissionDenying.md",
+    "docs/observability/runbooks/kyverno/KyvernoAdmissionLatencyHigh.md": "docs/runbooks/kyverno/KyvernoAdmissionLatencyHigh.md",
+    "docs/observability/runbooks/kyverno/KyvernoControllerDown.md": "docs/runbooks/kyverno/KyvernoControllerDown.md",
+    "docs/observability/runbooks/kyverno/KyvernoPolicyRuleErrors.md": "docs/runbooks/kyverno/KyvernoPolicyRuleErrors.md",
+    "docs/observability/runbooks/kyverno/README.md": "docs/runbooks/kyverno/README.md",
+    "docs/observability/runbooks/microservices/CheckoutAvailabilityErrors.md": "docs/runbooks/services/CheckoutAvailabilityErrors.md",
+    "docs/observability/runbooks/microservices/CheckoutAvailabilityRefusingEverything.md": "docs/runbooks/services/CheckoutAvailabilityRefusingEverything.md",
+    "docs/observability/runbooks/microservices/CheckoutAvailabilityUnknownSKU.md": "docs/runbooks/services/CheckoutAvailabilityUnknownSKU.md",
+    "docs/observability/runbooks/microservices/DBClientErrorRate.md": "docs/runbooks/services/DBClientErrorRate.md",
+    "docs/observability/runbooks/microservices/DBClientQueryP95High.md": "docs/runbooks/services/DBClientQueryP95High.md",
+    "docs/observability/runbooks/microservices/FulfillmentStartOutboxFailed.md": "docs/runbooks/services/FulfillmentStartOutboxFailed.md",
+    "docs/observability/runbooks/microservices/FulfillmentStartOutboxStalled.md": "docs/runbooks/services/FulfillmentStartOutboxStalled.md",
+    "docs/observability/runbooks/microservices/GrpcServerHighErrorRate.md": "docs/runbooks/services/GrpcServerHighErrorRate.md",
+    "docs/observability/runbooks/microservices/GrpcServerHighLatencyP95.md": "docs/runbooks/services/GrpcServerHighLatencyP95.md",
+    "docs/observability/runbooks/microservices/InventoryGrpcErrorRatio.md": "docs/runbooks/services/InventoryGrpcErrorRatio.md",
+    "docs/observability/runbooks/microservices/InventoryReservationInfraErrors.md": "docs/runbooks/services/InventoryReservationInfraErrors.md",
+    "docs/observability/runbooks/microservices/InventoryReserveUnknownSKU.md": "docs/runbooks/services/InventoryReserveUnknownSKU.md",
+    "docs/observability/runbooks/microservices/KubeStateMetricsAbsent.md": "docs/runbooks/services/KubeStateMetricsAbsent.md",
+    "docs/observability/runbooks/microservices/MicroserviceAllInstancesDown.md": "docs/runbooks/services/MicroserviceAllInstancesDown.md",
+    "docs/observability/runbooks/microservices/MicroserviceApdexCritical.md": "docs/runbooks/services/MicroserviceApdexCritical.md",
+    "docs/observability/runbooks/microservices/MicroserviceDown.md": "docs/runbooks/services/MicroserviceDown.md",
+    "docs/observability/runbooks/microservices/MicroserviceErrorRateCritical.md": "docs/runbooks/services/MicroserviceErrorRateCritical.md",
+    "docs/observability/runbooks/microservices/MicroserviceGoroutineLeak.md": "docs/runbooks/services/MicroserviceGoroutineLeak.md",
+    "docs/observability/runbooks/microservices/MicroserviceHighErrorRate.md": "docs/runbooks/services/MicroserviceHighErrorRate.md",
+    "docs/observability/runbooks/microservices/MicroserviceHighLatencyP95.md": "docs/runbooks/services/MicroserviceHighLatencyP95.md",
+    "docs/observability/runbooks/microservices/MicroserviceHighLatencyP99.md": "docs/runbooks/services/MicroserviceHighLatencyP99.md",
+    "docs/observability/runbooks/microservices/MicroserviceHighMemoryUsage.md": "docs/runbooks/services/MicroserviceHighMemoryUsage.md",
+    "docs/observability/runbooks/microservices/MicroserviceLatencyCritical.md": "docs/runbooks/services/MicroserviceLatencyCritical.md",
+    "docs/observability/runbooks/microservices/MicroserviceNoSuccessfulRequests.md": "docs/runbooks/services/MicroserviceNoSuccessfulRequests.md",
+    "docs/observability/runbooks/microservices/MicroserviceNoTraffic.md": "docs/runbooks/services/MicroserviceNoTraffic.md",
+    "docs/observability/runbooks/microservices/OrderCancellationOutboxStalled.md": "docs/runbooks/services/OrderCancellationOutboxStalled.md",
+    "docs/observability/runbooks/microservices/OrderInventoryCommitLagHigh.md": "docs/runbooks/services/OrderInventoryCommitLagHigh.md",
+    "docs/observability/runbooks/microservices/OrderManualReviewBacklog.md": "docs/runbooks/services/OrderManualReviewBacklog.md",
+    "docs/observability/runbooks/microservices/OrderParticipantDisagreement.md": "docs/runbooks/services/OrderParticipantDisagreement.md",
+    "docs/observability/runbooks/microservices/OrderProjectionWritesFailing.md": "docs/runbooks/services/OrderProjectionWritesFailing.md",
+    "docs/observability/runbooks/microservices/OrderReconcilerBacklogNotDraining.md": "docs/runbooks/services/OrderReconcilerBacklogNotDraining.md",
+    "docs/observability/runbooks/microservices/OrderReconcilerBacklogUnreadable.md": "docs/runbooks/services/OrderReconcilerBacklogUnreadable.md",
+    "docs/observability/runbooks/microservices/OrderReconcilerDependencyUnreadable.md": "docs/runbooks/services/OrderReconcilerDependencyUnreadable.md",
+    "docs/observability/runbooks/microservices/OrderReconcilerInvariantBreach.md": "docs/runbooks/services/OrderReconcilerInvariantBreach.md",
+    "docs/observability/runbooks/microservices/OrderReconcilerPassTruncated.md": "docs/runbooks/services/OrderReconcilerPassTruncated.md",
+    "docs/observability/runbooks/microservices/OrderSagaCompensationFailing.md": "docs/runbooks/services/OrderSagaCompensationFailing.md",
+    "docs/observability/runbooks/microservices/OrderSagaNotCompleting.md": "docs/runbooks/services/OrderSagaNotCompleting.md",
+    "docs/observability/runbooks/microservices/OrderStartParticipantUnrecognised.md": "docs/runbooks/services/OrderStartParticipantUnrecognised.md",
+    "docs/observability/runbooks/microservices/OrderStuckCancelling.md": "docs/runbooks/services/OrderStuckCancelling.md",
+    "docs/observability/runbooks/microservices/OtelMetricsPipelineExportFailures.md": "docs/runbooks/services/OtelMetricsPipelineExportFailures.md",
+    "docs/observability/runbooks/microservices/PaymentAttemptEvidenceLost.md": "docs/runbooks/services/PaymentAttemptEvidenceLost.md",
+    "docs/observability/runbooks/microservices/PaymentDoubtBacklogGrowing.md": "docs/runbooks/services/PaymentDoubtBacklogGrowing.md",
+    "docs/observability/runbooks/microservices/PaymentDoubtStale.md": "docs/runbooks/services/PaymentDoubtStale.md",
+    "docs/observability/runbooks/microservices/PaymentDoubtSweepFailing.md": "docs/runbooks/services/PaymentDoubtSweepFailing.md",
+    "docs/observability/runbooks/microservices/PaymentProviderUnknownRate.md": "docs/runbooks/services/PaymentProviderUnknownRate.md",
+    "docs/observability/runbooks/microservices/PaymentReconciliationDiscrepancy.md": "docs/runbooks/services/PaymentReconciliationDiscrepancy.md",
+    "docs/observability/runbooks/microservices/PaymentReconciliationStale.md": "docs/runbooks/services/PaymentReconciliationStale.md",
+    "docs/observability/runbooks/microservices/PaymentReconciliationWindowViolation.md": "docs/runbooks/services/PaymentReconciliationWindowViolation.md",
+    "docs/observability/runbooks/microservices/PgxPoolAcquireWaitHigh.md": "docs/runbooks/services/PgxPoolAcquireWaitHigh.md",
+    "docs/observability/runbooks/microservices/PgxPoolConnectFailures.md": "docs/runbooks/services/PgxPoolConnectFailures.md",
+    "docs/observability/runbooks/microservices/PgxPoolNearExhaustion.md": "docs/runbooks/services/PgxPoolNearExhaustion.md",
+    "docs/observability/runbooks/microservices/README.md": "docs/runbooks/services/README.md",
+    "docs/observability/runbooks/observability/OtelCollectorDown.md": "docs/runbooks/observability/OtelCollectorDown.md",
+    "docs/observability/runbooks/observability/PolicyReporterDown.md": "docs/runbooks/observability/PolicyReporterDown.md",
+    "docs/observability/runbooks/observability/PyroscopeDown.md": "docs/runbooks/observability/PyroscopeDown.md",
+    "docs/observability/runbooks/observability/Watchdog.md": "docs/runbooks/observability/Watchdog.md",
+    "docs/observability/runbooks/postgresql/CNPGAuthorizationGuardMissing.md": "docs/runbooks/postgresql/CNPGAuthorizationGuardMissing.md",
+    "docs/observability/runbooks/postgresql/CNPGAutovacuumFallingBehind.md": "docs/runbooks/postgresql/CNPGAutovacuumFallingBehind.md",
+    "docs/observability/runbooks/postgresql/CNPGBlockedQueries.md": "docs/runbooks/postgresql/CNPGBlockedQueries.md",
+    "docs/observability/runbooks/postgresql/CNPGCheckpointPressure.md": "docs/runbooks/postgresql/CNPGCheckpointPressure.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterHACritical.md": "docs/runbooks/postgresql/CNPGClusterHACritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterHAWarning.md": "docs/runbooks/postgresql/CNPGClusterHAWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterHighConnectionsCritical.md": "docs/runbooks/postgresql/CNPGClusterHighConnectionsCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterHighConnectionsWarning.md": "docs/runbooks/postgresql/CNPGClusterHighConnectionsWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterHighReplicationLag.md": "docs/runbooks/postgresql/CNPGClusterHighReplicationLag.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterInstancesOnSameNode.md": "docs/runbooks/postgresql/CNPGClusterInstancesOnSameNode.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationErrors.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationErrors.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationErrorsCritical.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationErrorsCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationLagging.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationLagging.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationLaggingCritical.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationLaggingCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationStopped.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationStopped.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLogicalReplicationStoppedCritical.md": "docs/runbooks/postgresql/CNPGClusterLogicalReplicationStoppedCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLowDiskSpaceCritical.md": "docs/runbooks/postgresql/CNPGClusterLowDiskSpaceCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterLowDiskSpaceWarning.md": "docs/runbooks/postgresql/CNPGClusterLowDiskSpaceWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterOffline.md": "docs/runbooks/postgresql/CNPGClusterOffline.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterPhysicalReplicationLagCritical.md": "docs/runbooks/postgresql/CNPGClusterPhysicalReplicationLagCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterPhysicalReplicationLagWarning.md": "docs/runbooks/postgresql/CNPGClusterPhysicalReplicationLagWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterStandbyNotStreaming.md": "docs/runbooks/postgresql/CNPGClusterStandbyNotStreaming.md",
+    "docs/observability/runbooks/postgresql/CNPGClusterZoneSpreadWarning.md": "docs/runbooks/postgresql/CNPGClusterZoneSpreadWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGControllerReconcileErrorsSpiking.md": "docs/runbooks/postgresql/CNPGControllerReconcileErrorsSpiking.md",
+    "docs/observability/runbooks/postgresql/CNPGDRClusterOffline.md": "docs/runbooks/postgresql/CNPGDRClusterOffline.md",
+    "docs/observability/runbooks/postgresql/CNPGDeadlocksIncreasing.md": "docs/runbooks/postgresql/CNPGDeadlocksIncreasing.md",
+    "docs/observability/runbooks/postgresql/CNPGDefaultPrivilegesDrift.md": "docs/runbooks/postgresql/CNPGDefaultPrivilegesDrift.md",
+    "docs/observability/runbooks/postgresql/CNPGIdleInTransaction.md": "docs/runbooks/postgresql/CNPGIdleInTransaction.md",
+    "docs/observability/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md": "docs/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md",
+    "docs/observability/runbooks/postgresql/CNPGLongRunningTransaction.md": "docs/runbooks/postgresql/CNPGLongRunningTransaction.md",
+    "docs/observability/runbooks/postgresql/CNPGLowCacheHitRatio.md": "docs/runbooks/postgresql/CNPGLowCacheHitRatio.md",
+    "docs/observability/runbooks/postgresql/CNPGOperatorDown.md": "docs/runbooks/postgresql/CNPGOperatorDown.md",
+    "docs/observability/runbooks/postgresql/CNPGRoleConfigDrift.md": "docs/runbooks/postgresql/CNPGRoleConfigDrift.md",
+    "docs/observability/runbooks/postgresql/CNPGRoleMembershipDrift.md": "docs/runbooks/postgresql/CNPGRoleMembershipDrift.md",
+    "docs/observability/runbooks/postgresql/CNPGRoleMembershipGuardMissing.md": "docs/runbooks/postgresql/CNPGRoleMembershipGuardMissing.md",
+    "docs/observability/runbooks/postgresql/CNPGTempFileSpill.md": "docs/runbooks/postgresql/CNPGTempFileSpill.md",
+    "docs/observability/runbooks/postgresql/CNPGTransactionIDWraparoundCritical.md": "docs/runbooks/postgresql/CNPGTransactionIDWraparoundCritical.md",
+    "docs/observability/runbooks/postgresql/CNPGTransactionIDWraparoundWarning.md": "docs/runbooks/postgresql/CNPGTransactionIDWraparoundWarning.md",
+    "docs/observability/runbooks/postgresql/CNPGWALArchiveFailing.md": "docs/runbooks/postgresql/CNPGWALArchiveFailing.md",
+    "docs/observability/runbooks/postgresql/CnpgClusterFenced.md": "docs/runbooks/postgresql/CnpgClusterFenced.md",
+    "docs/observability/runbooks/postgresql/PgDogCheckoutTimeouts.md": "docs/runbooks/postgresql/PgDogCheckoutTimeouts.md",
+    "docs/observability/runbooks/postgresql/PgDogClientsWaiting.md": "docs/runbooks/postgresql/PgDogClientsWaiting.md",
+    "docs/observability/runbooks/postgresql/PgDogPoolBanned.md": "docs/runbooks/postgresql/PgDogPoolBanned.md",
+    "docs/observability/runbooks/postgresql/PgStatChDroppingEvents.md": "docs/runbooks/postgresql/PgStatChDroppingEvents.md",
+    "docs/observability/runbooks/postgresql/PgStatChExportFailing.md": "docs/runbooks/postgresql/PgStatChExportFailing.md",
+    "docs/observability/runbooks/postgresql/PgStatChNotExporting.md": "docs/runbooks/postgresql/PgStatChNotExporting.md",
+    "docs/observability/runbooks/postgresql/PostgresWALSizeHigh.md": "docs/runbooks/postgresql/PostgresWALSizeHigh.md",
+    "docs/observability/runbooks/postgresql/README.md": "docs/runbooks/postgresql/README.md",
+    "docs/observability/runbooks/postgresql/plan-regression-investigation.md": "docs/runbooks/postgresql/plan-regression-investigation.md",
+    "docs/observability/runbooks/telemetry-kind-verification.md": "docs/runbooks/observability/telemetry-kind-verification.md",
+    "docs/observability/runbooks/temporal/README.md": "docs/runbooks/temporal/README.md",
+    "docs/observability/runbooks/temporal/TemporalActivityFailureRateHigh.md": "docs/runbooks/temporal/TemporalActivityFailureRateHigh.md",
+    "docs/observability/runbooks/temporal/TemporalPersistenceErrorRateHigh.md": "docs/runbooks/temporal/TemporalPersistenceErrorRateHigh.md",
+    "docs/observability/runbooks/temporal/TemporalScheduleToStartLatencyHigh.md": "docs/runbooks/temporal/TemporalScheduleToStartLatencyHigh.md",
+    "docs/observability/runbooks/temporal/TemporalServerDown.md": "docs/runbooks/temporal/TemporalServerDown.md",
+    "docs/observability/runbooks/temporal/TemporalServiceErrorRateHigh.md": "docs/runbooks/temporal/TemporalServiceErrorRateHigh.md",
+    "docs/observability/runbooks/temporal/TemporalTaskQueueBacklogGrowing.md": "docs/runbooks/temporal/TemporalTaskQueueBacklogGrowing.md",
+    "docs/observability/runbooks/temporal/TemporalWorkerRequestErrorRateHigh.md": "docs/runbooks/temporal/TemporalWorkerRequestErrorRateHigh.md",
+    "docs/observability/runbooks/temporal/TemporalWorkerTaskSlotsExhausted.md": "docs/runbooks/temporal/TemporalWorkerTaskSlotsExhausted.md",
+    "docs/observability/runbooks/temporal/TemporalWorkflowFailureRateHigh.md": "docs/runbooks/temporal/TemporalWorkflowFailureRateHigh.md",
+    "docs/observability/runbooks/valkey/README.md": "docs/runbooks/valkey/README.md",
+    "docs/observability/runbooks/valkey/ValkeyDown.md": "docs/runbooks/valkey/ValkeyDown.md",
+    "docs/observability/runbooks/valkey/ValkeyHighClientConnections.md": "docs/runbooks/valkey/ValkeyHighClientConnections.md",
+    "docs/observability/runbooks/valkey/ValkeyHighEvictionRate.md": "docs/runbooks/valkey/ValkeyHighEvictionRate.md",
+    "docs/observability/runbooks/valkey/ValkeyHighMissRatio.md": "docs/runbooks/valkey/ValkeyHighMissRatio.md",
+    "docs/observability/runbooks/valkey/ValkeyMemorySaturation.md": "docs/runbooks/valkey/ValkeyMemorySaturation.md",
+    "docs/observability/runbooks/valkey/ValkeyMemorySaturationCritical.md": "docs/runbooks/valkey/ValkeyMemorySaturationCritical.md",
+    "docs/observability/runbooks/valkey/ValkeyRejectedConnections.md": "docs/runbooks/valkey/ValkeyRejectedConnections.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentConfigurationReloadFailure.md": "docs/runbooks/victoriametrics/VMAgentConfigurationReloadFailure.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentPersistentQueueIsDroppingData.md": "docs/runbooks/victoriametrics/VMAgentPersistentQueueIsDroppingData.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn12Hours.md": "docs/runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn12Hours.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn4Hours.md": "docs/runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn4Hours.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentRemoteWriteConnectionIsSaturated.md": "docs/runbooks/victoriametrics/VMAgentRemoteWriteConnectionIsSaturated.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentScrapePoolHasNoTargets.md": "docs/runbooks/victoriametrics/VMAgentScrapePoolHasNoTargets.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentTooManyRemoteWriteErrors.md": "docs/runbooks/victoriametrics/VMAgentTooManyRemoteWriteErrors.md",
+    "docs/observability/runbooks/victoriametrics/VMAgentTooManyScrapeErrors.md": "docs/runbooks/victoriametrics/VMAgentTooManyScrapeErrors.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertAlertingRulesError.md": "docs/runbooks/victoriametrics/VMAlertAlertingRulesError.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertAlertmanagerErrors.md": "docs/runbooks/victoriametrics/VMAlertAlertmanagerErrors.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertConfigurationReloadFailure.md": "docs/runbooks/victoriametrics/VMAlertConfigurationReloadFailure.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertRecordingRulesError.md": "docs/runbooks/victoriametrics/VMAlertRecordingRulesError.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertRemoteWriteDroppingData.md": "docs/runbooks/victoriametrics/VMAlertRemoteWriteDroppingData.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertRemoteWriteErrors.md": "docs/runbooks/victoriametrics/VMAlertRemoteWriteErrors.md",
+    "docs/observability/runbooks/victoriametrics/VMAlertTooManyMissedIterations.md": "docs/runbooks/victoriametrics/VMAlertTooManyMissedIterations.md",
+    "docs/observability/runbooks/victoriametrics/VMConcurrentInsertsHitTheLimit.md": "docs/runbooks/victoriametrics/VMConcurrentInsertsHitTheLimit.md",
+    "docs/observability/runbooks/victoriametrics/VMProcessNearFDLimits.md": "docs/runbooks/victoriametrics/VMProcessNearFDLimits.md",
+    "docs/observability/runbooks/victoriametrics/VMRowsRejectedOnIngestion.md": "docs/runbooks/victoriametrics/VMRowsRejectedOnIngestion.md",
+    "docs/observability/runbooks/victoriametrics/VMServiceDown.md": "docs/runbooks/victoriametrics/VMServiceDown.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleDiskRunsOutOfSpace.md": "docs/runbooks/victoriametrics/VMSingleDiskRunsOutOfSpace.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleDiskRunsOutOfSpaceIn3Days.md": "docs/runbooks/victoriametrics/VMSingleDiskRunsOutOfSpaceIn3Days.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleMetadataCacheUtilizationIsTooHigh.md": "docs/runbooks/victoriametrics/VMSingleMetadataCacheUtilizationIsTooHigh.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleRequestErrorsToAPI.md": "docs/runbooks/victoriametrics/VMSingleRequestErrorsToAPI.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleTooHighChurnRate.md": "docs/runbooks/victoriametrics/VMSingleTooHighChurnRate.md",
+    "docs/observability/runbooks/victoriametrics/VMSingleTooHighSlowInsertsRate.md": "docs/runbooks/victoriametrics/VMSingleTooHighSlowInsertsRate.md",
+    "docs/observability/runbooks/victoriametrics/VMTooHighCPUUsage.md": "docs/runbooks/victoriametrics/VMTooHighCPUUsage.md",
+    "docs/observability/runbooks/victoriametrics/VMTooHighMemoryUsage.md": "docs/runbooks/victoriametrics/VMTooHighMemoryUsage.md",
+    "docs/observability/runbooks/victoriametrics/VMTooHighQueryLoad.md": "docs/runbooks/victoriametrics/VMTooHighQueryLoad.md",
+    "docs/observability/runbooks/victoriametrics/VMTooManyLogs.md": "docs/runbooks/victoriametrics/VMTooManyLogs.md",
+    "docs/observability/runbooks/victoriametrics/VMTooManyRestarts.md": "docs/runbooks/victoriametrics/VMTooManyRestarts.md",
+    "docs/observability/runbooks/victoriametrics/VMTooManyTSIDMisses.md": "docs/runbooks/victoriametrics/VMTooManyTSIDMisses.md",
+    "docs/observability/slo/README.md": "docs/reliability/slo/README.md",
+    "docs/observability/slo/annotation-driven-slo-controller.md": "docs/reliability/slo/annotation-driven-slo-controller.md",
+    "docs/observability/slo/error_budget_policy.md": "docs/reliability/slo/error-budget-policy.md",
+    "docs/observability/slo/fundamentals.md": "docs/reliability/slo/fundamentals.md",
+    "docs/observability/slo/getting_started.md": "docs/reliability/slo/getting-started.md",
+    "docs/platform/ci-cd/README.md": "docs/ci-cd/README.md",
+    "docs/platform/ci-cd/branching-and-release.md": "docs/ci-cd/branching-and-release.md",
+    "docs/platform/ci-cd/pipeline.md": "docs/ci-cd/pipeline.md",
+    "docs/platform/ci-cd/rulesets.md": "docs/ci-cd/rulesets.md",
+    "docs/platform/ci-cd/standard.md": "docs/ci-cd/standard.md",
+    "docs/platform/ci-cd/testing-and-quality.md": "docs/ci-cd/testing-and-quality.md",
+    "docs/platform/kind-e2e-audit.md": "docs/reliability/kind-e2e-audit.md",
+    "docs/platform/kong-gateway.md": "docs/platform/envoy-gateway.md",
+    "docs/platform/worker-autoscaling.md": "docs/workflows/worker-autoscaling.md",
+    "docs/proposals/README.md": "docs/decisions/README.md",
+    "docs/proposals/adr/ADR-0000-template/README.md": "docs/decisions/adr/ADR-0000-template/README.md",
+    "docs/proposals/adr/ADR-001-adopt-temporal-for-order-fulfillment/README.md": "docs/decisions/adr/ADR-001-adopt-temporal-for-order-fulfillment/README.md",
+    "docs/proposals/adr/ADR-002-deploy-temporal-via-operator/README.md": "docs/decisions/adr/ADR-002-deploy-temporal-via-operator/README.md",
+    "docs/proposals/adr/ADR-003-jwt-validation-in-services-not-kong/README.md": "docs/decisions/adr/ADR-003-jwt-validation-in-services-not-kong/README.md",
+    "docs/proposals/adr/ADR-004-enable-openbao-audit-logging/README.md": "docs/decisions/adr/ADR-004-enable-openbao-audit-logging/README.md",
+    "docs/proposals/adr/ADR-005-openbao-ha-raft/README.md": "docs/decisions/adr/ADR-005-openbao-ha-raft/README.md",
+    "docs/proposals/adr/ADR-006-rs256-jwt-kong-edge-auth/README.md": "docs/decisions/adr/ADR-006-rs256-jwt-kong-edge-auth/README.md",
+    "docs/proposals/adr/ADR-007-double-entry-payment-ledger/README.md": "docs/decisions/adr/ADR-007-double-entry-payment-ledger/README.md",
+    "docs/proposals/adr/ADR-008-mockpay-standalone-provider/README.md": "docs/decisions/adr/ADR-008-mockpay-standalone-provider/README.md",
+    "docs/proposals/adr/ADR-009-saga-authorize-early-capture-late/README.md": "docs/decisions/adr/ADR-009-saga-authorize-early-capture-late/README.md",
+    "docs/proposals/adr/ADR-010-shared-idempotency-library/README.md": "docs/decisions/adr/ADR-010-shared-idempotency-library/README.md",
+    "docs/proposals/adr/ADR-011-detect-only-reconciliation/README.md": "docs/decisions/adr/ADR-011-detect-only-reconciliation/README.md",
+    "docs/proposals/adr/ADR-012-reconciliation-auto-heal/README.md": "docs/decisions/adr/ADR-012-reconciliation-auto-heal/README.md",
+    "docs/proposals/adr/ADR-013-per-service-db-triplet/README.md": "docs/decisions/adr/ADR-013-per-service-db-triplet/README.md",
+    "docs/proposals/adr/ADR-014-pooler-credentials-valuesfrom/README.md": "docs/decisions/adr/ADR-014-pooler-credentials-valuesfrom/README.md",
+    "docs/proposals/adr/ADR-015-pg-hba-connection-isolation/README.md": "docs/decisions/adr/ADR-015-pg-hba-connection-isolation/README.md",
+    "docs/proposals/adr/ADR-016-otel-metrics-cutover/README.md": "docs/decisions/adr/ADR-016-otel-metrics-cutover/README.md",
+    "docs/proposals/adr/ADR-017-api-path-collection-noun/README.md": "docs/decisions/adr/ADR-017-api-path-collection-noun/README.md",
+    "docs/proposals/adr/ADR-018-checkout-order-boundary/README.md": "docs/decisions/adr/ADR-018-checkout-order-boundary/README.md",
+    "docs/proposals/adr/ADR-019-session-expiry-model/README.md": "docs/decisions/adr/ADR-019-session-expiry-model/README.md",
+    "docs/proposals/adr/ADR-020-checkout-revalidation-policy/README.md": "docs/decisions/adr/ADR-020-checkout-revalidation-policy/README.md",
+    "docs/proposals/adr/ADR-021-cart-grpc-read-surface/README.md": "docs/decisions/adr/ADR-021-cart-grpc-read-surface/README.md",
+    "docs/proposals/adr/ADR-022-atomic-promo-redemption/README.md": "docs/decisions/adr/ADR-022-atomic-promo-redemption/README.md",
+    "docs/proposals/adr/ADR-023-clickhouse-observability-olap/README.md": "docs/decisions/adr/ADR-023-clickhouse-observability-olap/README.md",
+    "docs/proposals/adr/ADR-024-floci-kms-emulator-auto-unseal/README.md": "docs/decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/README.md",
+    "docs/proposals/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/README.md": "docs/decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/README.md",
+    "docs/proposals/adr/ADR-026-platform-db-pgbouncer-pilot/README.md": "docs/decisions/adr/ADR-026-platform-db-pgbouncer-pilot/README.md",
+    "docs/proposals/adr/ADR-027-inventory-sole-stock-authority/README.md": "docs/decisions/adr/ADR-027-inventory-sole-stock-authority/README.md",
+    "docs/proposals/adr/ADR-028-inventory-reservation-model/README.md": "docs/decisions/adr/ADR-028-inventory-reservation-model/README.md",
+    "docs/proposals/adr/ADR-029-enum-feature-flag-helper/README.md": "docs/decisions/adr/ADR-029-enum-feature-flag-helper/README.md",
+    "docs/proposals/adr/ADR-030-temporal-workflow-versioning/README.md": "docs/decisions/adr/ADR-030-temporal-workflow-versioning/README.md",
+    "docs/proposals/adr/ADR-031-fulfillment-start-outbox/README.md": "docs/decisions/adr/ADR-031-fulfillment-start-outbox/README.md",
+    "docs/proposals/adr/ADR-032-tempo-operator-monolithic/README.md": "docs/decisions/adr/ADR-032-tempo-operator-monolithic/README.md",
+    "docs/proposals/adr/ADR-033-order-status-cancellation/README.md": "docs/decisions/adr/ADR-033-order-status-cancellation/README.md",
+    "docs/proposals/adr/ADR-034-provider-outcome-ambiguity/README.md": "docs/decisions/adr/ADR-034-provider-outcome-ambiguity/README.md",
+    "docs/proposals/adr/ADR-035-windowed-reconciliation/README.md": "docs/decisions/adr/ADR-035-windowed-reconciliation/README.md",
+    "docs/proposals/adr/ADR-036-single-writer-lease/README.md": "docs/decisions/adr/ADR-036-single-writer-lease/README.md",
+    "docs/proposals/adr/ADR-037-per-request-refund-identity/README.md": "docs/decisions/adr/ADR-037-per-request-refund-identity/README.md",
+    "docs/proposals/adr/ADR-038-shared-http-middleware/README.md": "docs/decisions/adr/ADR-038-shared-http-middleware/README.md",
+    "docs/proposals/adr/ADR-039-local-stack-temporal-server-postgres/README.md": "docs/decisions/adr/ADR-039-local-stack-temporal-server-postgres/README.md",
+    "docs/proposals/adr/ADR-040-tempo-community-helm-chart/README.md": "docs/decisions/adr/ADR-040-tempo-community-helm-chart/README.md",
+    "docs/proposals/adr/ADR-041-keycloak-platform-idp/README.md": "docs/decisions/adr/ADR-041-keycloak-platform-idp/README.md",
+    "docs/proposals/adr/ADR-042-oidc-sub-as-user-id/README.md": "docs/decisions/adr/ADR-042-oidc-sub-as-user-id/README.md",
+    "docs/proposals/adr/ADR-043-oidc-browser-workload-trust/README.md": "docs/decisions/adr/ADR-043-oidc-browser-workload-trust/README.md",
+    "docs/proposals/adr/ADR-044-envoy-gateway-platform-edge/README.md": "docs/decisions/adr/ADR-044-envoy-gateway-platform-edge/README.md",
+    "docs/proposals/adr/ADR-045-local-first-edge-rate-limiting/README.md": "docs/decisions/adr/ADR-045-local-first-edge-rate-limiting/README.md",
+    "docs/proposals/adr/ADR-046-e2e-gate-kind-fallback/README.md": "docs/decisions/adr/ADR-046-e2e-gate-kind-fallback/README.md",
+    "docs/proposals/adr/ADR-047-protected-apis-on-owning-services/README.md": "docs/decisions/adr/ADR-047-protected-apis-on-owning-services/README.md",
+    "docs/proposals/adr/ADR-048-admin-portal-no-bff/README.md": "docs/decisions/adr/ADR-048-admin-portal-no-bff/README.md",
+    "docs/proposals/adr/ADR-049-admin-portal-tanstack-spa/README.md": "docs/decisions/adr/ADR-049-admin-portal-tanstack-spa/README.md",
+    "docs/proposals/adr/ADR-050-separate-staff-identity-realm/README.md": "docs/decisions/adr/ADR-050-separate-staff-identity-realm/README.md",
+    "docs/proposals/adr/ADR-051-trusted-operator-resolution/README.md": "docs/decisions/adr/ADR-051-trusted-operator-resolution/README.md",
+    "docs/proposals/adr/ADR-052-converge-the-customer-spa-on-the-portal-stack/README.md": "docs/decisions/adr/ADR-052-converge-the-customer-spa-on-the-portal-stack/README.md",
+    "docs/proposals/adr/ADR-053-untracked-sku-operator-data-not-outage/README.md": "docs/decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/README.md",
+    "docs/proposals/adr/ADR-054-temporal-worker-controller/README.md": "docs/decisions/adr/ADR-054-temporal-worker-controller/README.md",
+    "docs/proposals/adr/ADR-055-keda-worker-autoscaling/README.md": "docs/decisions/adr/ADR-055-keda-worker-autoscaling/README.md",
+    "docs/proposals/adr/ADR-056-k6-e2e-assertion-layer/README.md": "docs/decisions/adr/ADR-056-k6-e2e-assertion-layer/README.md",
+    "docs/proposals/adr/ADR-057-span-metrics-in-collector/README.md": "docs/decisions/adr/ADR-057-span-metrics-in-collector/README.md",
+    "docs/proposals/adr/ADR-058-retire-jaeger/README.md": "docs/decisions/adr/ADR-058-retire-jaeger/README.md",
+    "docs/proposals/adr/ADR-059-retire-tempo/README.md": "docs/decisions/adr/ADR-059-retire-tempo/README.md",
+    "docs/proposals/adr/ADR-060-envoy-access-log-transport/README.md": "docs/decisions/adr/ADR-060-envoy-access-log-transport/README.md",
+    "docs/proposals/adr/ADR-061-edge-log-routing/README.md": "docs/decisions/adr/ADR-061-edge-log-routing/README.md",
+    "docs/proposals/adr/ADR-062-staff-groups-sso/README.md": "docs/decisions/adr/ADR-062-staff-groups-sso/README.md",
+    "docs/proposals/adr/ADR-063-temporal-otel-v2/README.md": "docs/decisions/adr/ADR-063-temporal-otel-v2/README.md",
+    "docs/proposals/adr/ADR-064-all-workers-under-controller/README.md": "docs/decisions/adr/ADR-064-all-workers-under-controller/README.md",
+    "docs/proposals/adr/ADR-065-clickhouse-replicated-topology/README.md": "docs/decisions/adr/ADR-065-clickhouse-replicated-topology/README.md",
+    "docs/proposals/adr/ADR-066-adopt-peerdb-for-commerce-cdc/README.md": "docs/decisions/adr/ADR-066-adopt-peerdb-for-commerce-cdc/README.md",
+    "docs/proposals/adr/ADR-067-constrain-commerce-cdc-source-allowlist/README.md": "docs/decisions/adr/ADR-067-constrain-commerce-cdc-source-allowlist/README.md",
+    "docs/proposals/adr/ADR-068-schedule-cdc-heartbeats-with-pg-cron/README.md": "docs/decisions/adr/ADR-068-schedule-cdc-heartbeats-with-pg-cron/README.md",
+    "docs/proposals/adr/ADR-069-serve-commerce-analytics-through-read-only-service/README.md": "docs/decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/README.md",
+    "docs/proposals/adr/ADR-070-logging-facade-and-event-catalog/README.md": "docs/decisions/adr/ADR-070-logging-facade-and-event-catalog/README.md",
+    "docs/proposals/adr/ADR-071-telemetry-event-data-contract/README.md": "docs/decisions/adr/ADR-071-telemetry-event-data-contract/README.md",
+    "docs/proposals/adr/ADR-072-telemetry-clean-cutover/README.md": "docs/decisions/adr/ADR-072-telemetry-clean-cutover/README.md",
+    "docs/proposals/adr/ADR-073-application-metrics-contract/README.md": "docs/decisions/adr/ADR-073-application-metrics-contract/README.md",
+    "docs/proposals/adr/ADR-074-continuous-profiling-contract/README.md": "docs/decisions/adr/ADR-074-continuous-profiling-contract/README.md",
+    "docs/proposals/adr/ADR-075-application-tracing-contract/README.md": "docs/decisions/adr/ADR-075-application-tracing-contract/README.md",
+    "docs/proposals/adr/ADR-076-semantic-convention-registry/README.md": "docs/decisions/adr/ADR-076-semantic-convention-registry/README.md",
+    "docs/proposals/adr/ADR-077-image-volume-schema-delivery/README.md": "docs/decisions/adr/ADR-077-image-volume-schema-delivery/README.md",
+    "docs/proposals/adr/ADR-078-migrate-kyverno-policies-to-cel-types/README.md": "docs/decisions/adr/ADR-078-migrate-kyverno-policies-to-cel-types/README.md",
+    "docs/proposals/adr/ADR-079-version-agent-task-contracts/README.md": "docs/decisions/adr/ADR-079-version-agent-task-contracts/README.md",
+    "docs/proposals/adr/ADR-080-tokenless-agent-workers/README.md": "docs/decisions/adr/ADR-080-tokenless-agent-workers/README.md",
+    "docs/proposals/adr/ADR-081-agent-leases-and-reconciliation/README.md": "docs/decisions/adr/ADR-081-agent-leases-and-reconciliation/README.md",
+    "docs/proposals/adr/ADR-082-agent-evaluation-gates/README.md": "docs/decisions/adr/ADR-082-agent-evaluation-gates/README.md",
+    "docs/proposals/adr/ADR-083-documentation-steward/README.md": "docs/decisions/adr/ADR-083-documentation-steward/README.md",
+    "docs/proposals/adr/ADR-084-split-service-database-roles/README.md": "docs/decisions/adr/ADR-084-split-service-database-roles/README.md",
+    "docs/proposals/adr/ADR-085-service-migrations-own-authorization/README.md": "docs/decisions/adr/ADR-085-service-migrations-own-authorization/README.md",
+    "docs/proposals/adr/ADR-086-guard-membership-options/README.md": "docs/decisions/adr/ADR-086-guard-membership-options/README.md",
+    "docs/proposals/adr/ADR-087-homelab-private-and-web-access/README.md": "docs/decisions/adr/ADR-087-homelab-private-and-web-access/README.md",
+    "docs/proposals/adr/ADR-088-platform-owns-database-authorization/README.md": "docs/decisions/adr/ADR-088-platform-owns-database-authorization/README.md",
+    "docs/proposals/adr/ADR-089-postgresql-access-contract/README.md": "docs/decisions/adr/ADR-089-postgresql-access-contract/README.md",
+    "docs/proposals/adr/ADR-090-homelab-docs-skill/README.md": "docs/decisions/adr/ADR-090-homelab-docs-skill/README.md",
+    "docs/proposals/adr/ADR-091-dev-and-main-branch-promotion/README.md": "docs/decisions/adr/ADR-091-dev-and-main-branch-promotion/README.md",
+    "docs/proposals/adr/ADR-092-promote-the-tested-image-on-release/README.md": "docs/decisions/adr/ADR-092-promote-the-tested-image-on-release/README.md",
+    "docs/proposals/adr/README.md": "docs/decisions/adr/README.md",
+    "docs/proposals/rfc/README.md": "docs/decisions/rfc/README.md",
+    "docs/proposals/rfc/RFC-0000/README.md": "docs/decisions/rfc/RFC-0000/README.md",
+    "docs/proposals/rfc/RFC-0000/research.md": "docs/decisions/rfc/RFC-0000/research.md",
+    "docs/proposals/rfc/RFC-0001/README.md": "docs/decisions/rfc/RFC-0001/README.md",
+    "docs/proposals/rfc/RFC-0002/README.md": "docs/decisions/rfc/RFC-0002/README.md",
+    "docs/proposals/rfc/RFC-0003/README.md": "docs/decisions/rfc/RFC-0003/README.md",
+    "docs/proposals/rfc/RFC-0004/README.md": "docs/decisions/rfc/RFC-0004/README.md",
+    "docs/proposals/rfc/RFC-0005/README.md": "docs/decisions/rfc/RFC-0005/README.md",
+    "docs/proposals/rfc/RFC-0006/README.md": "docs/decisions/rfc/RFC-0006/README.md",
+    "docs/proposals/rfc/RFC-0007/README.md": "docs/decisions/rfc/RFC-0007/README.md",
+    "docs/proposals/rfc/RFC-0008/README.md": "docs/decisions/rfc/RFC-0008/README.md",
+    "docs/proposals/rfc/RFC-0008/research.md": "docs/decisions/rfc/RFC-0008/research.md",
+    "docs/proposals/rfc/RFC-0009/README.md": "docs/decisions/rfc/RFC-0009/README.md",
+    "docs/proposals/rfc/RFC-0010/README.md": "docs/decisions/rfc/RFC-0010/README.md",
+    "docs/proposals/rfc/RFC-0011/README.md": "docs/decisions/rfc/RFC-0011/README.md",
+    "docs/proposals/rfc/RFC-0012/README.md": "docs/decisions/rfc/RFC-0012/README.md",
+    "docs/proposals/rfc/RFC-0013/README.md": "docs/decisions/rfc/RFC-0013/README.md",
+    "docs/proposals/rfc/RFC-0014/README.md": "docs/decisions/rfc/RFC-0014/README.md",
+    "docs/proposals/rfc/RFC-0014/tracking.md": "docs/decisions/rfc/RFC-0014/tracking.md",
+    "docs/proposals/rfc/RFC-0015/README.md": "docs/decisions/rfc/RFC-0015/README.md",
+    "docs/proposals/rfc/RFC-0017/README.md": "docs/decisions/rfc/RFC-0017/README.md",
+    "docs/proposals/rfc/RFC-0018/README.md": "docs/decisions/rfc/RFC-0018/README.md",
+    "docs/proposals/rfc/RFC-0019/README.md": "docs/decisions/rfc/RFC-0019/README.md",
+    "docs/proposals/rfc/RFC-0019/research.md": "docs/decisions/rfc/RFC-0019/research.md",
+    "docs/proposals/rfc/RFC-0020/README.md": "docs/decisions/rfc/RFC-0020/README.md",
+    "docs/proposals/rfc/RFC-0020/research.md": "docs/decisions/rfc/RFC-0020/research.md",
+    "docs/proposals/rfc/RFC-0021/README.md": "docs/decisions/rfc/RFC-0021/README.md",
+    "docs/proposals/rfc/RFC-0021/cutover-rollback.md": "docs/decisions/rfc/RFC-0021/cutover-rollback.md",
+    "docs/proposals/rfc/RFC-0021/gameday.md": "docs/decisions/rfc/RFC-0021/gameday.md",
+    "docs/proposals/rfc/RFC-0021/research.md": "docs/decisions/rfc/RFC-0021/research.md",
+    "docs/proposals/rfc/RFC-0022/README.md": "docs/decisions/rfc/RFC-0022/README.md",
+    "docs/proposals/rfc/RFC-0022/research.md": "docs/decisions/rfc/RFC-0022/research.md",
+    "docs/proposals/rfc/RFC-0023/README.md": "docs/decisions/rfc/RFC-0023/README.md",
+    "docs/proposals/rfc/RFC-0023/research.md": "docs/decisions/rfc/RFC-0023/research.md",
+    "docs/proposals/rfc/RFC-0024/README.md": "docs/decisions/rfc/RFC-0024/README.md",
+    "docs/proposals/rfc/RFC-0024/research.md": "docs/decisions/rfc/RFC-0024/research.md",
+    "docs/proposals/rfc/RFC-0025/README.md": "docs/decisions/rfc/RFC-0025/README.md",
+    "docs/proposals/rfc/RFC-0025/research.md": "docs/decisions/rfc/RFC-0025/research.md",
+    "docs/proposals/rfc/RFC-0026/README.md": "docs/decisions/rfc/RFC-0026/README.md",
+    "docs/proposals/rfc/RFC-0026/research.md": "docs/decisions/rfc/RFC-0026/research.md",
+    "docs/proposals/rfc/RFC-0027/README.md": "docs/decisions/rfc/RFC-0027/README.md",
+    "docs/proposals/rfc/RFC-0027/research.md": "docs/decisions/rfc/RFC-0027/research.md",
+    "docs/proposals/rfc/RFC-0028/README.md": "docs/decisions/rfc/RFC-0028/README.md",
+    "docs/proposals/rfc/RFC-0028/research.md": "docs/decisions/rfc/RFC-0028/research.md",
+    "docs/proposals/rfc/RFC-0029/README.md": "docs/decisions/rfc/RFC-0029/README.md",
+    "docs/proposals/rfc/RFC-0029/research.md": "docs/decisions/rfc/RFC-0029/research.md",
+    "docs/proposals/rfc/RFC-0030/README.md": "docs/decisions/rfc/RFC-0030/README.md",
+    "docs/proposals/rfc/RFC-0030/phase0.md": "docs/decisions/rfc/RFC-0030/phase0.md",
+    "docs/proposals/rfc/RFC-0030/research.md": "docs/decisions/rfc/RFC-0030/research.md",
+    "docs/proposals/rfc/RFC-0031/README.md": "docs/decisions/rfc/RFC-0031/README.md",
+    "docs/proposals/rfc/RFC-0031/delivery-plan.md": "docs/decisions/rfc/RFC-0031/delivery-plan.md",
+    "docs/proposals/rfc/RFC-0031/research.md": "docs/decisions/rfc/RFC-0031/research.md",
+    "docs/proposals/rfc/RFC-0032/README.md": "docs/decisions/rfc/RFC-0032/README.md",
+    "docs/proposals/rfc/RFC-0032/research.md": "docs/decisions/rfc/RFC-0032/research.md",
+    "docs/proposals/rfc/RFC-0033/README.md": "docs/decisions/rfc/RFC-0033/README.md",
+    "docs/proposals/rfc/RFC-0033/research.md": "docs/decisions/rfc/RFC-0033/research.md",
+    "docs/proposals/rfc/RFC-0034/research.md": "docs/decisions/rfc/RFC-0034/research.md",
+    "docs/secrets/README.md": "docs/security/secrets.md",
+    "docs/secrets/cert-manager.md": "docs/security/cert-manager.md",
+    "docs/secrets/openbao.md": "docs/security/openbao.md",
+    "docs/secrets/runbooks/README.md": "docs/runbooks/secrets/README.md",
+    "docs/secrets/runbooks/add-eso-secret.md": "docs/runbooks/secrets/add-eso-secret.md",
+    "docs/secrets/runbooks/add-secret-live-cluster.md": "docs/runbooks/secrets/add-secret-live-cluster.md",
+    "docs/secrets/runbooks/add-service-dynamic-credentials.md": "docs/runbooks/secrets/add-service-dynamic-credentials.md",
+    "docs/secrets/runbooks/cert-manager-troubleshooting.md": "docs/runbooks/secrets/cert-manager-troubleshooting.md",
+    "docs/secrets/runbooks/dynamic-credentials-debug.md": "docs/runbooks/secrets/dynamic-credentials-debug.md",
+    "docs/secrets/runbooks/eso-sync-failure.md": "docs/runbooks/secrets/eso-sync-failure.md",
+    "docs/secrets/runbooks/openbao-initial-setup.md": "docs/runbooks/secrets/openbao-initial-setup.md",
+    "docs/secrets/runbooks/openbao-unseal.md": "docs/runbooks/secrets/openbao-unseal.md",
+    "docs/secrets/runbooks/raft-snapshot-restore.md": "docs/runbooks/secrets/raft-snapshot-restore.md",
+    "docs/secrets/runbooks/reviewer-jwt-auth-failure.md": "docs/runbooks/secrets/reviewer-jwt-auth-failure.md",
+    "docs/secrets/runbooks/revoke-compromised-credential.md": "docs/runbooks/secrets/revoke-compromised-credential.md",
+    "docs/secrets/runbooks/rotate-static-secret.md": "docs/runbooks/secrets/rotate-static-secret.md",
+    "docs/testing/k6.md": "docs/reliability/k6.md"
+  },
   "anchors": {
-    "docs/api/README.md": {
+    "docs/services/README.md": {
       "documentation-map": "find-a-shared-contract"
     },
-    "docs/api/api.md": {
+    "docs/services/communication.md": {
       "overview": "http-and-grpc-contract-layers"
     },
-    "docs/api/caching.md": {
+    "docs/caching/application-caching.md": {
       "overview": "product-catalog-caching-with-valkey"
     },
-    "docs/api/graceful-shutdown.md": {
+    "docs/services/graceful-shutdown.md": {
       "overview": "how-services-drain-in-flight-requests"
     },
-    "docs/api/identity.md": {
+    "docs/services/identity.md": {
       "overview": "keycloak-bearer-tokens-and-identity"
     },
-    "docs/api/logs.md": {
+    "docs/observability/instrumentation/logs.md": {
       "overview": "shared-logging-through-slogx"
     },
-    "docs/api/observability.md": {
+    "docs/observability/instrumentation/README.md": {
       "overview": "service-and-worker-instrumentation-through-obsx"
     },
-    "docs/api/pkg.md": {
+    "docs/services/pkg.md": {
       "overview": "what-the-shared-go-packages-provide"
     },
-    "docs/api/profiling.md": {
+    "docs/observability/instrumentation/profiling.md": {
       "overview": "go-profiling-with-pyroscope"
     },
-    "docs/api/temporal.md": {
+    "docs/workflows/temporal.md": {
       "part-2--as-built": "workflows-as-built",
       "part-3--operations": "temporal-operations",
       "overview": "why-orders-need-a-saga",
@@ -38,22 +596,22 @@
       "overview": "valkey-reads-for-the-product-catalog",
       "overview-1": "how-memory-limits-trigger-eviction"
     },
-    "docs/databases/observability-and-troubleshooting.md": {
+    "docs/postgresql/observability-and-troubleshooting.md": {
       "overview": "choosing-a-database-signal"
     },
-    "docs/databases/runbooks/backup-restore.md": {
+    "docs/runbooks/postgresql/backup-restore.md": {
       "overview": "backup-and-restore-methods-by-cluster"
     },
-    "docs/databases/runbooks/maintenance-and-upgrades.md": {
+    "docs/runbooks/postgresql/maintenance-and-upgrades.md": {
       "overview": "operator-and-database-upgrade-risks"
     },
-    "docs/databases/security-and-access.md": {
+    "docs/postgresql/security-and-access.md": {
       "overview": "four-checks-for-database-access"
     },
-    "docs/databases/storage-and-capacity.md": {
+    "docs/postgresql/storage-and-capacity.md": {
       "overview": "postgresql-concurrency-and-storage-limits"
     },
-    "docs/frontend/admin-portal/README.md": {
+    "docs/services/frontend/admin-portal/README.md": {
       "overview": "operator-commands-in-the-portal"
     },
     "docs/observability/README.md": {
@@ -62,29 +620,26 @@
     "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
       "overview": "from-rule-evaluation-to-incident-response"
     },
-    "docs/observability/clickhouse/README.md": {
+    "docs/clickhouse/README.md": {
       "overview": "why-clickhouse-stores-logs-and-traces"
     },
-    "docs/observability/clickhouse/fundamentals.md": {
+    "docs/clickhouse/fundamentals.md": {
       "overview": "when-to-use-columnar-analytics"
     },
-    "docs/observability/clickhouse/materialized-views.md": {
+    "docs/clickhouse/materialized-views.md": {
       "overview": "trace-lookup-by-id"
     },
-    "docs/observability/clickhouse/operations.md": {
+    "docs/clickhouse/operations.md": {
       "overview": "five-layers-of-clickhouse-troubleshooting"
     },
-    "docs/observability/clickhouse/parts-merges-and-ttl.md": {
+    "docs/clickhouse/parts-merges-and-ttl.md": {
       "overview": "how-inserts-become-mergetree-parts"
     },
-    "docs/observability/clickhouse/profiling.md": {
+    "docs/clickhouse/profiling.md": {
       "overview": "clickhouse-sampling-and-pyroscope"
     },
-    "docs/observability/clickhouse/schema-and-queries.md": {
+    "docs/clickhouse/schema-and-queries.md": {
       "overview": "how-sorting-keys-and-codecs-affect-queries"
-    },
-    "docs/observability/grafana/dashboard-reference-legacy.md": {
-      "overview": "legacy-dashboard-layout"
     },
     "docs/observability/logging/README.md": {
       "overview": "application-and-infrastructure-log-paths"
@@ -95,10 +650,10 @@
     "docs/observability/metrics/metrics-infra.md": {
       "overview": "infrastructure-utilization-saturation-and-errors"
     },
-    "docs/observability/metrics/postgresql/builtin-metrics.md": {
+    "docs/postgresql/monitoring/builtin-metrics.md": {
       "overview": "sources-of-built-in-cnpg-metrics"
     },
-    "docs/observability/metrics/postgresql/custom-metrics.md": {
+    "docs/postgresql/monitoring/custom-metrics.md": {
       "overview": "custom-postgresql-monitoring-queries"
     },
     "docs/observability/metrics/streaming-aggregation.md": {
@@ -110,78 +665,78 @@
     "docs/observability/profiling/README.md": {
       "overview": "what-continuous-profiling-measures"
     },
-    "docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": {
+    "docs/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": {
       "meaning-and-impact": "meaning"
     },
-    "docs/observability/runbooks/clickhouse/ClickHouseSystemTablesLarge.md": {
+    "docs/runbooks/clickhouse/ClickHouseSystemTablesLarge.md": {
       "meaning-and-impact": "meaning"
     },
-    "docs/observability/runbooks/keda/KedaMetricsApiServerDown.md": {
+    "docs/runbooks/keda/KedaMetricsApiServerDown.md": {
       "resolution": "mitigation"
     },
-    "docs/observability/runbooks/microservices/InventoryGrpcErrorRatio.md": {
+    "docs/runbooks/services/InventoryGrpcErrorRatio.md": {
       "read-this-before-escalating": "meaning"
     },
-    "docs/observability/runbooks/microservices/InventoryReservationInfraErrors.md": {
+    "docs/runbooks/services/InventoryReservationInfraErrors.md": {
       "why-this-fires": "meaning"
     },
-    "docs/observability/runbooks/microservices/InventoryReserveUnknownSKU.md": {
+    "docs/runbooks/services/InventoryReserveUnknownSKU.md": {
       "why-this-pages": "meaning"
     },
-    "docs/observability/runbooks/microservices/OrderCancellationOutboxStalled.md": {
+    "docs/runbooks/services/OrderCancellationOutboxStalled.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/OrderManualReviewBacklog.md": {
+    "docs/runbooks/services/OrderManualReviewBacklog.md": {
       "diagnosis--start-in-the-portal": "start-in-the-portal",
       "recovery--the-operator-decision-tree": "the-operator-decision-tree"
     },
-    "docs/observability/runbooks/microservices/OrderProjectionWritesFailing.md": {
+    "docs/runbooks/services/OrderProjectionWritesFailing.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/OrderStuckCancelling.md": {
+    "docs/runbooks/services/OrderStuckCancelling.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentAttemptEvidenceLost.md": {
+    "docs/runbooks/services/PaymentAttemptEvidenceLost.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentDoubtBacklogGrowing.md": {
+    "docs/runbooks/services/PaymentDoubtBacklogGrowing.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentDoubtStale.md": {
+    "docs/runbooks/services/PaymentDoubtStale.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentDoubtSweepFailing.md": {
+    "docs/runbooks/services/PaymentDoubtSweepFailing.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentProviderUnknownRate.md": {
+    "docs/runbooks/services/PaymentProviderUnknownRate.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentReconciliationDiscrepancy.md": {
+    "docs/runbooks/services/PaymentReconciliationDiscrepancy.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentReconciliationStale.md": {
+    "docs/runbooks/services/PaymentReconciliationStale.md": {
       "recovery": "mitigation"
     },
-    "docs/observability/runbooks/microservices/PaymentReconciliationWindowViolation.md": {
+    "docs/runbooks/services/PaymentReconciliationWindowViolation.md": {
       "why-this-exists": "meaning"
     },
-    "docs/observability/runbooks/observability/Watchdog.md": {
+    "docs/runbooks/observability/Watchdog.md": {
       "impact-of-its-absence": "impact",
       "diagnosis--when-it-goes-missing": "when-it-goes-missing"
     },
-    "docs/observability/runbooks/postgresql/CNPGClusterStandbyNotStreaming.md": {
+    "docs/runbooks/postgresql/CNPGClusterStandbyNotStreaming.md": {
       "resolution": "mitigation"
     },
-    "docs/observability/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md": {
+    "docs/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md": {
       "resolution": "mitigation"
     },
-    "docs/observability/slo/README.md": {
+    "docs/reliability/slo/README.md": {
       "overview": "automated-service-level-monitoring"
     },
-    "docs/observability/slo/error_budget_policy.md": {
+    "docs/reliability/slo/error-budget-policy.md": {
       "overview": "how-to-calculate-an-error-budget"
     },
-    "docs/observability/slo/getting_started.md": {
+    "docs/reliability/slo/getting-started.md": {
       "overview": "how-the-helm-chart-generates-slos"
     },
     "docs/observability/tracing/architecture.md": {
@@ -193,10 +748,10 @@
     "docs/platform/README.md": {
       "overview": "delivery-facts"
     },
-    "docs/platform/ci-cd/standard.md": {
+    "docs/ci-cd/standard.md": {
       "overview": "pull-request-and-build-workflows"
     },
-    "docs/platform/kind-e2e-audit.md": {
+    "docs/reliability/kind-e2e-audit.md": {
       "previous-runs": "kind-audit-history"
     },
     "docs/platform/mcp-servers.md": {
@@ -205,13 +760,13 @@
     "docs/platform/setup.md": {
       "overview": "service-seed-commands-and-demo-data"
     },
-    "docs/platform/worker-autoscaling.md": {
+    "docs/workflows/worker-autoscaling.md": {
       "overview": "worker-scaling-evidence-from-the-kind-drill"
     },
-    "docs/secrets/README.md": {
+    "docs/security/secrets.md": {
       "overview": "openbao-and-eso-responsibilities"
     },
-    "docs/secrets/openbao.md": {
+    "docs/security/openbao.md": {
       "overview": "how-openbao-authenticates-clients"
     }
   }

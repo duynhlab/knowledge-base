@@ -18,7 +18,7 @@ this guide were executed against the live cluster that day.
 | **Golden rule** | Address logs by stream first (`_stream:{...}`), then filter fields |
 | **Trap #1** | App services stream on `"service.name"`; Vector-shipped pods stream on `service` — not interchangeable |
 | **Trap #2** | App records carry `severity_text` (OTLP model); only Vector-path records carry `level` |
-| **Retention** | 7 days — for older data, SQL on ClickHouse [`otel_logs`](../clickhouse/README.md) (90d); how to prune granules: [schema-and-queries](../clickhouse/schema-and-queries.md) |
+| **Retention** | 7 days — for older data, SQL on ClickHouse [`otel_logs`](../../clickhouse/README.md) (90d); how to prune granules: [schema-and-queries](../../clickhouse/schema-and-queries.md) |
 
 ---
 
@@ -48,7 +48,7 @@ record's *shape* differs too:
 | You want logs from… | Path | Query by | Severity field |
 |---|---|---|---|
 | A Go service (`product`, `cart`, `checkout`, …) or worker (`order-worker`, `checkout-worker`) | OTLP (otelzap → Collector) | `_stream:{"service.name"="checkout"}` | `severity_text` (`error`, `warn`, …) |
-| The Envoy edge — **runtime lines** (access logs are ClickHouse-only, [ADR-061](../../proposals/adr/ADR-061-edge-log-routing/)) | Vector (dedicated source) | `_stream:{pod_name=~"envoy-envoy-gateway.*"}` | `level` (when the line parses) |
+| The Envoy edge — **runtime lines** (access logs are ClickHouse-only, [ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) | Vector (dedicated source) | `_stream:{pod_name=~"envoy-envoy-gateway.*"}` | `level` (when the line parses) |
 | A database, the frontend, a system pod | Vector | `_stream:{namespace="product"}` or `_stream:{service="frontend"}` (`service` = the pod's `app.kubernetes.io/name` label, else its `app` label, else the pod name) | `level` (lifted from the JSON message when present) |
 | PostgreSQL `auto_explain` plans | Vector (PG pipeline) | `_stream:{cluster_name="product-db"}` — fields: `cluster_name`, `namespace`, `database`, `query_id` | none — these are plans, not messages |
 
@@ -57,7 +57,7 @@ service name (`product`, not `product-service`). A dotted field name must be
 quoted inside the stream filter.
 
 **App records follow the OTel LogRecord model**
-([`../../api/logs.md § OTel log data model`](../../api/logs.md#otel-log-data-model)):
+([`../../api/logs.md § OTel log data model`](../instrumentation/logs.md#otel-log-data-model)):
 the zap message becomes `_msg`, the zap level becomes `severity_text` /
 `severity_number`, and every structured field becomes an attribute — alongside
 resource attributes like `k8s.pod.name`, `service.instance.id`,
@@ -210,11 +210,11 @@ _time:6h | stats by ("service.name") count() as n | sort by (n desc) | limit 10
 
 ### Edge (ADR-061: access logs in ClickHouse, runtime lines here)
 
-Since [ADR-061](../../proposals/adr/ADR-061-edge-log-routing/) the edge's
+Since [ADR-061](../../decisions/adr/ADR-061-edge-log-routing/) the edge's
 **access logs are not in VictoriaLogs** — they are ClickHouse-only, where the
 questions they answer live (SQL aggregations + `JOIN otel_traces ON TraceId`;
 [hub § edge](README.md#edge-logs-adr-061-access--clickhouse-runtime--victorialogs);
-[schema-and-queries](../clickhouse/schema-and-queries.md)).
+[schema-and-queries](../../clickhouse/schema-and-queries.md)).
 One representative SQL (Grafana → ClickHouse datasource / otel-logs-explorer):
 
 ```sql
@@ -262,7 +262,7 @@ _stream:{pod_name="platform-db-1"} level:error _time:1h
 
 The investigation that strings these recipes together — metrics find the
 queryid, this stream shows the plan it ran at the time — is the
-[plan-regression runbook](../runbooks/postgresql/plan-regression-investigation.md).
+[plan-regression runbook](../../runbooks/postgresql/plan-regression-investigation.md).
 
 **Slow plans with the columns that matter:**
 
@@ -334,7 +334,7 @@ curl -G 'http://localhost:9428/select/logsql/query' \
 3. **Only stream fields belong inside `_stream:{...}`.** A regular field there
    (e.g. `_stream:{level="error"}`) matches nothing — filter it outside:
    `_stream:{...} level:error`.
-4. **Edge access logs are not in this store at all** ([ADR-061](../../proposals/adr/ADR-061-edge-log-routing/)) —
+4. **Edge access logs are not in this store at all** ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) —
    `_stream:{"service.name"="platform.envoy-gateway"}` returns nothing new;
    query ClickHouse for request records. VictoriaLogs holds only the edge's
    *runtime* and controller lines.
@@ -354,7 +354,7 @@ curl -G 'http://localhost:9428/select/logsql/query' \
 
 - [VictoriaLogs store](victorialogs.md) — streams model, ingest contracts
 - [Vector pipeline](vector.md) — what populates the infra streams
-- [Application logging](../../api/logs.md) — the OTel LogRecord model behind the app-path fields
+- [Application logging](../instrumentation/logs.md) — the OTel LogRecord model behind the app-path fields
 - [Logging hub](README.md) · [PromQL guide](../metrics/promql-guide.md) — the metrics-side counterpart
 - [LogsQL reference](https://docs.victoriametrics.com/victorialogs/logsql/) ·
   [LogsQL examples](https://docs.victoriametrics.com/victorialogs/logsql-examples/) ·

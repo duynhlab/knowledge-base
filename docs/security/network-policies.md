@@ -9,7 +9,7 @@ summary: "East-west micro-segmentation."
 | **Status** | **Implemented and enforced** — manifests reconciled by Flux; **actively enforced by kindnet** on the local Kind cluster (K8s 1.35.8) |
 | **Scope** | Ingress fencing across app-tier namespaces — app HTTP `:8080` / gRPC `:9090`, Keycloak (`identity`) `:8080`/`:9000`, plus DB-tier ports (poolers, CNPG status, exporters) |
 | **Purpose** | Make the cluster the fence for `internal` audiences — internal routes are reachable only from explicitly allowed namespaces, not merely "absent from the Ingress" |
-| **Related** | [`policy-catalog.md`](policy-catalog.md) (Kyverno catalog), [`../api/api.md`](../api/api.md#audience-segments) (audiences), [gRPC security](../api/api.md#security) (`:9090` caller fences) |
+| **Related** | [`policy-catalog.md`](policy-catalog.md) (Kyverno catalog), [`../api/api.md`](../services/communication.md#audience-segments) (audiences), [gRPC security](../services/communication.md#security) (`:9090` caller fences) |
 
 ## TL;DR
 
@@ -28,7 +28,7 @@ summary: "East-west micro-segmentation."
   (the `id.duynh.me` route **and** the edge SecurityPolicy `remoteJWKS` fetches
   of `/realms/duynhlab/protocol/openid-connect/certs`), `monitoring` on `:9000`
   (Keycloak management/metrics) **and on `:8080`** (added with
-  [ADR-062](../proposals/adr/ADR-062-staff-groups-sso/): Grafana's
+  [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/): Grafana's
   `generic_oauth` backchannel — `token_url`/`api_url` hit the in-cluster
   Service; without it every SSO code exchange dies at kindnet), and —
   **added 2026-08-22** — the **ten service
@@ -36,7 +36,7 @@ summary: "East-west micro-segmentation."
   That third allow corrects a documented contradiction rather than widening a
   boundary casually. This page used to say *"no service namespace is admitted —
   JWT screening happens at the edge"*, while
-  [`docs/api/api.md`](../api/api.md) names the edge check **coarse** and the
+  [`docs/services/communication.md`](../services/communication.md) names the edge check **coarse** and the
   in-service `pkg/authmw` verifier **authoritative**. The manifests implemented
   both, and `authmw` is fail-closed, so a
   JWKS it could not reach rejected every token. The result was that **every
@@ -103,7 +103,7 @@ traffic; the rest mirror the east-west call graph. Ports are TCP.
 
 | Callee ns | Allowed callers (policy) | Why |
 |-----------|--------------------------|-----|
-| **identity** (Keycloak) | `envoy-gateway` → `:8080`; `monitoring` → `:9000` **and `:8080`** (ADR-062 Grafana OAuth backchannel); the ten `pkg/authmw` namespaces → `:8080` | The edge serves the `id.duynh.me` route and fetches the JWKS for its `remoteJWKS` SecurityPolicy; VMAgent scrapes the management interface. The **ten `pkg/authmw` services fetch the same JWKS themselves** — their verifier is the authoritative one ([`api.md`](../api/api.md)) and is fail-closed, so without this allow every `private` route 401s. The list first held seven, scoped by enumerating the Deployments that carried `OIDC_JWKS_URL`, and excluded `product`/`shipping`/`inventory` as having "no in-service verifier". **Corrected 2026-08-22:** all three build `pkg/authmw` in `cmd/main.go`; what they lacked was the env pair, so they used compiled defaults pointing at the public host. Enumerating by which manifest happened to set a variable found the symptom rather than the set. Still **not** `frontend`/`backoffice` (SPAs — the browser holds the token). `:9000` remains reachable from `monitoring` alone; since ADR-062 `monitoring` also holds `:8080` for Grafana's OAuth backchannel. |
+| **identity** (Keycloak) | `envoy-gateway` → `:8080`; `monitoring` → `:9000` **and `:8080`** (ADR-062 Grafana OAuth backchannel); the ten `pkg/authmw` namespaces → `:8080` | The edge serves the `id.duynh.me` route and fetches the JWKS for its `remoteJWKS` SecurityPolicy; VMAgent scrapes the management interface. The **ten `pkg/authmw` services fetch the same JWKS themselves** — their verifier is the authoritative one ([`api.md`](../services/communication.md)) and is fail-closed, so without this allow every `private` route 401s. The list first held seven, scoped by enumerating the Deployments that carried `OIDC_JWKS_URL`, and excluded `product`/`shipping`/`inventory` as having "no in-service verifier". **Corrected 2026-08-22:** all three build `pkg/authmw` in `cmd/main.go`; what they lacked was the env pair, so they used compiled defaults pointing at the public host. Enumerating by which manifest happened to set a variable found the symptom rather than the set. Still **not** `frontend`/`backoffice` (SPAs — the browser holds the token). `:9000` remains reachable from `monitoring` alone; since ADR-062 `monitoring` also holds `:8080` for Grafana's OAuth backchannel. |
 | **user** | `envoy-gateway` → `:8080` | Browser-only today; no service-to-service caller. |
 | **product** | `envoy-gateway` → `:8080`; `checkout` → `:9090` (**pod-scoped** `allow-product-grpc`) | Checkout re-validates prices via `product.v1` (RFC-0015). `order` was deliberately **removed** from the gRPC allow — RFC-0021 P4 deleted the saga's product stock activities, and keeping the allow would let a rolled-back build silently reserve stock at product again. DB-tier allows: [table below](#db-tier-allows). |
 | **cart** | `envoy-gateway`, `order` → `:8080`; `checkout` → `:9090` | `order` reads the cart during checkout; the checkout service reads it over `cart.v1` gRPC only (RFC-0015), never the HTTP API. |
@@ -147,9 +147,9 @@ The same allows as a picture, one box per namespace, with the identity tier and 
 floci KMS pod added. It answers one question: **who may reach the data and identity
 tier, and on which port.** The app-to-app mesh is § 3.
 
-[![NetworkPolicy allows into the product, platform and identity namespaces and the floci pod, by source namespace and port](../architecture/security/network-policies.svg)](../architecture/security/network-policies.svg)
+[![NetworkPolicy allows into the product, platform and identity namespaces and the floci pod, by source namespace and port](diagrams/network-policies.svg)](diagrams/network-policies.svg)
 
-Source: [`security/network-policies.drawio`](../architecture/security/network-policies.drawio) · [PNG](../architecture/security/img/network-policies.png)
+Source: [`security/network-policies.drawio`](diagrams/network-policies.drawio) · [PNG](diagrams/img/network-policies.png)
 
 ---
 
@@ -223,9 +223,9 @@ The same question, drawn per namespace:
 - east-west calls are drawn caller → callee, with their ports;
 - the moving dashes follow the calls.
 
-[![NetworkPolicy: allowed app-mesh ingress between envoy-gateway and the service namespaces, caller to callee](../architecture/security/app-mesh.svg)](../architecture/security/app-mesh.svg)
+[![NetworkPolicy: allowed app-mesh ingress between envoy-gateway and the service namespaces, caller to callee](diagrams/app-mesh.svg)](diagrams/app-mesh.svg)
 
-Source: [`security/app-mesh.drawio`](../architecture/security/app-mesh.drawio) · [PNG](../architecture/security/img/app-mesh.png)
+Source: [`security/app-mesh.drawio`](diagrams/app-mesh.drawio) · [PNG](diagrams/img/app-mesh.png)
 
 ---
 

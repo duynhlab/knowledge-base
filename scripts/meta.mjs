@@ -103,7 +103,7 @@ export function classify(meta, file) {
         : past.has(state) || pending.has(state)
           ? cap(state)
           : ['adr', 'rfc', 'research'].includes(meta.type) ||
-              file.startsWith('docs/proposals/')
+              file.startsWith('docs/decisions/')
             ? 'Design record'
             : 'Guide',
   }

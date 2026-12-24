@@ -272,7 +272,7 @@ Each service's `ResourceSetInputProvider` supplies an explicit `image_tag` input
 
 Kind is the dev environment: it runs the `sha-<short>` images that each
 application repository's `dev` branch builds
-([Branching and release](ci-cd/branching-and-release.md#run-a-change-on-kind)).
+([Branching and release](../ci-cd/branching-and-release.md#run-a-change-on-kind)).
 A push to `dev` does **not** update this repository or deploy to Kind
 automatically; a pin pull request does. The `$imagepolicy` comments are update
 markers; without active `ImagePolicy` and `ImageUpdateAutomation` resources they
@@ -283,7 +283,7 @@ have no runtime effect.
 2. Update every homelab consumer of that image in one pin pull request, then
    `make validate`, `make flux-push` and `make flux-sync`.
 3. Run the [local-stack E2E audit](../../local-stack/docs/e2e-audit.md) and the
-   [Kind E2E audit](kind-e2e-audit.md) on the pinned commits. Every row must pass
+   [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned commits. Every row must pass
    before those commits are promoted and tagged.
 
 A release tag adds `X.Y.Z` to the same digest, so Kind does not need a new pin
@@ -304,11 +304,11 @@ Consumers of one image:
 
 ### Releasing the order worker
 
-Since [ADR-054](../proposals/adr/ADR-054-temporal-worker-controller/) this is
+Since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/) this is
 **one line and no manual step**, and the instructions that used to live here —
 add `order-worker-<build>.yaml` side by side, run the activation Job, delete the
 old file at `DRAINED` — describe a model that no longer exists. The
-[RFC-0021 cutover/rollback](../proposals/rfc/RFC-0021/cutover-rollback.md)
+[RFC-0021 cutover/rollback](../decisions/rfc/RFC-0021/cutover-rollback.md)
 runbook is kept as the **historical** procedure; do not follow it.
 
 ```bash
@@ -358,7 +358,7 @@ pinned to it keep running to completion on it. That is the guarantee, and it is 
 a rollback needs no hurry.
 
 **Verifying an actual saga** — the audit row is
-[`kind-e2e-audit.md` K4.10](kind-e2e-audit.md#k4--the-real-edge-and-identity),
+[`kind-e2e-audit.md` K4.10](../reliability/kind-e2e-audit.md#k4--the-real-edge-and-identity),
 which drives a checkout to confirm and asserts `Status COMPLETED` with a `BuildId`
 equal to the `CURRENT` above.
 

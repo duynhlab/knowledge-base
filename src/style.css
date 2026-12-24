@@ -1226,3 +1226,27 @@ figure button {
     monospace;
   text-align: right;
 }
+
+.navgroup + .navgroup {
+  margin-top: 4px;
+}
+.related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.related label {
+  letter-spacing: 1.1px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+/* Alert names and record titles are long: one line each, whole name on hover. */
+.side:not([data-shelf='guides']) .sub a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

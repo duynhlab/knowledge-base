@@ -65,7 +65,7 @@ VAP is no longer version-blocked (row 7) — unadopted by choice, not constraint
 the CEL types in `policies.kyverno.io` (`ValidatingPolicy`, `GeneratingPolicy`,
 …), and Kyverno's migration guide says they are **removed in v1.20**
 (upstream milestone due 2026-10-23). The move to the CEL types is
-[ADR-078](../proposals/adr/ADR-078-migrate-kyverno-policies-to-cel-types/)
+[ADR-078](../decisions/adr/ADR-078-migrate-kyverno-policies-to-cel-types/)
 (Accepted, Adoption **Complete** 2026-09-30): no legacy Kyverno object is
 rendered any more, so nothing here blocks Kyverno 1.20.
 Only row 4 (Cosign) remains **⏳ planned**: it describes intent, and nothing for
@@ -506,7 +506,7 @@ allowed source. Enforcement is unaffected — see the Reports bullet under
   cert-manager's chart-native ServiceMonitor.
 - **Alerts**: 4, in [`prometheusrules/kyverno/alerts.yaml`](../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml),
   catalogued at [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission)
-  with one runbook each under [`runbooks/kyverno/`](../observability/runbooks/kyverno/README.md).
+  with one runbook each under [`runbooks/kyverno/`](../runbooks/kyverno/README.md).
 - **Logs**: nothing to wire. Vector tails every pod that does not carry
   `platform.duynhlab.dev/otlp-logs=true`, so Kyverno's stdout is already in
   VictoriaLogs (`namespace:"kyverno"`). Only `level` is lifted to a queryable
@@ -597,5 +597,5 @@ Deployment, never the values file.
 - Exception registry and workflow: [`docs/security/policy-exceptions.md`](../security/policy-exceptions.md)
 - The operative manifest contract every change must satisfy: [AGENTS.md § Kyverno admission rules](../../AGENTS.md)
 - Security area hub: [`docs/security/README.md`](../security/README.md)
-- Alert rows and runbooks: [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission) · [`runbooks/kyverno/`](../observability/runbooks/kyverno/README.md)
+- Alert rows and runbooks: [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission) · [`runbooks/kyverno/`](../runbooks/kyverno/README.md)
 - Upstream docs: <https://kyverno.io/docs/>

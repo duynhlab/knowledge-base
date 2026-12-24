@@ -17,7 +17,7 @@ the review gate before publishing.
 A reference is neutral and complete: one row per thing, the same columns on
 every row, exact names in code formatting, and a derived count with the
 command that derives it. It explains nothing; it links the explanation page.
-A service contract uses docs/api/_template-service.md instead.
+A service contract uses docs/_templates/service-api.md instead.
 -->
 
 # {Thing} reference

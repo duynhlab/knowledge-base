@@ -16,11 +16,11 @@ external request passes through before it reaches a service.
 | Cluster config | `kubernetes/infra/configs/envoy-gateway/` — Kubernetes provider, 2 replicas, NodePort 30080/30443 |
 | Local config | `local-stack/gateway/eg/` — standalone provider, one Envoy child process, published on `:8080`; `envoyproxy/gateway:v1.10.0` (bumps ride the compose E2E audit) |
 | Edge authentication | `SecurityPolicy.jwt` with `remoteJWKS` against **two realms**: `duynhlab` (customer `/private/` surfaces) and `duynhlab-staff` (Backoffice `/protected/` surfaces, ADR-050); no key material in git |
-| Edge telemetry | OTLP **gRPC** traces, JSON access log on **two** sinks — stdout (`File`) and OTLP to the collector ([ADR-060](../proposals/adr/ADR-060-envoy-access-log-transport/)) — Prometheus stats endpoint |
+| Edge telemetry | OTLP **gRPC** traces, JSON access log on **two** sinks — stdout (`File`) and OTLP to the collector ([ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/)) — Prometheus stats endpoint |
 | Edge `service.name` in traces | Derived as `<gateway>.<namespace>` — locally `platform.envoy-gateway-system` |
 | Verified | Local edge end-to-end on 2026-08-12: root span, trace continuity, access log field set, edge JWT 401/200 |
 | Resources | 40 HTTPRoutes defined / **36 reconciled** (`routes/mcp.yaml` disabled) + 34 policy objects — [inventory](#resource-inventory) |
-| Design records | [ADR-044](../proposals/adr/ADR-044-envoy-gateway-platform-edge/) (edge) · [ADR-045](../proposals/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../proposals/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) — see [Design decisions](#design-decisions) |
+| Design records | [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) (edge) · [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) — see [Design decisions](#design-decisions) |
 | Cluster status | **Reconciled on Kind** during the RFC-0024 bring-up — #791 fixed two runtime defects against the live edge (CRD delivery, data-plane node placement); the full end-to-end Kind gate pass (K-rows) is still pending |
 
 ## Why an edge control plane at all
@@ -232,7 +232,7 @@ manifest**: the base names `letsencrypt-prod`, and
 `clusters/local/envoy-gateway-config.yaml` patches it to the self-signed
 `homelab-ca` because Kind has no real `duynh.me` zone for an ACME DNS-01
 challenge to complete against. Certificate mechanics, trust distribution, and
-rotation live in [cert-manager.md](../secrets/cert-manager.md) — not here.
+rotation live in [cert-manager.md](../security/cert-manager.md) — not here.
 
 ### Flux position
 
@@ -390,7 +390,7 @@ spanmetrics connector, so the two are complementary rather than redundant.
 | Signal | Producer | Pipeline | Consumer |
 |--------|----------|----------|----------|
 | Traces | Envoy, `ParentBased(TraceIDRatio)` — 50 % cluster baseline, 100 % local | OTLP **gRPC** → otel-collector | VictoriaTraces + ClickHouse; spanmetrics connector derives edge RED |
-| Access logs | Envoy, custom JSON | Two sinks: stdout (`File`) → Vector, and OTLP → collector ([ADR-060](../proposals/adr/ADR-060-envoy-access-log-transport/)) | VictoriaLogs |
+| Access logs | Envoy, custom JSON | Two sinks: stdout (`File`) → Vector, and OTLP → collector ([ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/)) | VictoriaLogs |
 | Metrics | Envoy Prometheus stats endpoint | VMAgent scrape | VictoriaMetrics |
 
 Consumers that exist today:
@@ -412,7 +412,7 @@ Consumers that exist today:
   `EdgeJWKSFetchFailing`, `EdgeAuthDeniedRatioHigh`,
   `EnvoyGatewayControllerDown`, `EnvoyGatewayReconcileErrors`.
 - **Runbooks** — 13 under
-  [`runbooks/envoy-gateway/`](../observability/runbooks/envoy-gateway/README.md);
+  [`runbooks/envoy-gateway/`](../runbooks/envoy-gateway/README.md);
   the `High`/`Critical` pairs share one runbook each.
 
 Two of those alerts only exist because of this platform's specific failure
@@ -539,7 +539,7 @@ value rather than assuming it.
 `make e2e GATE=compose` asserts the HTTP-shaped rows of the audit, including the
 route, JWT and rate-limit rows above. The complete gate is
 [the E2E release audit](../../local-stack/docs/e2e-audit.md); its cluster twin is
-[kind-e2e-audit.md](kind-e2e-audit.md).
+[kind-e2e-audit.md](../reliability/kind-e2e-audit.md).
 
 ### Failure modes worth knowing
 
@@ -632,7 +632,7 @@ Constraints that are already recorded in the design records, repeated here
 because each one has bitten a change to this directory.
 
 **Envoy Gateway is the edge, and Gateway API is the config model**
-([ADR-044](../proposals/adr/ADR-044-envoy-gateway-platform-edge/), superseding
+([ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/), superseding
 ADR-006's Kong binding). Two amendments to that ADR are live constraints today:
 
 - **CRDs are delivered as vendored manifests with Flux server-side apply, not
@@ -644,7 +644,7 @@ ADR-006's Kong binding). Two amendments to that ADR are live constraints today:
   bump. The Gateway-level baseline stays as it is.
 
 **Rate limiting is local token buckets, not a global rate-limit service**
-([ADR-045](../proposals/adr/ADR-045-local-first-edge-rate-limiting/)). No RLS, no
+([ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/)). No RLS, no
 Redis at the edge — so there is no stateful edge component and a whole class of
 failure cannot occur. The honest cost: a bucket is **per instance and
 aggregate**, not per caller, so with 2 replicas the effective ceiling is double
@@ -661,15 +661,15 @@ response on **every** route it targeted.
 **The edge does not verify the audience.** No `SecurityPolicy` declares
 `audiences`, deliberately: the edge is a coarse pre-check and `pkg/authmw` is
 authoritative, so the edge must never reject a token the services would accept.
-The contract is owned by [identity.md](../api/identity.md#two-layers-and-what-each-one-actually-checks).
+The contract is owned by [identity.md](../services/identity.md#two-layers-and-what-each-one-actually-checks).
 
 **The OIDC filter is not adopted.** Envoy Gateway can drive the whole
 Authorization Code flow at the edge; the browser does it instead via
-`keycloak-js` ([ADR-043](../proposals/adr/ADR-043-oidc-browser-workload-trust/)),
+`keycloak-js` ([ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/)),
 which keeps the edge stateless and session-free.
 
 **The local gate runs the same dialect, and that was a conditional decision**
-([ADR-046](../proposals/adr/ADR-046-e2e-gate-kind-fallback/), `Adoption:
+([ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/), `Adoption:
 Complete`). The standalone-spike arm was taken and passed, so the E2E gate stayed
 on compose and the second config dialect — a 283-line `kong.yml` — is gone. The
 Kind-fallback arm was never needed.
@@ -682,13 +682,12 @@ Kind-fallback arm was never needed.
   — cluster resources
 - [E2E release audit](../../local-stack/docs/e2e-audit.md) — the gate that
   asserts the behaviour described here
-- [`docs/api/api.md`](../api/api.md) — edge exposure and the per-service contracts
-- [`docs/api/identity.md`](../api/identity.md) — the token contract the edge pre-checks and the services enforce
+- [`docs/services/communication.md`](../services/communication.md) — edge exposure and the per-service contracts
+- [`docs/services/identity.md`](../services/identity.md) — the token contract the edge pre-checks and the services enforce
 - [Keycloak (platform)](keycloak.md) — the JWKS endpoint every JWT policy depends on
-- [cert-manager](../secrets/cert-manager.md) — how `platform-edge-tls` is issued and trusted
-- [kind-e2e-audit.md](kind-e2e-audit.md) — the cluster twin of the compose gate
-- [Alert catalog § 2](../observability/alerting/alert-catalog.md) · [edge runbooks](../observability/runbooks/envoy-gateway/README.md)
-- Design records: [RFC-0024](../proposals/rfc/RFC-0024/) · [ADR-044](../proposals/adr/ADR-044-envoy-gateway-platform-edge/) (the edge) · [ADR-045](../proposals/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../proposals/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) · [ADR-050](../proposals/adr/ADR-050-separate-staff-identity-realm/) (staff realm) · [ADR-060](../proposals/adr/ADR-060-envoy-access-log-transport/) (access-log transport)
-- [`docs/platform/kong-gateway.md`](kong-gateway.md) — **archived**, the edge this replaced
+- [cert-manager](../security/cert-manager.md) — how `platform-edge-tls` is issued and trusted
+- [kind-e2e-audit.md](../reliability/kind-e2e-audit.md) — the cluster twin of the compose gate
+- [Alert catalog § 2](../observability/alerting/alert-catalog.md) · [edge runbooks](../runbooks/envoy-gateway/README.md)
+- Design records: [RFC-0024](../decisions/rfc/RFC-0024/) · [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) (the edge) · [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/) (staff realm) · [ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/) (access-log transport)
 - [Envoy Gateway documentation](https://gateway.envoyproxy.io/docs/) — upstream
 - [Gateway API](https://gateway-api.sigs.k8s.io/) — the portable API this builds on

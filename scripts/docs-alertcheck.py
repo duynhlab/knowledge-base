@@ -12,7 +12,7 @@ dropped comparison (`> 0`) or a changed window is a finding.
 
 Prints `<file>:<line> alertexpr <message>` and exits 1 on a finding that is
 not in scripts/docs-alertcheck-baseline.txt (known debt, one path per line).
-With no files, checks every runbook under docs/observability/runbooks.
+With no files, checks every runbook under docs/runbooks.
 `--list` prints every runbook that quotes an expression and its verdict.
 `--root DIR` reads rules and runbooks from another tree: the fixtures under
 scripts/testdata/, which scripts/docs-check-selftest.sh runs.
@@ -105,7 +105,7 @@ def main(argv: list[str]) -> int:
     listing = "--list" in argv
     files = [a for a in argv if not a.startswith("--")]
     pages = [Path(f) for f in files] or sorted(
-        (ROOT / "docs/observability/runbooks").rglob("*.md")
+        (ROOT / "docs/runbooks").rglob("*.md")
     )
     known = rules()
     debt = set(BASELINE.read_text().split()) if BASELINE.exists() else set()

@@ -19,7 +19,6 @@ inventory and layout are checked below; query changes must be verified in Kind.
 | Digest | `sha256:c91745fcfb88f9701a2f2667157a185a32bb56fbc822a486e8f6b9f242ae2ca9` |
 | Verification | Generated spec at the tag inspected on 2026-12-04; 35 elements, 7 rows; no live Grafana query |
 | Selector | `$app` (the artifact's only dashboard variable) |
-| History | [Earlier panel explanations and removed panels](dashboard-reference-legacy.md) |
 
 ## Find the right row
 
@@ -102,8 +101,8 @@ queries are unchanged.
 
 ## Verify the rendered dashboard
 
-Follow [Kind K5](../../platform/kind-e2e-audit.md#k5--the-four-signals) and the
-[Linux telemetry checklist](../runbooks/telemetry-kind-verification.md).
+Follow [Kind K5](../../reliability/kind-e2e-audit.md#k5--the-four-signals) and the
+[Linux telemetry checklist](../../runbooks/observability/telemetry-kind-verification.md).
 Verify GrafanaManifest synchronization **and** execute panel queries against
 known traffic. A synchronized object proves delivery, not query correctness.
 When the OCI pin changes, compare row layout, element keys, variables and query

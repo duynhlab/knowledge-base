@@ -8,7 +8,7 @@ summary: "OpenTelemetry histograms group observations into explicit or exponenti
 > explicit vs **exponential** buckets, delta vs **cumulative** temporality —
 > and why this platform pins one explicit bucket set fleet-wide instead of
 > letting each service choose. Authoring rules (which buckets, which View)
-> live in [`docs/api/metrics.md`](../../api/metrics.md); this doc explains the
+> live in [`docs/observability/instrumentation/metrics.md`](../instrumentation/metrics.md); this doc explains the
 > machinery underneath them.
 
 | | |
@@ -44,7 +44,7 @@ backend can answer "what is p95?" without storing every value.
 That last point is the entire reason bucket choice matters, and why the
 platform's 13-bucket set clusters precision around the 500 ms SLO threshold
 (`0.2, 0.3, 0.5, 0.75`) — see the
-[per-bucket purpose table](../../api/metrics.md#histogram-buckets).
+[per-bucket purpose table](../instrumentation/metrics.md#histogram-buckets).
 
 ## One stream per attribute set
 
@@ -57,7 +57,7 @@ boundaries that is ~16 series *per combination* — which is why:
   paths; reasons, not IDs);
 - a single `user_id` attribute would multiply the whole bucket set per user —
   the platform forbids it outright
-  ([cross-signal data policy](../../api/observability.md#cross-signal-data-and-privacy-policy));
+  ([cross-signal data policy](../instrumentation/README.md#cross-signal-data-and-privacy-policy));
 - the fleet-wide series math (49–720 series per service today, bounded
   worst case) is tracked in
   [streaming-aggregation.md § The cardinality math](streaming-aggregation.md#the-cardinality-math).
@@ -141,9 +141,9 @@ flowchart LR
   instrument name — the ingest naming policy renders the suffix.
 - Business histograms reuse the platform duration buckets unless the measured
   quantity is not a duration — see
-  [`docs/api/metrics.md § Business metrics`](../../api/metrics.md#business-metrics-custom).
+  [`docs/observability/instrumentation/metrics.md § Business metrics`](../instrumentation/metrics.md#business-metrics-custom).
 
 ## References
 
 - [OTel metrics data model](https://opentelemetry.io/docs/specs/otel/metrics/data-model/) · [Exponential histograms (OTEP-0149)](https://opentelemetry.io/docs/specs/otel/metrics/data-model/#exponentialhistogram) · [Aggregation temporality](https://opentelemetry.io/docs/specs/otel/metrics/data-model/#temporality)
-- In-house: [Application metrics contract](../../api/metrics.md) · [Streaming aggregation](streaming-aggregation.md) · [PromQL guide](promql-guide.md) · [Metrics hub](README.md)
+- In-house: [Application metrics contract](../instrumentation/metrics.md) · [Streaming aggregation](streaming-aggregation.md) · [PromQL guide](promql-guide.md) · [Metrics hub](README.md)

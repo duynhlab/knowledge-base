@@ -41,7 +41,7 @@ linked from traces: one click from a span, or by service and time window.
 - **Catch regressions over time.** Because profiles are continuous and labelled, you can
   diff "today vs last week" or "version A vs version B" for a service.
 - **Budget overhead.** Profiling is enabled continuously here; measure CPU and
-  memory impact against the [application budget](../../api/profiling.md#runtime-overhead)
+  memory impact against the [application budget](../instrumentation/profiling.md#runtime-overhead)
   before claiming it is negligible for a workload.
 
 ## Continuous Profiling (concept)
@@ -60,10 +60,10 @@ something breaks" into "the profile is already there when something breaks."
 
 > **Service authors:** profile types, `obsx.SetupProfiling()`, env vars,
 > per-service wiring, and span correlation are canonical in
-> [**Application profiling**](../../api/profiling.md). This doc keeps the
+> [**Application profiling**](../instrumentation/profiling.md). This doc keeps the
 > **platform view** — Pyroscope deployment, storage, Grafana, and runbooks.
 
-See [**Application profiling**](../../api/profiling.md) for the client contract
+See [**Application profiling**](../instrumentation/profiling.md) for the client contract
 (profile types table, `initProfiling` gate, mutex/block runtime sampling, and
 `pyroscope.profile.id` on spans).
 
@@ -111,7 +111,7 @@ of every in-flight profile or survival of volume/object-store loss.
 Grafana implements `tracesToProfiles` on the **Tempo** datasource type only. The
 Jaeger type that VictoriaTraces is normally queried through supports
 `tracesToLogsV2`, `tracesToMetrics`, `nodeGraph` and `traceIdTimeParams`, and
-nothing else. Retiring Tempo ([RFC-0027](../../proposals/rfc/RFC-0027/README.md))
+nothing else. Retiring Tempo ([RFC-0027](../../decisions/rfc/RFC-0027/README.md))
 therefore removed the one-click link. It is back through a second datasource on
 the same store:
 
@@ -165,7 +165,7 @@ Two limits:
 
 - **The Temporal identities** have no `span_name` and no
   `pyroscope.profile.id`: obsx cannot wrap their replay-safe tracer provider
-  ([`docs/api/profiling.md` § Trace correlation](../../api/profiling.md#trace-correlation-app-side)).
+  ([`docs/observability/instrumentation/profiling.md` § Trace correlation](../instrumentation/profiling.md#trace-correlation-app-side)).
   Pivot on `service_name` and the time window only.
 - **`pyroscope.profile.id` on a span is evidence, not proof.** The tracer wrapper
   stamps it whenever the profiling flag is on, even if the profiler never started —
@@ -219,7 +219,7 @@ Verified inventory of the actual deployment:
 **ClickHouse needs neither.** The one non-Go server on the platform ships its own
 sampling profiler, writing per-`query_id` CPU and memory stacks to
 `system.trace_log` — attribution an eBPF agent cannot give. How to read it:
-[Profiling ClickHouse](../clickhouse/profiling.md).
+[Profiling ClickHouse](../../clickhouse/profiling.md).
 
 **Single-binary vs microservices mode** — we run single-binary (one pod, simplest to
 operate); microservices mode scales the read/write paths independently and is the choice
@@ -243,7 +243,7 @@ once ingest or query volume outgrows one pod.
 ### Enable / disable in a service
 
 Per-service env vars and the `PROFILING_ENABLED` toggle:
-[**Application profiling § Configuration**](../../api/profiling.md#configuration).
+[**Application profiling § Configuration**](../instrumentation/profiling.md#configuration).
 
 ### Viewing profiles
 

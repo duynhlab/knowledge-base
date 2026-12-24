@@ -13,20 +13,17 @@ const browser = expandIndex(load('public/search'))
 const cases = [
   ['kyverno exception', 'security/policy-exceptions'],
   ['policy exception', 'security/policy-exceptions'],
-  ['kind e2e audit', 'platform/kind-e2e-audit'],
-  ['k6', 'testing/k6'],
+  ['kind e2e audit', 'reliability/kind-e2e-audit'],
+  ['k6', 'reliability/k6'],
   ['alert catalog', 'observability/alerting/alert-catalog'],
-  [
-    'KedaScaledObjectErrors',
-    'observability/runbooks/keda/KedaScaledObjectErrors',
-  ],
+  ['KedaScaledObjectErrors', 'runbooks/keda/KedaScaledObjectErrors'],
   ['work tracking labels', 'platform/work-tracking'],
-  ['backup restore cnpg', 'databases/runbooks/backup-restore'],
-  ['release gate', 'platform/ci-cd/branching-and-release'],
+  ['backup restore cnpg', 'runbooks/postgresql/backup-restore'],
+  ['release gate', 'ci-cd/branching-and-release'],
   ['add service ResourceSetInputProvider', 'platform/application-delivery'],
   ['add a service', 'platform/application-delivery'],
   ['wave order', 'platform/setup'],
-  ['edge exposure', 'api/api'],
+  ['edge exposure', 'services/communication'],
 ]
 for (const [query, path] of cases) {
   test(query, () => {
@@ -68,8 +65,8 @@ test('search_docs preserves the area and returns a heading read_doc can open', a
         (await client.callTool({ name, arguments: args })).content[0].text,
       )
     const result = await call('search_docs', { query: 'edge exposure' })
-    const hit = result.find((p) => p.file === 'docs/api/api.md')
-    assert.equal(hit.area, 'api')
+    const hit = result.find((p) => p.file === 'docs/services/communication.md')
+    assert.equal(hit.area, 'services')
     assert.deepEqual(hit.matchedSection, {
       id: 'edge-exposure',
       title: 'Edge exposure',

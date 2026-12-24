@@ -8,9 +8,9 @@ The "which trace backend" question is **closed**. This page is the comparison th
 closed it: what each engine offered, what the platform actually needed, and which
 trade-offs we accepted. Live operational detail belongs to
 [victoriatraces.md](victoriatraces.md) and [architecture.md](architecture.md); the
-decisions belong to [ADR-058](../../proposals/adr/ADR-058-retire-jaeger/),
-[ADR-059](../../proposals/adr/ADR-059-retire-tempo/) and
-[RFC-0027](../../proposals/rfc/RFC-0027/README.md).
+decisions belong to [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/),
+[ADR-059](../../decisions/adr/ADR-059-retire-tempo/) and
+[RFC-0027](../../decisions/rfc/RFC-0027/README.md).
 
 > **TL;DR** — the collector fans every span to **two** sinks. **VictoriaTraces**
 > (`VTSingle`) is the fast path: 7-day PVC retention, no object storage, managed by
@@ -73,7 +73,7 @@ Retiring Tempo was not free. Recorded honestly:
   ClickHouse as SQL, which is more verbose and not in the trace-view flow.
 - **The service graph is not retroactive.** VictoriaTraces builds it from a
   background task with a 1-minute lookbehind, so enabling it does not backfill the
-  graph for spans already stored ([ADR-059](../../proposals/adr/ADR-059-retire-tempo/)).
+  graph for spans already stored ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
 - **Grafana calls it "Jaeger".** The datasource *type* stays `jaeger` even though no
   Jaeger runs — a naming trap worth knowing before someone "cleans up" that
   datasource and takes tracing offline with it.
@@ -91,11 +91,11 @@ No measurement of ClickHouse against VictoriaTraces or VictoriaLogs exists on th
 platform, and the public claims do not settle it either: both ClickHouse and
 VictoriaLogs publish their compression advantage against *Elasticsearch and Loki*,
 not against each other. Treat any sizing statement here as unproven. Reading `EXPLAIN indexes = 1` on
-the live `otel_*` tables: [schema-and-queries](../clickhouse/schema-and-queries.md).
+the live `otel_*` tables: [schema-and-queries](../../clickhouse/schema-and-queries.md).
 
 ## References
 
 - [Tracing guide](./README.md) · [Architecture](./architecture.md) · [VictoriaTraces](./victoriatraces.md)
-- Decisions: [RFC-0027](../../proposals/rfc/RFC-0027/README.md) · [ADR-058](../../proposals/adr/ADR-058-retire-jaeger/) · [ADR-059](../../proposals/adr/ADR-059-retire-tempo/) · [ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)
+- Decisions: [RFC-0027](../../decisions/rfc/RFC-0027/README.md) · [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/) · [ADR-059](../../decisions/adr/ADR-059-retire-tempo/) · [ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)
 - Archived, read-only: [Jaeger](./jaeger.md) · [Tempo](./tempo.md)
 - VictoriaTraces: <https://docs.victoriametrics.com/victoriatraces/> · ClickHouse: <https://clickhouse.com/docs>

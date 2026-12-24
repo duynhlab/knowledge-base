@@ -10,6 +10,8 @@ export type Entry = {
   url: string
   title: string
   section: string
+  shelf?: string
+  topic?: string
   summary?: string
   kind: string
   lifecycle: string
@@ -23,6 +25,8 @@ export type Entry = {
 export type Filter = {
   type?: string
   domain?: string
+  shelf?: string
+  topic?: string
   severity?: string
   status?: string
   // 'current' hides archived, superseded and withdrawn pages and templates;
@@ -42,6 +46,8 @@ export function terms(query: string) {
 export function allowed(p: Entry, f: Filter) {
   if (f.type && (p.type || p.kind.toLowerCase()) !== f.type) return false
   if (f.domain && p.section !== f.domain) return false
+  if (f.shelf && p.shelf !== f.shelf) return false
+  if (f.topic && p.topic !== f.topic) return false
   if (f.severity && !p.severity.includes(f.severity)) return false
   if (f.status && p.lifecycle !== f.status) return false
   // Asking for a status or for templates is asking on purpose.

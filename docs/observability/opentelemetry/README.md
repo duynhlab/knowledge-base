@@ -8,7 +8,7 @@ OpenTelemetry is the common language every service, worker, and the edge use to 
 "what just happened" during a request. This doc explains it from zero, shows
 how this platform uses it today (Collector topology, sampling, operations).
 **Service instrumentation policy** (normative rules for PRs) lives in
-[**Application observability**](../../api/observability.md).
+[**Application observability**](../instrumentation/README.md).
 
 ## Quick facts
 
@@ -21,7 +21,7 @@ how this platform uses it today (Collector topology, sampling, operations).
 | Protocol | Services and workers use OTLP/HTTP protobuf on `:4318`; the cluster Collector also accepts OTLP/gRPC on `:4317`, which the edge's tracing provider uses |
 | Propagation | W3C Trace Context (`traceparent`); the edge propagates it natively (Envoy Gateway `telemetry.tracing`, no plugin config) |
 | Sampling | `ParentBased(TraceIDRatioBased)` head sampling. Kind and Compose use 100%. The base 50% edge setting is planned and overridden in deployed local configuration. ParentBased respects incoming decisions; service ratios apply to new roots (see [Sampling](#sampling)) |
-| Trace backends | **Two sinks** — VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired under [RFC-0027](../../proposals/rfc/RFC-0027/README.md) |
+| Trace backends | **Two sinks** — VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) |
 | Service identity | `OTEL_SERVICE_NAME` + Downward API envs, injected by the app ResourceSets |
 
 ## How to use this area
@@ -33,11 +33,11 @@ original RFC, which remains the historical decision and rollout record.
 |------|------------|
 | Build the mental model from zero (API vs SDK, signals, OTLP, propagation, the old-vs-new migration story) | [OTel fundamentals](fundamentals.md) |
 | Understand the Collector (components, patterns, deployed pipelines) | [Collector](collector.md) |
-| Implement a Go service step by step | [Implementation guide](../../api/telemetry-implementation.md) |
-| Review rules for service code and PRs | [Application observability](../../api/observability.md) |
+| Implement a Go service step by step | [Implementation guide](../instrumentation/implement-in-go.md) |
+| Review rules for service code and PRs | [Application observability](../instrumentation/README.md) |
 | Understand the deployed signal paths | [How it works in this platform](#how-it-works-in-this-platform) |
 | Operate or troubleshoot export | [Operations](#operations) |
-| Read the decision and rollout history | [RFC-0014](../../proposals/rfc/RFC-0014/) |
+| Read the decision and rollout history | [RFC-0014](../../decisions/rfc/RFC-0014/) |
 
 ## OTel in plain words
 
@@ -113,11 +113,11 @@ about and keeps backend changes out of service code.
 
 ## Platform instrumentation policy (RFC-0014 — normative)
 
-> **Canonical location:** [Application observability](../../api/observability.md)
+> **Canonical location:** [Application observability](../instrumentation/README.md)
 > — rules 1–10, middleware order, env table, three-layer spans, and correlation
 > fields. This section is not duplicated here.
 
-Rationale and rollout history: [RFC-0014](../../proposals/rfc/RFC-0014/README.md).
+Rationale and rollout history: [RFC-0014](../../decisions/rfc/RFC-0014/README.md).
 
 ## How it works in this platform
 
@@ -153,7 +153,7 @@ another path can duplicate records instead of fixing missing data.
   ingest and on to VMSingle. The `/metrics` scrape and client_golang RED were
   removed at the P3 cutover. Exemplars are not available on this path
   (VictoriaMetrics won't-fix, D-14). Details, mapping tables and the consumer
-  checklist: [RFC-0014](../../proposals/rfc/RFC-0014/README.md).
+  checklist: [RFC-0014](../../decisions/rfc/RFC-0014/README.md).
 - **Logs** — service and worker slogx records pass through the level-gated
   otelslog bridge to VictoriaLogs, where `TraceId` becomes a **queryable `trace_id` field** (this
   is what repairs the traces↔logs correlation). Vector handles the configured non-SDK pod log path.
@@ -169,7 +169,7 @@ matters when a local query returns a series that does not exist in the cluster.
 | Producer sampling | Kind: 100%; the base 50% edge value is **planned**, overridden by the local overlay. Inspect rendered service env for root sampling | 100% at the edge (`samplingRate: 100`) and `1.0` at services |
 | Collector receivers | OTLP/HTTP `:4318`, OTLP/gRPC `:4317`, and Vector-only OTLP/HTTP `:4319` | OTLP/HTTP `:4318` and OTLP/gRPC `:4317` (same reason) |
 | Trace fan-out | VictoriaTraces **and ClickHouse** | VictoriaTraces **and ClickHouse** — the two now match |
-| RED metrics | Application SDK metrics **plus** the `span_metrics` connector ([ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)) | Application SDK metrics plus a spanmetrics compatibility connector |
+| RED metrics | Application SDK metrics **plus** the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) | Application SDK metrics plus a spanmetrics compatibility connector |
 | Infrastructure logs | Vector DaemonSet | Container logging path used by the local stack |
 
 The local spanmetrics connector is a compatibility aid, not the source of the
@@ -222,7 +222,7 @@ parent → `AlwaysOn`, an unsampled one → `AlwaysOff`. This makes sampling
 ## Operations
 
 Environment variables read by `obsx.ConfigFromEnv`: see
-[Application observability § Environment variables](../../api/observability.md#environment-variables).
+[Application observability § Environment variables](../instrumentation/README.md#environment-variables).
 
 Quick verification:
 
@@ -239,4 +239,4 @@ Quick verification:
 ## References
 
 - Official: [opentelemetry.io/docs/concepts](https://opentelemetry.io/docs/concepts/) · [Go SDK](https://opentelemetry.io/docs/languages/go/) · [versioning & stability](https://opentelemetry.io/docs/specs/otel/versioning-and-stability/) · [Collector](https://opentelemetry.io/docs/collector/) · [sampling](https://opentelemetry.io/docs/concepts/sampling/) · [VictoriaMetrics OTel](https://docs.victoriametrics.com/victoriametrics/integrations/opentelemetry/) · [VictoriaLogs OTel](https://docs.victoriametrics.com/victorialogs/data-ingestion/opentelemetry/)
-- In-house: [OTel fundamentals](fundamentals.md) (concepts + old-vs-new migration story) · [Collector](collector.md) · [Application observability](../../api/observability.md) · [RFC-0014](../../proposals/rfc/RFC-0014/README.md) (design record + tracking) · [tracing/README.md](../tracing/README.md) · [tracing/architecture.md](../tracing/architecture.md) · [logging/README.md](../logging/README.md) · [metrics/histograms.md](../metrics/histograms.md) · [metrics/streaming-aggregation.md](../metrics/streaming-aggregation.md) · [../platform/envoy-gateway.md](../../platform/envoy-gateway.md)
+- In-house: [OTel fundamentals](fundamentals.md) (concepts + old-vs-new migration story) · [Collector](collector.md) · [Application observability](../instrumentation/README.md) · [RFC-0014](../../decisions/rfc/RFC-0014/README.md) (design record + tracking) · [tracing/README.md](../tracing/README.md) · [tracing/architecture.md](../tracing/architecture.md) · [logging/README.md](../logging/README.md) · [metrics/histograms.md](../metrics/histograms.md) · [metrics/streaming-aggregation.md](../metrics/streaming-aggregation.md) · [../platform/envoy-gateway.md](../../platform/envoy-gateway.md)

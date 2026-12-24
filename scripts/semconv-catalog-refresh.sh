@@ -3,7 +3,7 @@
 # pinned commit. Bump REF in the change that updates the table in logs.md.
 set -euo pipefail
 REF=${SEMCONV_PKG_REF:-7032b6b}
-out=docs/api/event-catalog.generated.md
+out=docs/observability/instrumentation/event-catalog.generated.md
 gh api "repos/duynhlab/pkg/contents/semconv/docs/event-catalog.md?ref=$REF" \
   -H 'Accept: application/vnd.github.raw' > "$out.tmp"
 {

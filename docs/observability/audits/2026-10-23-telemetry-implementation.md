@@ -9,7 +9,7 @@ summary: "The October implementation audit examines telemetry code, configuratio
 
 The architecture is sound: shared instrumentation, OTLP transport, independent application RED metrics, a central Collector, source-level log redaction, and registry/CI controls are all present. These choices follow established large-platform principles. The remaining weaknesses are in behavior and enforcement: failed business spans can appear successful, trace error text bypasses the log privacy boundary, and a checkout retry can double-count a completed session. Passing the existing tests and importing the shared packages do not establish compliance with those properties.
 
-There is already a shared implementation contract in [Application observability](../../api/observability.md). The documentation problem is discoverability and drift between normative rules, historical evidence, and current implementation. Creating a second policy owner would make that worse; the proposed authoring guide below should link the existing rules.
+There is already a shared implementation contract in [Application observability](../instrumentation/README.md). The documentation problem is discoverability and drift between normative rules, historical evidence, and current implementation. Creating a second policy owner would make that worse; the proposed authoring guide below should link the existing rules.
 
 > **Publication context (2026-10-26):** this report retains the 2026-10-23
 > baseline and source snapshots. Main has since changed service pins and deployed
@@ -185,19 +185,19 @@ Product's `redisotel` adapter is a vendor instrumentation dependency outside the
 
 | Location | Drift or ambiguity | Correct disposition |
 |---|---|---|
-| `docs/api/observability.md:10,209` and pillar introductions | Current-sounding fleet version claims still say slogx `0.2` / obsx `0.45` | Keep dated release evidence; link current versions to manifests/go.mod instead of duplicating a live inventory |
-| `docs/api/observability.md:204-205` | Payment described as directly importing otelhttp with no shared helper | Shared `httpmw.Transport` exists and is used in main and configured tag |
-| `docs/api/observability.md:115-116` | Checkout worker described as unbounded | True at configured tag, fixed on main: label the delivery state explicitly (F06) |
+| `docs/observability/instrumentation/README.md:10,209` and pillar introductions | Current-sounding fleet version claims still say slogx `0.2` / obsx `0.45` | Keep dated release evidence; link current versions to manifests/go.mod instead of duplicating a live inventory |
+| `docs/observability/instrumentation/README.md:204-205` | Payment described as directly importing otelhttp with no shared helper | Shared `httpmw.Transport` exists and is used in main and configured tag |
+| `docs/observability/instrumentation/README.md:115-116` | Checkout worker described as unbounded | True at configured tag, fixed on main: label the delivery state explicitly (F06) |
 | `docs/observability/opentelemetry/README.md:16,70,204-205` | Current logs described as zap/otelzap | Current main and configured releases use slogx/otelslog |
 | `docs/observability/opentelemetry/fundamentals.md:526` | Present-day concept map references removed `obs.ZapCore` | Preserve RFC-0014 history as historical; replace present-day mapping |
 | `docs/observability/opentelemetry/collector.md:5,53,61,112,155` | Seven backends, no connectors, soft limit 800, simplistic scaling advice | Actual config has span_metrics and soft limit 600; distinguish stores, exporters and pipelines; scaling depends on stateful components |
-| `docs/api/observability.md:683-710` | Compliance checklist promises behavior not enforced by current tests/policy | Link each requirement to executable check or explicitly mark review-only coverage |
+| `docs/observability/instrumentation/README.md:683-710` | Compliance checklist promises behavior not enforced by current tests/policy | Link each requirement to executable check or explicitly mark review-only coverage |
 
 Missing manual-span tests, value-redaction coverage and metric recovery invariants are implementation gaps, not reasons to weaken the contract. Correct stale descriptions only after classifying each mismatch using the existing API documentation ownership rules.
 
 ### F17 — P2: inventory Backoffice lacks HTTP server spans and RED
 
-**Evidence.** `inventory-service/cmd/main.go:301-303` installs Logging and Recovery but no `httpmw.Tracing`; the protected Backoffice routes use this router. The configured `v0.9.1` tag has the same omission. The shared tracing middleware supplies both the server span and `http.server.*` metrics. Inventory gRPC remains instrumented. `docs/api/observability.md:280-285`, `tracing.md:103-106`, and `metrics.md:85-90` accurately document this exception.
+**Evidence.** `inventory-service/cmd/main.go:301-303` installs Logging and Recovery but no `httpmw.Tracing`; the protected Backoffice routes use this router. The configured `v0.9.1` tag has the same omission. The shared tracing middleware supplies both the server span and `http.server.*` metrics. Inventory gRPC remains instrumented. `docs/observability/instrumentation/README.md:280-285`, `tracing.md:103-106`, and `metrics.md:85-90` accurately document this exception.
 
 **Assessment and remedy.** This is a documented coverage gap, not documentation drift or a newly discovered policy violation. Access logs and gateway telemetry remain available, but they do not supply the application's HTTP server spans/RED for admin requests. Consider mounting the shared tracing middleware before logging, retaining probe exclusions; verify Backoffice span parenting, access-log correlation and route metrics. Owner: inventory-service. No runtime request was exercised.
 
@@ -226,9 +226,9 @@ Version-specific safeguards against false positives:
 
 ## Documentation proposal
 
-**Keep one normative owner:** `docs/api/observability.md`, with logs/metrics/tracing/profiling as its signal-specific contracts. Keep Collector/backend deployment and runbooks under `docs/observability/`. Keep ADR/RFC rationale and dated audits as evidence.
+**Keep one normative owner:** `docs/observability/instrumentation/README.md`, with logs/metrics/tracing/profiling as its signal-specific contracts. Keep Collector/backend deployment and runbooks under `docs/observability/`. Keep ADR/RFC rationale and dated audits as evidence.
 
-Propose one new, non-normative `docs/api/telemetry-implementation.md` as a task-based recipe for service authors. It should contain:
+Propose one new, non-normative `docs/observability/instrumentation/implement-in-go.md` as a task-based recipe for service authors. It should contain:
 
 1. A reading map and prerequisites: shared packages, app/worker modes, and who owns each signal.
 2. The complete bootstrap and shutdown sequence, linked to tested shared helpers and release-version context.
@@ -320,4 +320,4 @@ Primary sources were checked on 2026-10-23. Tagged code is used for version-spec
 - **[C1]** [Google Research: Dapper (2010)](https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/).
 - **[C2]** [eBay Engineering: Why and How eBay Pivoted to OpenTelemetry](https://innovation.ebayinc.com/stories/why-and-how-ebay-pivoted-to-opentelemetry/).
 - **[C3]** [Uber Engineering: Evolving Distributed Tracing (2017)](https://www.uber.com/ci/en/blog/distributed-tracing/).
-- In-house: [Application contract](../../api/observability.md), [logs](../../api/logs.md), [metrics](../../api/metrics.md), [tracing](../../api/tracing.md), [profiling](../../api/profiling.md), [shutdown](../../api/graceful-shutdown.md), [OpenTelemetry platform](../opentelemetry/README.md), [Collector](../opentelemetry/collector.md), [previous audit (2026-09-16)](2026-09-16-telemetry-standards.md).
+- In-house: [Application contract](../instrumentation/README.md), [logs](../instrumentation/logs.md), [metrics](../instrumentation/metrics.md), [tracing](../instrumentation/tracing.md), [profiling](../instrumentation/profiling.md), [shutdown](../../services/graceful-shutdown.md), [OpenTelemetry platform](../opentelemetry/README.md), [Collector](../opentelemetry/collector.md), [previous audit (2026-09-16)](2026-09-16-telemetry-standards.md).

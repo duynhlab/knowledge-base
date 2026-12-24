@@ -18,8 +18,8 @@ the review gate before publishing.
 An explanation builds a mental model, then shows the mechanism, the
 trade-offs, and the failure behaviour, and ends by pointing at the evidence on
 this platform. It is the generic shape; a chapter in a learning series uses
-that series' template (docs/databases/fundamentals/_template.md,
-docs/observability/clickhouse/internals/_template.md), which adds a live
+that series' template (docs/_templates/postgresql-chapter.md,
+docs/_templates/clickhouse-chapter.md), which adds a live
 observation lab and a teach-back list. An architecture guide for a whole
 subsystem uses the house shape in AGENTS.md § Docs conventions.
 -->

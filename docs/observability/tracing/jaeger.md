@@ -17,12 +17,12 @@ superseded_by: "[VictoriaTraces](victoriatraces.md)"
 > **The Jaeger *query API* did not retire with it.** VictoriaTraces implements it
 > at `/select/jaeger`, which is why the live Grafana datasource is still
 > `type: jaeger`. Removing this deployment did not remove that interface — see
-> [ADR-058](../../proposals/adr/ADR-058-retire-jaeger/).
+> [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/).
 
 ## Why we left (known problems)
 
 Recorded so the reasons survive the removal
-([RFC-0027](../../proposals/rfc/RFC-0027/README.md) has the full analysis):
+([RFC-0027](../../decisions/rfc/RFC-0027/README.md) has the full analysis):
 
 - **The store did not survive a restart.** `memory: max_traces: 100000` is a ring
   buffer. Every pod restart discarded the window an investigation might need, which

@@ -5,7 +5,7 @@ summary: "The September audit checks service code and configuration against tele
 
 # Telemetry standards audit
 
-_Audit date: 2026-09-16. Sources: homelab `26f92780`; service SHAs recorded below. This is a static code/config audit; no live cluster or ClickHouse query was run. The normative application contract in `docs/api/` was reviewed after the initial draft and the conclusions below incorporate it._
+_Audit date: 2026-09-16. Sources: homelab `26f92780`; service SHAs recorded below. This is a static code/config audit; no live cluster or ClickHouse query was run. The normative application contract in `docs/services/` was reviewed after the initial draft and the conclusions below incorporate it._
 
 ## Executive assessment
 
@@ -32,9 +32,9 @@ Service dependency snapshot: `zapx v0.36.0` is pinned by all ten active services
 | Proposal | Decision | Required refinement |
 |---|---|---|
 | TRACE/DEBUG/INFO/WARN/ERROR/FATAL | **Keep as policy; map to OTel severity.** | Zap has no TRACE; represent it as a disabled diagnostic policy or add an internal level. Do not use FATAL for recoverable request failures. Preserve `SeverityText` and `SeverityNumber`. |
-| `domain.object.action` event names | **Keep, with the existing contract's naming decision.** | `docs/api/logs.md` standardizes a lower-snake-case `event` attribute (for example `inventory.reservation_committed`). Keep that one identifier and make the naming grammar consistent across services; do not introduce a second identifier for the same thing. |
+| `domain.object.action` event names | **Keep, with the existing contract's naming decision.** | `docs/observability/instrumentation/logs.md` standardizes a lower-snake-case `event` attribute (for example `inventory.reservation_committed`). Keep that one identifier and make the naming grammar consistent across services; do not introduce a second identifier for the same thing. |
 | Required fields | **Keep conceptually, adjust physical shape.** | Timestamp, severity, body, trace context, resource, and attributes are OTel fields. `service.name`, version, and environment belong in Resource. Kubernetes metadata should be platform-enriched. `trace_id`/`span_id` are conditional when valid context exists. |
-| OTel semantic attributes | **Keep through the selected clean cutover.** | `docs/api/logs.md` explicitly marks the canonical HTTP/gRPC access schema as a target, not yet as-built. Adopt the pinned conventions, version the convention set, and migrate producers and consumers in one promotion unit. |
+| OTel semantic attributes | **Keep through the selected clean cutover.** | `docs/observability/instrumentation/logs.md` explicitly marks the canonical HTTP/gRPC access schema as a target, not yet as-built. Adopt the pinned conventions, version the convention set, and migrate producers and consumers in one promotion unit. |
 | Message vs attributes | **Keep.** | Stable event body/message plus typed attributes. Do not parse prose in ClickHouse. Add an event-name helper to the shared package. |
 | Standard `slog` underneath | **Change to recommendation, not requirement.** | Keep Zap/`otelzap` while it satisfies the LogRecord contract. Consider `slog` only through a compatibility adapter after benchmarks, redaction tests, and service migration plan. |
 | Structured errors and exceptions | **Keep.** | Pass the error object to the bridge where safe; use `exception.type`, `exception.message`, and stacktrace policy. Never copy credentials or raw request bodies into attributes. |
@@ -44,7 +44,7 @@ Service dependency snapshot: `zapx v0.36.0` is pinned by all ten active services
 
 ## Full-fleet re-audit
 
-The initial audit was incomplete because it inferred fleet state from shared packages. This re-audit treats `docs/api` as the intended application contract, then checks each active process and every shipped query consumer.
+The initial audit was incomplete because it inferred fleet state from shared packages. This re-audit treats `docs/services` as the intended application contract, then checks each active process and every shipped query consumer.
 
 | Process | Entry transport | Stable event name | Current logging path | Result |
 |---|---|---:|---|---|
@@ -65,15 +65,15 @@ The initial audit was incomplete because it inferred fleet state from shared pac
 
 ### F1 — no stable application event identifier exists (P0)
 
-Search across the ten active service repositories found zero production Go callsites carrying `zap.String("event", ...)`, even though `docs/api/logs.md` requires that attribute on machine-queryable records. ClickHouse therefore cannot aggregate business outcomes without parsing `Body`, which makes every such query depend on message text that no contract protects.
+Search across the ten active service repositories found zero production Go callsites carrying `zap.String("event", ...)`, even though `docs/observability/instrumentation/logs.md` requires that attribute on machine-queryable records. ClickHouse therefore cannot aggregate business outcomes without parsing `Body`, which makes every such query depend on message text that no contract protects.
 
 ### F2 — privacy policy and access logger disagree (P0)
 
-`docs/api/observability.md` forbids IP and full User-Agent in logs by default. `pkg/httpmw/logging.go` emits both `client_ip` and `user_agent`; the value cap in its test limits size but does not make the data safe. `pkg/grpcx/logging.go` also records peer address. Remove these fields in the cutover and test redaction before both stdout and OTLP emission.
+`docs/observability/instrumentation/README.md` forbids IP and full User-Agent in logs by default. `pkg/httpmw/logging.go` emits both `client_ip` and `user_agent`; the value cap in its test limits size but does not make the data safe. `pkg/grpcx/logging.go` also records peer address. Remove these fields in the cutover and test redaction before both stdout and OTLP emission.
 
 ### F3 — shared-package documentation is stale (P1)
 
-`docs/api/pkg.md` says `httpmw` is not adopted anywhere. The current mains for user, product, cart, order, review, shipping, notification, payment and checkout all mount `httpmw.Tracing` and `httpmw.Logging`. Correct this as an as-built defect, independently of the target standard.
+`docs/services/pkg.md` says `httpmw` is not adopted anywhere. The current mains for user, product, cart, order, review, shipping, notification, payment and checkout all mount `httpmw.Tracing` and `httpmw.Logging`. Correct this as an as-built defect, independently of the target standard.
 
 ### F4 — all ClickHouse access-log consumers use legacy keys (P1)
 
@@ -81,7 +81,7 @@ The local logs explorer, traces explorer and service deep-dive dashboard read `L
 
 ### F5 — event terminology is internally inconsistent (P1)
 
-`docs/api/logs.md` requires an `event` attribute in lower snake case, while service code and dashboards use dot-separated operation classes elsewhere. The two grammars coexist with no rule saying which applies where, so a query author has to know each service's habit.
+`docs/observability/instrumentation/logs.md` requires an `event` attribute in lower snake case, while service code and dashboards use dot-separated operation classes elsewhere. The two grammars coexist with no rule saying which applies where, so a query author has to know each service's habit.
 
 ### F6 — W3C propagation has an exporter kill-switch failure mode (P1)
 
@@ -143,14 +143,14 @@ The Collector `v0.159.0` exporter inserts the OTel fields; the committed schema 
 - Profiling tests verify all expected profile types, four allowed labels, non-critical failure behavior, service/version coverage and the manual trace-to-profile pivot.
 - A ClickHouse smoke test inserts and queries logs/traces using the pinned Collector schema.
 
-## Reconciliation with `docs/api/`
+## Reconciliation with `docs/services/`
 
 The API tree is normative for application-side observability. It adds constraints that a backend-only scan can miss:
 
-- `docs/api/observability.md` requires one `obsx.SetupObservability` call, tracing before logging, no hand-built SDK providers, bounded metric attributes, and errors logged once at the decision boundary.
-- `docs/api/logs.md` says the current custom event field is `event`, uses lower snake-case custom keys, and marks the OTel-shaped HTTP/gRPC access schema as a **target not yet as-built**. This confirms the attribute mismatch finding; the selected clean cutover migrates dashboards and queries in the same release rather than preserving legacy fields.
-- `docs/api/metrics.md` records 63 shipped instruments, the 13-bucket HTTP view, the DB bucket fix since `pkg v0.24.0`, and the no-drift rule for services pinning different `obsx` versions. The two business histograms called out above are therefore a catalog/version-drift issue, not evidence that every metric lacks buckets.
-- `docs/api/tracing.md` requires automatic HTTP, gRPC, and DB spans, meaningful manual spans/events, replay-safe Temporal logging, and says platform exemplars are unavailable. The Collector connector's exemplar setting must not be presented as an application-side capability until the VictoriaMetrics path is verified.
-- `docs/api/profiling.md` defines shared Pyroscope setup, ten Go profile types, low-cardinality labels and non-critical failure behavior. The platform profiling guide confirms the one-click trace pivot was lost with Tempo and the deployed VictoriaTraces Jaeger datasource requires a manual service/time pivot.
+- `docs/observability/instrumentation/README.md` requires one `obsx.SetupObservability` call, tracing before logging, no hand-built SDK providers, bounded metric attributes, and errors logged once at the decision boundary.
+- `docs/observability/instrumentation/logs.md` says the current custom event field is `event`, uses lower snake-case custom keys, and marks the OTel-shaped HTTP/gRPC access schema as a **target not yet as-built**. This confirms the attribute mismatch finding; the selected clean cutover migrates dashboards and queries in the same release rather than preserving legacy fields.
+- `docs/observability/instrumentation/metrics.md` records 63 shipped instruments, the 13-bucket HTTP view, the DB bucket fix since `pkg v0.24.0`, and the no-drift rule for services pinning different `obsx` versions. The two business histograms called out above are therefore a catalog/version-drift issue, not evidence that every metric lacks buckets.
+- `docs/observability/instrumentation/tracing.md` requires automatic HTTP, gRPC, and DB spans, meaningful manual spans/events, replay-safe Temporal logging, and says platform exemplars are unavailable. The Collector connector's exemplar setting must not be presented as an application-side capability until the VictoriaMetrics path is verified.
+- `docs/observability/instrumentation/profiling.md` defines shared Pyroscope setup, ten Go profile types, low-cardinality labels and non-critical failure behavior. The platform profiling guide confirms the one-click trace pivot was lost with Tempo and the deployed VictoriaTraces Jaeger datasource requires a manual service/time pivot.
 
 The service-specific API pages should be the next audit slice for business event and metric names: they define intended operational interpretation, while this report identifies shared implementation and pipeline gaps.

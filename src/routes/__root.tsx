@@ -25,7 +25,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main>
       <h1>Page not found</h1>
-      <a href="/guides/">Browse all guides</a>
+      <a href="/docs/">Browse all guides</a>
     </main>
   ),
 })
@@ -33,12 +33,12 @@ export const Route = createRootRoute({
 const local = import.meta.env.DEV
 function Root() {
   const path = useRouterState({ select: (s) => s.location.pathname })
-  const current = path.startsWith('/guides/observability/runbooks/')
-    ? '/guides/observability/runbooks/'
-    : path.startsWith('/guides/proposals/')
-      ? '/guides/proposals/'
-      : path.startsWith('/guides/')
-        ? '/guides/'
+  const current = path.startsWith('/docs/runbooks/')
+    ? '/docs/runbooks/'
+    : path.startsWith('/docs/decisions/')
+      ? '/docs/decisions/'
+      : path.startsWith('/docs/')
+        ? '/docs/'
         : path
   const dialog = useRef<HTMLDialogElement>(null)
   const [dark, setDark] = useState(false)
@@ -68,28 +68,28 @@ function Root() {
               duynhlab
             </a>
             <a
-              aria-current={current === '/guides/' ? 'page' : undefined}
-              href="/guides/"
+              aria-current={current === '/docs/' ? 'page' : undefined}
+              href="/docs/"
             >
               Guides
             </a>
             <a
               className="optional"
               aria-current={
-                current === '/guides/observability/runbooks/'
+                current === '/docs/runbooks/'
                   ? 'page'
                   : undefined
               }
-              href="/guides/observability/runbooks/"
+              href="/docs/runbooks/"
             >
               Runbooks
             </a>
             <a
               className="optional"
               aria-current={
-                current === '/guides/proposals/' ? 'page' : undefined
+                current === '/docs/decisions/' ? 'page' : undefined
               }
-              href="/guides/proposals/"
+              href="/docs/decisions/"
             >
               Decisions
             </a>
@@ -122,19 +122,19 @@ function Root() {
               <div>
                 <a
                   aria-current={
-                    current === '/guides/observability/runbooks/'
+                    current === '/docs/runbooks/'
                       ? 'page'
                       : undefined
                   }
-                  href="/guides/observability/runbooks/"
+                  href="/docs/runbooks/"
                 >
                   Runbooks
                 </a>
                 <a
                   aria-current={
-                    current === '/guides/proposals/' ? 'page' : undefined
+                    current === '/docs/decisions/' ? 'page' : undefined
                   }
-                  href="/guides/proposals/"
+                  href="/docs/decisions/"
                 >
                   Decisions
                 </a>

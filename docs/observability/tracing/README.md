@@ -19,10 +19,10 @@ Track requests as they flow through multiple microservices to understand perform
 **Technologies:**
 - **OpenTelemetry**: Industry-standard tracing instrumentation
 - **VictoriaTraces**: the fast trace path (`v0.11.0`, VM-operator-managed, VictoriaLogs engine) — PVC-backed, **7-day** retention, queried through the Jaeger API and, experimentally, TraceQL; see [victoriatraces.md](victoriatraces.md)
-- **ClickHouse**: `otel_traces`, **90-day** SQL tier with a `trace_id` JOIN against `otel_logs` ([ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/)); see [clickhouse](../clickhouse/README.md), [schema-and-queries](../clickhouse/schema-and-queries.md), [materialized-views](../clickhouse/materialized-views.md)
+- **ClickHouse**: `otel_traces`, **90-day** SQL tier with a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)); see [clickhouse](../../clickhouse/README.md), [schema-and-queries](../../clickhouse/schema-and-queries.md), [materialized-views](../../clickhouse/materialized-views.md)
 - **W3C Trace Context**: Standard for trace propagation between services
-- **Retired**: Tempo and Jaeger were removed under [RFC-0027](../../proposals/rfc/RFC-0027/README.md) ([ADR-058](../../proposals/adr/ADR-058-retire-jaeger/), [ADR-059](../../proposals/adr/ADR-059-retire-tempo/)). Their manifests stay in the tree as `*.yaml.bak`, and what running them taught is archived in [tempo.md](tempo.md) and [jaeger.md](jaeger.md) — frozen, kept as learning material
-- **Span metrics**: RED series are derived by the collector's `span_metrics` **connector**, not by a trace backend ([ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)) — so they no longer depend on which store survives
+- **Retired**: Tempo and Jaeger were removed under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/), [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). Their manifests stay in the tree as `*.yaml.bak`, and what running them taught is archived in [tempo.md](tempo.md) and [jaeger.md](jaeger.md) — frozen, kept as learning material
+- **Span metrics**: RED series are derived by the collector's `span_metrics` **connector**, not by a trace backend ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) — so they no longer depend on which store survives
 
 ---
 
@@ -119,10 +119,10 @@ flowchart LR
 > | Sink | Store | Retention | Role |
 > |---|---|---|---|
 > | **VictoriaTraces** `v0.11.0` | PVC 10Gi | 7d | The fast path: open one trace mid-investigation. Queried via the Jaeger API (`/select/jaeger`), and via TraceQL at `/select/tempo` — the latter is upstream-**experimental**, see [victoriatraces.md](victoriatraces.md) |
-> | **ClickHouse** | `otel_traces` | **90d** | Long-retention SQL and a `trace_id` JOIN against `otel_logs` ([ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/), [clickhouse](../clickhouse/README.md)) |
+> | **ClickHouse** | `otel_traces` | **90d** | Long-retention SQL and a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/), [clickhouse](../../clickhouse/README.md)) |
 >
 > It used to be five. Tempo ran twice and Jaeger kept traces in a memory ring, and three of
-> the five answered the same question over the same window — so [RFC-0027](../../proposals/rfc/RFC-0027/README.md)
+> the five answered the same question over the same window — so [RFC-0027](../../decisions/rfc/RFC-0027/README.md)
 > retired both. The service map that Tempo's generator used to feed now comes from
 > VictoriaTraces' own dependency endpoint; what the duplication taught is in
 > [tempo.md](tempo.md). See [architecture.md](architecture.md) and the
@@ -158,10 +158,10 @@ kubectl port-forward -n monitoring svc/grafana-service 3000:3000
 
 > **Service authors:** sampling env vars, span helpers, propagation rules, and
 > production do/don't guidance are canonical in
-> [**Application tracing**](../../api/tracing.md). This guide keeps the
+> [**Application tracing**](../instrumentation/tracing.md). This guide keeps the
 > **platform view** — backends, Grafana queries, and on-call troubleshooting.
 
-See [**Application tracing**](../../api/tracing.md) for:
+See [**Application tracing**](../instrumentation/tracing.md) for:
 - ResourceSet / env configuration (`OTEL_SAMPLE_RATE`, `TRACING_ENABLED`, …)
 - Usage patterns (when to trace, helper functions)
 - Best practices (sampling, error recording, log correlation)

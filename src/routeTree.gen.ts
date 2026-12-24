@@ -13,7 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as GraphRouteImport } from './routes/graph'
 import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as TimelineRouteImport } from './routes/timeline'
-import { Route as GuidesSplatRouteImport } from './routes/guides.$'
+import { Route as DocsSplatRouteImport } from './routes/docs.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,9 +35,9 @@ const TimelineRoute = TimelineRouteImport.update({
   path: '/timeline',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GuidesSplatRoute = GuidesSplatRouteImport.update({
-  id: '/guides/$',
-  path: '/guides/$',
+const DocsSplatRoute = DocsSplatRouteImport.update({
+  id: '/docs/$',
+  path: '/docs/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -46,14 +46,14 @@ export interface FileRoutesByFullPath {
   '/graph': typeof GraphRoute
   '/knowledge': typeof KnowledgeRoute
   '/timeline': typeof TimelineRoute
-  '/guides/$': typeof GuidesSplatRoute
+  '/docs/$': typeof DocsSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/graph': typeof GraphRoute
   '/knowledge': typeof KnowledgeRoute
   '/timeline': typeof TimelineRoute
-  '/guides/$': typeof GuidesSplatRoute
+  '/docs/$': typeof DocsSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +61,14 @@ export interface FileRoutesById {
   '/graph': typeof GraphRoute
   '/knowledge': typeof KnowledgeRoute
   '/timeline': typeof TimelineRoute
-  '/guides/$': typeof GuidesSplatRoute
+  '/docs/$': typeof DocsSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/graph' | '/knowledge' | '/timeline' | '/guides/$'
+  fullPaths: '/' | '/graph' | '/knowledge' | '/timeline' | '/docs/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/graph' | '/knowledge' | '/timeline' | '/guides/$'
-  id: '__root__' | '/' | '/graph' | '/knowledge' | '/timeline' | '/guides/$'
+  to: '/' | '/graph' | '/knowledge' | '/timeline' | '/docs/$'
+  id: '__root__' | '/' | '/graph' | '/knowledge' | '/timeline' | '/docs/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,7 +76,7 @@ export interface RootRouteChildren {
   GraphRoute: typeof GraphRoute
   KnowledgeRoute: typeof KnowledgeRoute
   TimelineRoute: typeof TimelineRoute
-  GuidesSplatRoute: typeof GuidesSplatRoute
+  DocsSplatRoute: typeof DocsSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,11 +109,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/guides/$': {
-      id: '/guides/$'
-      path: '/guides/$'
-      fullPath: '/guides/$'
-      preLoaderRoute: typeof GuidesSplatRouteImport
+    '/docs/$': {
+      id: '/docs/$'
+      path: '/docs/$'
+      fullPath: '/docs/$'
+      preLoaderRoute: typeof DocsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -124,7 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   GraphRoute: GraphRoute,
   KnowledgeRoute: KnowledgeRoute,
   TimelineRoute: TimelineRoute,
-  GuidesSplatRoute: GuidesSplatRoute,
+  DocsSplatRoute: DocsSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

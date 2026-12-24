@@ -40,11 +40,12 @@ const docs = new Map(catalog.map((p) => [p.file, p]))
 const domains: Record<string, [string, typeof Boxes, string]> = {
   platform: ['Platform', Boxes, '#0b917f'],
   observability: ['Observability', Activity, '#9b61c3'],
-  databases: ['Databases', Database, '#3081cd'],
-  api: ['API', Route, '#6266cc'],
-  proposals: ['Decisions', GitBranch, '#db7448'],
+  postgresql: ['PostgreSQL', Database, '#3081cd'],
+  clickhouse: ['ClickHouse', Database, '#3081cd'],
+  services: ['Services', Route, '#6266cc'],
+  decisions: ['Decisions', GitBranch, '#db7448'],
+  runbooks: ['Runbooks', Activity, '#9b61c3'],
   security: ['Security', ShieldCheck, '#b07118'],
-  secrets: ['Security', ShieldCheck, '#b07118'],
   project: ['Project', FolderGit2, '#7788aa'],
 }
 function domain(target: string): [string, typeof Boxes, string] {
@@ -107,7 +108,7 @@ function tags(note: Evidence) {
     .map((w) => names[w])
   const kind = note.target.includes('/runbooks/')
     ? 'Runbook'
-    : note.target.includes('/proposals/')
+    : note.target.includes('/decisions/')
       ? 'Decision'
       : note.target === 'project'
         ? 'Project note'

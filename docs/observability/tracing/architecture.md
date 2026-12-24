@@ -10,8 +10,8 @@ This document explains the distributed tracing architecture used in this project
 Collector fan-out pattern, and the SDK-based instrumentation approach.
 
 Tempo (both installs) and Jaeger were retired by
-[RFC-0027](../../proposals/rfc/RFC-0027/README.md) — [ADR-058](../../proposals/adr/ADR-058-retire-jaeger/)
-and [ADR-059](../../proposals/adr/ADR-059-retire-tempo/). Their own docs are kept
+[RFC-0027](../../decisions/rfc/RFC-0027/README.md) — [ADR-058](../../decisions/adr/ADR-058-retire-jaeger/)
+and [ADR-059](../../decisions/adr/ADR-059-retire-tempo/). Their own docs are kept
 **archived** for the history: [jaeger.md](jaeger.md), [tempo.md](tempo.md).
 
 ## Architecture
@@ -91,7 +91,7 @@ behavior that makes this reliable.
 - **Enabled by**: the `platform` GatewayClass's `parametersRef` — cluster CR `kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml` (`samplingRate: 50`, **planned** — every environment that runs this CR overrides it, so the baseline has never been the live value); local overlay `local-stack/gateway/eg/envoyproxy.yaml` patches `samplingRate: 100` (verified in local-stack)
 - **Export**: OTLP **gRPC** to the collector on `:4317` — the tracing provider speaks gRPC only, unlike the app SDKs which export over OTLP HTTP `:4318`; `service.name` is derived as `<gateway>.<namespace>` (locally `platform.envoy-gateway-system`)
 - **Role**: opens the **root request span** for every proxied call and propagates the W3C `traceparent` downstream, so the trace starts at the edge instead of the first service. Envoy's sampler is `ParentBased`, so an inbound sampled `traceparent` is always honored regardless of `samplingRate`
-- **Logs**: since [ADR-060](../../proposals/adr/ADR-060-envoy-access-log-transport/) the edge has **two** access-log sinks — `File` to stdout (so `kubectl logs` works) and `OpenTelemetry` to the collector on `:4317`, which is how edge logs reach VictoriaLogs *and* ClickHouse. Vector no longer tails the Envoy pods; the `platform.duynhlab.dev/otlp-logs=true` label on them is what stops it (see [../logging/README.md](../logging/README.md))
+- **Logs**: since [ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/) the edge has **two** access-log sinks — `File` to stdout (so `kubectl logs` works) and `OpenTelemetry` to the collector on `:4317`, which is how edge logs reach VictoriaLogs *and* ClickHouse. Vector no longer tails the Envoy pods; the `platform.duynhlab.dev/otlp-logs=true` label on them is what stops it (see [../logging/README.md](../logging/README.md))
 - **Config**: `kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml` (cluster); local mirror `local-stack/gateway/eg/envoyproxy.yaml`
 
 **1. Microservices (SDK Approach)**
@@ -103,7 +103,7 @@ behavior that makes this reliable.
 
 **2. OpenTelemetry Collector**
 - **Deployment**: Kubernetes Deployment (1 replica, scalable)
-- **Function**: Fan-out layer — a `traces` pipeline distributing to **two** sinks (plus the `span_metrics` connector), and a `logs` pipeline going to **two** (fleet-wide app `otelzap` tee → VictoriaLogs *and* ClickHouse `otel_logs`). The edge's access log joins that same `logs` pipeline since [ADR-060](../../proposals/adr/ADR-060-envoy-access-log-transport/)
+- **Function**: Fan-out layer — a `traces` pipeline distributing to **two** sinks (plus the `span_metrics` connector), and a `logs` pipeline going to **two** (fleet-wide app `otelzap` tee → VictoriaLogs *and* ClickHouse `otel_logs`). The edge's access log joins that same `logs` pipeline since [ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/)
 - **Configuration**: `kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml`
 - **Ports**: 4317 (gRPC), 4318 (HTTP), 8888 (metrics)
 
@@ -117,7 +117,7 @@ behavior that makes this reliable.
 - **Service graph**: `-servicegraph.enableTask=true` turns on the background task
   behind `/select/jaeger/api/dependencies`. It runs on a 1-minute interval with a
   1-minute lookbehind and is **not retroactive** — enabling it does not build a
-  graph for spans already stored ([ADR-059](../../proposals/adr/ADR-059-retire-tempo/))
+  graph for spans already stored ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/))
 - **Config**: `kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`
 
 **4. ClickHouse (analytics tier)** — `otel_traces` table
@@ -126,8 +126,8 @@ behavior that makes this reliable.
 - **Query**: Grafana ClickHouse datasource; the only place a `trace_id` JOIN
   across `otel_logs` ↔ `otel_traces` is possible in a single query
 - **Config**: the collector's `clickhouse` exporter (see below);
-  [ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/),
-  [clickhouse](../clickhouse/README.md)
+  [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/),
+  [clickhouse](../../clickhouse/README.md)
 
 ## Why Two Backends?
 
@@ -150,22 +150,22 @@ answers a question the other answers badly.
    - Aggregate questions a trace UI cannot answer: *which endpoint regressed
      this week*, *how many traces touched this customer*
    - The only place a `trace_id` JOIN across `otel_logs` ↔ `otel_traces` is
-     possible in one query ([ADR-023](../../proposals/adr/ADR-023-clickhouse-observability-olap/),
-     [clickhouse](../clickhouse/README.md))
+     possible in one query ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/),
+     [clickhouse](../../clickhouse/README.md))
 
 ### How it got here
 
 The fan-out was **five** sinks until 2026-08: Tempo raw, Tempo chart
-([ADR-040](../../proposals/adr/ADR-040-tempo-community-helm-chart/), a phase-1
+([ADR-040](../../decisions/adr/ADR-040-tempo-community-helm-chart/), a phase-1
 parallel run that never reached phase 2), Jaeger, VictoriaTraces and ClickHouse.
 Three of them earned their keep only as *learning* installs, and two of the three
 cost more than they returned: Tempo needed two RustFS buckets and silently failed
 TraceQL, Jaeger's in-memory store lost every trace on restart.
-[RFC-0027](../../proposals/rfc/RFC-0027/README.md) retired all three, keeping the
+[RFC-0027](../../decisions/rfc/RFC-0027/README.md) retired all three, keeping the
 one capability Tempo actually owned — the service graph — by turning on
 VictoriaTraces' own service-graph task. See
-[ADR-058](../../proposals/adr/ADR-058-retire-jaeger/) and
-[ADR-059](../../proposals/adr/ADR-059-retire-tempo/).
+[ADR-058](../../decisions/adr/ADR-058-retire-jaeger/) and
+[ADR-059](../../decisions/adr/ADR-059-retire-tempo/).
 
 ## SDK vs Sidecar: Why SDK?
 
@@ -293,7 +293,7 @@ The deployed pipelines (`kubernetes/infra/controllers/tracing/otel-collector/ote
 | `traces` | `memory_limiter` → `batch` | VictoriaTraces (OTLP HTTP `:10428`) · ClickHouse `otel_traces` · **`span_metrics` connector** |
 | `logs` | `memory_limiter` → `batch` | VictoriaLogs (OTLP HTTP `:9428`) · **ClickHouse** `otel_logs` |
 | `metrics` | `memory_limiter` → `deltatocumulative` → `batch` | vmagent OTLP ingest `:8429` |
-| `metrics/spanmetrics` | `batch` | VictoriaMetrics `prometheus_remote_write` — receives from the `span_metrics` connector ([ADR-057](../../proposals/adr/ADR-057-span-metrics-in-collector/)) |
+| `metrics/spanmetrics` | `batch` | VictoriaMetrics `prometheus_remote_write` — receives from the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) |
 
 Full walkthrough — component model, processor ordering, exporter durability,
 the ClickHouse startup coupling, and the troubleshooting runbook:
@@ -342,10 +342,10 @@ by ratio, downstream honours the parent.
 
 ### Current Limitations
 
-1. **Single-node store (VictoriaTraces only)**: VictoriaTraces is one `VTSingle` on a PVC and is not replicated, so a lost volume is lost traces there. Acceptable by design because it holds 7-day diagnostic data, not a system of record. **ClickHouse is no longer in this bucket** — it runs 1 shard × 3 replicas on a ClickHouse Keeper quorum, so losing a volume is a failover ([ADR-065](../../proposals/adr/ADR-065-clickhouse-replicated-topology/)); that mattered most because the edge access log lives only there ([ADR-061](../../proposals/adr/ADR-061-edge-log-routing/)).
+1. **Single-node store (VictoriaTraces only)**: VictoriaTraces is one `VTSingle` on a PVC and is not replicated, so a lost volume is lost traces there. Acceptable by design because it holds 7-day diagnostic data, not a system of record. **ClickHouse is no longer in this bucket** — it runs 1 shard × 3 replicas on a ClickHouse Keeper quorum, so losing a volume is a failover ([ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/)); that mattered most because the edge access log lives only there ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)).
 2. **Collector HA**: Single replica (no redundancy); in-memory exporter queues drop on restart
 3. **Security**: No TLS between components
-4. **Service graph is not retroactive**: it is built by a background task from spans arriving *after* it was enabled ([ADR-059](../../proposals/adr/ADR-059-retire-tempo/))
+4. **Service graph is not retroactive**: it is built by a background task from spans arriving *after* it was enabled ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/))
 
 ### Recommended Improvements
 
@@ -359,7 +359,7 @@ head sampling means no trace-ID-aware routing is required. See
 [Collector § Deployment patterns](../opentelemetry/collector.md#deployment-patterns--and-which-one-this-platform-runs).
 
 **3. Monitoring (in place):** collector self-metrics on `:8888` are scraped and
-alerted — [`OtelMetricsPipelineExportFailures`](../runbooks/microservices/OtelMetricsPipelineExportFailures.md).
+alerted — [`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md).
 Remaining: a dedicated collector dashboard.
 
 **4. Security:**

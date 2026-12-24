@@ -49,7 +49,7 @@ test('Type, status and severity stay apart from the labels derived from them', (
       type: 'runbook',
       severity: 'warning at `< 7` days / critical at `< 1` day',
     },
-    'docs/observability/runbooks/envoy-gateway/EdgeCertExpiry.md',
+    'docs/runbooks/envoy-gateway/EdgeCertExpiry.md',
   )
   assert.deepEqual(runbook.severity, ['warning', 'critical'])
   assert.equal(runbook.lifecycle, '')
@@ -63,7 +63,7 @@ test('Type, status and severity stay apart from the labels derived from them', (
   assert.equal(hub.kind, 'Index')
   const old = classify(
     { type: 'adr', status: 'superseded' },
-    'docs/proposals/adr/ADR-002/README.md',
+    'docs/decisions/adr/ADR-002/README.md',
   )
   assert.ok(old.historical && !old.current)
   assert.equal(old.state, 'Superseded')
@@ -76,14 +76,20 @@ test('Type, status and severity stay apart from the labels derived from them', (
     false,
   )
   assert.equal(
-    classify({}, 'docs/api/event-catalog.generated.md').kind,
+    classify(
+      {},
+      'docs/observability/instrumentation/event-catalog.generated.md',
+    ).kind,
     'Generated',
   )
   assert.equal(
     classify({ type: 'template' }, 'docs/_templates/x.md').current,
     false,
   )
-  assert.equal(readable('docs/api/event-catalog.generated.md'), 'Event catalog')
+  assert.equal(
+    readable('docs/observability/instrumentation/event-catalog.generated.md'),
+    'Event catalog',
+  )
 })
 test('Frontmatter is data and never the opening paragraph', () => {
   const page =
@@ -159,7 +165,7 @@ test('An outline keeps underscores, numbers repeats and skips fenced headings', 
 })
 const entry = (over) => ({
   file: 'docs/x.md',
-  url: '/guides/x/',
+  url: '/docs/x/',
   title: 'X',
   section: 'platform',
   summary: 'A page.',
@@ -180,7 +186,7 @@ test('Search ranks before it cuts, and names beat mentions', () => {
     }),
   )
   const exact = entry({
-    file: 'docs/observability/runbooks/foo/FooAlert.md',
+    file: 'docs/runbooks/foo/FooAlert.md',
     title: 'FooAlert',
     type: 'runbook',
     kind: 'Runbook',

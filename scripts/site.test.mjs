@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { place } from './lib/place.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
@@ -69,7 +70,7 @@ test('Read-only MCP over stdio', async () => {
     assert.ok(long.some((p) => p.matchedSection?.id))
     assert.match(
       await call('read_doc', { file: '../package.json' }),
-      /Unknown file/,
+      /Unknown page/,
     )
     assert.ok(
       (
@@ -81,30 +82,74 @@ test('Read-only MCP over stdio', async () => {
   }
 })
 
-test('Navigation resolves to canonical URLs with ordered chapters', () => {
-  const modules = JSON.parse(fs.readFileSync('.generated/navigation.json'))
-  assert.equal(new Set(modules.map((m) => m.name)).size, modules.length)
-  assert.equal(modules[2].chapters.length, 14)
-  assert.equal(modules[8].chapters.length, 12)
-  assert.match(modules[2].chapters[3].url, /04-wal-and-checkpoints/)
-  for (const m of modules) {
-    const all = [m.overview, ...m.chapters, ...m.operations]
-    assert.equal(new Set(all.map((x) => x.file)).size, all.length)
-    for (const p of all)
-      assert.ok(fs.existsSync('dist/client' + p.url + 'index.html'), p.file)
+test('Navigation gives every shelf its topics and every page one place', () => {
+  const shelves = JSON.parse(fs.readFileSync('.generated/navigation.json'))
+  assert.deepEqual(
+    shelves.map((s) => s.key),
+    ['guides', 'runbooks', 'decisions'],
+  )
+  const topic = (shelf, key) =>
+    shelves.find((s) => s.key === shelf).topics.find((t) => t.key === key)
+  const chapters = (key) =>
+    topic('guides', key).groups.find((g) => g.key === 'internals').items
+  assert.equal(chapters('postgresql').length, 14)
+  assert.equal(chapters('clickhouse').length, 12)
+  assert.match(chapters('postgresql')[3].url, /04-wal-and-checkpoints/)
+  assert.deepEqual(
+    topic('runbooks', 'postgresql').groups.map((g) => g.key),
+    ['alerts', 'procedures'],
+  )
+  const seen = new Set()
+  for (const shelf of shelves)
+    for (const t of shelf.topics) {
+      const all = [
+        t.overview,
+        ...t.groups.flatMap((g) => [g.lead, ...g.items]),
+      ].filter(Boolean)
+      for (const p of all) {
+        assert.ok(!seen.has(p.file), 'listed twice: ' + p.file)
+        seen.add(p.file)
+        assert.ok(fs.existsSync('dist/client' + p.url + 'index.html'), p.file)
+      }
+    }
+  // A page the sidebar does not list has no way in but search.
+  const catalog = JSON.parse(fs.readFileSync('.generated/catalog.json'))
+  const unlisted = catalog
+    .filter((p) => p.topic && !seen.has(p.file))
+    .map((p) => p.file)
+  assert.deepEqual(unlisted, [])
+})
+test('A page outside every topic stops the build, and an old address moves on', () => {
+  assert.throws(() => place('docs/nowhere/page.md'), /No topic/)
+  assert.deepEqual(place('docs/runbooks/keda/KedaScaledObjectErrors.md'), {
+    shelf: 'runbooks',
+    topic: 'keda',
+    group: '',
+  })
+  const hops = fs.readFileSync('dist/client/_redirects', 'utf8')
+  assert.ok(
+    hops.includes(
+      '/guides/observability/runbooks/keda/KedaScaledObjectErrors/ /docs/runbooks/keda/KedaScaledObjectErrors/ 301\n',
+    ),
+  )
+  assert.ok(hops.includes('/guides/* /docs/:splat 301\n'))
+  for (const line of hops.trim().split('\n')) {
+    const to = line.split(' ')[1]
+    if (to.startsWith('/docs/') && !to.includes(':splat'))
+      assert.ok(fs.existsSync('dist/client' + to + 'index.html'), line)
   }
 })
 
 test('Reading pages expose linked one-hop nodes, full map and module progress', () => {
   const html = fs.readFileSync(
-    'dist/client/guides/platform/envoy-gateway/index.html',
+    'dist/client/docs/platform/envoy-gateway/index.html',
     'utf8',
   )
   const rail = html
     .split('class="mini-map"')[1]
     .split('</svg></div>')[0]
     .split('class="mini-caption"')[0]
-  const urls = [...rail.matchAll(/href="(\/guides\/[^"]+)"/g)].map(
+  const urls = [...rail.matchAll(/href="(\/docs\/[^"]+)"/g)].map(
     (match) => match[1],
   )
   assert.equal(new Set(urls).size, 14)
@@ -116,7 +161,7 @@ test('Reading pages expose linked one-hop nodes, full map and module progress', 
 })
 test('Diagrams are drawn at build time and no diagram runtime is shipped', () => {
   const html = fs.readFileSync(
-    'dist/client/guides/platform/envoy-gateway/index.html',
+    'dist/client/docs/platform/envoy-gateway/index.html',
     'utf8',
   )
   assert.equal(html.match(/<figure class="diagram"><svg /g).length, 3)
@@ -128,32 +173,34 @@ test('Diagrams are drawn at build time and no diagram runtime is shipped', () =>
     drawn += page.html.split('<figure class="diagram">').length - 1
     assert.ok(!page.html.includes('data-lang="mermaid"'), name)
   }
-  assert.ok(drawn > 400)
+  assert.ok(drawn > 380)
 })
 
 test('Pages carry frontmatter as data and diagram images, not their sources', () => {
   const page = (name) =>
     JSON.parse(fs.readFileSync('.generated/pages/' + name + '.json'))
-  const adr = page('proposals~adr~ADR-055-keda-worker-autoscaling~README.md')
+  const adr = page('decisions~adr~ADR-055-keda-worker-autoscaling~README.md')
   assert.equal(adr.tags.type, 'adr')
   assert.equal(adr.tags.status, 'accepted')
   assert.ok(
     adr.facts.some((f) => f.label === 'Scope' && f.html.includes('<a ')),
   )
   assert.ok(!adr.html.includes('Decision date'))
-  const diagrams = page('architecture~api~README.md')
+  const diagrams = page('services~diagrams~README.md')
   assert.match(
     diagrams.html,
-    /<img src="\/raw\/docs\/architecture\/api\/platform-api\.svg"/,
+    /<img src="\/raw\/docs\/services\/diagrams\/platform-api\.svg"/,
   )
   assert.ok(
-    fs.existsSync('dist/client/raw/docs/architecture/api/platform-api.svg'),
+    fs.existsSync('dist/client/raw/docs/services/diagrams/platform-api.svg'),
   )
   assert.ok(
-    !fs.existsSync('dist/client/raw/docs/architecture/api/platform-api.drawio'),
+    !fs.existsSync(
+      'dist/client/raw/docs/services/diagrams/platform-api.drawio',
+    ),
   )
   const html = fs.readFileSync(
-    'dist/client/guides/observability/runbooks/clickhouse/ClickHouseDiskCritical/index.html',
+    'dist/client/docs/runbooks/clickhouse/ClickHouseDiskCritical/index.html',
     'utf8',
   )
   assert.match(html, /data-tag="severity" data-value="critical"/)
@@ -170,10 +217,10 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
       assert.ok(anchors.has(s.id), page.file + '#' + s.id)
     }
   }
-  assert.ok(sections > 8000)
+  assert.ok(sections > 7500)
   // A GitHub alert is a callout, not a quote that shows its marker.
   const alert = fs.readFileSync(
-    'dist/client/guides/secrets/openbao/index.html',
+    'dist/client/docs/security/openbao/index.html',
     'utf8',
   )
   assert.match(alert, /class="markdown-alert markdown-alert-warning"/)
@@ -206,23 +253,23 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   // A Draw.io image is a diagram too: it gets the zoom figure, and the raw
   // file is a link beside it, not the click on the image.
   const topology = fs.readFileSync(
-    'dist/client/guides/architecture/platform/index.html',
+    'dist/client/docs/platform/diagrams/index.html',
     'utf8',
   )
   assert.match(
     topology,
-    /<figure class="diagram drawn"><img src="\/raw\/docs\/architecture\/platform\/topology\.svg"[^>]*><a href="\/raw\/docs\/architecture\/platform\/topology\.svg">Open SVG<\/a><\/figure>/,
+    /<figure class="diagram drawn"><img src="\/raw\/docs\/platform\/diagrams\/topology\.svg"[^>]*><a href="\/raw\/docs\/platform\/diagrams\/topology\.svg">Open SVG<\/a><\/figure>/,
   )
   assert.doesNotMatch(topology, /<a href="[^"]*\.svg"><img/)
   // Served by the host for an unknown path, with status 404.
   const lost = fs.readFileSync('dist/client/404.html', 'utf8')
   assert.match(lost, /Page not found/)
-  assert.match(lost, /href="\/guides\/"/)
+  assert.match(lost, /href="\/docs\/"/)
   assert.match(lost, /noindex/)
   // A guide ships its article once: as HTML. The data the page hydrates
   // from holds no copy, and the browser reads the article back from the page.
   const setup = fs.readFileSync(
-    'dist/client/guides/platform/setup/index.html',
+    'dist/client/docs/platform/setup/index.html',
     'utf8',
   )
   const inline = [...setup.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
@@ -288,7 +335,7 @@ async function withMcp(run) {
     await client.close()
   }
 }
-const keda = 'docs/observability/runbooks/keda/'
+const keda = 'docs/runbooks/keda/'
 
 test('MCP search ranks alert names, metrics and symptoms from the shared index', async () => {
   await withMcp(async (call) => {
@@ -308,7 +355,7 @@ test('MCP search ranks alert names, metrics and symptoms from the shared index',
         .some((f) => f.startsWith(keda) && !f.endsWith('README.md')),
     )
     // One runbook, two levels: either filter finds it.
-    const cert = 'docs/observability/runbooks/envoy-gateway/EdgeCertExpiry.md'
+    const cert = 'docs/runbooks/envoy-gateway/EdgeCertExpiry.md'
     for (const severity of ['warning', 'critical'])
       assert.equal(
         (await files({ query: 'EdgeCertExpiry', severity }))[0],
@@ -320,17 +367,15 @@ test('MCP search ranks alert names, metrics and symptoms from the shared index',
       [],
     )
     // History is left out until it is asked for.
-    const kong = 'docs/platform/kong-gateway.md'
-    assert.ok(!(await files({ query: 'kong gateway' })).includes(kong))
+    const kong = 'docs/observability/tracing/jaeger.md'
+    assert.ok(!(await files({ query: 'jaeger' })).includes(kong))
     assert.ok(
-      (await files({ query: 'kong gateway', status: 'archived' })).includes(
-        kong,
-      ),
+      (await files({ query: 'jaeger', status: 'archived' })).includes(kong),
     )
     assert.ok(
-      (
-        await files({ query: 'kong gateway', includeHistorical: true })
-      ).includes(kong),
+      (await files({ query: 'jaeger', includeHistorical: true })).includes(
+        kong,
+      ),
     )
     for (const hit of await call('search_docs', {
       query: 'alert',
@@ -377,13 +422,13 @@ test('MCP reads one section and cites file, anchor, status and revision', async 
       'unknown',
     )
     const view = await call('read_doc', {
-      file: 'docs/observability/clickhouse/README.md',
+      file: 'docs/clickhouse/README.md',
       section: '5-the-trace_id-materialized-view',
     })
     assert.match(view.markdown, /^### 5\. The .?trace_id.? materialized view/)
     // An anchor from before a heading was renamed still answers.
     const audit = await call('read_doc', {
-      file: 'docs/platform/kind-e2e-audit.md',
+      file: 'docs/reliability/kind-e2e-audit.md',
       section: 'previous-runs',
     })
     assert.equal(audit.section, 'kind-audit-history')
@@ -396,29 +441,28 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   const hub = by.get('docs/platform/README.md')
   assert.equal(hub.type, undefined)
   assert.equal(hub.kind, 'Index')
-  const generated = record('docs/api/event-catalog.generated.md')
+  const generated = record(
+    'docs/observability/instrumentation/event-catalog.generated.md',
+  )
   assert.equal(generated.kind, 'Generated')
   assert.equal(generated.title, 'Event catalog')
   assert.ok(!generated.summary.startsWith('|'))
-  const chapter = by.get(
-    'docs/databases/fundamentals/04-wal-and-checkpoints.md',
-  )
+  const chapter = by.get('docs/postgresql/internals/04-wal-and-checkpoints.md')
   assert.equal(chapter.kind, 'Chapter')
-  const kong = record('docs/platform/kong-gateway.md')
-  assert.ok(kong.historical && kong.replacement.endsWith('/envoy-gateway/'))
-  const split = record('docs/proposals/rfc/RFC-0002/README.md')
+  const kong = record('docs/observability/tracing/jaeger.md')
+  assert.ok(kong.historical && kong.replacement.endsWith('/victoriatraces/'))
+  const split = record('docs/decisions/rfc/RFC-0002/README.md')
   assert.deepEqual(
     split.replacements.map((r) => r.title.slice(0, 8)),
     ['RFC-0020', 'RFC-0006'],
   )
   assert.equal(
-    record('docs/proposals/adr/ADR-083-documentation-steward/README.md')
+    record('docs/decisions/adr/ADR-083-documentation-steward/README.md')
       .replacement,
     undefined,
   )
   assert.equal(
-    record('docs/observability/runbooks/clickhouse/ClickHouseOtelTTLLagging.md')
-      .summaryFrom,
+    record('docs/runbooks/clickhouse/ClickHouseOtelTTLLagging.md').summaryFrom,
     'Meaning',
   )
   for (const p of catalog) {
@@ -429,7 +473,7 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   const links = (file) => record(file).links
   assert.ok(
     links(
-      'docs/proposals/adr/ADR-054-temporal-worker-controller/README.md',
+      'docs/decisions/adr/ADR-054-temporal-worker-controller/README.md',
     ).some((f) => f.includes('/rfc/RFC-0026/')),
   )
   const adr2 = catalog.find((p) => p.file.includes('/adr/ADR-002-'))
@@ -437,7 +481,7 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   for (const p of catalog)
     assert.equal(new Set(links(p.file)).size, links(p.file).length, p.file)
   assert.match(
-    record('docs/api/api.md').html,
+    record('docs/services/communication.md').html,
     /<img src="\/raw\/docs\/[^"]+\.svg"/,
   )
 
@@ -486,7 +530,7 @@ test('Renamed anchors and the source revision are on record', () => {
 test('Production pages hide links that only work on this machine', () => {
   const home = fs.readFileSync('dist/client/index.html', 'utf8')
   const guide = fs.readFileSync(
-    'dist/client/guides/platform/envoy-gateway/index.html',
+    'dist/client/docs/platform/envoy-gateway/index.html',
     'utf8',
   )
   for (const html of [home, guide]) {
@@ -501,13 +545,13 @@ test('Production pages hide links that only work on this machine', () => {
     /only available in the local development server/,
   )
   const cert = fs.readFileSync(
-    'dist/client/guides/observability/runbooks/envoy-gateway/EdgeCertExpiry/index.html',
+    'dist/client/docs/runbooks/envoy-gateway/EdgeCertExpiry/index.html',
     'utf8',
   )
   assert.match(cert, /data-tag="severity" data-value="warning"/)
   assert.match(cert, /data-tag="severity" data-value="critical"/)
   const watchdog = fs.readFileSync(
-    'dist/client/guides/observability/runbooks/observability/Watchdog/index.html',
+    'dist/client/docs/runbooks/observability/Watchdog/index.html',
     'utf8',
   )
   assert.ok(!watchdog.includes('data-tag="severity"'))

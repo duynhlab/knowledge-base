@@ -4,7 +4,7 @@ summary: "A single Valkey node in cache-system backs the product service's cache
 
 # Caching with Valkey
 
-Platform cache tier — a **single-node Valkey** instance (`cache-system` namespace) backing product-service Cache-Aside on db `0`. App-side patterns (Cache-Aside, stampede lock, keys, env) are normative in [`../api/caching.md`](../api/caching.md).
+Platform cache tier — a **single-node Valkey** instance (`cache-system` namespace) backing product-service Cache-Aside on db `0`. App-side patterns (Cache-Aside, stampede lock, keys, env) are normative in [Application caching](application-caching.md).
 
 | Attribute | Value |
 |-----------|-------|
@@ -13,11 +13,11 @@ Platform cache tier — a **single-node Valkey** instance (`cache-system` namesp
 | **Topology** | Single node — no replication, no persistence (local dev) |
 | **Eviction** | `maxmemory-policy allkeys-lru` (Helm `extraConfig`) |
 | **Metrics** | redis_exporter via chart `ServiceMonitor` |
-| **App contract** | [Application caching](../api/caching.md) — Cache-Aside, keys, fail-open |
-| **Cross-service rules** | [RFC-0004](../proposals/rfc/RFC-0004/) (provisional) |
+| **App contract** | [Application caching](application-caching.md) — Cache-Aside, keys, fail-open |
+| **Cross-service rules** | [RFC-0004](../decisions/rfc/RFC-0004/) (provisional) |
 
 > **Service authors:** implement caching in your repo per
-> [**Application caching**](../api/caching.md). This hub covers **platform**
+> [**Application caching**](application-caching.md). This hub covers **platform**
 > deployment, eviction theory, observability, and on-call troubleshooting — not
 > Go handler code.
 
@@ -33,7 +33,7 @@ Nothing at the edge uses Valkey. Edge rate limiting is an **in-process token
 bucket** on the gateway itself (`BackendTrafficPolicy`, `rateLimit.type: Local`)
 — no shared counter store exists, so the edge has no failure mode tied to this
 instance, and Valkey is never on the gateway request path. The reasoning is
-recorded in [ADR-045](../proposals/adr/ADR-045-local-first-edge-rate-limiting/).
+recorded in [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/).
 
 ## Platform deployment
 
@@ -203,7 +203,7 @@ rate(redis_keyspace_hits_total[5m]) /
 (rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m]))
 ```
 
-App-side span attributes (`cache.hit`, …): [Application caching § Observability](../api/caching.md#observability-app-instrumentation).
+App-side span attributes (`cache.hit`, …): [Application caching § Observability](application-caching.md#observability-app-instrumentation).
 
 ## Operations and troubleshooting
 
@@ -234,14 +234,14 @@ App-side span attributes (`cache.hit`, …): [Application caching § Observabili
 ### Cache always misses
 
 - Check TTL configuration (too short TTL causes frequent misses)
-- Verify cache keys are being generated correctly — see [Application caching § Cache key structure](../api/caching.md#cache-key-structure)
+- Verify cache keys are being generated correctly — see [Application caching § Cache key structure](application-caching.md#cache-key-structure)
 - Check for cache invalidation happening too frequently
 
 ### Cache stale data
 
 - Verify cache invalidation on writes (CreateProduct should invalidate list cache)
 - Check TTL values (too long TTL causes stale data)
-- Cross-service staleness (e.g. stock): no invalidation hook today — [RFC-0004](../proposals/rfc/RFC-0004/)
+- Cross-service staleness (e.g. stock): no invalidation hook today — [RFC-0004](../decisions/rfc/RFC-0004/)
 
 ### Performance issues
 
@@ -275,20 +275,20 @@ kubectl exec -n cache-system deploy/valkey -- redis-cli GET "product:14"
 
 ## Roadmap gaps
 
-Prioritized platform and contract gaps; cross-service rules owner: [RFC-0004](../proposals/rfc/RFC-0004/).
+Prioritized platform and contract gaps; cross-service rules owner: [RFC-0004](../decisions/rfc/RFC-0004/).
 
 | # | Enhancement | Priority | Why / notes |
 |---|-------------|----------|-------------|
 | 1 | **Negative caching** | High | Short-TTL entries for not-found ids to stop penetration under id-scanning. |
 | 2 | **Stronger stampede under slow DB** | High | In-process `singleflight` (or a larger waiter budget) when the DB itself is slow. |
 | 3 | **Uncancellable lock release** | Medium | Release stampede lock on `context.WithoutCancel` when client disconnects mid-fetch. |
-| 4 | **Cross-service invalidation** | Contingent | Cache-bust on stock reserve/release — [RFC-0004](../proposals/rfc/RFC-0004/). |
+| 4 | **Cross-service invalidation** | Contingent | Cache-bust on stock reserve/release — [RFC-0004](../decisions/rfc/RFC-0004/). |
 | 5 | **App-level cache metrics** | Medium | Prometheus hit/miss/error counters alongside server-side `redis_keyspace_*`. |
 | 6 | **Valkey HA** | Low | Cluster/replica for capacity under load; reads already fail-open for availability. |
 
 ## References
 
-- [Application caching](../api/caching.md) — normative app contract
-- [RFC-0004](../proposals/rfc/RFC-0004/) — cross-service caching and invalidation
+- [Application caching](application-caching.md) — normative app contract
+- [RFC-0004](../decisions/rfc/RFC-0004/) — cross-service caching and invalidation
 - [Valkey Documentation](https://valkey.io/)
 - [Valkey Helm chart](https://valkey.io/valkey-helm/)

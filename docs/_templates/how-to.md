@@ -19,7 +19,7 @@ comments and the review gate before publishing.
 
 A how-to serves a reader who already knows the platform and has a task:
 rotate a credential, add a database, promote a replica, change a limit. It is
-not an alert runbook (those use docs/observability/runbooks/_TEMPLATE.md) and
+not an alert runbook (those use docs/_templates/runbook.md) and
 not a tutorial (it assumes the reader, so it explains less and verifies more).
 Keep the title as the task in sentence case.
 -->

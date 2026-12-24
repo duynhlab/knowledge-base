@@ -20,12 +20,12 @@ const sections = [
     Activity,
   ],
   [
-    'Databases',
-    'PostgreSQL, pooling, backups and recovery',
-    'databases',
+    'PostgreSQL',
+    'Internals, pooling, backups and recovery',
+    'postgresql',
     Database,
   ],
-  ['API contracts', 'HTTP, gRPC and Temporal workflows', 'api', Braces],
+  ['Services & API', 'HTTP and gRPC contracts of every service', 'services', Braces],
   [
     'Security',
     'Network policies and admission controls',
@@ -35,7 +35,7 @@ const sections = [
   [
     'Design decisions',
     'Architecture records and proposals',
-    'proposals',
+    'decisions',
     Workflow,
   ],
 ] as const
@@ -54,7 +54,7 @@ function Home() {
             when it breaks.
           </p>
           <div className="buttons">
-            <a className="primary" href="/guides/">
+            <a className="primary" href="/docs/">
               Explore guides <ArrowRight size={16} />
             </a>
             <a href="https://github.com/duynhlab/homelab">
@@ -123,11 +123,11 @@ function Home() {
       </section>
       <div className="sectiontitle">
         <h2>Knowledge base</h2>
-        <a href="/guides/">Browse guides →</a>
+        <a href="/docs/">Browse guides →</a>
       </div>
       <div className="grid">
         {sections.map(([title, desc, slug, Icon]) => (
-          <a key={slug} href={'/guides/' + slug + '/'}>
+          <a key={slug} href={'/docs/' + slug + '/'}>
             <Icon size={22} />
             <small>
               {catalog.filter((p) => p.section === slug).length} pages

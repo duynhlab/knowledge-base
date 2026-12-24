@@ -13,7 +13,7 @@ and an on-call engineer can take a safe next step.
 | **Rule API** | `PrometheusRule`; VM Operator converts it to `VMRule` |
 | **Evaluator** | VMAlert, using VictoriaMetrics as its datasource |
 | **Router** | VMAlertmanager; grouping, inhibition, silencing, and receivers |
-| **Runbook source** | [`docs/observability/runbooks/`](../runbooks/README.md) |
+| **Runbook source** | [`docs/runbooks/`](../../runbooks/README.md) |
 | **Rule catalog** | [Alert catalog](alert-catalog.md) |
 | **Core principle** | Page on symptoms; use lower-severity signals to explain causes |
 
@@ -159,7 +159,7 @@ route with a placeholder webhook is not verified notification delivery.
 
 ## Runbook contract
 
-The canonical template is [`runbooks/_TEMPLATE.md`](../runbooks/_TEMPLATE.md).
+The canonical template is [`runbooks/_TEMPLATE.md`](../../_templates/runbook.md).
 A runbook is an executable decision aid, not a duplicate of the alert catalog.
 
 ### Quick facts
@@ -268,9 +268,9 @@ Manual workflows without an alert remain valid, but their index row must say
 
 ## Domain entry points
 
-- [ClickHouse alerts and runbooks](../runbooks/clickhouse/README.md)
-- [PostgreSQL alerts and runbooks](../runbooks/postgresql/README.md)
-- [Runbook index](../runbooks/README.md)
+- [ClickHouse alerts and runbooks](../../runbooks/clickhouse/README.md)
+- [PostgreSQL alerts and runbooks](../../runbooks/postgresql/README.md)
+- [Runbook index](../../runbooks/README.md)
 - [SLO burn-rate alerts](slo-burn-rate-alerts.md)
 - [Alert catalog](alert-catalog.md)
 

@@ -85,27 +85,27 @@ Source: `prometheusrules/microservices/alerts.yaml` (OTLP push pipeline — RFC-
 
 | Alert | Sev | Metric & trigger | Impact — why it must alert | for | Runbook |
 |-------|-----|------------------|----------------------------|-----|---------|
-| MicroserviceDown | critical | D-4 heartbeat-absence joined against `kube_pod_info`: series present in the last 15m, now gone, and the pod **still exists** | An existing pod stopped reporting (wedged/crash-looping); rollout-replaced pods no longer page. Detection lags ~5m (VM staleness), accepted in D-4 | 2m | [MicroserviceDown](../runbooks/microservices/MicroserviceDown.md) |
-| KubeStateMetricsAbsent | critical | `absent(kube_pod_info)` | The MicroserviceDown join is blind while this fires — per-pod liveness alerting is off platform-wide | 5m | [KubeStateMetricsAbsent](../runbooks/microservices/KubeStateMetricsAbsent.md) |
-| MicroserviceAllInstancesDown | critical | same heartbeat-absence, per `(app,namespace)` — every pod gone | Full service outage, or a broken OTLP pipeline | 2m | [MicroserviceAllInstancesDown](../runbooks/microservices/MicroserviceAllInstancesDown.md) |
-| OtelMetricsPipelineExportFailures | critical | `rate(otelcol_exporter_send_failed_metric_points[5m])>0` | Collector dropping metric points — every OTLP-path alert is blind | 5m | [OtelMetricsPipelineExportFailures](../runbooks/microservices/OtelMetricsPipelineExportFailures.md) |
-| MicroserviceHighErrorRate | warning | 5xx ratio of `http_server_request_duration_seconds_count` >5% | 1-in-20 users get server errors | 5m | [MicroserviceHighErrorRate](../runbooks/microservices/MicroserviceHighErrorRate.md) |
-| MicroserviceErrorRateCritical | critical | 5xx ratio >15% | Major failure; rollback/mitigation now | 5m | [MicroserviceErrorRateCritical](../runbooks/microservices/MicroserviceErrorRateCritical.md) |
-| MicroserviceNoSuccessfulRequests | critical | `rate(2xx[10m])==0` **and** `rate(total[10m])>0` | Requests arriving, none succeeding — total failure. Not idleness | 10m | [MicroserviceNoSuccessfulRequests](../runbooks/microservices/MicroserviceNoSuccessfulRequests.md) |
-| GrpcServerHighErrorRate | warning | non-OK ratio of `rpc_server_call_duration_seconds_count` >5% | East-west gRPC calls failing; callee unhealthy | 5m | [GrpcServerHighErrorRate](../runbooks/microservices/GrpcServerHighErrorRate.md) |
-| MicroserviceHighLatencyP95 | warning | `histogram_quantile(0.95, http_server_request_duration_seconds_bucket)>1s` | Half of requests user-noticeably slow — diagnostic, page comes from the latency SLO | 10m | [MicroserviceHighLatencyP95](../runbooks/microservices/MicroserviceHighLatencyP95.md) |
-| MicroserviceHighLatencyP99 | warning | P99 >2s | Tail latency spike — diagnostic, page comes from the latency SLO | 10m | [MicroserviceHighLatencyP99](../runbooks/microservices/MicroserviceHighLatencyP99.md) |
-| MicroserviceLatencyCritical | warning | P95 >2s | Timeout territory. **Demoted from critical** — duplicated the Sloth latency burn-rate page on the same metric; name kept so runbook links and history stay valid | 5m | [MicroserviceLatencyCritical](../runbooks/microservices/MicroserviceLatencyCritical.md) |
-| GrpcServerHighLatencyP95 | warning | gRPC P95 (`rpc_server_call_duration_seconds_bucket`) >500ms | East-west latency compounds into every edge request that fans out | 10m | [GrpcServerHighLatencyP95](../runbooks/microservices/GrpcServerHighLatencyP95.md) |
-| MicroserviceNoTraffic | warning | `rate(count[10m])==0`, had traffic | Routing broken / upstream down | 10m | [MicroserviceNoTraffic](../runbooks/microservices/MicroserviceNoTraffic.md) |
-| MicroserviceApdexCritical | critical | apdex <0.5 | >50% of users get unacceptable response times | 10m | [MicroserviceApdexCritical](../runbooks/microservices/MicroserviceApdexCritical.md) |
-| MicroserviceGoroutineLeak | warning | `go_goroutine_count>1000` and `deriv(...[15m])>0.17` | Leak → eventual OOM | 15m | [MicroserviceGoroutineLeak](../runbooks/microservices/MicroserviceGoroutineLeak.md) |
-| MicroserviceHighMemoryUsage | warning | container working-set >90% of the memory limit (`container_memory_working_set_bytes` / `kube_pod_container_resource_limits`) | OOMKill risk | 15m | [MicroserviceHighMemoryUsage](../runbooks/microservices/MicroserviceHighMemoryUsage.md) |
-| DBClientQueryP95High | warning | `histogram_quantile(0.95, db_client_operation_duration_seconds_bucket{pgx_operation_type="query"})>100ms` | App-side DB latency — what the service experiences, regardless of server health (otelpgx, RFC-0017 W4) | 10m | [DBClientQueryP95High](../runbooks/microservices/DBClientQueryP95High.md) |
-| DBClientErrorRate 💤 *`db_client_operation_errors_total` is not emitted — the other 12 `db_client_*` metrics are* | warning | `rate(db_client_operation_errors_total)>0.1/s` | Sustained DB operation failures (SQLSTATE, timeouts, broken conns) — requests are failing | 5m | [DBClientErrorRate](../runbooks/microservices/DBClientErrorRate.md) |
-| PgxPoolNearExhaustion | warning | `min_over_time(pgxpool_acquired_connections[5m]) ≥ 80%` of `pgxpool_max_connections` | Pool pinned at ceiling — new queries queue on Acquire | 5m | [PgxPoolNearExhaustion](../runbooks/microservices/PgxPoolNearExhaustion.md) |
-| PgxPoolAcquireWaitHigh | warning | `rate(pgxpool_empty_acquire_total)>1/s` | Acquires waiting for a free conn — earliest pool-saturation signal | 10m | [PgxPoolAcquireWaitHigh](../runbooks/microservices/PgxPoolAcquireWaitHigh.md) |
-| PgxPoolConnectFailures | warning | `increase(pgx_pool_connect_failures_total[5m])>0` by `error_type` | Pool cannot open new connections (28P01 password, 57P01 shutdown, connect) — pgxpool never retries | 10m | [PgxPoolConnectFailures](../runbooks/microservices/PgxPoolConnectFailures.md) |
+| MicroserviceDown | critical | D-4 heartbeat-absence joined against `kube_pod_info`: series present in the last 15m, now gone, and the pod **still exists** | An existing pod stopped reporting (wedged/crash-looping); rollout-replaced pods no longer page. Detection lags ~5m (VM staleness), accepted in D-4 | 2m | [MicroserviceDown](../../runbooks/services/MicroserviceDown.md) |
+| KubeStateMetricsAbsent | critical | `absent(kube_pod_info)` | The MicroserviceDown join is blind while this fires — per-pod liveness alerting is off platform-wide | 5m | [KubeStateMetricsAbsent](../../runbooks/services/KubeStateMetricsAbsent.md) |
+| MicroserviceAllInstancesDown | critical | same heartbeat-absence, per `(app,namespace)` — every pod gone | Full service outage, or a broken OTLP pipeline | 2m | [MicroserviceAllInstancesDown](../../runbooks/services/MicroserviceAllInstancesDown.md) |
+| OtelMetricsPipelineExportFailures | critical | `rate(otelcol_exporter_send_failed_metric_points[5m])>0` | Collector dropping metric points — every OTLP-path alert is blind | 5m | [OtelMetricsPipelineExportFailures](../../runbooks/services/OtelMetricsPipelineExportFailures.md) |
+| MicroserviceHighErrorRate | warning | 5xx ratio of `http_server_request_duration_seconds_count` >5% | 1-in-20 users get server errors | 5m | [MicroserviceHighErrorRate](../../runbooks/services/MicroserviceHighErrorRate.md) |
+| MicroserviceErrorRateCritical | critical | 5xx ratio >15% | Major failure; rollback/mitigation now | 5m | [MicroserviceErrorRateCritical](../../runbooks/services/MicroserviceErrorRateCritical.md) |
+| MicroserviceNoSuccessfulRequests | critical | `rate(2xx[10m])==0` **and** `rate(total[10m])>0` | Requests arriving, none succeeding — total failure. Not idleness | 10m | [MicroserviceNoSuccessfulRequests](../../runbooks/services/MicroserviceNoSuccessfulRequests.md) |
+| GrpcServerHighErrorRate | warning | non-OK ratio of `rpc_server_call_duration_seconds_count` >5% | East-west gRPC calls failing; callee unhealthy | 5m | [GrpcServerHighErrorRate](../../runbooks/services/GrpcServerHighErrorRate.md) |
+| MicroserviceHighLatencyP95 | warning | `histogram_quantile(0.95, http_server_request_duration_seconds_bucket)>1s` | Half of requests user-noticeably slow — diagnostic, page comes from the latency SLO | 10m | [MicroserviceHighLatencyP95](../../runbooks/services/MicroserviceHighLatencyP95.md) |
+| MicroserviceHighLatencyP99 | warning | P99 >2s | Tail latency spike — diagnostic, page comes from the latency SLO | 10m | [MicroserviceHighLatencyP99](../../runbooks/services/MicroserviceHighLatencyP99.md) |
+| MicroserviceLatencyCritical | warning | P95 >2s | Timeout territory. **Demoted from critical** — duplicated the Sloth latency burn-rate page on the same metric; name kept so runbook links and history stay valid | 5m | [MicroserviceLatencyCritical](../../runbooks/services/MicroserviceLatencyCritical.md) |
+| GrpcServerHighLatencyP95 | warning | gRPC P95 (`rpc_server_call_duration_seconds_bucket`) >500ms | East-west latency compounds into every edge request that fans out | 10m | [GrpcServerHighLatencyP95](../../runbooks/services/GrpcServerHighLatencyP95.md) |
+| MicroserviceNoTraffic | warning | `rate(count[10m])==0`, had traffic | Routing broken / upstream down | 10m | [MicroserviceNoTraffic](../../runbooks/services/MicroserviceNoTraffic.md) |
+| MicroserviceApdexCritical | critical | apdex <0.5 | >50% of users get unacceptable response times | 10m | [MicroserviceApdexCritical](../../runbooks/services/MicroserviceApdexCritical.md) |
+| MicroserviceGoroutineLeak | warning | `go_goroutine_count>1000` and `deriv(...[15m])>0.17` | Leak → eventual OOM | 15m | [MicroserviceGoroutineLeak](../../runbooks/services/MicroserviceGoroutineLeak.md) |
+| MicroserviceHighMemoryUsage | warning | container working-set >90% of the memory limit (`container_memory_working_set_bytes` / `kube_pod_container_resource_limits`) | OOMKill risk | 15m | [MicroserviceHighMemoryUsage](../../runbooks/services/MicroserviceHighMemoryUsage.md) |
+| DBClientQueryP95High | warning | `histogram_quantile(0.95, db_client_operation_duration_seconds_bucket{pgx_operation_type="query"})>100ms` | App-side DB latency — what the service experiences, regardless of server health (otelpgx, RFC-0017 W4) | 10m | [DBClientQueryP95High](../../runbooks/services/DBClientQueryP95High.md) |
+| DBClientErrorRate 💤 *`db_client_operation_errors_total` is not emitted — the other 12 `db_client_*` metrics are* | warning | `rate(db_client_operation_errors_total)>0.1/s` | Sustained DB operation failures (SQLSTATE, timeouts, broken conns) — requests are failing | 5m | [DBClientErrorRate](../../runbooks/services/DBClientErrorRate.md) |
+| PgxPoolNearExhaustion | warning | `min_over_time(pgxpool_acquired_connections[5m]) ≥ 80%` of `pgxpool_max_connections` | Pool pinned at ceiling — new queries queue on Acquire | 5m | [PgxPoolNearExhaustion](../../runbooks/services/PgxPoolNearExhaustion.md) |
+| PgxPoolAcquireWaitHigh | warning | `rate(pgxpool_empty_acquire_total)>1/s` | Acquires waiting for a free conn — earliest pool-saturation signal | 10m | [PgxPoolAcquireWaitHigh](../../runbooks/services/PgxPoolAcquireWaitHigh.md) |
+| PgxPoolConnectFailures | warning | `increase(pgx_pool_connect_failures_total[5m])>0` by `error_type` | Pool cannot open new connections (28P01 password, 57P01 shutdown, connect) — pgxpool never retries | 10m | [PgxPoolConnectFailures](../../runbooks/services/PgxPoolConnectFailures.md) |
 
 > **Scrape-era alerts retired at the P3 cutover.** `MicroserviceHighRequestsInFlight` / `MicroserviceRequestsInFlightCritical` (saturation) are **removed** — otelgin v0.69 emits no `http.server.active_requests`, so there is no OTel in-flight metric (re-add when it ships). `MicroserviceHighGCPressure` + `MicroserviceHighGCFrequency` (GC pause) were **replaced** by `MicroserviceGCThrash`, itself **retired 2026-07-17** (audit: the runtime family has no heap series — only stack/other — so the ratio vs the heap-only GC goal false-fired permanently). `MicroserviceDown` / `MicroserviceAllInstancesDown` moved from `up{}` scrape liveness to the D-4 heartbeat-absence check above. The former scrape-era `MicroserviceHighRestartRate` is not part of the OTLP alert set — CrashLoop/restart is covered by `KubePodCrashLooping` (§5).
 
@@ -126,22 +126,22 @@ The local rate-limit `enforced` counter counts actual 429 responses;
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| EdgeDown | critical | `up{job="envoy-gateway"}==0` **or** `absent(up{...})` | Whole API surface unreachable (absent() catches a dead PodMonitor selector too) | 1m | [EdgeDown](../runbooks/envoy-gateway/EdgeDown.md) |
-| Edge5xxRatioHigh | warning | `edge:rq_5xx_ratio:rate5m` >5% (downstream, incl. Envoy-generated 5xx) | API-wide degradation | 5m | [Edge5xxRatio](../runbooks/envoy-gateway/Edge5xxRatio.md) |
-| Edge5xxRatioCritical | critical | same ratio >15% | Most API traffic failing | 5m | [Edge5xxRatio](../runbooks/envoy-gateway/Edge5xxRatio.md) |
-| EdgeLatencyP95High | warning | `edge:latency_ms:p95_5m` >1000ms (`envoy_http_downstream_rq_time`) | API latency spike — edge + upstream combined | 10m | [EdgeLatencyP95](../runbooks/envoy-gateway/EdgeLatencyP95.md) |
-| EdgeLatencyP95Critical | critical | same P95 >2000ms | Client-timeout territory | 5m | [EdgeLatencyP95](../runbooks/envoy-gateway/EdgeLatencyP95.md) |
-| EdgeNoTraffic | warning | downstream rq `rate[10m]==0`, had traffic in 1h, fleet up | Listener/route regression — routing broken while pods look healthy | 10m | [EdgeNoTraffic](../runbooks/envoy-gateway/EdgeNoTraffic.md) |
-| Edge429RatioHigh | warning | `edge:rq_429_ratio:rate5m` >5% (local rate-limit `enforced` counter) | ADR-045 local buckets clipping traffic: abusive client or mis-sized halved budgets | 10m | [Edge429RatioHigh](../runbooks/envoy-gateway/Edge429RatioHigh.md) |
-| EdgeUpstreamUnhealthy | warning | per-`envoy_cluster_name`: `membership_healthy < membership_total` | Endpoints ejected by health check / outlier detection; route degrades, then 503/UH | 2m | [EdgeUpstreamUnhealthy](../runbooks/envoy-gateway/EdgeUpstreamUnhealthy.md) |
-| EdgeJWKSFetchFailing | warning | `rate(envoy_http_jwt_authn_jwks_fetch_failed[5m])>0` (metric verified live 2026-08-20) | Edge can't refresh the Keycloak JWKS — cached keys serve until expiry, then every private/protected route 401s | 10m | [EdgeJWKSFetchFailing](../runbooks/envoy-gateway/EdgeJWKSFetchFailing.md) |
-| EdgeAuthDeniedRatioHigh | warning | `jwt_authn denied / (denied+allowed)` >50%, with a >0.05 req/s min-traffic guard | The JWKS-outage symptom: mass 401s at the edge while every service stays green — without this, a JWKS cache expiry converts to a silent platform-wide auth outage | 10m | [EdgeAuthDeniedRatioHigh](../runbooks/envoy-gateway/EdgeAuthDeniedRatioHigh.md) |
-| EnvoyGatewayControllerDown | critical | `up{job="envoy-gateway-controller"}==0` or absent | xDS frozen: no Gateway API change reconciles; a restarted proxy gets no config | 5m | [EnvoyGatewayControllerDown](../runbooks/envoy-gateway/EnvoyGatewayControllerDown.md) |
-| EnvoyGatewayReconcileErrors | warning | `status_update_total{status="failure"}` + `xds_snapshot_{create,update}_total{status="failure"}` rate >0 | Config changes silently not reaching the fleet — running config drifts from git | 10m | [EnvoyGatewayReconcileErrors](../runbooks/envoy-gateway/EnvoyGatewayReconcileErrors.md) |
-| EdgeUpstreamNoHealthyEndpoints | critical | per-`envoy_cluster_name`: `membership_healthy == 0` and `membership_total > 0` | The end state EdgeUpstreamUnhealthy warns about — the route answers 503/UH on every request while the backend's own metrics go quiet, not red. `total > 0` excludes a Service with no endpoints (a config state, 503/NC). VERIFY-AT-KIND | 2m | [EdgeUpstreamNoHealthyEndpoints](../runbooks/envoy-gateway/EdgeUpstreamNoHealthyEndpoints.md) |
-| EdgeUpstreamTimeoutRatioHigh | warning | per-`envoy_cluster_name`: `upstream_rq_timeout / upstream_rq_completed` >5%, with a >0.05 req/s traffic guard | One route's backend crossing the 15s BTP `requestTimeout` — 504/UT on that route while the edge-wide 5xx ratio never moves. The checkout CPU-limit incident in metric form. VERIFY-AT-KIND: the timeout counter must exist per cluster at rest | 10m | [EdgeUpstreamTimeoutRatioHigh](../runbooks/envoy-gateway/EdgeUpstreamTimeoutRatioHigh.md) |
-| EdgeCertExpiringSoon | warning | `min(envoy_server_days_until_first_cert_expiring)` <7 | The cert the fleet is **serving**, not the one cert-manager issued: a renewed Secret that never reached the proxies over SDS leaves the Certificate Ready and the listener on the old cert. 90-day cert, renewBefore 15d, so <7 means a week of broken renewal or push. VERIFY-AT-KIND | 1h | [EdgeCertExpiry](../runbooks/envoy-gateway/EdgeCertExpiry.md) |
-| EdgeCertExpired | critical | same gauge <1 (it floors at 0 once expired — the upstream `< 0` form can never fire) | Every HTTPS client fails the handshake: SPA, API on :443, the ADR-062 hairpin | 15m | [EdgeCertExpiry](../runbooks/envoy-gateway/EdgeCertExpiry.md) |
+| EdgeDown | critical | `up{job="envoy-gateway"}==0` **or** `absent(up{...})` | Whole API surface unreachable (absent() catches a dead PodMonitor selector too) | 1m | [EdgeDown](../../runbooks/envoy-gateway/EdgeDown.md) |
+| Edge5xxRatioHigh | warning | `edge:rq_5xx_ratio:rate5m` >5% (downstream, incl. Envoy-generated 5xx) | API-wide degradation | 5m | [Edge5xxRatio](../../runbooks/envoy-gateway/Edge5xxRatio.md) |
+| Edge5xxRatioCritical | critical | same ratio >15% | Most API traffic failing | 5m | [Edge5xxRatio](../../runbooks/envoy-gateway/Edge5xxRatio.md) |
+| EdgeLatencyP95High | warning | `edge:latency_ms:p95_5m` >1000ms (`envoy_http_downstream_rq_time`) | API latency spike — edge + upstream combined | 10m | [EdgeLatencyP95](../../runbooks/envoy-gateway/EdgeLatencyP95.md) |
+| EdgeLatencyP95Critical | critical | same P95 >2000ms | Client-timeout territory | 5m | [EdgeLatencyP95](../../runbooks/envoy-gateway/EdgeLatencyP95.md) |
+| EdgeNoTraffic | warning | downstream rq `rate[10m]==0`, had traffic in 1h, fleet up | Listener/route regression — routing broken while pods look healthy | 10m | [EdgeNoTraffic](../../runbooks/envoy-gateway/EdgeNoTraffic.md) |
+| Edge429RatioHigh | warning | `edge:rq_429_ratio:rate5m` >5% (local rate-limit `enforced` counter) | ADR-045 local buckets clipping traffic: abusive client or mis-sized halved budgets | 10m | [Edge429RatioHigh](../../runbooks/envoy-gateway/Edge429RatioHigh.md) |
+| EdgeUpstreamUnhealthy | warning | per-`envoy_cluster_name`: `membership_healthy < membership_total` | Endpoints ejected by health check / outlier detection; route degrades, then 503/UH | 2m | [EdgeUpstreamUnhealthy](../../runbooks/envoy-gateway/EdgeUpstreamUnhealthy.md) |
+| EdgeJWKSFetchFailing | warning | `rate(envoy_http_jwt_authn_jwks_fetch_failed[5m])>0` (metric verified live 2026-08-20) | Edge can't refresh the Keycloak JWKS — cached keys serve until expiry, then every private/protected route 401s | 10m | [EdgeJWKSFetchFailing](../../runbooks/envoy-gateway/EdgeJWKSFetchFailing.md) |
+| EdgeAuthDeniedRatioHigh | warning | `jwt_authn denied / (denied+allowed)` >50%, with a >0.05 req/s min-traffic guard | The JWKS-outage symptom: mass 401s at the edge while every service stays green — without this, a JWKS cache expiry converts to a silent platform-wide auth outage | 10m | [EdgeAuthDeniedRatioHigh](../../runbooks/envoy-gateway/EdgeAuthDeniedRatioHigh.md) |
+| EnvoyGatewayControllerDown | critical | `up{job="envoy-gateway-controller"}==0` or absent | xDS frozen: no Gateway API change reconciles; a restarted proxy gets no config | 5m | [EnvoyGatewayControllerDown](../../runbooks/envoy-gateway/EnvoyGatewayControllerDown.md) |
+| EnvoyGatewayReconcileErrors | warning | `status_update_total{status="failure"}` + `xds_snapshot_{create,update}_total{status="failure"}` rate >0 | Config changes silently not reaching the fleet — running config drifts from git | 10m | [EnvoyGatewayReconcileErrors](../../runbooks/envoy-gateway/EnvoyGatewayReconcileErrors.md) |
+| EdgeUpstreamNoHealthyEndpoints | critical | per-`envoy_cluster_name`: `membership_healthy == 0` and `membership_total > 0` | The end state EdgeUpstreamUnhealthy warns about — the route answers 503/UH on every request while the backend's own metrics go quiet, not red. `total > 0` excludes a Service with no endpoints (a config state, 503/NC). VERIFY-AT-KIND | 2m | [EdgeUpstreamNoHealthyEndpoints](../../runbooks/envoy-gateway/EdgeUpstreamNoHealthyEndpoints.md) |
+| EdgeUpstreamTimeoutRatioHigh | warning | per-`envoy_cluster_name`: `upstream_rq_timeout / upstream_rq_completed` >5%, with a >0.05 req/s traffic guard | One route's backend crossing the 15s BTP `requestTimeout` — 504/UT on that route while the edge-wide 5xx ratio never moves. The checkout CPU-limit incident in metric form. VERIFY-AT-KIND: the timeout counter must exist per cluster at rest | 10m | [EdgeUpstreamTimeoutRatioHigh](../../runbooks/envoy-gateway/EdgeUpstreamTimeoutRatioHigh.md) |
+| EdgeCertExpiringSoon | warning | `min(envoy_server_days_until_first_cert_expiring)` <7 | The cert the fleet is **serving**, not the one cert-manager issued: a renewed Secret that never reached the proxies over SDS leaves the Certificate Ready and the listener on the old cert. 90-day cert, renewBefore 15d, so <7 means a week of broken renewal or push. VERIFY-AT-KIND | 1h | [EdgeCertExpiry](../../runbooks/envoy-gateway/EdgeCertExpiry.md) |
+| EdgeCertExpired | critical | same gauge <1 (it floors at 0 once expired — the upstream `< 0` form can never fire) | Every HTTPS client fails the handshake: SPA, API on :443, the ADR-062 hairpin | 15m | [EdgeCertExpiry](../../runbooks/envoy-gateway/EdgeCertExpiry.md) |
 
 **Audited against awesome-prometheus-alerts (2026-09-08).** The community Envoy
 set (20 rules) was mapped rule by rule: 5 were already covered here with
@@ -179,27 +179,27 @@ keep verifying at the edge until expiry.
 
 | Alert | Sev | Metric & trigger | Impact — why it must alert | for | Runbook |
 |-------|-----|------------------|----------------------------|-----|---------|
-| KeycloakDown | critical | `up{job="keycloak"}==0` **or** `absent(up{...})` | New logins and token refreshes fail platform-wide; issued tokens survive until expiry (15 min) — a countdown, not a grace period | 5m | [KeycloakDown](../runbooks/keycloak/KeycloakDown.md) |
-| KeycloakRestartLoop | warning | `increase(kube_pod_container_status_restarts_total{container="keycloak"}[15m])>2` | Crash-looping identity: DB connectivity, realm import, or memory limits — degrading toward KeycloakDown | 0m | [KeycloakRestartLoop](../runbooks/keycloak/KeycloakRestartLoop.md) |
-| KeycloakLoginFailureRatioHigh | warning | failed/all `login` events >20%, guarded by >0.05 logins/s so an idle realm can't page on one failure | Brute-force / credential stuffing, a broken SPA auth flow, or a misconfigured client — split by `error` + `client_id` | 10m | [KeycloakLoginFailureRatioHigh](../runbooks/keycloak/KeycloakLoginFailureRatioHigh.md) |
-| KeycloakTokenLatencyHigh | warning | p99 of `http_server_requests_seconds{uri=~".*/token"}` >1s | Every SPA login/refresh feels slow platform-wide; #1 cause is DB pool saturation (check KeycloakDbPoolExhausted first) | 10m | [KeycloakTokenLatencyHigh](../runbooks/keycloak/KeycloakTokenLatencyHigh.md) |
-| KeycloakDbPoolExhausted | critical | `agroal_awaiting_count>0` — threads blocked waiting for a pooled connection | The unambiguous pool-exhaustion signal; sustained waiting becomes token-endpoint timeouts, then login failures | 2m | [KeycloakDbPoolExhausted](../runbooks/keycloak/KeycloakDbPoolExhausted.md) |
+| KeycloakDown | critical | `up{job="keycloak"}==0` **or** `absent(up{...})` | New logins and token refreshes fail platform-wide; issued tokens survive until expiry (15 min) — a countdown, not a grace period | 5m | [KeycloakDown](../../runbooks/keycloak/KeycloakDown.md) |
+| KeycloakRestartLoop | warning | `increase(kube_pod_container_status_restarts_total{container="keycloak"}[15m])>2` | Crash-looping identity: DB connectivity, realm import, or memory limits — degrading toward KeycloakDown | 0m | [KeycloakRestartLoop](../../runbooks/keycloak/KeycloakRestartLoop.md) |
+| KeycloakLoginFailureRatioHigh | warning | failed/all `login` events >20%, guarded by >0.05 logins/s so an idle realm can't page on one failure | Brute-force / credential stuffing, a broken SPA auth flow, or a misconfigured client — split by `error` + `client_id` | 10m | [KeycloakLoginFailureRatioHigh](../../runbooks/keycloak/KeycloakLoginFailureRatioHigh.md) |
+| KeycloakTokenLatencyHigh | warning | p99 of `http_server_requests_seconds{uri=~".*/token"}` >1s | Every SPA login/refresh feels slow platform-wide; #1 cause is DB pool saturation (check KeycloakDbPoolExhausted first) | 10m | [KeycloakTokenLatencyHigh](../../runbooks/keycloak/KeycloakTokenLatencyHigh.md) |
+| KeycloakDbPoolExhausted | critical | `agroal_awaiting_count>0` — threads blocked waiting for a pooled connection | The unambiguous pool-exhaustion signal; sustained waiting becomes token-endpoint timeouts, then login failures | 2m | [KeycloakDbPoolExhausted](../../runbooks/keycloak/KeycloakDbPoolExhausted.md) |
 
 ## 3. Valkey cache
 
 Source: `prometheusrules/valkey/alerts.yaml`. Base metrics: `redis_*` (redis_exporter).
 
-Per-alert runbooks: [`runbooks/valkey/README.md`](../runbooks/valkey/README.md).
+Per-alert runbooks: [`runbooks/valkey/README.md`](../../runbooks/valkey/README.md).
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| ValkeyDown | critical | `redis_up==0` | All cache ops fail → DB load spike + latency | 1m | [ValkeyDown](../runbooks/valkey/ValkeyDown.md) |
-| ValkeyMemorySaturation | warning | `used/max>0.9` | Evictions starting; hit-ratio degrading | 5m | [ValkeyMemorySaturation](../runbooks/valkey/ValkeyMemorySaturation.md) |
-| ValkeyMemorySaturationCritical | critical | `used/max>0.95` | Active evictions; working set collapsing | 2m | [ValkeyMemorySaturationCritical](../runbooks/valkey/ValkeyMemorySaturationCritical.md) |
-| ValkeyHighEvictionRate | warning | `rate(redis_evicted_keys_total[5m])>100` | Working set discarded; repeated DB fetches | 10m | [ValkeyHighEvictionRate](../runbooks/valkey/ValkeyHighEvictionRate.md) |
-| ValkeyHighMissRatio | warning | miss/(hit+miss) >50% | Cache ineffective → DB load + latency | 10m | [ValkeyHighMissRatio](../runbooks/valkey/ValkeyHighMissRatio.md) |
-| ValkeyHighClientConnections | warning | `redis_connected_clients>100` | Possible connection leak | 5m | [ValkeyHighClientConnections](../runbooks/valkey/ValkeyHighClientConnections.md) |
-| ValkeyRejectedConnections | critical | `increase(redis_rejected_connections_total[5m])>0` | Cache refusing clients — effectively unavailable | 0m | [ValkeyRejectedConnections](../runbooks/valkey/ValkeyRejectedConnections.md) |
+| ValkeyDown | critical | `redis_up==0` | All cache ops fail → DB load spike + latency | 1m | [ValkeyDown](../../runbooks/valkey/ValkeyDown.md) |
+| ValkeyMemorySaturation | warning | `used/max>0.9` | Evictions starting; hit-ratio degrading | 5m | [ValkeyMemorySaturation](../../runbooks/valkey/ValkeyMemorySaturation.md) |
+| ValkeyMemorySaturationCritical | critical | `used/max>0.95` | Active evictions; working set collapsing | 2m | [ValkeyMemorySaturationCritical](../../runbooks/valkey/ValkeyMemorySaturationCritical.md) |
+| ValkeyHighEvictionRate | warning | `rate(redis_evicted_keys_total[5m])>100` | Working set discarded; repeated DB fetches | 10m | [ValkeyHighEvictionRate](../../runbooks/valkey/ValkeyHighEvictionRate.md) |
+| ValkeyHighMissRatio | warning | miss/(hit+miss) >50% | Cache ineffective → DB load + latency | 10m | [ValkeyHighMissRatio](../../runbooks/valkey/ValkeyHighMissRatio.md) |
+| ValkeyHighClientConnections | warning | `redis_connected_clients>100` | Possible connection leak | 5m | [ValkeyHighClientConnections](../../runbooks/valkey/ValkeyHighClientConnections.md) |
+| ValkeyRejectedConnections | critical | `increase(redis_rejected_connections_total[5m])>0` | Cache refusing clients — effectively unavailable | 0m | [ValkeyRejectedConnections](../../runbooks/valkey/ValkeyRejectedConnections.md) |
 
 ## 4. PostgreSQL — CloudNativePG
 
@@ -217,36 +217,36 @@ Base metrics: `cnpg_*` (backup alerts: `barman_cloud_cloudnative_pg_io_*`). The 
 set is replicated per HA cluster. **55 rules total** = `product-db` 22 (incl. the operator-health
 singleton) + `platform-db` 18 + 3 backup alerts + 12 deep-signal alerts.
 
-Per-alert runbooks: [`runbooks/postgresql/README.md`](../runbooks/postgresql/README.md).
+Per-alert runbooks: [`runbooks/postgresql/README.md`](../../runbooks/postgresql/README.md).
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| CNPGClusterOffline | critical | `cnpg_collector_up` ready instances = 0 | DB fully down — total outage + data-loss risk | 5m | [CNPGClusterOffline](../runbooks/postgresql/CNPGClusterOffline.md) |
-| CNPGDRClusterOffline | critical | `cnpg_collector_up` for `product-db-replica` absent/zero | DR layer and promotion target unavailable | 5m | [CNPGDRClusterOffline](../runbooks/postgresql/CNPGDRClusterOffline.md) |
-| CnpgClusterFenced | critical | `cnpg_collector_fencing_on==1` | All writes blocked (split-brain guard) | 1m | [CnpgClusterFenced](../runbooks/postgresql/CnpgClusterFenced.md) |
-| CNPGClusterHACritical | critical | streaming replicas <1 (excludes the 1-instance `product-db-replica`) | No standby — primary failure = data loss | 5m | [CNPGClusterHACritical](../runbooks/postgresql/CNPGClusterHACritical.md) |
-| CNPGClusterHAWarning | warning | streaming replicas <2 (excludes the 1-instance `product-db-replica`) | Degraded HA redundancy | 5m | [CNPGClusterHAWarning](../runbooks/postgresql/CNPGClusterHAWarning.md) |
-| CNPGOperatorDown | critical | `up{namespace="cloudnative-pg"}==0` | Operator down — no cluster management | 5m | [CNPGOperatorDown](../runbooks/postgresql/CNPGOperatorDown.md) |
-| CNPGControllerReconcileErrorsSpiking | warning | `increase(controller_runtime_reconcile_errors_total[10m])>5` | Cluster management degrading | 10m | [CNPGControllerReconcileErrorsSpiking](../runbooks/postgresql/CNPGControllerReconcileErrorsSpiking.md) |
-| CNPGClusterHighConnectionsCritical | critical | `cnpg_backends_total` / `max_connections` >95% | New connections refused | 5m | [CNPGClusterHighConnectionsCritical](../runbooks/postgresql/CNPGClusterHighConnectionsCritical.md) |
-| CNPGClusterHighConnectionsWarning | warning | >80% | Approaching connection limit | 5m | [CNPGClusterHighConnectionsWarning](../runbooks/postgresql/CNPGClusterHighConnectionsWarning.md) |
-| CNPGClusterPhysicalReplicationLagCritical | critical | `cnpg_pg_replication_lag` >15ms | Data-safety risk on failover | 5m | [CNPGClusterPhysicalReplicationLagCritical](../runbooks/postgresql/CNPGClusterPhysicalReplicationLagCritical.md) |
-| CNPGClusterPhysicalReplicationLagWarning | warning | >1ms | Degraded replication | 5m | [CNPGClusterPhysicalReplicationLagWarning](../runbooks/postgresql/CNPGClusterPhysicalReplicationLagWarning.md) |
-| CNPGClusterStandbyNotStreaming | critical | `cnpg_pg_replication_in_recovery == 1 and on(namespace,pod) cnpg_pg_replication_is_wal_receiver_up == 0` | A standby has stopped replicating — not slow, disconnected. CNPG still reports it `healthy`, and this is the only rule that covers the **DR cluster**, which the chart selector excluded | 5m | [CNPGClusterStandbyNotStreaming](../runbooks/postgresql/CNPGClusterStandbyNotStreaming.md) |
-| CNPGClusterLowDiskSpaceCritical 💤 *inactive on Kind — local-path CSI reports no kubelet VolumeStats* | critical | PVC usage >90% (`kubelet_volume_stats_*`) | Writes about to fail / crash | 5m | [CNPGClusterLowDiskSpaceCritical](../runbooks/postgresql/CNPGClusterLowDiskSpaceCritical.md) |
-| CNPGClusterLowDiskSpaceWarning 💤 *inactive on Kind (same)* | warning | PVC usage >70% | Add capacity proactively | 5m | [CNPGClusterLowDiskSpaceWarning](../runbooks/postgresql/CNPGClusterLowDiskSpaceWarning.md) |
-| PostgresWALSizeHigh | warning | `cnpg_collector_pg_wal{size}` >2GB | WAL pileup → disk + recovery-time impact | 15m | [PostgresWALSizeHigh](../runbooks/postgresql/PostgresWALSizeHigh.md) |
-| CNPGClusterZoneSpreadWarning ⏸ *gated — commented out in kustomization until production (needs KSM zone labels)* | warning | unique zones <3 | Zone failure = data loss | 5m | [CNPGClusterZoneSpreadWarning](../runbooks/postgresql/CNPGClusterZoneSpreadWarning.md) |
-| CNPGClusterInstancesOnSameNode ⏸ *gated — commented out in kustomization until production* | warning | >1 instance per node (`kube_pod_info`) | Node loss = total cluster loss | 5m | [CNPGClusterInstancesOnSameNode](../runbooks/postgresql/CNPGClusterInstancesOnSameNode.md) |
-| PostgresBackupTooOld | warning | `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp` >8h (6h schedule + 2h grace) | Stale backups → data-loss exposure | 30m | [backup-restore.md](../../databases/runbooks/backup-restore.md) |
-| PostgresBackupFailed | critical | `barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp` recent & > last success | Backup pipeline broken — unprotected | 5m | [backup-restore.md](../../databases/runbooks/backup-restore.md) |
-| PostgresBackupMetricsMissing | warning | `absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)` per exact `cnpg_io_cluster` | Backup alerting blind — plugin/sidecar/scrape broken | 30m | [backup-restore.md](../../databases/runbooks/backup-restore.md) |
-| CNPGClusterLogicalReplicationErrors 💤 | warning | apply+sync error counters increasing | Logical-replication divergence | 1m | [CNPGClusterLogicalReplicationErrors](../runbooks/postgresql/CNPGClusterLogicalReplicationErrors.md) |
-| CNPGClusterLogicalReplicationErrorsCritical 💤 | critical | ≥5 errors in 5m | Persistent logical-replication failure | 0m | [CNPGClusterLogicalReplicationErrorsCritical](../runbooks/postgresql/CNPGClusterLogicalReplicationErrorsCritical.md) |
-| CNPGClusterLogicalReplicationLagging 💤 | warning | receipt/apply lag >60s or buffered >1GB | Subscriber falling behind | 5m | [CNPGClusterLogicalReplicationLagging](../runbooks/postgresql/CNPGClusterLogicalReplicationLagging.md) |
-| CNPGClusterLogicalReplicationLaggingCritical 💤 | critical | lag >300s or buffered >4GB | Disk-exhaustion + long recovery | 2m | [CNPGClusterLogicalReplicationLaggingCritical](../runbooks/postgresql/CNPGClusterLogicalReplicationLaggingCritical.md) |
-| CNPGClusterLogicalReplicationStopped 💤 | warning | `cnpg_pg_stat_subscription_enabled==0` / stuck | Replication halted | 5m | [CNPGClusterLogicalReplicationStopped](../runbooks/postgresql/CNPGClusterLogicalReplicationStopped.md) |
-| CNPGClusterLogicalReplicationStoppedCritical 💤 | critical | stopped + backlog ≥15m | Significant divergence; manual recovery | 15m | [CNPGClusterLogicalReplicationStoppedCritical](../runbooks/postgresql/CNPGClusterLogicalReplicationStoppedCritical.md) |
+| CNPGClusterOffline | critical | `cnpg_collector_up` ready instances = 0 | DB fully down — total outage + data-loss risk | 5m | [CNPGClusterOffline](../../runbooks/postgresql/CNPGClusterOffline.md) |
+| CNPGDRClusterOffline | critical | `cnpg_collector_up` for `product-db-replica` absent/zero | DR layer and promotion target unavailable | 5m | [CNPGDRClusterOffline](../../runbooks/postgresql/CNPGDRClusterOffline.md) |
+| CnpgClusterFenced | critical | `cnpg_collector_fencing_on==1` | All writes blocked (split-brain guard) | 1m | [CnpgClusterFenced](../../runbooks/postgresql/CnpgClusterFenced.md) |
+| CNPGClusterHACritical | critical | streaming replicas <1 (excludes the 1-instance `product-db-replica`) | No standby — primary failure = data loss | 5m | [CNPGClusterHACritical](../../runbooks/postgresql/CNPGClusterHACritical.md) |
+| CNPGClusterHAWarning | warning | streaming replicas <2 (excludes the 1-instance `product-db-replica`) | Degraded HA redundancy | 5m | [CNPGClusterHAWarning](../../runbooks/postgresql/CNPGClusterHAWarning.md) |
+| CNPGOperatorDown | critical | `up{namespace="cloudnative-pg"}==0` | Operator down — no cluster management | 5m | [CNPGOperatorDown](../../runbooks/postgresql/CNPGOperatorDown.md) |
+| CNPGControllerReconcileErrorsSpiking | warning | `increase(controller_runtime_reconcile_errors_total[10m])>5` | Cluster management degrading | 10m | [CNPGControllerReconcileErrorsSpiking](../../runbooks/postgresql/CNPGControllerReconcileErrorsSpiking.md) |
+| CNPGClusterHighConnectionsCritical | critical | `cnpg_backends_total` / `max_connections` >95% | New connections refused | 5m | [CNPGClusterHighConnectionsCritical](../../runbooks/postgresql/CNPGClusterHighConnectionsCritical.md) |
+| CNPGClusterHighConnectionsWarning | warning | >80% | Approaching connection limit | 5m | [CNPGClusterHighConnectionsWarning](../../runbooks/postgresql/CNPGClusterHighConnectionsWarning.md) |
+| CNPGClusterPhysicalReplicationLagCritical | critical | `cnpg_pg_replication_lag` >15ms | Data-safety risk on failover | 5m | [CNPGClusterPhysicalReplicationLagCritical](../../runbooks/postgresql/CNPGClusterPhysicalReplicationLagCritical.md) |
+| CNPGClusterPhysicalReplicationLagWarning | warning | >1ms | Degraded replication | 5m | [CNPGClusterPhysicalReplicationLagWarning](../../runbooks/postgresql/CNPGClusterPhysicalReplicationLagWarning.md) |
+| CNPGClusterStandbyNotStreaming | critical | `cnpg_pg_replication_in_recovery == 1 and on(namespace,pod) cnpg_pg_replication_is_wal_receiver_up == 0` | A standby has stopped replicating — not slow, disconnected. CNPG still reports it `healthy`, and this is the only rule that covers the **DR cluster**, which the chart selector excluded | 5m | [CNPGClusterStandbyNotStreaming](../../runbooks/postgresql/CNPGClusterStandbyNotStreaming.md) |
+| CNPGClusterLowDiskSpaceCritical 💤 *inactive on Kind — local-path CSI reports no kubelet VolumeStats* | critical | PVC usage >90% (`kubelet_volume_stats_*`) | Writes about to fail / crash | 5m | [CNPGClusterLowDiskSpaceCritical](../../runbooks/postgresql/CNPGClusterLowDiskSpaceCritical.md) |
+| CNPGClusterLowDiskSpaceWarning 💤 *inactive on Kind (same)* | warning | PVC usage >70% | Add capacity proactively | 5m | [CNPGClusterLowDiskSpaceWarning](../../runbooks/postgresql/CNPGClusterLowDiskSpaceWarning.md) |
+| PostgresWALSizeHigh | warning | `cnpg_collector_pg_wal{size}` >2GB | WAL pileup → disk + recovery-time impact | 15m | [PostgresWALSizeHigh](../../runbooks/postgresql/PostgresWALSizeHigh.md) |
+| CNPGClusterZoneSpreadWarning ⏸ *gated — commented out in kustomization until production (needs KSM zone labels)* | warning | unique zones <3 | Zone failure = data loss | 5m | [CNPGClusterZoneSpreadWarning](../../runbooks/postgresql/CNPGClusterZoneSpreadWarning.md) |
+| CNPGClusterInstancesOnSameNode ⏸ *gated — commented out in kustomization until production* | warning | >1 instance per node (`kube_pod_info`) | Node loss = total cluster loss | 5m | [CNPGClusterInstancesOnSameNode](../../runbooks/postgresql/CNPGClusterInstancesOnSameNode.md) |
+| PostgresBackupTooOld | warning | `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp` >8h (6h schedule + 2h grace) | Stale backups → data-loss exposure | 30m | [backup-restore.md](../../runbooks/postgresql/backup-restore.md) |
+| PostgresBackupFailed | critical | `barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp` recent & > last success | Backup pipeline broken — unprotected | 5m | [backup-restore.md](../../runbooks/postgresql/backup-restore.md) |
+| PostgresBackupMetricsMissing | warning | `absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)` per exact `cnpg_io_cluster` | Backup alerting blind — plugin/sidecar/scrape broken | 30m | [backup-restore.md](../../runbooks/postgresql/backup-restore.md) |
+| CNPGClusterLogicalReplicationErrors 💤 | warning | apply+sync error counters increasing | Logical-replication divergence | 1m | [CNPGClusterLogicalReplicationErrors](../../runbooks/postgresql/CNPGClusterLogicalReplicationErrors.md) |
+| CNPGClusterLogicalReplicationErrorsCritical 💤 | critical | ≥5 errors in 5m | Persistent logical-replication failure | 0m | [CNPGClusterLogicalReplicationErrorsCritical](../../runbooks/postgresql/CNPGClusterLogicalReplicationErrorsCritical.md) |
+| CNPGClusterLogicalReplicationLagging 💤 | warning | receipt/apply lag >60s or buffered >1GB | Subscriber falling behind | 5m | [CNPGClusterLogicalReplicationLagging](../../runbooks/postgresql/CNPGClusterLogicalReplicationLagging.md) |
+| CNPGClusterLogicalReplicationLaggingCritical 💤 | critical | lag >300s or buffered >4GB | Disk-exhaustion + long recovery | 2m | [CNPGClusterLogicalReplicationLaggingCritical](../../runbooks/postgresql/CNPGClusterLogicalReplicationLaggingCritical.md) |
+| CNPGClusterLogicalReplicationStopped 💤 | warning | `cnpg_pg_stat_subscription_enabled==0` / stuck | Replication halted | 5m | [CNPGClusterLogicalReplicationStopped](../../runbooks/postgresql/CNPGClusterLogicalReplicationStopped.md) |
+| CNPGClusterLogicalReplicationStoppedCritical 💤 | critical | stopped + backlog ≥15m | Significant divergence; manual recovery | 15m | [CNPGClusterLogicalReplicationStoppedCritical](../../runbooks/postgresql/CNPGClusterLogicalReplicationStoppedCritical.md) |
 
 > 💤 **Inactive on this homelab** — logical replication has no subscriptions configured, so `cnpg_pg_stat_subscription_*` has no series; these arm automatically once a subscription exists.
 
@@ -256,9 +256,9 @@ Per-alert runbooks: [`runbooks/postgresql/README.md`](../runbooks/postgresql/REA
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| PgDogClientsWaiting | warning | `max by (database) (pgdog_cl_waiting) > 0` | Clients queue for a server connection; requests slow down | 5m | [PgDogClientsWaiting](../runbooks/postgresql/PgDogClientsWaiting.md) |
-| PgDogCheckoutTimeouts | warning | `increase(pgdog_total_checkout_timeouts[5m]) > 0` | A client gave up after `checkout_timeout` (5 s): a request failed (also a wrong password under passthrough) | — | [PgDogCheckoutTimeouts](../runbooks/postgresql/PgDogCheckoutTimeouts.md) |
-| PgDogPoolBanned | warning | `max by (database, role) (pgdog_banned) > 0` | A backend pool is banned (errors, or replica lag); its traffic falls back or fails | 1m | [PgDogPoolBanned](../runbooks/postgresql/PgDogPoolBanned.md) |
+| PgDogClientsWaiting | warning | `max by (database) (pgdog_cl_waiting) > 0` | Clients queue for a server connection; requests slow down | 5m | [PgDogClientsWaiting](../../runbooks/postgresql/PgDogClientsWaiting.md) |
+| PgDogCheckoutTimeouts | warning | `increase(pgdog_total_checkout_timeouts[5m]) > 0` | A client gave up after `checkout_timeout` (5 s): a request failed (also a wrong password under passthrough) | — | [PgDogCheckoutTimeouts](../../runbooks/postgresql/PgDogCheckoutTimeouts.md) |
+| PgDogPoolBanned | warning | `max by (database, role) (pgdog_banned) > 0` | A backend pool is banned (errors, or replica lag); its traffic falls back or fails | 1m | [PgDogPoolBanned](../../runbooks/postgresql/PgDogPoolBanned.md) |
 
 ### 4b. Deep-signal alerts (hand-authored)
 
@@ -269,21 +269,21 @@ ignore (locks, deadlocks, autovacuum, cache, temp, checkpoints, wraparound, WAL 
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| CNPGBlockedQueries | warning | `cnpg_pg_blocking_queries_blocked_queries` >0 | Sessions stuck behind a lock | 10m | [CNPGBlockedQueries](../runbooks/postgresql/CNPGBlockedQueries.md) |
-| CNPGDeadlocksIncreasing | warning | `increase(cnpg_pg_stat_database_deadlocks[10m])` >0 | App lock-ordering bug; work rolled back | 5m | [CNPGDeadlocksIncreasing](../runbooks/postgresql/CNPGDeadlocksIncreasing.md) |
-| CNPGAutovacuumFallingBehind | warning | dead/(dead+live) >20% & dead >1000 | Autovacuum behind → bloat | 30m | [CNPGAutovacuumFallingBehind](../runbooks/postgresql/CNPGAutovacuumFallingBehind.md) |
-| CNPGLowCacheHitRatio | warning | `blks_hit/(hit+read)` <90% under load | Working set spilling out of shared_buffers | 15m | [CNPGLowCacheHitRatio](../runbooks/postgresql/CNPGLowCacheHitRatio.md) |
-| CNPGTempFileSpill | warning | `rate(cnpg_pg_stat_database_temp_bytes)` >5 MB/s | Queries spilling to disk (work_mem too small) | 15m | [CNPGTempFileSpill](../runbooks/postgresql/CNPGTempFileSpill.md) |
-| CNPGCheckpointPressure | warning | `rate(checkpoints_req) > rate(checkpoints_timed)` | Checkpoints forced by WAL pressure | 30m | [CNPGCheckpointPressure](../runbooks/postgresql/CNPGCheckpointPressure.md) |
-| CNPGTransactionIDWraparoundWarning | warning | `cnpg_pg_database_xid_age` >1e9 (~47%) | Freezing stalled; wraparound risk building | 30m | [CNPGTransactionIDWraparoundWarning](../runbooks/postgresql/CNPGTransactionIDWraparoundWarning.md) |
-| CNPGTransactionIDWraparoundCritical | critical | `cnpg_pg_database_xid_age` >1.5e9 | Writes will stop near 2^31 | 10m | [CNPGTransactionIDWraparoundCritical](../runbooks/postgresql/CNPGTransactionIDWraparoundCritical.md) |
-| CNPGWALArchiveFailing | critical | `cnpg_pg_stat_archiver_last_failed_time > …_last_archived_time` (last attempt failed, nothing archived since) | PITR/backup recovery broken; WAL piling up | 5m | [CNPGWALArchiveFailing](../runbooks/postgresql/CNPGWALArchiveFailing.md) |
-| CNPGInactiveSlotRetainingWAL | warning | inactive slot with `pg_wal_lsn_diff` >1 GiB, primary's view only | The **cause** the lag alerts report as a symptom: WAL pinned on the primary's disk, growing until the standby rejoins or the slot is dropped | 15m | [CNPGInactiveSlotRetainingWAL](../runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md) |
-| CNPGLongRunningTransaction | warning | `cnpg_pg_long_running_transactions_oldest_transaction_seconds` >300 | Pins dead tuples; blocks VACUUM / freezing | 5m | [CNPGLongRunningTransaction](../runbooks/postgresql/CNPGLongRunningTransaction.md) |
-| PgStatChExportFailing | warning | `increase(cnpg_pg_stat_ch_send_failures[10m])` >0 (`pg-stat-ch-alerts.yaml`) | Query-event batches discarded; telemetry gap in ClickHouse `pg_stat_ch`, PostgreSQL unaffected | 10m | [PgStatChExportFailing](../runbooks/postgresql/PgStatChExportFailing.md) |
-| PgStatChDroppingEvents | warning | `increase(cnpg_pg_stat_ch_dropped_events[10m])` >0 | Shared-memory ring overflowed; percentiles under-report the busiest window | 10m | [PgStatChDroppingEvents](../runbooks/postgresql/PgStatChDroppingEvents.md) |
-| PgStatChNotExporting | warning | events enqueued but `exported_events` flat for 15m, no failures counted | Background worker dead or ClickHouse black-holed; ring will overflow next | 15m | [PgStatChNotExporting](../runbooks/postgresql/PgStatChNotExporting.md) |
-| CNPGIdleInTransaction | warning | `cnpg_pg_long_running_transactions_oldest_idle_in_transaction_seconds` >300 | Idle-in-transaction stalls autovacuum | 5m | [CNPGIdleInTransaction](../runbooks/postgresql/CNPGIdleInTransaction.md) |
+| CNPGBlockedQueries | warning | `cnpg_pg_blocking_queries_blocked_queries` >0 | Sessions stuck behind a lock | 10m | [CNPGBlockedQueries](../../runbooks/postgresql/CNPGBlockedQueries.md) |
+| CNPGDeadlocksIncreasing | warning | `increase(cnpg_pg_stat_database_deadlocks[10m])` >0 | App lock-ordering bug; work rolled back | 5m | [CNPGDeadlocksIncreasing](../../runbooks/postgresql/CNPGDeadlocksIncreasing.md) |
+| CNPGAutovacuumFallingBehind | warning | dead/(dead+live) >20% & dead >1000 | Autovacuum behind → bloat | 30m | [CNPGAutovacuumFallingBehind](../../runbooks/postgresql/CNPGAutovacuumFallingBehind.md) |
+| CNPGLowCacheHitRatio | warning | `blks_hit/(hit+read)` <90% under load | Working set spilling out of shared_buffers | 15m | [CNPGLowCacheHitRatio](../../runbooks/postgresql/CNPGLowCacheHitRatio.md) |
+| CNPGTempFileSpill | warning | `rate(cnpg_pg_stat_database_temp_bytes)` >5 MB/s | Queries spilling to disk (work_mem too small) | 15m | [CNPGTempFileSpill](../../runbooks/postgresql/CNPGTempFileSpill.md) |
+| CNPGCheckpointPressure | warning | `rate(checkpoints_req) > rate(checkpoints_timed)` | Checkpoints forced by WAL pressure | 30m | [CNPGCheckpointPressure](../../runbooks/postgresql/CNPGCheckpointPressure.md) |
+| CNPGTransactionIDWraparoundWarning | warning | `cnpg_pg_database_xid_age` >1e9 (~47%) | Freezing stalled; wraparound risk building | 30m | [CNPGTransactionIDWraparoundWarning](../../runbooks/postgresql/CNPGTransactionIDWraparoundWarning.md) |
+| CNPGTransactionIDWraparoundCritical | critical | `cnpg_pg_database_xid_age` >1.5e9 | Writes will stop near 2^31 | 10m | [CNPGTransactionIDWraparoundCritical](../../runbooks/postgresql/CNPGTransactionIDWraparoundCritical.md) |
+| CNPGWALArchiveFailing | critical | `cnpg_pg_stat_archiver_last_failed_time > …_last_archived_time` (last attempt failed, nothing archived since) | PITR/backup recovery broken; WAL piling up | 5m | [CNPGWALArchiveFailing](../../runbooks/postgresql/CNPGWALArchiveFailing.md) |
+| CNPGInactiveSlotRetainingWAL | warning | inactive slot with `pg_wal_lsn_diff` >1 GiB, primary's view only | The **cause** the lag alerts report as a symptom: WAL pinned on the primary's disk, growing until the standby rejoins or the slot is dropped | 15m | [CNPGInactiveSlotRetainingWAL](../../runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md) |
+| CNPGLongRunningTransaction | warning | `cnpg_pg_long_running_transactions_oldest_transaction_seconds` >300 | Pins dead tuples; blocks VACUUM / freezing | 5m | [CNPGLongRunningTransaction](../../runbooks/postgresql/CNPGLongRunningTransaction.md) |
+| PgStatChExportFailing | warning | `increase(cnpg_pg_stat_ch_send_failures[10m])` >0 (`pg-stat-ch-alerts.yaml`) | Query-event batches discarded; telemetry gap in ClickHouse `pg_stat_ch`, PostgreSQL unaffected | 10m | [PgStatChExportFailing](../../runbooks/postgresql/PgStatChExportFailing.md) |
+| PgStatChDroppingEvents | warning | `increase(cnpg_pg_stat_ch_dropped_events[10m])` >0 | Shared-memory ring overflowed; percentiles under-report the busiest window | 10m | [PgStatChDroppingEvents](../../runbooks/postgresql/PgStatChDroppingEvents.md) |
+| PgStatChNotExporting | warning | events enqueued but `exported_events` flat for 15m, no failures counted | Background worker dead or ClickHouse black-holed; ring will overflow next | 15m | [PgStatChNotExporting](../../runbooks/postgresql/PgStatChNotExporting.md) |
+| CNPGIdleInTransaction | warning | `cnpg_pg_long_running_transactions_oldest_idle_in_transaction_seconds` >300 | Idle-in-transaction stalls autovacuum | 5m | [CNPGIdleInTransaction](../../runbooks/postgresql/CNPGIdleInTransaction.md) |
 
 > `CNPGWALArchiveFailing` closes the previously-listed gap **CNPGContinuousArchivingFailing**.
 
@@ -296,83 +296,83 @@ checked here. Every guarded edge and its expected options are listed in the quer
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| CNPGRoleMembershipDrift | critical | `max by (cnpg_io_cluster, member, parent) (cnpg_pg_role_membership_drift)` >0 | A guarded edge is missing or has the wrong options: rotation breaks (no `ADMIN`) or the member gets the parent's data (`INHERIT` / `SET`) | 5m | [CNPGRoleMembershipDrift](../runbooks/postgresql/CNPGRoleMembershipDrift.md) |
-| CNPGRoleMembershipGuardMissing | warning | `absent(cnpg_pg_role_membership_drift{…vault_rotator → notification_runtime})` | The guard stopped reporting, so drift would go unseen | 15m | [CNPGRoleMembershipGuardMissing](../runbooks/postgresql/CNPGRoleMembershipGuardMissing.md) |
-| CNPGRoleConfigDrift | critical | `max by (cnpg_io_cluster, role) (cnpg_pg_role_config_drift)` >0 | A migrator lost `role=<owner>`: the next migration fails or creates objects the runtime cannot use | 15m | [CNPGRoleConfigDrift](../runbooks/postgresql/CNPGRoleConfigDrift.md) |
-| CNPGDefaultPrivilegesDrift | critical | `max by (cnpg_io_cluster, datname, objtype) (cnpg_pg_default_privileges_drift)` >0 | An owner's default privileges differ: new tables unreadable, over-granted, or functions executable by PUBLIC | 15m | [CNPGDefaultPrivilegesDrift](../runbooks/postgresql/CNPGDefaultPrivilegesDrift.md) |
-| CNPGAuthorizationGuardMissing | warning | `absent(cnpg_pg_role_config_drift{…})` or `absent(cnpg_pg_default_privileges_drift{…})` | The authorization guards stopped reporting, so drift would go unseen | 15m | [CNPGAuthorizationGuardMissing](../runbooks/postgresql/CNPGAuthorizationGuardMissing.md) |
+| CNPGRoleMembershipDrift | critical | `max by (cnpg_io_cluster, member, parent) (cnpg_pg_role_membership_drift)` >0 | A guarded edge is missing or has the wrong options: rotation breaks (no `ADMIN`) or the member gets the parent's data (`INHERIT` / `SET`) | 5m | [CNPGRoleMembershipDrift](../../runbooks/postgresql/CNPGRoleMembershipDrift.md) |
+| CNPGRoleMembershipGuardMissing | warning | `absent(cnpg_pg_role_membership_drift{…vault_rotator → notification_runtime})` | The guard stopped reporting, so drift would go unseen | 15m | [CNPGRoleMembershipGuardMissing](../../runbooks/postgresql/CNPGRoleMembershipGuardMissing.md) |
+| CNPGRoleConfigDrift | critical | `max by (cnpg_io_cluster, role) (cnpg_pg_role_config_drift)` >0 | A migrator lost `role=<owner>`: the next migration fails or creates objects the runtime cannot use | 15m | [CNPGRoleConfigDrift](../../runbooks/postgresql/CNPGRoleConfigDrift.md) |
+| CNPGDefaultPrivilegesDrift | critical | `max by (cnpg_io_cluster, datname, objtype) (cnpg_pg_default_privileges_drift)` >0 | An owner's default privileges differ: new tables unreadable, over-granted, or functions executable by PUBLIC | 15m | [CNPGDefaultPrivilegesDrift](../../runbooks/postgresql/CNPGDefaultPrivilegesDrift.md) |
+| CNPGAuthorizationGuardMissing | warning | `absent(cnpg_pg_role_config_drift{…})` or `absent(cnpg_pg_default_privileges_drift{…})` | The authorization guards stopped reporting, so drift would go unseen | 15m | [CNPGAuthorizationGuardMissing](../../runbooks/postgresql/CNPGAuthorizationGuardMissing.md) |
 
 ### 4d. CDC and analytics (RFC-0030)
 
 `prometheusrules/postgres/cdc-alerts.yaml` reads the three PeerDB slots from
 CNPG's exporter, primary's view only, and PeerDB's own OTLP metrics.
 `prometheusrules/microservices/analytics-alerts.yaml` reads the analytics
-sampler. All twelve share the [CDC operations](../../databases/cdc/README.md#operations)
-and [analytics recovery](../analytics/README.md#investigation-and-recovery) runbooks.
+sampler. All twelve share the [CDC operations](../../postgresql/cdc/README.md#operations)
+and [analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) runbooks.
 The older `CNPGInactiveSlotRetainingWAL` cannot cover these slots: it waits for
 1 GiB, and `max_slot_wal_keep_size` invalidates them at 1 GB.
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| CDCReplicationSlotInactive | warning | `cnpg_pg_replication_slots_active` = 0 on a `peerflow_slot_analytics_service_*` slot | No consumer; WAL piles up. Mirrors still report RUNNING | 5m | [CDC operations](../../databases/cdc/README.md#operations) |
-| CDCReplicationSlotRetentionHigh | warning | `cnpg_pg_replication_slots_pg_wal_lsn_diff` > 512 MiB | Half-way to slot invalidation | 5m | [CDC operations](../../databases/cdc/README.md#operations) |
-| CDCReplicationSlotNearInvalidation | critical | same > 900 MiB | The next step is a full resync | 1m | [CDC operations](../../databases/cdc/README.md#operations) |
-| CDCReplicationSlotMissing | warning | fewer than 3 CDC slots on product-db | A mirror was terminated or never created | 15m | [CDC operations](../../databases/cdc/README.md#operations) |
-| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies (#1377) | 15m | [CDC operations](../../databases/cdc/README.md#operations) |
-| PeerDBMirrorNotRunning | warning | `peerdb_flow_status{flowStatus!="STATUS_RUNNING"}` | Mirror paused, resyncing or failed | 10m | [CDC operations](../../databases/cdc/README.md#operations) |
-| PeerDBMetricsMissing | warning | `absent_over_time(peerdb_instance_status[10m])` | flow-worker or its export is down; mirror alerts blind | 5m | [CDC operations](../../databases/cdc/README.md#operations) |
-| AnalyticsSourceStale | warning | `analytics_source_state_ratio{analytics_source_state="stale"}` | A source heartbeat is 120–300 s old | 1m | [Analytics recovery](../analytics/README.md#investigation-and-recovery) |
-| AnalyticsSourceUnavailable | critical | same, `unavailable` | Heartbeat > 300 s; the API answers 503 | 1m | [Analytics recovery](../analytics/README.md#investigation-and-recovery) |
-| AnalyticsFreshnessUnknown | warning | same, `unknown` | The sampler cannot certify freshness | 1m | [Analytics recovery](../analytics/README.md#investigation-and-recovery) |
-| AnalyticsSamplerMissing | warning | runtime series without sampler series | The sampler stopped inside a live pod | 1m | [Analytics recovery](../analytics/README.md#investigation-and-recovery) |
-| AnalyticsServiceMissing | critical | `absent_over_time(go_goroutine_count{service_name="analytics"}[2m])` | analytics-service or its telemetry is gone | 1m | [Analytics recovery](../analytics/README.md#investigation-and-recovery) |
+| CDCReplicationSlotInactive | warning | `cnpg_pg_replication_slots_active` = 0 on a `peerflow_slot_analytics_service_*` slot | No consumer; WAL piles up. Mirrors still report RUNNING | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotRetentionHigh | warning | `cnpg_pg_replication_slots_pg_wal_lsn_diff` > 512 MiB | Half-way to slot invalidation | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotNearInvalidation | critical | same > 900 MiB | The next step is a full resync | 1m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| CDCReplicationSlotMissing | warning | fewer than 3 CDC slots on product-db | A mirror was terminated or never created | 15m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies (#1377) | 15m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| PeerDBMirrorNotRunning | warning | `peerdb_flow_status{flowStatus!="STATUS_RUNNING"}` | Mirror paused, resyncing or failed | 10m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| PeerDBMetricsMissing | warning | `absent_over_time(peerdb_instance_status[10m])` | flow-worker or its export is down; mirror alerts blind | 5m | [CDC operations](../../postgresql/cdc/README.md#operations) |
+| AnalyticsSourceStale | warning | `analytics_source_state_ratio{analytics_source_state="stale"}` | A source heartbeat is 120–300 s old | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsSourceUnavailable | critical | same, `unavailable` | Heartbeat > 300 s; the API answers 503 | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsFreshnessUnknown | warning | same, `unknown` | The sampler cannot certify freshness | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsSamplerMissing | warning | runtime series without sampler series | The sampler stopped inside a live pod | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
+| AnalyticsServiceMissing | critical | `absent_over_time(go_goroutine_count{service_name="analytics"}[2m])` | analytics-service or its telemetry is gone | 1m | [Analytics recovery](../../clickhouse/analytics/README.md#investigation-and-recovery) |
 
 ## 5. Kubernetes
 
 Source: `prometheusrules/kubernetes/*.yaml`. Most rules source from `kube-state-metrics` + `kubelet` + node-exporter.
 
-Per-alert runbooks: [`runbooks/kubernetes/README.md`](../runbooks/kubernetes/README.md)
+Per-alert runbooks: [`runbooks/kubernetes/README.md`](../../runbooks/kubernetes/README.md)
 (the control-plane/etcd/DNS group has no runbooks yet — a recorded gap).
 
 **Nodes** (`node-alerts.yaml`)
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KubeNodeNotReady | critical | `kube_node_status_condition{Ready}==0` | Pods evicted; stateful disruption | 5m | [KubeNodeNotReady](../runbooks/kubernetes/KubeNodeNotReady.md) |
-| KubeNodeMemoryPressure | warning | MemoryPressure==1 | Kubelet evicting pods | 5m | [KubeNodeMemoryPressure](../runbooks/kubernetes/KubeNodeMemoryPressure.md) |
-| KubeNodeDiskPressure | warning | DiskPressure==1 | Evictions + image GC; data risk | 5m | [KubeNodeDiskPressure](../runbooks/kubernetes/KubeNodeDiskPressure.md) |
-| KubeNodePIDPressure | warning | PIDPressure==1 | No new processes; node unstable | 5m | [KubeNodePIDPressure](../runbooks/kubernetes/KubeNodePIDPressure.md) |
-| KubeNodeUnschedulable | warning | `kube_node_spec_unschedulable==1` | Cordoned; capacity reduced | 5m | [KubeNodeUnschedulable](../runbooks/kubernetes/KubeNodeUnschedulable.md) |
+| KubeNodeNotReady | critical | `kube_node_status_condition{Ready}==0` | Pods evicted; stateful disruption | 5m | [KubeNodeNotReady](../../runbooks/kubernetes/KubeNodeNotReady.md) |
+| KubeNodeMemoryPressure | warning | MemoryPressure==1 | Kubelet evicting pods | 5m | [KubeNodeMemoryPressure](../../runbooks/kubernetes/KubeNodeMemoryPressure.md) |
+| KubeNodeDiskPressure | warning | DiskPressure==1 | Evictions + image GC; data risk | 5m | [KubeNodeDiskPressure](../../runbooks/kubernetes/KubeNodeDiskPressure.md) |
+| KubeNodePIDPressure | warning | PIDPressure==1 | No new processes; node unstable | 5m | [KubeNodePIDPressure](../../runbooks/kubernetes/KubeNodePIDPressure.md) |
+| KubeNodeUnschedulable | warning | `kube_node_spec_unschedulable==1` | Cordoned; capacity reduced | 5m | [KubeNodeUnschedulable](../../runbooks/kubernetes/KubeNodeUnschedulable.md) |
 
 **Workloads & storage** (`workload-alerts.yaml`)
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KubeDeploymentReplicasMismatch | warning | spec ≠ ready replicas — **expression repaired 2026-09-06**: it named `kube_deployment_status_ready_replicas`, which KSM does not publish (the real name transposes the last two words), so it matched nothing and could never fire | Service degraded; can't scale | 15m | [KubeDeploymentReplicasMismatch](../runbooks/kubernetes/KubeDeploymentReplicasMismatch.md) |
-| KubeStatefulSetReplicasMismatch | warning | spec ≠ ready replicas | Data-consistency risk | 15m | [KubeStatefulSetReplicasMismatch](../runbooks/kubernetes/KubeStatefulSetReplicasMismatch.md) |
-| KubeJobFailed | warning | `kube_job_status_failed>0`; command uses `exported_namespace` | Batch/backup task failed | 5m | [KubeJobFailed](../runbooks/kubernetes/KubeJobFailed.md) |
-| KubeHPAMaxedOut | warning | current == max replicas | Can't elastically absorb load — since ADR-055 there are HPAs to observe: KEDA renders one per worker-version `ScaledObject` (`maxReplicaCount: 3`) | 15m | [KubeHPAMaxedOut](../runbooks/kubernetes/KubeHPAMaxedOut.md) |
-| KubePersistentVolumeFillingUp 💤 *inactive on Kind — local-path CSI reports no kubelet VolumeStats* | warning | PVC free <15% | Write failures imminent | 10m | [KubePersistentVolumeFillingUp](../runbooks/kubernetes/KubePersistentVolumeFillingUp.md) |
-| KubePersistentVolumeFillingUpCritical 💤 *inactive on Kind (same)* | critical | PVC free <5% | Immediate data-loss risk | 5m | [KubePersistentVolumeFillingUpCritical](../runbooks/kubernetes/KubePersistentVolumeFillingUpCritical.md) |
+| KubeDeploymentReplicasMismatch | warning | spec ≠ ready replicas — **expression repaired 2026-09-06**: it named `kube_deployment_status_ready_replicas`, which KSM does not publish (the real name transposes the last two words), so it matched nothing and could never fire | Service degraded; can't scale | 15m | [KubeDeploymentReplicasMismatch](../../runbooks/kubernetes/KubeDeploymentReplicasMismatch.md) |
+| KubeStatefulSetReplicasMismatch | warning | spec ≠ ready replicas | Data-consistency risk | 15m | [KubeStatefulSetReplicasMismatch](../../runbooks/kubernetes/KubeStatefulSetReplicasMismatch.md) |
+| KubeJobFailed | warning | `kube_job_status_failed>0`; command uses `exported_namespace` | Batch/backup task failed | 5m | [KubeJobFailed](../../runbooks/kubernetes/KubeJobFailed.md) |
+| KubeHPAMaxedOut | warning | current == max replicas | Can't elastically absorb load — since ADR-055 there are HPAs to observe: KEDA renders one per worker-version `ScaledObject` (`maxReplicaCount: 3`) | 15m | [KubeHPAMaxedOut](../../runbooks/kubernetes/KubeHPAMaxedOut.md) |
+| KubePersistentVolumeFillingUp 💤 *inactive on Kind — local-path CSI reports no kubelet VolumeStats* | warning | PVC free <15% | Write failures imminent | 10m | [KubePersistentVolumeFillingUp](../../runbooks/kubernetes/KubePersistentVolumeFillingUp.md) |
+| KubePersistentVolumeFillingUpCritical 💤 *inactive on Kind (same)* | critical | PVC free <5% | Immediate data-loss risk | 5m | [KubePersistentVolumeFillingUpCritical](../../runbooks/kubernetes/KubePersistentVolumeFillingUpCritical.md) |
 
 **Pod resources** (`pod-resources-alerts.yaml`)
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KubePodCPUThrottlingHigh | warning | CFS throttled >25% | Latency up; SLA risk | 15m | [KubePodCPUThrottlingHigh](../runbooks/kubernetes/KubePodCPUThrottlingHigh.md) |
-| KubePodMemoryNearLimit | warning | working set >90% of limit | OOMKill imminent | 15m | [KubePodMemoryNearLimit](../runbooks/kubernetes/KubePodMemoryNearLimit.md) |
-| KubePodOOMKilled | critical | OOMKilled in last 15m | Crash + possible data corruption | 0m | [KubePodOOMKilled](../runbooks/kubernetes/KubePodOOMKilled.md) |
-| KubePodCrashLooping | critical | CrashLoopBackOff | Service unavailable | 10m | [KubePodCrashLooping](../runbooks/kubernetes/KubePodCrashLooping.md) |
-| KubePodNotReady | warning | Pending/Unknown phase | Workload can't run | 15m | [KubePodNotReady](../runbooks/kubernetes/KubePodNotReady.md) |
+| KubePodCPUThrottlingHigh | warning | CFS throttled >25% | Latency up; SLA risk | 15m | [KubePodCPUThrottlingHigh](../../runbooks/kubernetes/KubePodCPUThrottlingHigh.md) |
+| KubePodMemoryNearLimit | warning | working set >90% of limit | OOMKill imminent | 15m | [KubePodMemoryNearLimit](../../runbooks/kubernetes/KubePodMemoryNearLimit.md) |
+| KubePodOOMKilled | critical | OOMKilled in last 15m | Crash + possible data corruption | 0m | [KubePodOOMKilled](../../runbooks/kubernetes/KubePodOOMKilled.md) |
+| KubePodCrashLooping | critical | CrashLoopBackOff | Service unavailable | 10m | [KubePodCrashLooping](../../runbooks/kubernetes/KubePodCrashLooping.md) |
+| KubePodNotReady | warning | Pending/Unknown phase | Workload can't run | 15m | [KubePodNotReady](../../runbooks/kubernetes/KubePodNotReady.md) |
 
 **API server** (`apiserver-alerts.yaml`)
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KubeAPIServerDown | critical | `absent(up{job="apiserver"}==1)` | Control plane down — cluster unmanageable | 5m | [KubeAPIServerDown](../runbooks/kubernetes/KubeAPIServerDown.md) |
-| KubeAPIServerHighLatency | warning | request P99 >1s | Controllers/CLI timeout; reconcile lag | 10m | [KubeAPIServerHighLatency](../runbooks/kubernetes/KubeAPIServerHighLatency.md) |
-| KubeAPIServerErrorRate | warning | 5xx >3% | Reconcile + ops break | 10m | [KubeAPIServerErrorRate](../runbooks/kubernetes/KubeAPIServerErrorRate.md) |
-| KubeAPIServerHighInflight | warning | inflight >200 | Control plane saturated | 5m | [KubeAPIServerHighInflight](../runbooks/kubernetes/KubeAPIServerHighInflight.md) |
+| KubeAPIServerDown | critical | `absent(up{job="apiserver"}==1)` | Control plane down — cluster unmanageable | 5m | [KubeAPIServerDown](../../runbooks/kubernetes/KubeAPIServerDown.md) |
+| KubeAPIServerHighLatency | warning | request P99 >1s | Controllers/CLI timeout; reconcile lag | 10m | [KubeAPIServerHighLatency](../../runbooks/kubernetes/KubeAPIServerHighLatency.md) |
+| KubeAPIServerErrorRate | warning | 5xx >3% | Reconcile + ops break | 10m | [KubeAPIServerErrorRate](../../runbooks/kubernetes/KubeAPIServerErrorRate.md) |
+| KubeAPIServerHighInflight | warning | inflight >200 | Control plane saturated | 5m | [KubeAPIServerHighInflight](../../runbooks/kubernetes/KubeAPIServerHighInflight.md) |
 
 **Control plane / etcd / DNS** (`controlplane-alerts.yaml`)
 
@@ -380,20 +380,20 @@ Per-alert runbooks: [`runbooks/kubernetes/README.md`](../runbooks/kubernetes/REA
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| EtcdMembersDown 💤 | critical | `up{etcd}==0` | Quorum / split-brain risk; state at risk | 3m | [EtcdMembersDown](../runbooks/kubernetes/EtcdMembersDown.md) |
-| EtcdHighFsyncDurations 💤 | warning | WAL fsync P99 >0.5s | Leader instability | 10m | [EtcdHighFsyncDurations](../runbooks/kubernetes/EtcdHighFsyncDurations.md) |
-| EtcdHighCommitDurations 💤 | warning | commit P99 >0.25s | API/controller latency | 10m | [EtcdHighCommitDurations](../runbooks/kubernetes/EtcdHighCommitDurations.md) |
-| EtcdHighNumberOfLeaderChanges 💤 | warning | >3 elections/1h | Cluster instability | 5m | [EtcdHighNumberOfLeaderChanges](../runbooks/kubernetes/EtcdHighNumberOfLeaderChanges.md) |
-| CoreDNSDown | critical | `absent(up{kube-dns}==1)` | All DNS fails — cluster networking broken | 5m | [CoreDNSDown](../runbooks/kubernetes/CoreDNSDown.md) |
-| CoreDNSHighErrorRate | warning | SERVFAIL >3% | Service discovery failing | 10m | [CoreDNSHighErrorRate](../runbooks/kubernetes/CoreDNSHighErrorRate.md) |
-| KubeletDown | critical | `absent(up{kubelet}==1)` | Pod lifecycle unmanageable | 5m | [KubeletDown](../runbooks/kubernetes/KubeletDown.md) |
-| KubeletTooManyPods | warning | running/capacity >90% | Scheduling will fail | 15m | [KubeletTooManyPods](../runbooks/kubernetes/KubeletTooManyPods.md) |
+| EtcdMembersDown 💤 | critical | `up{etcd}==0` | Quorum / split-brain risk; state at risk | 3m | [EtcdMembersDown](../../runbooks/kubernetes/EtcdMembersDown.md) |
+| EtcdHighFsyncDurations 💤 | warning | WAL fsync P99 >0.5s | Leader instability | 10m | [EtcdHighFsyncDurations](../../runbooks/kubernetes/EtcdHighFsyncDurations.md) |
+| EtcdHighCommitDurations 💤 | warning | commit P99 >0.25s | API/controller latency | 10m | [EtcdHighCommitDurations](../../runbooks/kubernetes/EtcdHighCommitDurations.md) |
+| EtcdHighNumberOfLeaderChanges 💤 | warning | >3 elections/1h | Cluster instability | 5m | [EtcdHighNumberOfLeaderChanges](../../runbooks/kubernetes/EtcdHighNumberOfLeaderChanges.md) |
+| CoreDNSDown | critical | `absent(up{kube-dns}==1)` | All DNS fails — cluster networking broken | 5m | [CoreDNSDown](../../runbooks/kubernetes/CoreDNSDown.md) |
+| CoreDNSHighErrorRate | warning | SERVFAIL >3% | Service discovery failing | 10m | [CoreDNSHighErrorRate](../../runbooks/kubernetes/CoreDNSHighErrorRate.md) |
+| KubeletDown | critical | `absent(up{kubelet}==1)` | Pod lifecycle unmanageable | 5m | [KubeletDown](../../runbooks/kubernetes/KubeletDown.md) |
+| KubeletTooManyPods | warning | running/capacity >90% | Scheduling will fail | 15m | [KubeletTooManyPods](../../runbooks/kubernetes/KubeletTooManyPods.md) |
 
 **Network** (`network-rules.yaml`)
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KubeContainerNetworkErrors | warning | rx+tx errors >1/s | Packet loss; unreliable comms | 10m | [KubeContainerNetworkErrors](../runbooks/kubernetes/KubeContainerNetworkErrors.md) |
+| KubeContainerNetworkErrors | warning | rx+tx errors >1/s | Packet loss; unreliable comms | 10m | [KubeContainerNetworkErrors](../../runbooks/kubernetes/KubeContainerNetworkErrors.md) |
 
 ## 6. GitOps (Flux + cert-manager)
 
@@ -401,15 +401,15 @@ Source: `prometheusrules/gitops/flux-alerts.yaml`, `prometheusrules/gitops/cert-
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| FluxReconciliationFailure | warning | `gotk_resource_info{ready="False"}==1` | GitOps drift; desired state not applied | 10m | [FluxReconciliationFailure](../runbooks/gitops/FluxReconciliationFailure.md) |
-| FluxSuspendedResource | warning | `suspended="true"` | Reconciliation paused; indefinite drift | 24h | [FluxSuspendedResource](../runbooks/gitops/FluxSuspendedResource.md) |
-| FluxHelmReleaseNotReady | critical | HelmRelease ready=False | App not deployed / stuck on old version | 5m | [FluxHelmReleaseNotReady](../runbooks/gitops/FluxHelmReleaseNotReady.md) |
-| FluxKustomizationNotReady | critical | Kustomization ready=False | Manifests not applied | 5m | [FluxKustomizationNotReady](../runbooks/gitops/FluxKustomizationNotReady.md) |
-| FluxSourceNotReady | critical | source ready=False | Whole pipeline frozen | 10m | [FluxSourceNotReady](../runbooks/gitops/FluxSourceNotReady.md) |
-| FluxReconcileDurationHigh | warning | reconcile P99 >300s | Slow deploy cycles | 15m | [FluxReconcileDurationHigh](../runbooks/gitops/FluxReconcileDurationHigh.md) |
-| CertManagerCertExpiringSoon | warning | expiry <7d | TLS will fail → HTTPS breaks | 1h | [CertManagerCertExpiringSoon](../runbooks/gitops/CertManagerCertExpiringSoon.md) |
-| CertManagerCertExpiryCritical | critical | expiry <24h | Imminent TLS outage | 15m | [CertManagerCertExpiryCritical](../runbooks/gitops/CertManagerCertExpiryCritical.md) |
-| CertManagerCertNotReady | warning | ready=False | Issuance/renewal failed | 15m | [CertManagerCertNotReady](../runbooks/gitops/CertManagerCertNotReady.md) |
+| FluxReconciliationFailure | warning | `gotk_resource_info{ready="False"}==1` | GitOps drift; desired state not applied | 10m | [FluxReconciliationFailure](../../runbooks/gitops/FluxReconciliationFailure.md) |
+| FluxSuspendedResource | warning | `suspended="true"` | Reconciliation paused; indefinite drift | 24h | [FluxSuspendedResource](../../runbooks/gitops/FluxSuspendedResource.md) |
+| FluxHelmReleaseNotReady | critical | HelmRelease ready=False | App not deployed / stuck on old version | 5m | [FluxHelmReleaseNotReady](../../runbooks/gitops/FluxHelmReleaseNotReady.md) |
+| FluxKustomizationNotReady | critical | Kustomization ready=False | Manifests not applied | 5m | [FluxKustomizationNotReady](../../runbooks/gitops/FluxKustomizationNotReady.md) |
+| FluxSourceNotReady | critical | source ready=False | Whole pipeline frozen | 10m | [FluxSourceNotReady](../../runbooks/gitops/FluxSourceNotReady.md) |
+| FluxReconcileDurationHigh | warning | reconcile P99 >300s | Slow deploy cycles | 15m | [FluxReconcileDurationHigh](../../runbooks/gitops/FluxReconcileDurationHigh.md) |
+| CertManagerCertExpiringSoon | warning | expiry <7d | TLS will fail → HTTPS breaks | 1h | [CertManagerCertExpiringSoon](../../runbooks/gitops/CertManagerCertExpiringSoon.md) |
+| CertManagerCertExpiryCritical | critical | expiry <24h | Imminent TLS outage | 15m | [CertManagerCertExpiryCritical](../../runbooks/gitops/CertManagerCertExpiryCritical.md) |
+| CertManagerCertNotReady | warning | ready=False | Issuance/renewal failed | 15m | [CertManagerCertNotReady](../../runbooks/gitops/CertManagerCertNotReady.md) |
 
 The three CertManager* alerts now have a visual surface: the **cert-manager**
 dashboard (folder GitOps, `grafana-dashboard-cert-manager.yaml`) — per-cert
@@ -432,10 +432,10 @@ with `rule_result` ∈ {pass 316, fail 1, skip 7}, and an admission-review p99 o
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KyvernoControllerDown | critical | `up{job=~"kyverno-.*-metrics\|kyverno-svc-metrics"}==0` or `absent(kyverno_info)` | Admission can be **refused**, not just unpoliced — `disallow-default-namespace` is `Enforce` + `failurePolicy: Fail`. Background/reports/cleanup fail silently instead | 5m | [KyvernoControllerDown](../runbooks/kyverno/KyvernoControllerDown.md) |
-| KyvernoAdmissionDenying | warning | `rate(kyverno_admission_requests_total{request_allowed="false"}[5m])>0` | Something cannot be created and its controller will retry forever; a Flux Kustomization stalls behind a message that names the dependency, never the denial | 10m | [KyvernoAdmissionDenying](../runbooks/kyverno/KyvernoAdmissionDenying.md) |
-| KyvernoAdmissionLatencyHigh | warning | p99 `kyverno_admission_review_duration_seconds` > 1s | Kyverno is on the write path of every apply; past the webhook timeout this surfaces as Flux dry-run `InternalError`s and an API server returning `EOF` — never as a Kyverno alert | 10m | [KyvernoAdmissionLatencyHigh](../runbooks/kyverno/KyvernoAdmissionLatencyHigh.md) |
-| KyvernoPolicyRuleErrors ⏳ *arms when emitted — live `rule_result` set is {pass,fail,skip}* | warning | `rate(kyverno_policy_results_total{rule_result="error"}[10m])>0` | A rule returned no verdict. In `Audit` an `error` is indistinguishable from a compliant resource, so the policy protects nothing while appearing healthy | 10m | [KyvernoPolicyRuleErrors](../runbooks/kyverno/KyvernoPolicyRuleErrors.md) |
+| KyvernoControllerDown | critical | `up{job=~"kyverno-.*-metrics\|kyverno-svc-metrics"}==0` or `absent(kyverno_info)` | Admission can be **refused**, not just unpoliced — `disallow-default-namespace` is `Enforce` + `failurePolicy: Fail`. Background/reports/cleanup fail silently instead | 5m | [KyvernoControllerDown](../../runbooks/kyverno/KyvernoControllerDown.md) |
+| KyvernoAdmissionDenying | warning | `rate(kyverno_admission_requests_total{request_allowed="false"}[5m])>0` | Something cannot be created and its controller will retry forever; a Flux Kustomization stalls behind a message that names the dependency, never the denial | 10m | [KyvernoAdmissionDenying](../../runbooks/kyverno/KyvernoAdmissionDenying.md) |
+| KyvernoAdmissionLatencyHigh | warning | p99 `kyverno_admission_review_duration_seconds` > 1s | Kyverno is on the write path of every apply; past the webhook timeout this surfaces as Flux dry-run `InternalError`s and an API server returning `EOF` — never as a Kyverno alert | 10m | [KyvernoAdmissionLatencyHigh](../../runbooks/kyverno/KyvernoAdmissionLatencyHigh.md) |
+| KyvernoPolicyRuleErrors ⏳ *arms when emitted — live `rule_result` set is {pass,fail,skip}* | warning | `rate(kyverno_policy_results_total{rule_result="error"}[10m])>0` | A rule returned no verdict. In `Audit` an `error` is indistinguishable from a compliant resource, so the policy protects nothing while appearing healthy | 10m | [KyvernoPolicyRuleErrors](../../runbooks/kyverno/KyvernoPolicyRuleErrors.md) |
 
 The threshold on the latency rule sits ~200× above the measured idle p99 on
 purpose: it is not a tuning alert, it is a "the platform is in trouble and
@@ -450,52 +450,52 @@ Source: `prometheusrules/victoriametrics/*.yaml`. **The monitoring system watchi
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| VMServiceDown | critical | `up{vm component}==0` | Metrics collection stopped; monitoring blind | 2m | [VMServiceDown](../runbooks/victoriametrics/VMServiceDown.md) |
-| VMTooManyRestarts | critical | `changes(process_start_time_seconds[15m])>2` | VM component crashlooping | 0m | [VMTooManyRestarts](../runbooks/victoriametrics/VMTooManyRestarts.md) |
-| VMProcessNearFDLimits | critical | `(max_fds-open_fds)<100` | Process degradation imminent | 5m | [VMProcessNearFDLimits](../runbooks/victoriametrics/VMProcessNearFDLimits.md) |
-| VMTooHighMemoryUsage | critical | resident/available >80% | OOMKill / metrics loss risk | 5m | [VMTooHighMemoryUsage](../runbooks/victoriametrics/VMTooHighMemoryUsage.md) |
-| VMTooHighCPUUsage | critical | CPU usage >90% | Queries slow; ingest backlog | 5m | [VMTooHighCPUUsage](../runbooks/victoriametrics/VMTooHighCPUUsage.md) |
-| VMTooManyLogs | warning | non-info `vm_log_messages_total` rising | Internal issues developing | 15m | [VMTooManyLogs](../runbooks/victoriametrics/VMTooManyLogs.md) |
-| VMTooManyTSIDMisses | critical | `increase(vm_missing_tsids_for_metric_id_total[5m])>0` | Index corruption; wrong query results | 15m | [VMTooManyTSIDMisses](../runbooks/victoriametrics/VMTooManyTSIDMisses.md) |
-| VMConcurrentInsertsHitTheLimit | warning | concurrency ≥ capacity | Ingest overloaded; writes may drop | 15m | [VMConcurrentInsertsHitTheLimit](../runbooks/victoriametrics/VMConcurrentInsertsHitTheLimit.md) |
-| VMRowsRejectedOnIngestion | warning | `rate(vm_rows_ignored_total[5m])>0` | Metrics loss on ingest | 15m | [VMRowsRejectedOnIngestion](../runbooks/victoriametrics/VMRowsRejectedOnIngestion.md) |
-| VMTooHighQueryLoad | warning | `increase(vm_concurrent_select_limit_timeout_total[5m])>0` | Queries time out; dashboards/alerts incomplete | 15m | [VMTooHighQueryLoad](../runbooks/victoriametrics/VMTooHighQueryLoad.md) |
+| VMServiceDown | critical | `up{vm component}==0` | Metrics collection stopped; monitoring blind | 2m | [VMServiceDown](../../runbooks/victoriametrics/VMServiceDown.md) |
+| VMTooManyRestarts | critical | `changes(process_start_time_seconds[15m])>2` | VM component crashlooping | 0m | [VMTooManyRestarts](../../runbooks/victoriametrics/VMTooManyRestarts.md) |
+| VMProcessNearFDLimits | critical | `(max_fds-open_fds)<100` | Process degradation imminent | 5m | [VMProcessNearFDLimits](../../runbooks/victoriametrics/VMProcessNearFDLimits.md) |
+| VMTooHighMemoryUsage | critical | resident/available >80% | OOMKill / metrics loss risk | 5m | [VMTooHighMemoryUsage](../../runbooks/victoriametrics/VMTooHighMemoryUsage.md) |
+| VMTooHighCPUUsage | critical | CPU usage >90% | Queries slow; ingest backlog | 5m | [VMTooHighCPUUsage](../../runbooks/victoriametrics/VMTooHighCPUUsage.md) |
+| VMTooManyLogs | warning | non-info `vm_log_messages_total` rising | Internal issues developing | 15m | [VMTooManyLogs](../../runbooks/victoriametrics/VMTooManyLogs.md) |
+| VMTooManyTSIDMisses | critical | `increase(vm_missing_tsids_for_metric_id_total[5m])>0` | Index corruption; wrong query results | 15m | [VMTooManyTSIDMisses](../../runbooks/victoriametrics/VMTooManyTSIDMisses.md) |
+| VMConcurrentInsertsHitTheLimit | warning | concurrency ≥ capacity | Ingest overloaded; writes may drop | 15m | [VMConcurrentInsertsHitTheLimit](../../runbooks/victoriametrics/VMConcurrentInsertsHitTheLimit.md) |
+| VMRowsRejectedOnIngestion | warning | `rate(vm_rows_ignored_total[5m])>0` | Metrics loss on ingest | 15m | [VMRowsRejectedOnIngestion](../../runbooks/victoriametrics/VMRowsRejectedOnIngestion.md) |
+| VMTooHighQueryLoad | warning | `increase(vm_concurrent_select_limit_timeout_total[5m])>0` | Queries time out; dashboards/alerts incomplete | 15m | [VMTooHighQueryLoad](../../runbooks/victoriametrics/VMTooHighQueryLoad.md) |
 
 **VMAlert** (`vmalert-alerts.yaml`) — the rule-evaluation + notification engine
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| VMAlertConfigurationReloadFailure | warning | `vmalert_config_last_reload_successful!=1` | New/updated rules not applied | 5m | [VMAlertConfigurationReloadFailure](../runbooks/victoriametrics/VMAlertConfigurationReloadFailure.md) |
-| VMAlertAlertingRulesError | warning | `increase(vmalert_alerting_rules_errors_total[5m])>0` | Specific alerts not evaluating | 5m | [VMAlertAlertingRulesError](../runbooks/victoriametrics/VMAlertAlertingRulesError.md) |
-| VMAlertRecordingRulesError | warning | `increase(vmalert_recording_rules_errors_total[5m])>0` | Pre-aggregated metrics missing | 5m | [VMAlertRecordingRulesError](../runbooks/victoriametrics/VMAlertRecordingRulesError.md) |
-| VMAlertTooManyMissedIterations | warning | `increase(vmalert_iteration_missed_total[5m])>0` | Rules fire late or not at all | 15m | [VMAlertTooManyMissedIterations](../runbooks/victoriametrics/VMAlertTooManyMissedIterations.md) |
-| VMAlertRemoteWriteErrors | warning | `increase(vmalert_remotewrite_errors_total[5m])>0` | Rule-result metrics not stored | 15m | [VMAlertRemoteWriteErrors](../runbooks/victoriametrics/VMAlertRemoteWriteErrors.md) |
-| VMAlertRemoteWriteDroppingData | critical | `increase(vmalert_remotewrite_dropped_rows_total[5m])>0` | Permanent loss of alert-state metrics | 5m | [VMAlertRemoteWriteDroppingData](../runbooks/victoriametrics/VMAlertRemoteWriteDroppingData.md) |
-| VMAlertAlertmanagerErrors | warning | `increase(vmalert_alerts_send_errors_total[5m])>0` | vmalert→Alertmanager send failing — alerts may not page | 15m | [VMAlertAlertmanagerErrors](../runbooks/victoriametrics/VMAlertAlertmanagerErrors.md) |
+| VMAlertConfigurationReloadFailure | warning | `vmalert_config_last_reload_successful!=1` | New/updated rules not applied | 5m | [VMAlertConfigurationReloadFailure](../../runbooks/victoriametrics/VMAlertConfigurationReloadFailure.md) |
+| VMAlertAlertingRulesError | warning | `increase(vmalert_alerting_rules_errors_total[5m])>0` | Specific alerts not evaluating | 5m | [VMAlertAlertingRulesError](../../runbooks/victoriametrics/VMAlertAlertingRulesError.md) |
+| VMAlertRecordingRulesError | warning | `increase(vmalert_recording_rules_errors_total[5m])>0` | Pre-aggregated metrics missing | 5m | [VMAlertRecordingRulesError](../../runbooks/victoriametrics/VMAlertRecordingRulesError.md) |
+| VMAlertTooManyMissedIterations | warning | `increase(vmalert_iteration_missed_total[5m])>0` | Rules fire late or not at all | 15m | [VMAlertTooManyMissedIterations](../../runbooks/victoriametrics/VMAlertTooManyMissedIterations.md) |
+| VMAlertRemoteWriteErrors | warning | `increase(vmalert_remotewrite_errors_total[5m])>0` | Rule-result metrics not stored | 15m | [VMAlertRemoteWriteErrors](../../runbooks/victoriametrics/VMAlertRemoteWriteErrors.md) |
+| VMAlertRemoteWriteDroppingData | critical | `increase(vmalert_remotewrite_dropped_rows_total[5m])>0` | Permanent loss of alert-state metrics | 5m | [VMAlertRemoteWriteDroppingData](../../runbooks/victoriametrics/VMAlertRemoteWriteDroppingData.md) |
+| VMAlertAlertmanagerErrors | warning | `increase(vmalert_alerts_send_errors_total[5m])>0` | vmalert→Alertmanager send failing — alerts may not page | 15m | [VMAlertAlertmanagerErrors](../../runbooks/victoriametrics/VMAlertAlertmanagerErrors.md) |
 
 **VMAgent** (`vmagent-alerts.yaml`) — scrape + remote-write pipeline
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| VMAgentPersistentQueueIsDroppingData | critical | `increase(vm_persistentqueue_bytes_dropped_total[5m])>0` | Metrics permanently lost; monitoring gaps | 10m | [VMAgentPersistentQueueIsDroppingData](../runbooks/victoriametrics/VMAgentPersistentQueueIsDroppingData.md) |
-| VMAgentTooManyScrapeErrors | warning | `increase(vm_promscrape_scrapes_failed_total[5m])>0` | Targets' metrics missing | 15m | [VMAgentTooManyScrapeErrors](../runbooks/victoriametrics/VMAgentTooManyScrapeErrors.md) |
-| VMAgentScrapePoolHasNoTargets | warning | scrape pool targets == 0 | Whole pool uncollected | 30m | [VMAgentScrapePoolHasNoTargets](../runbooks/victoriametrics/VMAgentScrapePoolHasNoTargets.md) |
-| VMAgentTooManyRemoteWriteErrors | warning | remote-write retries occurring | Backlog growing; potential loss | 15m | [VMAgentTooManyRemoteWriteErrors](../runbooks/victoriametrics/VMAgentTooManyRemoteWriteErrors.md) |
-| VMAgentRemoteWriteConnectionIsSaturated | warning | send duration/queue >90% | Ingest latency; eventual loss | 15m | [VMAgentRemoteWriteConnectionIsSaturated](../runbooks/victoriametrics/VMAgentRemoteWriteConnectionIsSaturated.md) |
-| VMAgentConfigurationReloadFailure | warning | scrape/relabel reload != 1 | New targets/labels not applied | 5m | [VMAgentConfigurationReloadFailure](../runbooks/victoriametrics/VMAgentConfigurationReloadFailure.md) |
-| VMAgentPersistentQueueRunsOutOfSpaceIn12Hours | warning | queue space depletes in 12h | Data loss if remote-write stays down | 10m | [VMAgentPersistentQueueRunsOutOfSpaceIn12Hours](../runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn12Hours.md) |
-| VMAgentPersistentQueueRunsOutOfSpaceIn4Hours | critical | queue space depletes in 4h | Imminent data loss | 10m | [VMAgentPersistentQueueRunsOutOfSpaceIn4Hours](../runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn4Hours.md) |
+| VMAgentPersistentQueueIsDroppingData | critical | `increase(vm_persistentqueue_bytes_dropped_total[5m])>0` | Metrics permanently lost; monitoring gaps | 10m | [VMAgentPersistentQueueIsDroppingData](../../runbooks/victoriametrics/VMAgentPersistentQueueIsDroppingData.md) |
+| VMAgentTooManyScrapeErrors | warning | `increase(vm_promscrape_scrapes_failed_total[5m])>0` | Targets' metrics missing | 15m | [VMAgentTooManyScrapeErrors](../../runbooks/victoriametrics/VMAgentTooManyScrapeErrors.md) |
+| VMAgentScrapePoolHasNoTargets | warning | scrape pool targets == 0 | Whole pool uncollected | 30m | [VMAgentScrapePoolHasNoTargets](../../runbooks/victoriametrics/VMAgentScrapePoolHasNoTargets.md) |
+| VMAgentTooManyRemoteWriteErrors | warning | remote-write retries occurring | Backlog growing; potential loss | 15m | [VMAgentTooManyRemoteWriteErrors](../../runbooks/victoriametrics/VMAgentTooManyRemoteWriteErrors.md) |
+| VMAgentRemoteWriteConnectionIsSaturated | warning | send duration/queue >90% | Ingest latency; eventual loss | 15m | [VMAgentRemoteWriteConnectionIsSaturated](../../runbooks/victoriametrics/VMAgentRemoteWriteConnectionIsSaturated.md) |
+| VMAgentConfigurationReloadFailure | warning | scrape/relabel reload != 1 | New targets/labels not applied | 5m | [VMAgentConfigurationReloadFailure](../../runbooks/victoriametrics/VMAgentConfigurationReloadFailure.md) |
+| VMAgentPersistentQueueRunsOutOfSpaceIn12Hours | warning | queue space depletes in 12h | Data loss if remote-write stays down | 10m | [VMAgentPersistentQueueRunsOutOfSpaceIn12Hours](../../runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn12Hours.md) |
+| VMAgentPersistentQueueRunsOutOfSpaceIn4Hours | critical | queue space depletes in 4h | Imminent data loss | 10m | [VMAgentPersistentQueueRunsOutOfSpaceIn4Hours](../../runbooks/victoriametrics/VMAgentPersistentQueueRunsOutOfSpaceIn4Hours.md) |
 
 **VMSingle** (`vmsingle-alerts.yaml`) — storage backend
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| VMSingleDiskRunsOutOfSpaceIn3Days | critical | disk depletes in 3 days | Imminent write failure | 30m | [VMSingleDiskRunsOutOfSpaceIn3Days](../runbooks/victoriametrics/VMSingleDiskRunsOutOfSpaceIn3Days.md) |
-| VMSingleDiskRunsOutOfSpace | critical | disk utilization >80% | Merges degraded; writes at risk | 30m | [VMSingleDiskRunsOutOfSpace](../runbooks/victoriametrics/VMSingleDiskRunsOutOfSpace.md) |
-| VMSingleRequestErrorsToAPI | warning | `increase(vm_http_request_errors_total[5m])>0` | Read/write of metrics failing | 15m | [VMSingleRequestErrorsToAPI](../runbooks/victoriametrics/VMSingleRequestErrorsToAPI.md) |
-| VMSingleTooHighChurnRate | warning | new-series / inserts >10% | High cardinality; memory/OOM risk | 15m | [VMSingleTooHighChurnRate](../runbooks/victoriametrics/VMSingleTooHighChurnRate.md) |
-| VMSingleTooHighSlowInsertsRate | warning | slow inserts >5% | Insufficient RAM for active series | 15m | [VMSingleTooHighSlowInsertsRate](../runbooks/victoriametrics/VMSingleTooHighSlowInsertsRate.md) |
-| VMSingleMetadataCacheUtilizationIsTooHigh | warning | metadata cache >95% | Metadata API responses incomplete | 15m | [VMSingleMetadataCacheUtilizationIsTooHigh](../runbooks/victoriametrics/VMSingleMetadataCacheUtilizationIsTooHigh.md) |
+| VMSingleDiskRunsOutOfSpaceIn3Days | critical | disk depletes in 3 days | Imminent write failure | 30m | [VMSingleDiskRunsOutOfSpaceIn3Days](../../runbooks/victoriametrics/VMSingleDiskRunsOutOfSpaceIn3Days.md) |
+| VMSingleDiskRunsOutOfSpace | critical | disk utilization >80% | Merges degraded; writes at risk | 30m | [VMSingleDiskRunsOutOfSpace](../../runbooks/victoriametrics/VMSingleDiskRunsOutOfSpace.md) |
+| VMSingleRequestErrorsToAPI | warning | `increase(vm_http_request_errors_total[5m])>0` | Read/write of metrics failing | 15m | [VMSingleRequestErrorsToAPI](../../runbooks/victoriametrics/VMSingleRequestErrorsToAPI.md) |
+| VMSingleTooHighChurnRate | warning | new-series / inserts >10% | High cardinality; memory/OOM risk | 15m | [VMSingleTooHighChurnRate](../../runbooks/victoriametrics/VMSingleTooHighChurnRate.md) |
+| VMSingleTooHighSlowInsertsRate | warning | slow inserts >5% | Insufficient RAM for active series | 15m | [VMSingleTooHighSlowInsertsRate](../../runbooks/victoriametrics/VMSingleTooHighSlowInsertsRate.md) |
+| VMSingleMetadataCacheUtilizationIsTooHigh | warning | metadata cache >95% | Metadata API responses incomplete | 15m | [VMSingleMetadataCacheUtilizationIsTooHigh](../../runbooks/victoriametrics/VMSingleMetadataCacheUtilizationIsTooHigh.md) |
 
 ## 8. Temporal / Pyroscope / Watchdog
 
@@ -503,25 +503,25 @@ Source: `prometheusrules/observability/pyroscope-alerts.yaml`, `prometheusrules/
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| PyroscopeDown | warning | `up{job=~".*pyroscope.*"}==0` | Continuous profiles not ingested/queryable | 5m | [PyroscopeDown](../runbooks/observability/PyroscopeDown.md) |
-| PolicyReporterDown | warning | `up{job=~".*policy-reporter.*"}==0` | `kyverno.duynh.me` and the policy metrics unavailable; enforcement and report writing unaffected — fall back to `kubectl get policyreport -A` | 10m | [PolicyReporterDown](../runbooks/observability/PolicyReporterDown.md) |
-| TemporalServerDown | critical | `up{temporal}==0` | Durable workflows halt — order fulfilment blocked | 5m | [TemporalServerDown](../runbooks/temporal/TemporalServerDown.md) |
-| TemporalServiceErrorRateHigh | warning | frontend server faults (`Internal`/`Unavailable`/`DeadlineExceeded`/`DataLoss`/`ResourceExhausted`) / frontend `service_requests` >2% | Clients can't submit/query workflows | 10m | [TemporalServiceErrorRateHigh](../runbooks/temporal/TemporalServiceErrorRateHigh.md) |
-| TemporalPersistenceErrorRateHigh | warning | `persistence_error_with_type`/`persistence_requests` >2% — **numerator narrowed 2026-09-06**: `serviceerror_*NotFound` is Temporal control flow (does this execution exist? does this queue have user data?), and counting it fired the alert at 0.02592 against a 0.02 threshold while the real error rate was 0.0 | Workflow state not persisting — data risk | 10m | [TemporalPersistenceErrorRateHigh](../runbooks/temporal/TemporalPersistenceErrorRateHigh.md) |
-| TemporalWorkflowFailureRateHigh | warning | failed-workflow ratio >5% | Order-fulfilment saga compensating/rolling back | 10m | [TemporalWorkflowFailureRateHigh](../runbooks/temporal/TemporalWorkflowFailureRateHigh.md) |
-| TemporalActivityFailureRateHigh | warning | failed-activity ratio >5% | A downstream call (product/shipping/notification/cart) erroring; retries may exhaust | 10m | [TemporalActivityFailureRateHigh](../runbooks/temporal/TemporalActivityFailureRateHigh.md) |
-| TemporalWorkerRequestErrorRateHigh | warning | worker→frontend RPC error ratio >5% | Worker can't reach `temporal-frontend` | 10m | [TemporalWorkerRequestErrorRateHigh](../runbooks/temporal/TemporalWorkerRequestErrorRateHigh.md) |
-| TemporalWorkerTaskSlotsExhausted | warning | `min(temporal_worker_task_slots_available)==0` | Worker saturated; tasks queue and stall | 10m | [TemporalWorkerTaskSlotsExhausted](../runbooks/temporal/TemporalWorkerTaskSlotsExhausted.md) |
-| TemporalScheduleToStartLatencyHigh | warning / critical | p99 of `temporal_{workflow_task,activity}_schedule_to_start_latency_seconds` >0.2s (warning) / >1s (critical), by `task_queue`; `task_kind` says which | Workers under-provisioned — tasks wait for a poller before any error fires; the KEDA scaler (ADR-055) should already be reacting. **4 rules, one name:** activity carries 224 series on a loaded cluster against 32 for workflow tasks, and is what `targetQueueSize` scales against | 10m / 5m | [TemporalScheduleToStartLatencyHigh](../runbooks/temporal/TemporalScheduleToStartLatencyHigh.md) |
-| TemporalTaskQueueBacklogGrowing | warning | `sum by (taskqueue, task_type, worker_version) (approximate_backlog_count)` >10 — server metric, label `taskqueue`. Summed over `partition` **only**: that is what `DescribeWorkerDeploymentVersion` → `sumDeploymentBacklog` aggregates for a versioned template. It splits `task_type`, which the scaler does not (`queueTypes` unset ⇒ Workflow + Activity combined), so it trails the scaler in the mixed case — correct for a rule that means *not coping* | Queue depth twice the scaler's `targetQueueSize`: scaler at its ceiling, not rendered for that version, or failing its poll | 10m | [TemporalTaskQueueBacklogGrowing](../runbooks/temporal/TemporalTaskQueueBacklogGrowing.md) |
-| OtelCollectorDown | critical | `up{job=~".*otel-collector.*"}==0` | The OTLP pipeline is down: metrics, traces and logs from every service stop arriving — most other alerts go blind rather than firing | 5m | [OtelCollectorDown](../runbooks/observability/OtelCollectorDown.md) |
-| **Watchdog** | none | `vector(1)` (always fires) | Dead-man's-switch: if it stops, the **entire alert pipeline is dead** (no alert can be delivered) | — | [Watchdog](../runbooks/observability/Watchdog.md) |
+| PyroscopeDown | warning | `up{job=~".*pyroscope.*"}==0` | Continuous profiles not ingested/queryable | 5m | [PyroscopeDown](../../runbooks/observability/PyroscopeDown.md) |
+| PolicyReporterDown | warning | `up{job=~".*policy-reporter.*"}==0` | `kyverno.duynh.me` and the policy metrics unavailable; enforcement and report writing unaffected — fall back to `kubectl get policyreport -A` | 10m | [PolicyReporterDown](../../runbooks/observability/PolicyReporterDown.md) |
+| TemporalServerDown | critical | `up{temporal}==0` | Durable workflows halt — order fulfilment blocked | 5m | [TemporalServerDown](../../runbooks/temporal/TemporalServerDown.md) |
+| TemporalServiceErrorRateHigh | warning | frontend server faults (`Internal`/`Unavailable`/`DeadlineExceeded`/`DataLoss`/`ResourceExhausted`) / frontend `service_requests` >2% | Clients can't submit/query workflows | 10m | [TemporalServiceErrorRateHigh](../../runbooks/temporal/TemporalServiceErrorRateHigh.md) |
+| TemporalPersistenceErrorRateHigh | warning | `persistence_error_with_type`/`persistence_requests` >2% — **numerator narrowed 2026-09-06**: `serviceerror_*NotFound` is Temporal control flow (does this execution exist? does this queue have user data?), and counting it fired the alert at 0.02592 against a 0.02 threshold while the real error rate was 0.0 | Workflow state not persisting — data risk | 10m | [TemporalPersistenceErrorRateHigh](../../runbooks/temporal/TemporalPersistenceErrorRateHigh.md) |
+| TemporalWorkflowFailureRateHigh | warning | failed-workflow ratio >5% | Order-fulfilment saga compensating/rolling back | 10m | [TemporalWorkflowFailureRateHigh](../../runbooks/temporal/TemporalWorkflowFailureRateHigh.md) |
+| TemporalActivityFailureRateHigh | warning | failed-activity ratio >5% | A downstream call (product/shipping/notification/cart) erroring; retries may exhaust | 10m | [TemporalActivityFailureRateHigh](../../runbooks/temporal/TemporalActivityFailureRateHigh.md) |
+| TemporalWorkerRequestErrorRateHigh | warning | worker→frontend RPC error ratio >5% | Worker can't reach `temporal-frontend` | 10m | [TemporalWorkerRequestErrorRateHigh](../../runbooks/temporal/TemporalWorkerRequestErrorRateHigh.md) |
+| TemporalWorkerTaskSlotsExhausted | warning | `min(temporal_worker_task_slots_available)==0` | Worker saturated; tasks queue and stall | 10m | [TemporalWorkerTaskSlotsExhausted](../../runbooks/temporal/TemporalWorkerTaskSlotsExhausted.md) |
+| TemporalScheduleToStartLatencyHigh | warning / critical | p99 of `temporal_{workflow_task,activity}_schedule_to_start_latency_seconds` >0.2s (warning) / >1s (critical), by `task_queue`; `task_kind` says which | Workers under-provisioned — tasks wait for a poller before any error fires; the KEDA scaler (ADR-055) should already be reacting. **4 rules, one name:** activity carries 224 series on a loaded cluster against 32 for workflow tasks, and is what `targetQueueSize` scales against | 10m / 5m | [TemporalScheduleToStartLatencyHigh](../../runbooks/temporal/TemporalScheduleToStartLatencyHigh.md) |
+| TemporalTaskQueueBacklogGrowing | warning | `sum by (taskqueue, task_type, worker_version) (approximate_backlog_count)` >10 — server metric, label `taskqueue`. Summed over `partition` **only**: that is what `DescribeWorkerDeploymentVersion` → `sumDeploymentBacklog` aggregates for a versioned template. It splits `task_type`, which the scaler does not (`queueTypes` unset ⇒ Workflow + Activity combined), so it trails the scaler in the mixed case — correct for a rule that means *not coping* | Queue depth twice the scaler's `targetQueueSize`: scaler at its ceiling, not rendered for that version, or failing its poll | 10m | [TemporalTaskQueueBacklogGrowing](../../runbooks/temporal/TemporalTaskQueueBacklogGrowing.md) |
+| OtelCollectorDown | critical | `up{job=~".*otel-collector.*"}==0` | The OTLP pipeline is down: metrics, traces and logs from every service stop arriving — most other alerts go blind rather than firing | 5m | [OtelCollectorDown](../../runbooks/observability/OtelCollectorDown.md) |
+| **Watchdog** | none | `vector(1)` (always fires) | Dead-man's-switch: if it stops, the **entire alert pipeline is dead** (no alert can be delivered) | — | [Watchdog](../../runbooks/observability/Watchdog.md) |
 
 Temporal is now monitored at **all three** layers: infra (server/service/persistence health),
 the **work layer** (workflow/activity failure rates, worker→server RPC health, task-slot
 saturation), and since 2026-09-05 **capacity** — schedule-to-start latency and server-side
 backlog, the two leading indicators that ship with the KEDA scaler
-([ADR-055](../../proposals/adr/ADR-055-keda-worker-autoscaling/)) because an autoscaler without
+([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscaling/)) because an autoscaler without
 them hides its own saturation. `TemporalScheduleToStartLatencyHigh` is four rules under one
 name — warning/critical × workflow/activity, separated by `severity` and `task_kind` (the
 Sloth page/ticket precedent for name reuse) — so the group holds 12 rules for 9 names. 2026-08-18 correction: `TemporalServiceErrorRateHigh` had been written against
@@ -532,7 +532,7 @@ dashboard (vendored in-repo, SDK + Server rows; local twin validates all of §8'
 alerts on the compose stack via the `PROMETHEUS_ENDPOINT` scrape).
 
 **`OtelCollectorDown` was briefly not deployed.** It shared `tempo-alerts.yaml` with
-`TempoDown`, so retiring Tempo ([RFC-0027](../../proposals/rfc/RFC-0027/README.md)) took it
+`TempoDown`, so retiring Tempo ([RFC-0027](../../decisions/rfc/RFC-0027/README.md)) took it
 along — collateral, not a decision, and this catalog kept listing it as live. Found by the
 RFC-0027 P5 docs audit and restored in its own file,
 `prometheusrules/observability/otel-collector-alerts.yaml`. Note *why* the export-failure
@@ -550,7 +550,7 @@ a cluster twin is a recorded gap. Pyroscope profiling-backend health is covered 
 ## 8b. ClickHouse (OTel OLAP engine)
 
 Source: `prometheusrules/observability/clickhouse-alerts.yaml`. Series come from
-three producers since [RFC-0028](../../proposals/rfc/RFC-0028/): the Altinity
+three producers since [RFC-0028](../../decisions/rfc/RFC-0028/): the Altinity
 operator's metrics Service (`/metrics` = operator control plane, `/chi` =
 metrics-exporter engine view), scraped by the chart's ServiceMonitor
 (`controllers/clickhouse-operator`), and — new with replication — the server's
@@ -619,34 +619,34 @@ use `for: 0m`, nothing filters by `job` (and `ClickHouseMetrics_*` overlaps the
 Keeper scrape here), and its node-down rule is a bare `up == 0` that cannot see
 a scrape with zero targets.
 
-Per-alert runbooks: [`runbooks/clickhouse/README.md`](../runbooks/clickhouse/README.md).
+Per-alert runbooks: [`runbooks/clickhouse/README.md`](../../runbooks/clickhouse/README.md).
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| ClickHouseReplicaUnreachable | warning | `max by (hostname)` of exporter fetch errors >0 | One replica cannot be fetched; peers still serve reads and writes, but it stops catching up. Aggregated by hostname because the series is per `(hostname, fetch_type)` — 21 series for 3 hosts, measured | 5m | [ClickHouseReplicaUnreachable](../runbooks/clickhouse/ClickHouseReplicaUnreachable.md) |
-| ClickHouseAllReplicasUnreachable | critical | fraction of distinct hosts with fetch errors `== 1` | OTel logs/traces store down; edge access logs (ClickHouse-only) dropped. Expressed as a ratio, not a count: a `>= 3` threshold would have paged when ONE replica had three failing fetch types (measured), and a ratio needs no edit on scale-out | 5m | [ClickHouseAllReplicasUnreachable](../runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md) |
-| ClickHouseZooKeeperExceptions | warning | Keeper exception rate >0 | A replica cannot reach the quorum: no writes, no part fetches, silent drift | 5m | [ClickHouseZooKeeperExceptions](../runbooks/clickhouse/ClickHouseZooKeeperExceptions.md) |
-| ClickHouseKeeperNoLeader | critical | `count(KeeperIsLeader == 1) == 0`, guarded with `OR on() vector(0)` | Quorum gone: every replicated table read-only, INSERTs fail, part fetches stop. SELECTs keep working, so nothing else looks wrong. The guard is what makes it fire when every keeper series disappears rather than only when a keeper reports a loss | 5m | [ClickHouseKeeperNoLeader](../runbooks/clickhouse/ClickHouseKeeperNoLeader.md) |
-| ClickHouseKeeperQuorumDegraded | warning | `max(KeeperSyncedFollowers) < 2`, same guard | Leader has lost a follower — writes still work, one more failure takes the quorum down. `max` because only the leader reports a real synced-follower count. Live-signal verified 2026-09-10: leader reported two synced followers | 5m | [ClickHouseKeeperQuorumDegraded](../runbooks/clickhouse/ClickHouseKeeperQuorumDegraded.md) |
-| ClickHouseReadonlyReplica | warning | `ClickHouseMetrics_ReadonlyReplica >0` | Replica lost its Keeper session — still answers reads, so nothing else notices | 5m | [ClickHouseReadonlyReplica](../runbooks/clickhouse/ClickHouseReadonlyReplica.md) |
-| ClickHouseOperatorDown | warning | `up{clickhouse-operator}==0` | CHI reconciles frozen (server keeps serving) | 10m | [ClickHouseOperatorDown](../runbooks/clickhouse/ClickHouseOperatorDown.md) |
-| ClickHouseDiskAlmostFull | warning | `DiskFreeBytes{disk="default"} / DiskTotalBytes{disk="default"} < 0.15` — pinned to the hot disk; label-compatible ratio live-verified 2026-09-10 | MergeTree refuses writes near full; the 90-day TTL cannot outrun sustained ingest. On local-path this ratio is the node filesystem, not the PVC | 15m | [ClickHouseDiskAlmostFull](../runbooks/clickhouse/ClickHouseDiskAlmostFull.md) |
-| ClickHouseDiskCritical | critical | same ratio `< 0.05`, same `disk="default"` pin | Write failures imminent. Growing the PVC is not an option on local-path; drop partitions or free the node | 5m | [ClickHouseDiskCritical](../runbooks/clickhouse/ClickHouseDiskCritical.md) |
-| ClickHouseTooManyParts | warning | active parts >300 | Merge backlog → delayed → rejected inserts | 10m | [ClickHouseTooManyParts](../runbooks/clickhouse/ClickHouseTooManyParts.md) |
-| ClickHouseInsertsDelayed | info | `chi_clickhouse_metric_DelayedInserts > 0` (gauge, not a rate) | The step before rejection | 10m | [ClickHouseInsertsDelayed](../runbooks/clickhouse/ClickHouseInsertsDelayed.md) |
-| ClickHouseServerErrorsElevated | info | `max by (replica) (rate(ClickHouseErrorMetric_ALL[5m])) > 5` | Worst-replica error census. Deliberately broad — includes routine codes, which is why it is info. Moved from a fleet-wide `sum` to a per-replica `max` when the metric changed, so three replicas at 3/s each no longer trips it; the trade buys attribution | 10m | [ClickHouseServerErrorsElevated](../runbooks/clickhouse/ClickHouseServerErrorsElevated.md) |
-| ClickHouseOperatorReconcileErrors | warning | host-reconcile errors >0 | CHI stuck between spec and reality | 15m | [ClickHouseOperatorReconcileErrors](../runbooks/clickhouse/ClickHouseOperatorReconcileErrors.md) |
-| ClickHouseExporterUnhealthy | warning | collector `send_failed_*{exporter="clickhouse"}` >0 | OTel→CH backpressure/loss. Static-valid only on 2026-09-10: exact failure counters were absent at rest, while queue and sent counters proved the exporter label | 10m | [ClickHouseExporterUnhealthy](../runbooks/clickhouse/ClickHouseExporterUnhealthy.md) |
-| ClickHouseS3Errors | warning | `max by (replica) (rate(ClickHouseErrorMetric_S3_ERROR{job="clickhouse-server"}[5m])) > 0` | A replica cannot reach the RustFS cold tier: hot-window reads and INSERTs survive, cold reads and TTL work fail. Live-signal verified 2026-09-10: three exact zero-valued series | 10m | [ClickHouseS3Errors](../runbooks/clickhouse/ClickHouseS3Errors.md) |
-| ClickHouseServerNotScraped | warning | `absent(up{job="clickhouse-server"} == 1)` | The `:9363` PodMonitor selects nothing or every replica's endpoint is down — ten rules report healthy while blind. Live-signal verified 2026-09-10: three targets at one | 10m | [ClickHouseServerNotScraped](../runbooks/clickhouse/ClickHouseServerNotScraped.md) |
-| ClickHouseTooManyPartsPerPartition | warning | `max by (replica) (ClickHouseAsyncMetrics_MaxPartCountForPartition) > 300` | The guards count parts in one partition. Live-signal verified 2026-09-10: three series at five; live delay/throw guards 1,000/3,000 | 10m | [ClickHouseTooManyPartsPerPartition](../runbooks/clickhouse/ClickHouseTooManyPartsPerPartition.md) |
-| ClickHouseOtelTTLLagging | warning | active daily partitions per `otel` table >93 | The 90-day DELETE TTL has stopped retiring partitions. Live-signal verified 2026-09-14: all three tables exported six active partitions | 6h | [ClickHouseOtelTTLLagging](../runbooks/clickhouse/ClickHouseOtelTTLLagging.md) |
-| ClickHouseSystemTablesLarge | warning | `sum by (hostname) (chi_clickhouse_table_parts_bytes{database="system",active="1"})` >2 GiB | A `system.*` log table without a TTL (or a stale `*_N` leftover) is filling the replica's 10Gi data volume that `otel` needs. Live-signal 2026-10-29: about 0.15 GiB per replica | 1h | [ClickHouseSystemTablesLarge](../runbooks/clickhouse/ClickHouseSystemTablesLarge.md) |
-| ClickHouseInsertsRejected | warning | `max by (replica) (rate(ClickHouseProfileEvents_RejectedInserts[5m])) > 0` | The terminal link of parts → delayed → rejected. Predicate exercised 2026-09-10 on an isolated low-guard table | 5m | [ClickHouseInsertsRejected](../runbooks/clickhouse/ClickHouseInsertsRejected.md) |
-| ClickHouseInsertsFailing | warning | `max by (replica) (rate(ClickHouseProfileEvents_FailedInsertQuery[5m])) > 0` | Every INSERT error for any reason. Predicate exercised 2026-09-10 on an isolated failed INSERT | 5m | [ClickHouseInsertsFailing](../runbooks/clickhouse/ClickHouseInsertsFailing.md) |
-| ClickHouseReplicationLag | warning | `max by (replica) (ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay) > 300` s | A replica five minutes behind serves stale data to a third of Grafana queries. Live-signal verified 2026-09-10: three series at zero | 10m | [ClickHouseReplicationLag](../runbooks/clickhouse/ClickHouseReplicationLag.md) |
-| ClickHouseKeeperSessionLost | warning | `max by (replica) (ClickHouseMetrics_ZooKeeperSession) < 1` | No live Keeper session: after `session_timeout_ms` every replicated table turns readonly. Live-signal verified 2026-09-10: three gauges at one | 2m | [ClickHouseKeeperSessionLost](../runbooks/clickhouse/ClickHouseKeeperSessionLost.md) |
-| ClickHouseReplicatedDataLoss | critical | `max by (replica) (increase(ClickHouseProfileEvents_ReplicatedDataLoss[10m])) > 0` | A part exists on no replica — rows are gone. Live-signal verified 2026-09-10: three zero-valued series; destructive predicate not induced | 1m | [ClickHouseReplicatedDataLoss](../runbooks/clickhouse/ClickHouseReplicatedDataLoss.md) |
+| ClickHouseReplicaUnreachable | warning | `max by (hostname)` of exporter fetch errors >0 | One replica cannot be fetched; peers still serve reads and writes, but it stops catching up. Aggregated by hostname because the series is per `(hostname, fetch_type)` — 21 series for 3 hosts, measured | 5m | [ClickHouseReplicaUnreachable](../../runbooks/clickhouse/ClickHouseReplicaUnreachable.md) |
+| ClickHouseAllReplicasUnreachable | critical | fraction of distinct hosts with fetch errors `== 1` | OTel logs/traces store down; edge access logs (ClickHouse-only) dropped. Expressed as a ratio, not a count: a `>= 3` threshold would have paged when ONE replica had three failing fetch types (measured), and a ratio needs no edit on scale-out | 5m | [ClickHouseAllReplicasUnreachable](../../runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md) |
+| ClickHouseZooKeeperExceptions | warning | Keeper exception rate >0 | A replica cannot reach the quorum: no writes, no part fetches, silent drift | 5m | [ClickHouseZooKeeperExceptions](../../runbooks/clickhouse/ClickHouseZooKeeperExceptions.md) |
+| ClickHouseKeeperNoLeader | critical | `count(KeeperIsLeader == 1) == 0`, guarded with `OR on() vector(0)` | Quorum gone: every replicated table read-only, INSERTs fail, part fetches stop. SELECTs keep working, so nothing else looks wrong. The guard is what makes it fire when every keeper series disappears rather than only when a keeper reports a loss | 5m | [ClickHouseKeeperNoLeader](../../runbooks/clickhouse/ClickHouseKeeperNoLeader.md) |
+| ClickHouseKeeperQuorumDegraded | warning | `max(KeeperSyncedFollowers) < 2`, same guard | Leader has lost a follower — writes still work, one more failure takes the quorum down. `max` because only the leader reports a real synced-follower count. Live-signal verified 2026-09-10: leader reported two synced followers | 5m | [ClickHouseKeeperQuorumDegraded](../../runbooks/clickhouse/ClickHouseKeeperQuorumDegraded.md) |
+| ClickHouseReadonlyReplica | warning | `ClickHouseMetrics_ReadonlyReplica >0` | Replica lost its Keeper session — still answers reads, so nothing else notices | 5m | [ClickHouseReadonlyReplica](../../runbooks/clickhouse/ClickHouseReadonlyReplica.md) |
+| ClickHouseOperatorDown | warning | `up{clickhouse-operator}==0` | CHI reconciles frozen (server keeps serving) | 10m | [ClickHouseOperatorDown](../../runbooks/clickhouse/ClickHouseOperatorDown.md) |
+| ClickHouseDiskAlmostFull | warning | `DiskFreeBytes{disk="default"} / DiskTotalBytes{disk="default"} < 0.15` — pinned to the hot disk; label-compatible ratio live-verified 2026-09-10 | MergeTree refuses writes near full; the 90-day TTL cannot outrun sustained ingest. On local-path this ratio is the node filesystem, not the PVC | 15m | [ClickHouseDiskAlmostFull](../../runbooks/clickhouse/ClickHouseDiskAlmostFull.md) |
+| ClickHouseDiskCritical | critical | same ratio `< 0.05`, same `disk="default"` pin | Write failures imminent. Growing the PVC is not an option on local-path; drop partitions or free the node | 5m | [ClickHouseDiskCritical](../../runbooks/clickhouse/ClickHouseDiskCritical.md) |
+| ClickHouseTooManyParts | warning | active parts >300 | Merge backlog → delayed → rejected inserts | 10m | [ClickHouseTooManyParts](../../runbooks/clickhouse/ClickHouseTooManyParts.md) |
+| ClickHouseInsertsDelayed | info | `chi_clickhouse_metric_DelayedInserts > 0` (gauge, not a rate) | The step before rejection | 10m | [ClickHouseInsertsDelayed](../../runbooks/clickhouse/ClickHouseInsertsDelayed.md) |
+| ClickHouseServerErrorsElevated | info | `max by (replica) (rate(ClickHouseErrorMetric_ALL[5m])) > 5` | Worst-replica error census. Deliberately broad — includes routine codes, which is why it is info. Moved from a fleet-wide `sum` to a per-replica `max` when the metric changed, so three replicas at 3/s each no longer trips it; the trade buys attribution | 10m | [ClickHouseServerErrorsElevated](../../runbooks/clickhouse/ClickHouseServerErrorsElevated.md) |
+| ClickHouseOperatorReconcileErrors | warning | host-reconcile errors >0 | CHI stuck between spec and reality | 15m | [ClickHouseOperatorReconcileErrors](../../runbooks/clickhouse/ClickHouseOperatorReconcileErrors.md) |
+| ClickHouseExporterUnhealthy | warning | collector `send_failed_*{exporter="clickhouse"}` >0 | OTel→CH backpressure/loss. Static-valid only on 2026-09-10: exact failure counters were absent at rest, while queue and sent counters proved the exporter label | 10m | [ClickHouseExporterUnhealthy](../../runbooks/clickhouse/ClickHouseExporterUnhealthy.md) |
+| ClickHouseS3Errors | warning | `max by (replica) (rate(ClickHouseErrorMetric_S3_ERROR{job="clickhouse-server"}[5m])) > 0` | A replica cannot reach the RustFS cold tier: hot-window reads and INSERTs survive, cold reads and TTL work fail. Live-signal verified 2026-09-10: three exact zero-valued series | 10m | [ClickHouseS3Errors](../../runbooks/clickhouse/ClickHouseS3Errors.md) |
+| ClickHouseServerNotScraped | warning | `absent(up{job="clickhouse-server"} == 1)` | The `:9363` PodMonitor selects nothing or every replica's endpoint is down — ten rules report healthy while blind. Live-signal verified 2026-09-10: three targets at one | 10m | [ClickHouseServerNotScraped](../../runbooks/clickhouse/ClickHouseServerNotScraped.md) |
+| ClickHouseTooManyPartsPerPartition | warning | `max by (replica) (ClickHouseAsyncMetrics_MaxPartCountForPartition) > 300` | The guards count parts in one partition. Live-signal verified 2026-09-10: three series at five; live delay/throw guards 1,000/3,000 | 10m | [ClickHouseTooManyPartsPerPartition](../../runbooks/clickhouse/ClickHouseTooManyPartsPerPartition.md) |
+| ClickHouseOtelTTLLagging | warning | active daily partitions per `otel` table >93 | The 90-day DELETE TTL has stopped retiring partitions. Live-signal verified 2026-09-14: all three tables exported six active partitions | 6h | [ClickHouseOtelTTLLagging](../../runbooks/clickhouse/ClickHouseOtelTTLLagging.md) |
+| ClickHouseSystemTablesLarge | warning | `sum by (hostname) (chi_clickhouse_table_parts_bytes{database="system",active="1"})` >2 GiB | A `system.*` log table without a TTL (or a stale `*_N` leftover) is filling the replica's 10Gi data volume that `otel` needs. Live-signal 2026-10-29: about 0.15 GiB per replica | 1h | [ClickHouseSystemTablesLarge](../../runbooks/clickhouse/ClickHouseSystemTablesLarge.md) |
+| ClickHouseInsertsRejected | warning | `max by (replica) (rate(ClickHouseProfileEvents_RejectedInserts[5m])) > 0` | The terminal link of parts → delayed → rejected. Predicate exercised 2026-09-10 on an isolated low-guard table | 5m | [ClickHouseInsertsRejected](../../runbooks/clickhouse/ClickHouseInsertsRejected.md) |
+| ClickHouseInsertsFailing | warning | `max by (replica) (rate(ClickHouseProfileEvents_FailedInsertQuery[5m])) > 0` | Every INSERT error for any reason. Predicate exercised 2026-09-10 on an isolated failed INSERT | 5m | [ClickHouseInsertsFailing](../../runbooks/clickhouse/ClickHouseInsertsFailing.md) |
+| ClickHouseReplicationLag | warning | `max by (replica) (ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay) > 300` s | A replica five minutes behind serves stale data to a third of Grafana queries. Live-signal verified 2026-09-10: three series at zero | 10m | [ClickHouseReplicationLag](../../runbooks/clickhouse/ClickHouseReplicationLag.md) |
+| ClickHouseKeeperSessionLost | warning | `max by (replica) (ClickHouseMetrics_ZooKeeperSession) < 1` | No live Keeper session: after `session_timeout_ms` every replicated table turns readonly. Live-signal verified 2026-09-10: three gauges at one | 2m | [ClickHouseKeeperSessionLost](../../runbooks/clickhouse/ClickHouseKeeperSessionLost.md) |
+| ClickHouseReplicatedDataLoss | critical | `max by (replica) (increase(ClickHouseProfileEvents_ReplicatedDataLoss[10m])) > 0` | A part exists on no replica — rows are gone. Live-signal verified 2026-09-10: three zero-valued series; destructive predicate not induced | 1m | [ClickHouseReplicatedDataLoss](../../runbooks/clickhouse/ClickHouseReplicatedDataLoss.md) |
 
 The consumer-side `ClickHouseExporterUnhealthy` complements `OtelCollectorDown`:
 the collector can be perfectly up while its ClickHouse exporter backpressures. A
@@ -771,10 +771,10 @@ the signal from CNPG's and ClickHouse's own metrics instead of the kubelet's.
 
 ## 8c. KEDA autoscaling
 
-Source: `prometheusrules/keda/alerts.yaml`. Runbooks: [`runbooks/keda/`](../runbooks/keda/README.md).
+Source: `prometheusrules/keda/alerts.yaml`. Runbooks: [`runbooks/keda/`](../../runbooks/keda/README.md).
 Dashboard: Kubernetes → **KEDA — Worker Autoscaling** (as-code board in `duynhlab/grafana-dashboards`, Kubernetes folder).
 
-KEDA ([ADR-055](../../proposals/adr/ADR-055-keda-worker-autoscaling/)) is the autoscaler behind
+KEDA ([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscaling/)) is the autoscaler behind
 both Temporal workers; when it fails, the failure is silent — no `ScaledObject` is evaluated and
 every worker freezes at its current replica count — so these four rules name the cause before
 `TemporalTaskQueueBacklogGrowing` (§8) names the symptom.
@@ -787,10 +787,10 @@ still stops — a failure the first three rules structurally cannot see.
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
-| KedaOperatorDown | critical | `up{keda-operator}==0 or absent(keda_build_info)` | Nothing evaluates a ScaledObject; both workers stop following the backlog | 5m | [KedaOperatorDown](../runbooks/keda/KedaOperatorDown.md) |
-| KedaMetricsApiServerDown | critical | `up{keda-operator-metrics-apiserver}==0 or absent(…)` — the absent() half is required: scaling the Deployment to 0 removes the target, so `up` vanishes rather than reading 0 (measured on Kind 2026-09-05) | The `external.metrics.k8s.io` adapter is gone: every KEDA-owned HPA reports `ScalingActive=False` and freezes, while the operator looks healthy | 5m | [KedaMetricsApiServerDown](../runbooks/keda/KedaMetricsApiServerDown.md) |
-| KedaScalerErrors | warning | `rate(keda_scaler_detail_errors_total[5m]) > 0` by scaledObject, scaler | One worker version's trigger cannot fetch its backlog (frontend unreachable, unknown build id, API budget) — it keeps its last replica count | 5m | [KedaScalerErrors](../runbooks/keda/KedaScalerErrors.md) |
-| KedaScaledObjectErrors | warning | `rate(keda_scaled_object_errors_total[5m]) > 0` by scaledObject | The object itself fails to reconcile — usually lifecycle skew: its target Deployment was already deleted by the Worker Controller | 5m | [KedaScaledObjectErrors](../runbooks/keda/KedaScaledObjectErrors.md) |
+| KedaOperatorDown | critical | `up{keda-operator}==0 or absent(keda_build_info)` | Nothing evaluates a ScaledObject; both workers stop following the backlog | 5m | [KedaOperatorDown](../../runbooks/keda/KedaOperatorDown.md) |
+| KedaMetricsApiServerDown | critical | `up{keda-operator-metrics-apiserver}==0 or absent(…)` — the absent() half is required: scaling the Deployment to 0 removes the target, so `up` vanishes rather than reading 0 (measured on Kind 2026-09-05) | The `external.metrics.k8s.io` adapter is gone: every KEDA-owned HPA reports `ScalingActive=False` and freezes, while the operator looks healthy | 5m | [KedaMetricsApiServerDown](../../runbooks/keda/KedaMetricsApiServerDown.md) |
+| KedaScalerErrors | warning | `rate(keda_scaler_detail_errors_total[5m]) > 0` by scaledObject, scaler | One worker version's trigger cannot fetch its backlog (frontend unreachable, unknown build id, API budget) — it keeps its last replica count | 5m | [KedaScalerErrors](../../runbooks/keda/KedaScalerErrors.md) |
+| KedaScaledObjectErrors | warning | `rate(keda_scaled_object_errors_total[5m]) > 0` by scaledObject | The object itself fails to reconcile — usually lifecycle skew: its target Deployment was already deleted by the Worker Controller | 5m | [KedaScaledObjectErrors](../../runbooks/keda/KedaScaledObjectErrors.md) |
 
 Two things to know before reading these rules. Metric names are KEDA **2.20**'s:
 `keda_scaler_detail_errors_total` is the per-scaler counter, `keda_scaler_errors_total` does not
@@ -846,7 +846,7 @@ healthy.
 | OrderParticipantDisagreement 💤 | warning | `increase(order_reconciler_participant_disagreements_total[30m])>0` | An order ran the inventory branch while its row says otherwise — the hold is repaired, but every later judgement is reading a wrong record | 5m |
 | OrderStartParticipantUnrecognised | warning | `increase(order_fulfillment_start_participant_total{source="unrecognised"}[30m])>0` | A start could not use the recorded participant and chose the branch from this process's flag instead | 5m |
 | OrderInventoryCommitLagHigh | warning | commit-lag p99 `>300s` | Confirmed orders hold merely-RESERVED stock, understating available-to-promise; right-censored, so the backlog alert is the severe partner | 15m |
-| InventoryReserveUnknownSKU | **critical** | `increase(inventory_reservation_total{outcome="unknown_sku"}[10m])>0` (count-once) | A saga tried to reserve a SKU with no balance row in ANY warehouse — a data gap on the money path that checkout's fail-closed layer cannot see mid-flight. The order fails with reason `UNKNOWN_SKU`, payment voided, nothing reserved | [runbook](../runbooks/microservices/InventoryReserveUnknownSKU.md) |
+| InventoryReserveUnknownSKU | **critical** | `increase(inventory_reservation_total{outcome="unknown_sku"}[10m])>0` (count-once) | A saga tried to reserve a SKU with no balance row in ANY warehouse — a data gap on the money path that checkout's fail-closed layer cannot see mid-flight. The order fails with reason `UNKNOWN_SKU`, payment voided, nothing reserved | [runbook](../../runbooks/services/InventoryReserveUnknownSKU.md) |
 | InventoryReservationInfraErrors | warning | inventory reservation infra-error rate | Reserve/commit/release failing inside inventory-service — the saga's stock steps cannot complete | see manifest |
 
 ## 9b. RFC-0021 phase 6 (payment doubt)
@@ -870,7 +870,7 @@ minutes is not in flight, it is not converging.
 | PaymentDoubtStale | critical | `max(payment_doubt_oldest_age_seconds)>3600` | A customer's money has been in an unnamed state for an hour and both automatic escapes have failed; only a human asking the provider settles it | 10m |
 | PaymentAttemptEvidenceLost 💤 | critical | `increase(payment_attempt_write_failures_total[15m])>0` | The attempt log refused a write, so the park was refused and a state nobody confirmed stands (a capture keeps its posted ledger leg) | 5m |
 | PaymentReconciliationDiscrepancy 💤 | critical | `increase(payment_reconciliation_discrepancies_total[1h])>0` | Real ledger-vs-provider drift — parked payments are excluded by design, so anything counted is money booked-not-collected or collected-not-booked | 10m |
-| PaymentReconciliationWindowViolation 💤 | warning | `increase(payment_reconciliation_window_violations_total[1h])>0` | The provider returned transactions outside the requested `[from, through)` window; they were excluded and the watermark held, so the window re-scans. A provider ignoring its bounds is what manufactured the first GameDay's phantom discrepancy | [runbook](../runbooks/microservices/PaymentReconciliationWindowViolation.md) |
+| PaymentReconciliationWindowViolation 💤 | warning | `increase(payment_reconciliation_window_violations_total[1h])>0` | The provider returned transactions outside the requested `[from, through)` window; they were excluded and the watermark held, so the window re-scans. A provider ignoring its bounds is what manufactured the first GameDay's phantom discrepancy | [runbook](../../runbooks/services/PaymentReconciliationWindowViolation.md) |
 | PaymentReconciliationStale | critical | `max(payment_reconciliation_watermark_age_seconds)>1800` | Reconciliation has not completed a pass in >30m — and while that is true the discrepancy page cannot fire at all, so real drift accumulates unseen | 15m |
 | PaymentDoubtBacklogGrowing | warning | `max(payment_doubt_open)>10` | Doubt is created faster than it is settled: a standing set of customers in limbo before any one is old enough to page | 30m |
 | PaymentDoubtSweepFailing 💤 | warning | `increase(payment_doubt_sweep_failures_total[30m])>0` | Worklist entries the sweep cannot act on at all — no automatic escape, so they will age into PaymentDoubtStale | 15m |
@@ -914,7 +914,7 @@ within four minutes of the store returning. Total outage-to-page latency was
 this alert is a confirmation that archiving is stuck, never an early warning. The
 idle-cluster arm also held: the second cluster paged only because it genuinely had
 36 failures on a segment that was in flight, not merely because it was quiet. Full
-timeline in the [runbook](../runbooks/postgresql/CNPGWALArchiveFailing.md).
+timeline in the [runbook](../../runbooks/postgresql/CNPGWALArchiveFailing.md).
 
 **`CNPGWALArchiveFailing` rewritten (2026-10-04).** The rule above was a pair of
 `increase()` arms. After the CNPG 1.30.1 upgrade restarted every Postgres pod, it
@@ -927,7 +927,7 @@ those values unchanged. Expect the page about 5 minutes after archiving stops, n
 18.
 
 Runbooks: one per alert under
-[`runbooks/microservices/`](../runbooks/microservices/).
+[`runbooks/microservices/`](../../runbooks/services/).
 
 ---
 
@@ -937,7 +937,7 @@ Almost never hand-written: the `slo` chart renders a `PrometheusServiceLevel` CR
 (which is why `grep PrometheusServiceLevel` in this repo finds only inventory's and keycloak's), and the
 **Sloth operator** expands each into recording rules; the **2 burn-rate alerts per SLO** come
 from the chart and `sloth/slo-alerts.yaml` (see the guard below). Detail:
-[slo-burn-rate-alerts.md](./slo-burn-rate-alerts.md), [SLO hub](../slo/README.md).
+[slo-burn-rate-alerts.md](./slo-burn-rate-alerts.md), [SLO hub](../../reliability/slo/README.md).
 
 - **22 SLOs → 44 alerts** = 9 HTTP services × 2 (chart-rendered; inventory opts out) + inventory × 2
   (hand-written, gRPC) + keycloak × 2 (hand-written, identity). Chart SLOs:
@@ -982,7 +982,7 @@ implemented yet — they are recommendations.
 ### Top 5 highest-value additions
 
 1. **AlertmanagerFailedToSendAlerts** — Watchdog proves the pipeline *up to* Alertmanager; nothing proves AM can actually reach the receiver (Slack/PagerDuty/email). A silent receiver failure swallows every other alert. (`VMAlertAlertmanagerErrors` covers only vmalert→AM, not AM→receiver.)
-2. ~~**Temporal schedule-to-start latency + task-queue backlog**~~ ✅ **Addressed** 2026-09-05 by `TemporalScheduleToStartLatencyHigh` (warning/critical) and `TemporalTaskQueueBacklogGrowing` (§8), shipped with the KEDA scaler that acts on them ([ADR-055](../../proposals/adr/ADR-055-keda-worker-autoscaling/)) — the best leading indicators that workers are under-provisioned; tasks pile up before any error fires. Both signals were already visualized (the backlog is a server metric, not an SDK one); what was missing was an actuator, and an alert whose only runbook was "open a PR".
+2. ~~**Temporal schedule-to-start latency + task-queue backlog**~~ ✅ **Addressed** 2026-09-05 by `TemporalScheduleToStartLatencyHigh` (warning/critical) and `TemporalTaskQueueBacklogGrowing` (§8), shipped with the KEDA scaler that acts on them ([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscaling/)) — the best leading indicators that workers are under-provisioned; tasks pile up before any error fires. Both signals were already visualized (the backlog is a server metric, not an SDK one); what was missing was an actuator, and an alert whose only runbook was "open a PR".
 3. **ValkeyReplicationLinkDown** (`redis_master_link_up==0`) — the actual Valkey HA/durability failure mode; currently unmonitored.
 4. ~~**CNPGContinuousArchivingFailing**~~ ✅ **Addressed** by `CNPGWALArchiveFailing` (§4b) — WAL archiving can stall (breaking PITR) while the last base backup still looks "recent", so `PostgresBackupTooOld` alone is insufficient.
 5. **etcdDatabaseQuotaLowSpace** + **KubeStateMetricsListErrors** — the two classic cluster-wide *silent* failures: an etcd quota freeze (`mvcc: database space exceeded`), and a KSM outage that silently stops every KSM-sourced k8s alert from evaluating.
@@ -999,7 +999,7 @@ implemented yet — they are recommendations.
 | TemporalSyncMatchRateLow | Temporal | `poll_success_sync / poll_success < 0.95` | warning | Tasks not handed off synchronously → added latency | ✅ context7 `/temporalio/documentation` |
 | ValkeyReplicationLinkDown | Valkey | `redis_master_link_up==0` | critical | Replica link loss — data durability/HA failure | general (redis_exporter community) |
 | ~~CNPGContinuousArchivingFailing~~ ✅ shipped as `CNPGWALArchiveFailing` (§4b) | CNPG | archiver failed-count rising / `last_archived_wal` stalled | critical | PITR silently broken while backup-age looks healthy | ✅ context7 `/cloudnative-pg/cloudnative-pg` |
-| pg_stat_io-based IO alerts (fsync-time spikes, eviction pressure) | CNPG | `cnpg_pg_stat_io_*` (exported 2026-08-25, `pg-io-waits` board) | warning | **Deliberately observe-first** — the signal is new here; alert thresholds come after a baseline period, not before | this repo's own custom query ([custom-metrics.md](../metrics/postgresql/custom-metrics.md#io--waits)) |
+| pg_stat_io-based IO alerts (fsync-time spikes, eviction pressure) | CNPG | `cnpg_pg_stat_io_*` (exported 2026-08-25, `pg-io-waits` board) | warning | **Deliberately observe-first** — the signal is new here; alert thresholds come after a baseline period, not before | this repo's own custom query ([custom-metrics.md](../../postgresql/monitoring/custom-metrics.md#io--waits)) |
 | KubePersistentVolumeInodesFillingUp | Kubernetes | `kubelet_volume_stats_inodes_free / kubelet_volume_stats_inodes < 0.03` | warning/critical | A PV can wedge on inodes while bytes look fine | general (k8s mixin) |
 | KubeClientCertificateExpiration | Control plane | `apiserver_client_certificate_expiration_seconds` < 7d / 24h | warning/critical | In-cluster PKI expiry silently breaks the cluster | general (k8s mixin) |
 | NodeClockNotSynchronizing / NodeClockSkewDetected | Node | `node_timex_sync_status==0`; skew > 0.05s | warning | Skew corrupts cert validation, distributed locks, metric timestamps | general (node-exporter mixin) |
@@ -1012,7 +1012,7 @@ implemented yet — they are recommendations.
 
 ### Already-tracked DB gaps (from the DR review)
 
-Recorded in [disaster-recovery.md → Known Gaps](../../databases/disaster-recovery.md#known-gaps-and-next-improvements):
+Recorded in [disaster-recovery.md → Known Gaps](../../postgresql/disaster-recovery.md#known-gaps-and-next-improvements):
 
 - **`platform-db-replica` DR cluster for platform tier** — not deployed in RFC-0018; product line retains `product-db-replica`.
 - **`payment` reconciliation gaps are closed.** RFC-0021 phase 6 added the
@@ -1033,7 +1033,7 @@ These were unresolved at that audit, not a statement of current status.
 
 - **Latency duplication — APPLIED (2026-08-06):** raw `MicroserviceHighLatencyP95/P99/LatencyCritical` overlap the Sloth latency SLO burn-rate on the same metric. The burn-rate alert stays the page; all three statics are now `warning` (non-paging here). Only `MicroserviceLatencyCritical` actually changed — P95/P99 were already `warning`. The name `MicroserviceLatencyCritical` was kept so runbook links and alert history survive; it describes the threshold tier, not the routing severity.
 - **Double-page on fail-closed 503s — APPLIED (2026-08-06):** `CheckoutAvailabilityErrors` / `CheckoutAvailabilityUnknownSKU` name the SKU and the fix; the Sloth `CheckoutHighErrorRate` / `CheckoutHighOverallErrorRate` pages fire off the same deliberate 503s. The 503 keeps burning budget (it is a real failed request) but the generic page is now inhibited while a precise one fires — `equal: ['service']`, `sloth_severity="page"`, availability/error-rate only. Latency pages are untouched: a fast 503 burns no latency budget, so one during the incident is a different problem. See [`vmalertmanager.yaml`](../../../kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml).
-- **Outage double-fire:** `MicroserviceNoTraffic` + `EdgeNoTraffic` can both fire for one outage — group them. Both are `warning`, and on this platform both fire benignly for ~40 min after any bounded traffic burst (no continuous synthetic load); the arithmetic and why `for:` was *not* lengthened are in the [`MicroserviceNoTraffic` runbook](../runbooks/microservices/MicroserviceNoTraffic.md#expected-on-a-rebuilt-cluster--read-this-first).
+- **Outage double-fire:** `MicroserviceNoTraffic` + `EdgeNoTraffic` can both fire for one outage — group them. Both are `warning`, and on this platform both fire benignly for ~40 min after any bounded traffic burst (no continuous synthetic load); the arithmetic and why `for:` was *not* lengthened are in the [`MicroserviceNoTraffic` runbook](../../runbooks/services/MicroserviceNoTraffic.md#expected-on-a-rebuilt-cluster--read-this-first).
   **`MicroserviceNoSuccessfulRequests` left this group on 2026-08-24.** Its guard was `rate(total[1h])>0` — *had* traffic — which made its condition a strict superset of `MicroserviceNoTraffic`'s, so it paged alongside every one of those benign warnings (measured: 8 `(app, namespace)` pairs on an idle cluster). The guard is now `rate(total[10m])>0`, so it fires only when requests are arriving and none succeed. Fixing the expression was chosen over Alertmanager inhibition for two reasons: the existing `inhibit_rules` match on `equal: ['alertname','namespace']` and so cannot relate two different alertnames, and an inhibited rule still reads `firing` in `/api/v1/rules`, which is what gate row K5.8 asserts against.
 - **Tuning signals, not incidents:** `PostgresCheckpointsTooFrequent`, `PostgresDeadTuplesHigh`, `PostgresDatabaseSizeLarge` are capacity/tuning signals — they should stay `warning`/`info`, never page (the user-facing symptom is already covered by latency/apdex/SLO).
 - **`KubeletTooManyPods`** is a static-ceiling cause alert — low value unless actually near the pod/node limit. It is also **inert on Kind** (measured 2026-08-31): its numerator `kubelet_running_pods` arrives, but the denominator `kubelet_node_config_assigned_pod_cidr_max_pods` returns zero series, so the division matches nothing. See §8b's inert-alerts table.
