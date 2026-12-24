@@ -19,7 +19,12 @@
     "worker": "node scripts/learning/worker.mjs",
     "setup": "node scripts/learning/setup.mjs",
     "doctor": "node scripts/learning/doctor.mjs",
-    "disconnect": "node scripts/learning/disconnect.mjs"
+    "disconnect": "node scripts/learning/disconnect.mjs",
+    "docs:check": "./scripts/docs-check.sh",
+    "docs:alerts": "python3 -I scripts/docs-alertcheck.py",
+    "docs:status": "python3 -I scripts/docs-statuscheck.py",
+    "docs:selftest": "./scripts/docs-check-selftest.sh",
+    "docs:events": "python3 scripts/semconv-catalog-check.py"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.6.0",

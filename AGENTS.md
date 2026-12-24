@@ -16,3 +16,10 @@ When the user has enabled project hooks, follow the per-turn instructions. Use o
 - A page's `status` is one value from the set of its `type`. The sets live in homelab's `scripts/docs-statuscheck.py` and are mirrored in `scripts/meta.mjs`: change both in the same piece of work.
 - This repository's own pages are `README.md`, `ROADMAP.md`, `CHANGELOGS.md`, `MEMORY.md`, `DREAM.md` and `guide/`. One fact has one home: link to it, and leave counts that drift out.
 - When homelab renames a heading or moves a page, record old to new in `knowledge/redirects.json`; the index fails on a target that does not exist.
+
+## Writing docs
+
+The docs skills live here, under `.claude/skills/`: `homelab-docs` for pages, `homelab-proposals` for RFCs and ADRs with the `proposals-researcher` agent, `homelab-drawio` for diagrams. The incident skill stays in homelab.
+
+- `npm run docs:check` checks the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter, inbound links. `npm run docs:status`, `docs:alerts`, `docs:events` and `docs:selftest` are the whole-tree checks CI runs.
+- A page links to manifests, scripts and the platform's README by relative path. Those files, and the alert rules a runbook quotes, are read from a homelab checkout beside this one, or from the directory `HOMELAB` names.
