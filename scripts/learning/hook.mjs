@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { openStore } from './store.mjs'
 import { matching } from './notebook.mjs'
 import { extract } from './fallback.mjs'
+import { repoRoot } from './settings.mjs'
 const optedOut = (prompt) =>
   /(?:\[no-kb\]|do not (?:save|remember|record)|don't (?:save|remember|record)|không (?:lưu|ghi nhớ)|đừng (?:lưu|ghi nhớ))/i.test(
     prompt || '',
@@ -16,7 +17,7 @@ export async function hook(event, project, strict = false, model) {
   if (!session || !cwd || !['UserPromptSubmit', 'Stop'].includes(name))
     return {}
   const base = fs.realpathSync(project)
-  if (fs.realpathSync(cwd) !== base) return {}
+  if (repoRoot(fs.realpathSync(cwd)) !== base) return {}
   const store = openStore(base)
   try {
     if (name === 'UserPromptSubmit') {

@@ -7,6 +7,7 @@ import {
   config,
   site,
   profiles,
+  repoRoot,
   projectSettings,
 } from './settings.mjs'
 import { openStore } from './store.mjs'
@@ -24,8 +25,10 @@ if (
   throw Error(
     'macOS/Linux: npm run setup -- /project codex|claude|both [--ollama LOCAL_MODEL]',
   )
-const project = fs.realpathSync(folder)
-if (/[\r\n]/.test(project)) throw Error('Invalid path')
+// Files go to the given checkout. A linked worktree registers its main checkout.
+const checkout = fs.realpathSync(folder)
+const project = repoRoot(checkout)
+if (/[\r\n]/.test(project + checkout)) throw Error('Invalid path')
 if (!fs.existsSync(path.join(site, '.generated/catalog.json'))) {
   const r = spawnSync(process.execPath, ['scripts/index.mjs'], {
     stdio: 'inherit',
@@ -36,10 +39,13 @@ if (!fs.existsSync(path.join(site, '.generated/catalog.json'))) {
 const db = openStore(project)
 db.sync()
 db.close()
-const { hooks, mcp, toml } = config(project, flags[1])
+const known =
+  checkout !== project && profiles().find((entry) => entry.project === project)
+const model = known ? known.model : flags[1]
+const { hooks, mcp, toml } = config(project, model)
 const writes = []
 function plan(rel, change) {
-  const file = path.join(project, rel),
+  const file = path.join(checkout, rel),
     parent = path.dirname(file)
   fs.mkdirSync(parent, { recursive: true })
   if (
@@ -101,13 +107,14 @@ for (const [file, content] of writes) {
 persist(
   activeFile,
   projectSettings([
-    { project, client, model: flags[1] },
+    known || { project, client, model },
     ...profiles().filter((entry) => entry.project !== project),
   ]),
 )
 console.log(
   'Active project:',
   project,
+  checkout === project ? '' : '· worktree ' + checkout,
   '·',
   client,
   '\nRestart the client in this directory and review MCP and hook permissions. Keep machine paths out of Git.',

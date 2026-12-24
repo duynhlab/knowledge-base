@@ -215,3 +215,70 @@ test('Change to a watched local manifest excludes an approved note from recall',
   assert.equal(s.recall('keda').length, 0)
   s.close()
 })
+function repoWithWorktree() {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'repo-')))
+  const main = path.join(base, 'main')
+  const tree = path.join(base, 'main.feature')
+  fs.mkdirSync(main)
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', main, ...args], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+  }
+  git('init', '-q', '-b', 'main')
+  git(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@example.invalid',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'init',
+  )
+  git('worktree', 'add', '-q', '-b', 'feature', tree)
+  return { base, main, tree }
+}
+test('A linked git worktree shares the store and the hook of its main checkout', () => {
+  const { base, main, tree } = repoWithWorktree()
+  const run = (cwd) => {
+    const out = spawnSync(
+      process.execPath,
+      ['scripts/learning/hook.mjs', main, '--remind'],
+      {
+        input: JSON.stringify({
+          session_id: 'wt',
+          cwd,
+          hook_event_name: 'UserPromptSubmit',
+          prompt: 'x',
+        }),
+        encoding: 'utf8',
+      },
+    )
+    return JSON.parse(out.stdout)
+  }
+  assert.match(run(tree).hookSpecificOutput.additionalContext, /ticket /)
+  const a = openStore(main)
+  const b = openStore(tree)
+  assert.equal(b.file, a.file)
+  assert.equal(b.project, main)
+  const record = b.finish({
+    ticket: b.start('s'),
+    lessons: [{ ...note, target: 'project' }],
+  })[0]
+  assert.equal(a.report()[0].items[0].id, record.id)
+  a.close()
+  b.close()
+  // A directory that only claims to be a worktree gets no access.
+  const forged = path.join(base, 'forged')
+  fs.mkdirSync(forged)
+  fs.writeFileSync(
+    path.join(forged, '.git'),
+    'gitdir: ' + path.join(main, '.git/worktrees/main.feature') + '\n',
+  )
+  assert.deepEqual(run(forged), {})
+  const f = openStore(forged)
+  assert.notEqual(f.file, openStore(main).file)
+  f.close()
+  assert.deepEqual(run(path.join(base)), {})
+})

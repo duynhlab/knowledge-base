@@ -67,6 +67,49 @@ test('Project setup merges settings once, doctor uses real MCP and preserves unr
   assert.ok(!read('.codex/config.toml').includes('duynhlab-kb'))
   assert.ok(!read('.claude/settings.local.json').includes('hook.mjs'))
 })
+test('Setup in a linked worktree writes the main checkout configuration and disconnect keeps the registration', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'wt-')))
+  const main = path.join(base, 'main')
+  const tree = path.join(base, 'main.feature')
+  fs.mkdirSync(main)
+  const git = (...args) =>
+    assert.equal(spawnSync('git', ['-C', main, ...args]).status, 0)
+  git('init', '-q', '-b', 'main')
+  git(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@example.invalid',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'init',
+  )
+  git('worktree', 'add', '-q', '-b', 'feature', tree)
+  const run = (script, ...args) =>
+    spawnSync(
+      process.execPath,
+      ['scripts/learning/' + script + '.mjs', ...args],
+      { encoding: 'utf8' },
+    )
+  assert.equal(run('setup', main, 'claude').status, 0)
+  const second = run('setup', tree, 'claude')
+  assert.equal(second.status, 0, second.stderr)
+  const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8')
+  assert.equal(read(tree, '.mcp.json'), read(main, '.mcp.json'))
+  assert.equal(
+    read(tree, '.claude/settings.local.json'),
+    read(main, '.claude/settings.local.json'),
+  )
+  assert.equal(run('doctor').status, 0)
+  assert.equal(run('disconnect', tree).status, 0)
+  assert.ok(!read(tree, '.mcp.json').includes('duynhlab-kb'))
+  assert.ok(read(main, '.mcp.json').includes('duynhlab-kb'))
+  assert.equal(run('doctor').status, 0)
+  assert.equal(run('disconnect', main).status, 0)
+  assert.notEqual(run('doctor').status, 0)
+})
 test('One task creates private Markdown, next session retrieves an unverified hint, no-kb skips, rejection clears it', async () => {
   const cwd = project(),
     db = openStore(cwd)

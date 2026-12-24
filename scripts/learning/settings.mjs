@@ -13,6 +13,30 @@ export const activeFile = path.join(
     createHash('sha256').update(site).digest('hex').slice(0, 24) +
     '.json',
 )
+// A linked git worktree belongs to its main checkout. Both links must agree,
+// so a directory cannot claim another repository by writing a .git file.
+export function repoRoot(dir) {
+  try {
+    const dot = path.join(dir, '.git')
+    if (!fs.lstatSync(dot).isFile()) return dir
+    const text = fs.readFileSync(dot, 'utf8').trim()
+    if (!text.startsWith('gitdir: ')) return dir
+    const gitdir = fs.realpathSync(path.resolve(dir, text.slice(8)))
+    const read = (name) =>
+      fs.readFileSync(path.join(gitdir, name), 'utf8').trim()
+    const common = fs.realpathSync(path.resolve(gitdir, read('commondir')))
+    if (
+      path.basename(common) !== '.git' ||
+      path.dirname(gitdir) !== path.join(common, 'worktrees') ||
+      fs.realpathSync(path.resolve(gitdir, read('gitdir'))) !==
+        fs.realpathSync(dot)
+    )
+      return dir
+    return path.dirname(common)
+  } catch {
+    return dir
+  }
+}
 export function settings() {
   if (!fs.existsSync(activeFile)) return null
   if (fs.lstatSync(activeFile).isSymbolicLink())

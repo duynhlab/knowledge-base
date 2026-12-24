@@ -81,7 +81,7 @@ Automatic approval applies only to a verbatim plain-text paragraph of 45–450 c
 | Graph | Data as of indexing time. Edges are Markdown links. Coordinates are precomputed with d3-force-3d. |
 | Private notes panel | Shown on the dev server when the selected node has notes. Notes are not embedded in the static graph data. |
 | Knowledge and Timeline | Read through an internal dev endpoint that checks the loopback address, Origin, method and headers. No multi-user authentication. |
-| SQLite | One store per real path of the project and the KB. Protected by the personal account's filesystem permissions, with no separate encryption. |
+| SQLite | One store per real path of the project and the KB. A linked git worktree uses the store of its main checkout. Protected by the personal account's filesystem permissions, with no separate encryption. |
 | Auto digest | Only with Ollama enabled. The result is shown if the fingerprint of the source list still matches. |
 | Git | No process commits, pushes or deploys automatically. |
 

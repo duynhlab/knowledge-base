@@ -7,17 +7,18 @@ import {
   activeFile,
   profiles,
   projectSettings,
+  repoRoot,
 } from './settings.mjs'
 import { persist } from './notebook.mjs'
 const all = profiles()
 const folder = process.argv[2] && fs.realpathSync(process.argv[2])
-const active = all.find((entry) => entry.project === folder)
+const active = all.find((entry) => entry.project === repoRoot(folder ?? ''))
 if (!active) throw Error('Specify an existing connected project.')
 const { project, client, model } = active
 const { hooks, mcp, toml } = config(project, model)
 const writes = []
 function plan(rel, fn) {
-  const file = path.join(project, rel)
+  const file = path.join(folder, rel)
   if (!fs.existsSync(file)) return
   if (fs.realpathSync(file) !== file) throw Error('Unexpected symlink')
   const original = fs.readFileSync(file, 'utf8')
@@ -60,11 +61,14 @@ if (client !== 'codex') {
   })
 }
 for (const [file, text] of writes) persist(file, text)
-const remaining = all.filter((entry) => entry.project !== project)
-if (remaining.length) persist(activeFile, projectSettings(remaining))
-else fs.unlinkSync(activeFile)
+// Removing a linked worktree keeps the registration of its main checkout.
+if (folder === project) {
+  const remaining = all.filter((entry) => entry.project !== project)
+  if (remaining.length) persist(activeFile, projectSettings(remaining))
+  else fs.unlinkSync(activeFile)
+}
 console.log(
   'Removed matching KB entries for',
-  project,
+  folder,
   '. Local notes retained. Check for manually edited entries, then restart your client.',
 )

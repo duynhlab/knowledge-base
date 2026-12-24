@@ -1,5 +1,6 @@
 // Local-only, one database per canonical working tree. No directory comes from an MCP request.
 import { publishLocal } from './notebook.mjs'
+import { repoRoot } from './settings.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -44,7 +45,7 @@ export const outcome = z
 export function openStore(root) {
   if (!root || !path.isAbsolute(root))
     throw Error('Specify the absolute project directory')
-  const project = fs.realpathSync(root)
+  const project = repoRoot(fs.realpathSync(root))
   if (
     !fs.statSync(project).isDirectory() ||
     project === path.parse(project).root ||
