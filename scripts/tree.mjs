@@ -44,6 +44,8 @@ export function workingTree(docs) {
     dir + '/knowledge/redirects.json',
     '{"pages":{},"anchors":{}}',
   )
+  // So does the chapter order: it names pages a branch may not hold.
+  fs.writeFileSync(dir + '/knowledge/modules.json', '[]')
   fs.writeFileSync(
     dir + '/knowledge/source.json',
     JSON.stringify({

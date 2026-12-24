@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { McpServer } from '@modelcontextprotocol/server'
@@ -7,13 +8,22 @@ import { body as strip } from './meta.mjs'
 import { search } from '../src/search.ts'
 // --docs <path> answers from that checkout's docs as they are on disk.
 // Without it, or when those docs do not index, the synced snapshot answers.
-const at = process.argv.indexOf('--docs')
-const tree =
-  at > 0
-    ? await import('./tree.mjs').then((m) =>
-        m.workingTree(process.argv[at + 1]),
-      )
-    : {}
+// --here takes both from the directory the client started in, which a client
+// names in CLAUDE_PROJECT_DIR: one configuration then serves every checkout.
+const given = (name) => {
+  const at = process.argv.indexOf(name)
+  return at > 0 ? process.argv[at + 1] : undefined
+}
+const here = process.argv.includes('--here')
+  ? path.resolve(process.env.CLAUDE_PROJECT_DIR || '.')
+  : undefined
+const project = given('--project') ?? here
+const checkout =
+  given('--docs') ??
+  (here && fs.existsSync(here + '/docs') ? here + '/docs' : undefined)
+const tree = checkout
+  ? await import('./tree.mjs').then((m) => m.workingTree(checkout))
+  : {}
 const generated = tree.dir
   ? pathToFileURL(tree.dir + '/.generated/')
   : new URL('../.generated/', import.meta.url)
@@ -34,13 +44,12 @@ const site = JSON.parse(read('../knowledge/site.json')).url
 const types = [...new Set(index.map((p) => p.type).filter(Boolean))].sort()
 const areas = [...new Set(index.map((p) => p.section))].sort()
 // The learning store is opened once, however many servers are built.
-const learning =
-  process.argv[2] === '--project'
-    ? await import('./learning/store.mjs').then((m) => ({
-        store: m.openStore(process.argv[3]),
-        outcome: m.outcome,
-      }))
-    : null
+const learning = project
+  ? await import('./learning/store.mjs').then((m) => ({
+      store: m.openStore(project),
+      outcome: m.outcome,
+    }))
+  : null
 // serveStdio asks for a fresh server per connection, and once more for a
 // discovery probe it may discard, so the server is built on demand.
 function build() {

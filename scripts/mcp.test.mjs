@@ -202,6 +202,50 @@ test('--docs answers from the docs of a checkout, not from the snapshot', async 
     fs.rmSync(repo, { recursive: true, force: true })
   }
 })
+test('--here takes the project and its docs from the directory the client started in', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-here-'))
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args])
+  fs.cpSync('docs', repo + '/docs', { recursive: true })
+  fs.writeFileSync(
+    repo + '/docs/platform/zebra-crossing.md',
+    '---\nsummary: Zebra crossings carry the quokka parade across the platform.\n---\n\n# Zebra crossing\n',
+  )
+  // A branch may not hold a page the site's chapter order names.
+  fs.rmSync(repo + '/docs/platform/setup.md')
+  git('init', '-q', '-b', 'feature/here')
+  git('add', '.')
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'one')
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-home-'))
+  const start = async (env) => {
+    const c = new Client({ name: 'mcp-test', version: '1' })
+    await c.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ['scripts/mcp.mjs', '--here', '--auto'],
+        env: { ...process.env, HOME: home, DUYNHLAB_KB_HOME: home, ...env },
+      }),
+    )
+    return c
+  }
+  const here = await start({ CLAUDE_PROJECT_DIR: repo })
+  // A directory without docs/ still gets the memory tools, on the snapshot.
+  fs.mkdirSync(home + '/project')
+  const bare = await start({ CLAUDE_PROJECT_DIR: home + '/project' })
+  try {
+    assert.match(here.getInstructions(), /working tree.*feature\/here/)
+    const names = (await here.listTools()).tools.map((t) => t.name)
+    assert.ok(names.includes('finish_task'), names.join())
+    assert.match(bare.getInstructions(), /snapshot/)
+    assert.ok(
+      (await bare.listTools()).tools.some((t) => t.name === 'recall_lessons'),
+    )
+  } finally {
+    await here.close()
+    await bare.close()
+    fs.rmSync(repo, { recursive: true, force: true })
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
 test('--docs falls back to the snapshot and says why when the docs do not index', async () => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-tree-'))
   fs.mkdirSync(repo + '/docs/platform', { recursive: true })
