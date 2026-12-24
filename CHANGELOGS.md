@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- Codex is no longer a condition of the beta exit; its gaps are recorded as debt in issue 53.
 - The cutover plan keeps a `backup/docs-before-cutover` branch in homelab at the commit before `docs/` is deleted.
 - The cutover plan is one step: the homelab pull request that repoints the links also deletes `docs/` there, so the two copies never exist side by side.
 - Setup registers nothing for a worktree whose branch does not enable the plugin yet when its main checkout does: the two share one local entry, so the worktree's registration gave the main checkout a second server.

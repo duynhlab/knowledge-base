@@ -138,7 +138,7 @@ Before asking for sign-off:
 
 - [ ] `npm run build` and `npm test` pass locally and in CI; `.generated/link-report.json` has no unresolved path.
 - [ ] Search, diagrams, mobile navigation and the graph work in the static preview.
-- [ ] Read-only MCP and the opt-in hooks work with both clients: project isolation, opt-out, recall and disconnect. `dist/client` holds no private data.
+- [ ] Read-only MCP and the opt-in hooks work in Claude Code: project isolation, opt-out, recall and disconnect. `dist/client` holds no private data. Codex is not a condition: its gaps are debt in [issue 53](https://github.com/duynhlab/knowledge-base/issues/53).
 - [ ] The snapshot is compared with homelab `main`, and the owner's approval is recorded.
 
 After sign-off, in one step, with no period where both copies exist (owner decision, 2026-12-24):
