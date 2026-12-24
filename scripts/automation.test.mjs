@@ -105,6 +105,32 @@ test('Project setup merges settings once, doctor uses real MCP and preserves unr
     ),
   )
 })
+test('Setup registers nothing where the plugin carries the server, and removes an older entry', () => {
+  const root = fs.realpathSync(project())
+  fs.mkdirSync(root + '/.claude')
+  fs.writeFileSync(
+    root + '/.claude/settings.json',
+    JSON.stringify({ enabledPlugins: { 'duynhlab@duynhlab': true } }),
+  )
+  const run = (script, ...args) =>
+    spawnSync(
+      process.execPath,
+      ['scripts/learning/' + script + '.mjs', ...args],
+      { encoding: 'utf8' },
+    )
+  const done = run('setup', root, 'claude')
+  assert.equal(done.status, 0, done.stderr)
+  assert.match(done.stdout, /plugin carries/)
+  assert.ok(claude().includes(root + '|mcp remove --scope local duynhlab-kb'))
+  assert.ok(!claude().includes(root + '|mcp add'))
+  assert.match(
+    fs.readFileSync(root + '/.claude/settings.local.json', 'utf8'),
+    /hook\.mjs/,
+  )
+  assert.equal(run('doctor').status, 0)
+  assert.ok(claude().includes(root + '|mcp get plugin:duynhlab:duynhlab-kb'))
+  assert.equal(run('disconnect', root).status, 0)
+})
 test('Setup in a linked worktree writes the main checkout configuration and disconnect keeps the registration', () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(tmp, 'wt-')))
   const main = path.join(base, 'main')

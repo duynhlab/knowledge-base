@@ -6,6 +6,7 @@ import {
   activeFile,
   config,
   claudeCli,
+  carried,
   legacyEntry,
   site,
   profiles,
@@ -108,13 +109,19 @@ if (client !== 'codex') {
   // A checkout with docs answers from its own, not from the snapshot.
   const docs = path.join(checkout, 'docs')
   claudeCli(checkout, ['mcp', 'remove', '--scope', 'local', 'duynhlab-kb'])
-  const added = claudeCli(
-    checkout,
-    claude(...(fs.existsSync(docs) ? ['--docs', docs] : [])),
-  )
-  if (added.status !== 0)
-    throw Error('claude mcp add failed: ' + added.stderr.trim())
-  console.log('Registered duynhlab-kb in the Claude Code local scope')
+  if (carried(checkout))
+    console.log(
+      'The duynhlab plugin carries the server here: nothing registered, and an older local entry removed',
+    )
+  else {
+    const added = claudeCli(
+      checkout,
+      claude(...(fs.existsSync(docs) ? ['--docs', docs] : [])),
+    )
+    if (added.status !== 0)
+      throw Error('claude mcp add failed: ' + added.stderr.trim())
+    console.log('Registered duynhlab-kb in the Claude Code local scope')
+  }
 }
 persist(
   activeFile,

@@ -6,6 +6,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- Where a project enables the duynhlab plugin, the plugin carries the MCP server and setup registers nothing for Claude Code: it removes the entry it registered before and writes the hooks. `npm run doctor` checks the plugin's server there. Before, one local-scope entry served a repository and all its worktrees, so the last worktree set up decided which docs every one of them read.
 - `--here` makes the MCP server take its project and its docs from the directory the client started in (`CLAUDE_PROJECT_DIR`), so one configuration serves a checkout and every worktree of it.
 - A working-tree index no longer needs the pages the site's chapter order names. Three of four connected checkouts were on branches without one of them, so `--docs` fell back to the snapshot there.
 - The README has a Usage section: reading the site, asking an agent, keeping lessons between sessions, and keeping the copy current.

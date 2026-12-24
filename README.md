@@ -34,7 +34,7 @@ npm run setup -- ../homelab claude   # or codex, or both
 npm run doctor
 ```
 
-Restart the client in that checkout, then check that `/mcp` lists `duynhlab-kb` and `/hooks` lists the two hooks. Each git worktree needs its own setup run with its own path. Then ask in plain words; the agent searches, reads the section it needs and cites the file:
+Restart the client in that checkout, then check that `/mcp` lists `duynhlab-kb` and `/hooks` lists the two hooks. Each git worktree needs its own setup run for the hooks. In a project that enables the duynhlab plugin the server comes with the plugin, in every worktree; elsewhere setup registers it. Then ask in plain words; the agent searches, reads the section it needs and cites the file:
 
 - "What does the KedaScaledObjectErrors runbook tell me to check first?"
 - "Why did we pick Envoy Gateway? Cite the ADR."

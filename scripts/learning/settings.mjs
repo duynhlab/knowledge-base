@@ -98,6 +98,19 @@ export function claudeCli(cwd, args) {
     )
   return run
 }
+// A checkout whose shared settings enable the duynhlab plugin gets the server
+// from it, in every worktree, so setup registers nothing there.
+export const pluginServer = 'plugin:duynhlab:duynhlab-kb'
+export function carried(checkout) {
+  try {
+    const shared = JSON.parse(
+      fs.readFileSync(path.join(checkout, '.claude/settings.json'), 'utf8'),
+    )
+    return shared.enabledPlugins?.['duynhlab@duynhlab'] === true
+  } catch {
+    return false
+  }
+}
 // The entry setup used to write into the project's shared .mcp.json.
 export const legacyEntry = (entry) =>
   entry?.args?.[0] === path.join(site, 'scripts/mcp.mjs')
