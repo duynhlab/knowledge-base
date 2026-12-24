@@ -1,0 +1,35 @@
+# Weekly update proposals. Minor and patch updates arrive grouped; a major
+# version gets its own pull request, so a breaking change is read before merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      tanstack:
+        applies-to: version-updates
+        patterns: ['@tanstack/*']
+        update-types: [minor, patch]
+      mcp:
+        applies-to: version-updates
+        patterns: ['@modelcontextprotocol/*', zod]
+        update-types: [minor, patch]
+      react:
+        applies-to: version-updates
+        patterns: [react, react-dom, '@types/react*']
+        update-types: [minor, patch]
+      build:
+        applies-to: version-updates
+        patterns: [vite, '@vitejs/*', typescript, prettier, cf]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
