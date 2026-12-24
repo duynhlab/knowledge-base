@@ -247,6 +247,15 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
     JSON.parse(fs.readFileSync('.generated/source.json')).ref,
   )
   assert.match(version.build, /^[0-9a-f]{40}$/)
+  // The site is public and the docs repository is not: nothing names it.
+  for (const file of fs.readdirSync('dist/client', { recursive: true })) {
+    const at = 'dist/client/' + file
+    if (/\.(js|json|html)$/.test(at) && fs.statSync(at).size < 3_000_000)
+      assert.ok(
+        !fs.readFileSync(at, 'utf8').includes('duynhlab/knowledge-base'),
+        at,
+      )
+  }
   assert.match(
     fs.readFileSync('dist/client/index.html', 'utf8'),
     new RegExp('docs ' + version.docs.ref.slice(0, 7)),

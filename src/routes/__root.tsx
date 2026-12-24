@@ -8,7 +8,8 @@ import {
 import { useEffect, useState, useRef } from 'react'
 import { Layers, Search, Sun, Moon } from 'lucide-react'
 import { SearchBox } from '../components/SearchBox'
-import source from '../../.generated/source.json'
+// The public record: it leaves out the address of the docs repository.
+import version from '../../.generated/public/version.json'
 import '../style.css'
 import '../reader.css'
 
@@ -175,7 +176,7 @@ function Root() {
         <SearchBox dialog={dialog} />
         <Outlet />
         <footer className="site-foot">
-          {'docs ' + source.ref.slice(0, 7) + ' · ' + source.branch}
+          {'docs ' + version.docs.ref.slice(0, 7) + ' · ' + version.docs.branch}
         </footer>
         <Scripts />
       </body>
