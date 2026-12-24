@@ -4,7 +4,11 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+## v0.5.0 · Final: the docs live here
+
 By [@duynhne](https://github.com/duynhne).
+
+The beta ends. Homelab deleted its `docs/` on 2026-12-24; pages are edited in this repository and read on the site. The sections below, down to the first v0.5.0 heading, are the same release in the order it was built.
 
 - The docs skills and the research agent left this repository for the duynhlab plugin; `.claude/settings.json` enables it here. The `diagrams` job checks the plugin repository out. `npm run docs:events:refresh` replaces homelab's `make semconv-catalog-refresh`. Homelab deleted its `docs/` (homelab 1736), so links from pages to the skills point at the plugin repository.
 - Docs are edited here. `npm run sync` and `knowledge/source.json` are gone: the build reads the docs revision from this repository's own commit, and `/version.json`, the footer and every MCP answer name it. Links that leave `docs/` go to the repository in `knowledge/platform.json` (homelab, `main`). `npm run doctor` says whether the index matches the checkout.
