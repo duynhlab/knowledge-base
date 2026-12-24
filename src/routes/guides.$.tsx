@@ -26,13 +26,22 @@ const pages = import.meta.glob<Page>('../../.generated/meta/*.json', {
 // Articles by file, kept out of loader data: what a loader returns is
 // serialised into the prerendered page, next to the article itself.
 const articles = new Map<string, string>()
-async function article(file: string) {
+// The server reads the article from the index. Guides are reached by full
+// page loads, so the browser reads it back from the page; a loader that does
+// run there has no article and loads the page whole.
+async function article(file: string, url: string) {
   if (articles.has(file)) return
-  const name = '/fragments/' + file.slice(5).replaceAll('/', '~') + '.txt'
   if (import.meta.env.SSR) {
     const fs = await import('node:fs')
-    articles.set(file, fs.readFileSync('.generated/public' + name, 'utf8'))
-  } else articles.set(file, await fetch(name).then((r) => r.text()))
+    const name = file.slice(5).replaceAll('/', '~')
+    articles.set(
+      file,
+      fs.readFileSync('.generated/articles/' + name + '.html', 'utf8'),
+    )
+  } else if (typeof document !== 'undefined') {
+    location.assign(url)
+    await new Promise(() => {})
+  }
 }
 
 export const Route = createFileRoute('/guides/$')({
@@ -46,7 +55,7 @@ export const Route = createFileRoute('/guides/$')({
           hit.file.slice(5).replaceAll('/', '~') +
           '.json'
       ](),
-      article(hit.file),
+      article(hit.file, hit.url),
     ])
     return page
   },

@@ -56,7 +56,7 @@ const data = '.generated'
 fs.rmSync(data, { recursive: true, force: true })
 fs.mkdirSync(data + '/pages', { recursive: true })
 fs.mkdirSync(data + '/public/raw', { recursive: true })
-fs.mkdirSync(data + '/public/fragments', { recursive: true })
+fs.mkdirSync(data + '/articles', { recursive: true })
 fs.mkdirSync(data + '/meta', { recursive: true })
 for (const file of files) {
   const out = data + '/public/raw/' + file
@@ -317,7 +317,7 @@ for (const file of pages) {
   // does not carry its article a second time inside its hydration data.
   const { html: article, outline: _, ...rest } = page
   save('meta/' + name + '.json', rest)
-  fs.writeFileSync(data + '/public/fragments/' + name + '.txt', article)
+  fs.writeFileSync(data + '/articles/' + name + '.html', article)
   catalog.push(entry)
   // Keep disjoint passages so nested headings don't duplicate their parents.
   const parts = sections.filter((s) => s.level > 1)
