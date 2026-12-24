@@ -72,8 +72,7 @@ test('Type, status and severity stay apart from the labels derived from them', (
     'Archived',
   )
   assert.equal(
-    classify({ status: 'inactive', type: 'runbook' }, 'docs/a.md')
-      .historical,
+    classify({ status: 'inactive', type: 'runbook' }, 'docs/a.md').historical,
     false,
   )
   assert.equal(

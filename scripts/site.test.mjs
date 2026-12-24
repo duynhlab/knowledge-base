@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { Client } from '@modelcontextprotocol/client'
 
 test('All docs have static HTML, raw bytes and a unique URL', () => {
   const catalog = JSON.parse(fs.readFileSync('.generated/catalog.json'))
@@ -65,7 +65,7 @@ test('Read-only MCP over stdio', async () => {
     assert.equal(meaning.markdown.length, Math.min(part.chars, 12000))
     assert.ok(!meaning.markdown.includes('## Impact'))
     const long = await call('search_docs', { query: 'kind e2e audit seed' })
-    assert.ok(long.some((p) => p.section))
+    assert.ok(long.some((p) => p.matchedSection?.id))
     assert.match(
       await call('read_doc', { file: '../package.json' }),
       /Unknown file/,
@@ -73,7 +73,7 @@ test('Read-only MCP over stdio', async () => {
     assert.ok(
       (
         await client.readResource({ uri: 'kb://guides' })
-      ).contents[0].text.includes('Envoy'),
+      ).contents[0].text.includes('- platform: '),
     )
   } finally {
     await client.close()

@@ -1,8 +1,8 @@
 import { checkLocal } from './fallback.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { Client } from '@modelcontextprotocol/client'
 import { config, settings } from './settings.mjs'
 import { openStore } from './store.mjs'
 const active = settings()
