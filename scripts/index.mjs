@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path/posix'
 import { parseMarkdown } from '@tanstack/markdown/parser'
 import { renderHtml } from '@tanstack/markdown/html'
+import { calloutsExtension } from '@tanstack/markdown/extensions/callouts'
 import Slugger from 'github-slugger'
 import hljs from 'highlight.js/lib/common'
 import mermaid from 'mermaid'
@@ -141,6 +142,7 @@ for (const file of pages) {
   const slugger = new Slugger()
   const ast = parseMarkdown(source, {
     headingIds: (title) => slugger.slug(title),
+    extensions: [calloutsExtension()],
   })
   const headings = ast.children
     .filter((n) => n.type === 'heading')

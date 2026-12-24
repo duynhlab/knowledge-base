@@ -157,6 +157,26 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
   )
   assert.match(html, /data-tag="severity" data-value="critical"/)
   assert.match(html, /Page details/)
+  // One source of section ids: what read_doc accepts is an anchor on the page.
+  let sections = 0
+  for (const name of fs.readdirSync('.generated/pages')) {
+    const page = JSON.parse(fs.readFileSync('.generated/pages/' + name, 'utf8'))
+    const anchors = new Set(
+      [...page.html.matchAll(/<h[1-6][^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
+    )
+    for (const s of page.outline) {
+      sections++
+      assert.ok(anchors.has(s.id), page.file + '#' + s.id)
+    }
+  }
+  assert.ok(sections > 8000)
+  // A GitHub alert is a callout, not a quote that shows its marker.
+  const alert = fs.readFileSync(
+    'dist/client/guides/secrets/openbao/index.html',
+    'utf8',
+  )
+  assert.match(alert, /class="markdown-alert markdown-alert-warning"/)
+  assert.doesNotMatch(alert, /\[!WARNING\]/)
   // Diagrams take their theme from the site toggle, never from the OS.
   const css = fs
     .readdirSync('dist/client/assets')
