@@ -1,6 +1,6 @@
 # Target workflows
 
-These diagrams describe the proposed architecture. The “Local version” column in the [roadmap](../ROADMAP.md) shows what works in v0.5.
+These diagrams describe the proposed architecture. The “Local version” column in the [roadmap](../ROADMAP.md) shows what works today.
 
 ## 1. Boundary between private memory and shared content
 

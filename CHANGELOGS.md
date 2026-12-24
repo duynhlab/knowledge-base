@@ -1,11 +1,12 @@
 # Knowledge Base release history
 
-Releases appear newest first. See [START-HERE.md](START-HERE.md) to run locally and [ROADMAP.md](ROADMAP.md) to distinguish current features from plans.
+Releases appear newest first. See the [README](README.md) to run locally and the [roadmap](ROADMAP.md) to tell current features from plans.
 
 ## Unreleased
 
 By [@duynhne](https://github.com/duynhne).
 
+- The repository's own pages are rewritten around what a reader wants to do: `README.md` routes, `guide/mcp.md` states the tools as they are today, and `guide/learning.md` holds the hooks, setup and flows that `START-HERE.md` and `roadmap/automation.md` each told in part. Removed: `START-HERE.md`, `AI-learning.md` (the v0.2 study), `roadmap/MCP.md`, `roadmap/modules.md`, `roadmap/backlog.csv`, two mockup images and the unused `scripts/config-example.mjs`. The beta plan lives in issue 20, not in a second list here.
 - One reading of a page feeds the site, search, the graph, llms.txt and MCP (`scripts/meta.mjs`). Type, status and severity are kept as written and apart from the labels derived from them. A status is one value from the set of its type, the sets homelab's `scripts/docs-statuscheck.py` enforces, so `inactive` is never `active` and a page without one is unknown, not active. The index stops on a status outside the set.
 - A superseded, withdrawn or archived page links what replaced it: `superseded_by` is read as Markdown links, several when the content was split, and `related_docs` returns them as `replacements`. `replaced_by` is no longer read.
 - Search is ranked by one rule on the site and in MCP (`src/search.ts`): an exact alert or page name first, then title, metric, summary and text, ranked before the list is cut. Archived, superseded and withdrawn pages and templates are left out unless History is ticked or a status is asked for.
