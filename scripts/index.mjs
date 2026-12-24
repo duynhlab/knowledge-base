@@ -58,7 +58,31 @@ for (const file of files) {
   fs.mkdirSync(path.dirname(out), { recursive: true })
   fs.copyFileSync(file, out)
 }
-mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: 'strict',
+  theme: 'auto',
+})
+// With theme 'auto' Mermaid ships its dark palette under the OS preference.
+// The site has its own toggle, so the block is keyed to that instead.
+const themed = /@media \(prefers-color-scheme:\s*dark\)\{([^{}]*\{[^{}]*\})\}/g
+function siteTheme(svg, file) {
+  const out = svg.replace(themed, ":root[data-dark='true'] $1")
+  if (out === svg || out.includes('prefers-color-scheme'))
+    throw Error(
+      'Mermaid no longer writes its dark palette as expected: ' + file,
+    )
+  return out
+}
+// A Draw.io image linked to its own file becomes a diagram figure, so it
+// gets the same zoom as a drawn one and the raw file is a link beside it.
+const drawio = (html) =>
+  html.replace(
+    /<p><a href="([^"]+\.svg)">(<img src="\1"[^>]*>)<\/a>((?:(?!<\/?p[ >])[\s\S])*?)<\/p>/g,
+    (all, href, img, rest) =>
+      `<figure class="diagram drawn">${img}<a href="${href}">Open SVG</a></figure>` +
+      (rest.trim() ? '<p>' + rest.trim() + '</p>' : ''),
+  )
 // Draw diagrams here, so pages ship SVG and no diagram runtime. A diagram
 // that fails to parse keeps its source block.
 async function diagrams(html, file) {
@@ -79,17 +103,19 @@ async function diagrams(html, file) {
         .update(file + i)
         .digest('hex')
         .slice(0, 12)
+    let svg
     try {
-      const { svg } = await mermaid.render(id, source)
-      out = out.replace(
-        block,
-        () => '<figure class="diagram">' + svg + '</figure>',
-      )
+      svg = (await mermaid.render(id, source)).svg
     } catch {
       failed.push(file)
+      continue
     }
+    out = out.replace(
+      block,
+      () => '<figure class="diagram">' + siteTheme(svg, file) + '</figure>',
+    )
   }
-  return out
+  return drawio(out)
 }
 const failed = []
 const drift = []

@@ -62,9 +62,15 @@ function Guide() {
         const tools = document.createElement('div')
         const content = document.createElement('div')
         let k = 1
-        const vector = figure.querySelector('svg')!
+        const vector = figure.querySelector<SVGSVGElement | HTMLImageElement>(
+          'svg, img',
+        )!
         const original = vector.style.cssText
-        const width = Math.max(vector.getBoundingClientRect().width, 880)
+        // A drawn image opens at its own size, where its labels are legible.
+        const width =
+          vector instanceof HTMLImageElement
+            ? vector.naturalWidth
+            : Math.max(vector.getBoundingClientRect().width, 880)
         function resize() {
           vector.style.maxWidth = 'none'
           vector.style.width = width * k + 'px'
