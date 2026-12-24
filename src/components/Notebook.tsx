@@ -34,7 +34,7 @@ import {
   type Note,
   type Evidence,
 } from './useNotebook'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 import '../memory.css'
 const docs = new Map(catalog.map((p) => [p.file, p]))
 const domains: Record<string, [string, typeof Boxes, string]> = {

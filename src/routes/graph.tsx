@@ -7,7 +7,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight as Out,
 } from 'lucide-react'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 import graph from '../../.generated/graph.json'
 import { useNotebook } from '../components/useNotebook'
 import { GraphTuning, useTuning } from '../components/GraphTuning'
@@ -123,6 +123,16 @@ function Explorer() {
       ? [...subset.ids].sort(rank)
       : related[direction].sort(rank)
   const page = catalog[focus]
+  // Summaries are not in the navigation index every page loads.
+  const [summaries, setSummaries] = useState<Record<string, string>>({})
+  useEffect(() => {
+    fetch('/catalog.json')
+      .then((r) => r.json())
+      .then((all: { file: string; summary: string }[]) =>
+        setSummaries(Object.fromEntries(all.map((p) => [p.file, p.summary]))),
+      )
+      .catch(() => {})
+  }, [])
   const { data } = useNotebook()
   const notes =
     data?.groups
@@ -234,7 +244,7 @@ function Explorer() {
                 </button>
               </div>
               <h2>{page.title}</h2>
-              <p>{page.summary}</p>
+              <p>{summaries[page.file]}</p>
               <a className="open-doc" href={page.url}>
                 Read full page <ArrowUpRight size={15} />
               </a>

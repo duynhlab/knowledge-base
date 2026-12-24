@@ -6,6 +6,8 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 By [@duynhne](https://github.com/duynhne).
 
+- The site publishes `/version.json` with the docs commit and branch and the knowledge-base commit it was built from, and shows the docs commit in the footer.
+- The entry chunk every page downloads no longer carries page summaries and metric names: 794 KB (184 KB gzip), down from 870 KB (208 KB gzip). Search and the graph panel load them on first use. A test holds the gzip size under 195 KB.
 - The learning store counts tickets per day by how they ended: opened, closed empty, closed with lessons, reminded. It keeps numbers only. `npm run doctor` prints the last seven days, which is the data for deciding when the hook should ask.
 - `npm run setup` registers the server for Claude Code with `claude mcp add --scope local` and `node` from `PATH`. It no longer writes machine paths into the project's shared `.mcp.json`, and removes the entry an older setup left there. A checkout with `docs/` is registered with `--docs`. `npm run disconnect` removes the registration; `npm run doctor` checks it and warns when `.codex/` is not ignored.
 - Every MCP answer names where it was read from: the commit, its branch, and whether that was the synced snapshot or a working tree. The server's instructions say the same.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, BookOpen, Expand, Network, X } from 'lucide-react'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 import incoming from '../../.generated/incoming.json'
 const lookup = new Map(catalog.map((p) => [p.file, p]))
 const from = (file: string) =>

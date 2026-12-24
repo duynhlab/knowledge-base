@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 import {
   GuideSidebar,
   ChapterInfo,

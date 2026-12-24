@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import catalog from '../../.generated/catalog.json'
+import catalog from '../../.generated/nav.json'
 import incoming from '../../.generated/incoming.json'
 const lookup = new Map(catalog.map((p) => [p.file, p]))
 export function Connections({

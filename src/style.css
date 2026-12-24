@@ -1217,3 +1217,12 @@ figure button {
   color: var(--muted);
   font-size: 13px;
 }
+
+.site-foot {
+  padding: 24px 32px;
+  color: var(--muted);
+  font:
+    11px ui-monospace,
+    monospace;
+  text-align: right;
+}

@@ -10,7 +10,7 @@ export type Entry = {
   url: string
   title: string
   section: string
-  summary: string
+  summary?: string
   kind: string
   lifecycle: string
   severity: string[]
@@ -81,7 +81,7 @@ function ranker(query: string) {
     const title = p.title.toLowerCase(),
       name = p.file.toLowerCase(),
       metrics = (p.metrics || '').toLowerCase(),
-      lead = p.summary.toLowerCase()
+      lead = (p.summary || '').toLowerCase()
     const metadata = [title, name, metrics, lead].join(' ')
     if (
       !words.length ||

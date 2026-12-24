@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import Fuse from 'fuse.js'
-import data from '../../.generated/catalog.json'
+import data from '../../.generated/nav.json'
 import {
   search,
   expandIndex,
@@ -12,14 +12,14 @@ import {
   type Filter,
 } from '../search'
 
-const catalog = data as Entry[]
-const fuse = new Fuse(catalog, {
+const nav = data as Entry[]
+const fuse = new Fuse(nav, {
   keys: ['title', 'file'],
   threshold: 0.34,
   ignoreLocation: true,
 })
 const values = (pick: (p: Entry) => string) =>
-  [...new Set(catalog.map(pick))].filter(Boolean).sort()
+  [...new Set(nav.map(pick))].filter(Boolean).sort()
 const filters: [keyof Filter, string, string[]][] = [
   ['type', 'Type', values((p) => p.type || p.kind.toLowerCase())],
   ['domain', 'Area', values((p) => p.section)],
@@ -51,6 +51,8 @@ export function SearchBox({
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>({})
   const [body, setBody] = useState<Record<string, Doc>>({})
+  // Summaries and metric names come with the first search.
+  const [catalog, setCatalog] = useState(nav)
   const [picked, setPicked] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const query = q.trim()
@@ -86,6 +88,11 @@ export function SearchBox({
         .then((r) => r.json())
         .then(expandIndex)
         .then(setBody)
+        .catch(() => {})
+    if (catalog === nav)
+      fetch('/catalog.json')
+        .then((r) => r.json())
+        .then(setCatalog)
         .catch(() => {})
   }
   const row = (p: Entry) => 'hit-' + p.file
@@ -164,7 +171,7 @@ export function SearchBox({
             const named = (
               p.title +
               ' ' +
-              p.summary +
+              (p.summary || '') +
               ' ' +
               (p.metrics || '')
             ).toLowerCase()
@@ -183,7 +190,7 @@ export function SearchBox({
                   {label(p)} · {p.file}
                 </small>
                 <small className="excerpt">
-                  <Marked text={p.summary} words={words} />
+                  <Marked text={p.summary || ''} words={words} />
                   {deep.length > 0 && <> · in the text: {deep.join(', ')}</>}
                 </small>
               </a>

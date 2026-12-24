@@ -8,6 +8,7 @@ import {
 import { useEffect, useState, useRef } from 'react'
 import { Layers, Search, Sun, Moon } from 'lucide-react'
 import { SearchBox } from '../components/SearchBox'
+import source from '../../.generated/source.json'
 import '../style.css'
 import '../reader.css'
 
@@ -173,6 +174,9 @@ function Root() {
         </header>
         <SearchBox dialog={dialog} />
         <Outlet />
+        <footer className="site-foot">
+          {'docs ' + source.ref.slice(0, 7) + ' · ' + source.branch}
+        </footer>
         <Scripts />
       </body>
     </html>

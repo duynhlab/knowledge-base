@@ -1,6 +1,8 @@
 import { terms } from '../src/search.ts'
 import { graph } from './graph.mjs'
 import fs from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import path from 'node:path/posix'
 import { parseMarkdown } from '@tanstack/markdown/parser'
 import { renderHtml } from '@tanstack/markdown/html'
@@ -341,6 +343,30 @@ for (const entry of catalog) {
   if (hints) fulltext[entry.file].hints = words[entry.file].hints = [...hints]
 }
 save('catalog.json', catalog)
+// What every page downloads: enough to navigate and filter. Summaries and
+// metric names arrive with the first search.
+save(
+  'nav.json',
+  catalog.map(({ summary, metrics, ...page }) => page),
+)
+// Which docs and which build a deployed site is.
+let build = 'unknown'
+try {
+  build = execFileSync(
+    'git',
+    ['-C', path.dirname(fileURLToPath(import.meta.url)), 'rev-parse', 'HEAD'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  ).trim()
+} catch {}
+save('public/version.json', {
+  docs: {
+    repository: origin.repository,
+    ref: origin.ref,
+    branch: origin.branch,
+    uncommitted: origin.uncommitted,
+  },
+  build,
+})
 save('incoming.json', Object.fromEntries(incoming))
 save('fulltext.json', fulltext)
 save('public/search.json', words)
