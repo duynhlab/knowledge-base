@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The decision index collects architectural choices with their context, alternatives and consequences."
 ---
 
@@ -17,23 +18,6 @@ cannot.
 | As-built contracts | [`docs/services/`](../../services/README.md) |
 | Agent skill | [homelab-proposals](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-proposals/SKILL.md) |
 | Runbooks (by topic) | [`docs/runbooks/`](../../runbooks/), [`docs/runbooks/postgresql/`](../../runbooks/postgresql/) |
-
-## Contents
-
-- [Artifact roles](#artifact-roles)
-- [Lifecycle](#lifecycle)
-- [Process](#process)
-- [When to create an ADR](#when-to-create-an-adr)
-- [One decision per ADR](#one-decision-per-adr)
-- [Status and Adoption](#status-and-adoption)
-- [Append-only rules](#append-only-rules)
-- [Naming and layout](#naming-and-layout)
-- [RFC Resulting decisions](#rfc-resulting-decisions)
-- [Review checklist](#review-checklist)
-- [Common mistakes](#common-mistakes)
-- [Definition of Done](#definition-of-done)
-- [Illustrative splits](#illustrative-splits)
-- [Records index](#records-index)
 
 ---
 

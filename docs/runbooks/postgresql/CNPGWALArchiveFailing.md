@@ -89,7 +89,7 @@ It is the benign case when **all** of these hold:
 - the cluster's `ContinuousArchiving` condition is `True`.
 
 Measured on 2026-08-06 during
-[drill DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#g3--cnpg-switchover-under-load):
+[drill DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#g3-cnpg-switchover-under-load):
 `failed_count = 1`, `last_failed_wal = 00000002.history`, 9 s after the promote,
 with `ContinuousArchiving: True` and `LastBackupSucceeded: True` throughout.
 Real archive breakage looks different — `failed_count` keeps climbing and

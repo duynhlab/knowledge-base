@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "External Secrets Operator syncs a static value from OpenBao KV v2 into a Kubernetes Secret."
 ---
 
@@ -12,7 +13,7 @@ sync from OpenBAO KV v2 into a Kubernetes Secret.
 | Path naming convention | [Secret organization](../../security/secrets.md#secret-organization) |
 | OpenBAO bootstrap flow | [OpenBAO initial setup](./openbao-initial-setup.md) |
 
-## 1. Add to OpenBAO bootstrap script
+## Add to OpenBAO bootstrap script
 
 Edit `kubernetes/infra/configs/secrets/openbao-bootstrap/configmap.yaml`:
 
@@ -23,9 +24,9 @@ bao kv put secret/local/services/my-service/credentials key1="value1" key2="valu
 
 For **prod-only operator-supplied secrets** (not in Git), seed after cluster
 create — see
-[OpenBAO initial setup § Step 6](./openbao-initial-setup.md#step-6--seed-bootstrap-only-cloudflare-token-operator).
+[OpenBAO initial setup § Step 6](./openbao-initial-setup.md#step-6-seed-bootstrap-only-cloudflare-token-operator).
 
-## 2. Create ExternalSecret (namespace-specific)
+## Create ExternalSecret (namespace-specific)
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -53,7 +54,7 @@ Place the manifest alongside the workload it serves — DB secrets under
 `kubernetes/infra/configs/databases/clusters/*/secrets/`; shared secrets under
 `kubernetes/infra/configs/secrets/cluster-external-secrets/`.
 
-## 3. Or use ClusterExternalSecret (shared across namespaces)
+## Or use ClusterExternalSecret (shared across namespaces)
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -82,14 +83,14 @@ spec:
 For backup credentials, use label `platform.duynhlab/backup: "cnpg"` — see
 [Backup secrets](../../security/secrets.md#shared-secrets-clusterexternalsecret).
 
-## 4. Deploy
+## Deploy
 
 ```bash
 make validate
 make flux-push && make flux-sync
 ```
 
-## 5. Verify
+## Verify
 
 ```bash
 kubectl get externalsecret <secret-name> -n <namespace>

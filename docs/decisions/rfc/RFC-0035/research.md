@@ -35,27 +35,6 @@ last_updated: "2026-12-21"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What an application event bus on Kafka is](#what-an-application-event-bus-on-kafka-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Candidate design from the owner's answers](#candidate-design-from-the-owners-answers)
-11. [Alternatives](#alternatives)
-12. [Open questions](#open-questions)
-13. [FAQ](#faq)
-14. [References](#references)
-15. [Context7 audit log](#context7-audit-log)
-16. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

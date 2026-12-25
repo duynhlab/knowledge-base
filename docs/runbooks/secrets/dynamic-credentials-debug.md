@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "The investigation traces missing runtime passwords from OpenBao database roles to service pods."
 ---
 

@@ -3,7 +3,6 @@ type: runbook
 severity: warning
 metric: "`chi_clickhouse_table_partitions{database=\"otel\",active=\"1\"}`"
 threshold: more than 93 active daily partitions for 6 hours
-tables: "`otel_logs`, `otel_traces`, `otel_traces_trace_id_ts`"
 source: "`prometheusrules/observability/clickhouse-alerts.yaml`"
 local_stack: "not present — no Altinity table exporter"
 ---
@@ -19,6 +18,8 @@ An OTel table has exceeded 93 active daily partitions for six hours.
 That exceeds the 90-day DELETE TTL even with boundary and merge-scheduling
 headroom. The rule filters `active="1"` and
 takes the maximum across replicas; inactive historical parts must not be added.
+
+Tables: `otel_logs`, `otel_traces`, `otel_traces_trace_id_ts`.
 
 ## Impact
 

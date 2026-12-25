@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Onboarding a service to product-db requires a dedicated database, roles and credentials."
 ---
 
@@ -8,13 +9,13 @@ Give a new service its own database, roles, and credentials on the shared
 `product-db` cluster — a service triplet, client/pooler registrations, and an
 HBA allow rule in `instance.yaml` before its terminal reject.
 
-| | |
+| Item | Detail |
 |---|---|
-| **Pattern** | Per-service triplet ([ADR-013](../../decisions/adr/ADR-013-per-service-db-triplet/)) on the owner / migrator / runtime split ([ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/), [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/)) |
-| **Time** | ~15 minutes + one PR |
-| **Reference service** | `kubernetes/infra/configs/databases/clusters/product-db/services/cart.yaml` |
-| **Concepts** | [012 — Declarative Role & Database Management](../../databases/postgresql/declarative-role-management.md) |
-| **Three-role services** | Every service on both clusters (RFC-0029) — see [Three-role service](#three-role-service) |
+| Pattern | Per-service triplet ([ADR-013](../../decisions/adr/ADR-013-per-service-db-triplet/)) on the owner / migrator / runtime split ([ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/), [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/)) |
+| Time | ~15 minutes + one PR |
+| Reference service | `kubernetes/infra/configs/databases/clusters/product-db/services/cart.yaml` |
+| Concepts | [012 — Declarative Role & Database Management](../../databases/postgresql/declarative-role-management.md) |
+| Three-role services | Every service on both clusters (RFC-0029) — see [Three-role service](#three-role-service) |
 
 ## Steps
 

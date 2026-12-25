@@ -18,26 +18,6 @@ last_updated: "2026-08-15"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What convergence means here](#what-convergence-means-here)
-4. [The two stacks, side by side](#the-two-stacks-side-by-side)
-5. [Core mechanism — what actually changes](#core-mechanism--what-actually-changes)
-6. [Glossary](#glossary)
-7. [Worked example — one screen, both ways](#worked-example--one-screen-both-ways)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Alternatives](#alternatives)
-11. [Open questions](#open-questions)
-12. [FAQ](#faq)
-13. [References](#references)
-14. [Context7 audit log](#context7-audit-log)
-15. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

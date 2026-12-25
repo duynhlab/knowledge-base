@@ -4,7 +4,6 @@ severity: critical
 source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
 clusters: "`platform-db`"
 custom_query: "`pg_role_config` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
-guarded_roles: "`review_migrator` = `{role=review_owner}`"
 ---
 
 # CNPGRoleConfigDrift
@@ -16,6 +15,8 @@ migrator is missing, or its session defaults (`pg_roles.rolconfig`) are not
 exactly `role=<svc>_owner`. The role catalog CronJob restores the value every
 10 minutes, so a drift that outlives two runs means the CronJob is failing or
 something rewrites the value faster than it.
+
+Guarded roles: `review_migrator` = `{role=review_owner}`.
 
 ## Impact
 

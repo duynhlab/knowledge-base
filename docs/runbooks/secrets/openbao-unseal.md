@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Recovery checks connect sealed OpenBao pods to secret store errors and stalled Flux reconciliation."
 ---
 

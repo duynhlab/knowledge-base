@@ -227,7 +227,7 @@ future-app placeholders) see
 > the `openbao-bootstrap` Job seeds a **dev placeholder** so the ExternalSecret
 > syncs; on **prod** the real token is operator-supplied (not in Git) and
 > re-seeded after every fresh cluster — see
-> [OpenBAO initial setup § Step 6](../runbooks/secrets/openbao-initial-setup.md#step-6--seed-bootstrap-only-cloudflare-token-operator).
+> [OpenBAO initial setup § Step 6](../runbooks/secrets/openbao-initial-setup.md#step-6-seed-bootstrap-only-cloudflare-token-operator).
 
 ### Kubernetes secret catalog
 

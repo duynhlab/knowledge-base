@@ -4,7 +4,6 @@ summary: "The proposal moves workloads from Kind to a persistent mini PC cluster
 status: provisional
 scope: infra
 created: "2026-07-04"
-review_evidence: "Repository and official-documentation review, 2026-10-12; no hardware or runtime qualification"
 ---
 
 # RFC-0011: Homelab migration — Kind to mini PCs (1 → 3 node HA)
@@ -17,6 +16,8 @@ Move the platform onto durable hardware with verified recovery before migrating 
 > at **Proposed / Not started**. This RFC is not a purchase order or a deployment runbook.
 
 Implementation tracking: [#1499](https://github.com/duynhlab/homelab/issues/1499). This work item does not change the record's design status.
+
+Review evidence: Repository and official-documentation review, 2026-10-12; no hardware or runtime qualification.
 
 ## Summary
 

@@ -3,7 +3,6 @@ type: runbook
 severity: warning
 metric: "`chi_clickhouse_table_parts_bytes{database=\"system\",active=\"1\"}`, summed per replica"
 threshold: "more than 2 GiB (20 % of the 10Gi data PVC) for 1 hour"
-baseline: "about 0.15 GiB per replica on Kind, 2026-10-29"
 source: "`prometheusrules/observability/clickhouse-alerts.yaml`"
 local_stack: "not present — no Altinity table exporter"
 ---
@@ -29,6 +28,8 @@ every declared log table bounded. Crossing 2 GiB usually means one of these:
   drops it. A leftover keeps its old TTL, so it empties out unless the
   original had none;
 - a TTL that stopped retiring parts (merges stuck, disk or Keeper trouble).
+
+Baseline: about 0.15 GiB per replica on Kind, 2026-10-29.
 
 ## Impact
 

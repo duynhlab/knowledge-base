@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Start here when a database is down."
 ---
 
@@ -15,7 +16,7 @@ incident is a drill you did not get to schedule.
 > (IC) and database recovery owner (per [disaster-recovery.md ownership](../../databases/postgresql/disaster-recovery.md#ownership)).
 > Recovery decisions are the IC's go/no-go, not the first responder's.
 
-## 0. Triage (first 5 minutes)
+## Triage (first 5 minutes)
 
 ```bash
 # What is actually broken?
@@ -52,7 +53,7 @@ flowchart TB
   storeLost -->|"yes"| s5["Scenario 5: Object-store loss"]
 ```
 
-## Scenario 1 — primary pod/node down, cluster intact
+## Scenario 1: primary pod/node down, cluster intact
 
 **Symptom:** one instance (often the primary) is down; replicas are healthy.
 **Path:** CNPG fails over automatically (sync quorum `ANY 1` makes acknowledged
@@ -71,7 +72,7 @@ kubectl cnpg promote product-db product-db-2 -n product
 
 Then confirm PgDog routes to the new primary and the app reconnects.
 
-## Scenario 2 — whole `product-db` cluster lost, DR replica healthy
+## Scenario 2: whole `product-db` cluster lost, DR replica healthy
 
 **Symptom:** the primary cluster is gone/frozen but `product-db-replica` is alive and
 replaying. **Path:** DR promotion. RPO ≤ `archive_timeout` (5 min).
@@ -119,7 +120,7 @@ flux reconcile helmrelease pgdog-product -n product
 
 Detailed sequence: [disaster-recovery.md → DR promotion outline](../../databases/postgresql/disaster-recovery.md#dr-promotion-outline).
 
-## Scenario 3 — bad data / corruption (DROP, bad migration)
+## Scenario 3: bad data / corruption (DROP, bad migration)
 
 **Symptom:** data is wrong, not missing infrastructure. **Do not fail over or
 promote** — the bad WAL has already reached every standby. **Path:** PITR restore
@@ -141,7 +142,7 @@ Validate schema + row counts on the restored cluster, then decide cut-over vs
 selective data extraction with the IC. Full steps:
 [backup-restore.md → Point-in-time recovery](./backup-restore.md#point-in-time-recovery).
 
-## Scenario 4 — total loss (primary + DR replica gone)
+## Scenario 4: total loss (primary + DR replica gone)
 
 **Symptom:** both clusters are gone, but the object store survives. **Path:**
 bootstrap a fresh cluster directly from `s3://pg-backups-cnpg/product-db/` (latest
@@ -156,7 +157,7 @@ kubectl get cluster -n product -w
 Because the DR replica is also gone, plan to re-establish a new DR replica after
 the primary is back (re-apply `product-db-replica`).
 
-## Scenario 5 — RustFS / object store lost
+## Scenario 5: RustFS / object store lost
 
 **Symptom:** RustFS is unreachable; `PostgresBackupFailed` / `PostgresBackupTooOld`
 firing. **The running primary keeps serving** — this is not an outage yet, but the
@@ -185,7 +186,7 @@ This scenario is why co-located RustFS is the single biggest DR gap — see
 - Security owner reviews object-store/secret access used during recovery.
 - Change approver signs off on write-path cut-over (Scenario 2/4).
 
-## After recovery — capture evidence
+## After recovery: capture evidence
 
 Recovery is not done until it is recorded. Fill in the
 [drill evidence log](./restore-and-failover-drills.md#evidence-log-template)

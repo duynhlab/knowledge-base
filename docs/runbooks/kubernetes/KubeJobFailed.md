@@ -4,7 +4,6 @@ severity: warning
 category: workloads
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/workload-alerts.yaml`"
 metrics: "`kube_job_status_failed` (kube-state-metrics)"
-identity_label: "`exported_namespace` is the Job namespace; `namespace` is the scrape target"
 status: active
 dashboard: "Observability → Kubernetes cluster overview"
 local_stack: "not present — no Kubernetes in the compose stack"
@@ -17,6 +16,8 @@ local_stack: "not present — no Kubernetes in the compose stack"
 A Job has failed pods for 5 minutes. The Job controller has exhausted (or is
 burning through) its backoff retries — the work the Job carries did not
 complete.
+
+Identity label: `exported_namespace` is the Job namespace; `namespace` is the scrape target.
 
 ## Impact
 

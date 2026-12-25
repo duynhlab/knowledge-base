@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Database procedures cover CloudNativePG, PgDog, backup recovery and service database access."
 ---
 

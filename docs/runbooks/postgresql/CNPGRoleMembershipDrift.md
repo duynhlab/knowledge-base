@@ -4,7 +4,6 @@ severity: critical
 source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-086](../../decisions/adr/ADR-086-guard-membership-options/))"
 clusters: "`platform-db`"
 custom_query: "`pg_role_membership` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
-guarded_edges: "`vault_rotator → notification_runtime` = `ADMIN TRUE, INHERIT FALSE, SET FALSE` · `<svc>_migrator → <svc>_owner` (review, user, shipping, notification) = `ADMIN FALSE, INHERIT FALSE, SET TRUE` · `db_authz → authz_admin` = `ADMIN FALSE, INHERIT TRUE, SET TRUE` ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
 ---
 
 # CNPGRoleMembershipDrift
@@ -17,6 +16,8 @@ shape written in the query. CNPG `DatabaseRole.inRoles` models only the
 membership's name: if CNPG recreates it, PostgreSQL defaults apply
 (`ADMIN FALSE, INHERIT TRUE, SET TRUE`), and CNPG never checks the catalog
 afterwards.
+
+Guarded edges: `vault_rotator → notification_runtime` = `ADMIN TRUE, INHERIT FALSE, SET FALSE` · `<svc>_migrator → <svc>_owner` (review, user, shipping, notification) = `ADMIN FALSE, INHERIT FALSE, SET TRUE` · `db_authz → authz_admin` = `ADMIN FALSE, INHERIT TRUE, SET TRUE` ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/)).
 
 ## Impact
 

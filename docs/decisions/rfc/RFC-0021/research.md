@@ -28,25 +28,6 @@ last_updated: "2026-07-23"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What the overhaul is](#what-the-overhaul-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [vs platform as-built](#vs-platform-as-built)
-8. [Integration paths](#integration-paths)
-9. [Alternatives](#alternatives)
-10. [Open questions](#open-questions)
-11. [FAQ](#faq)
-12. [References](#references)
-13. [Context7 audit log](#context7-audit-log)
-14. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

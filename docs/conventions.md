@@ -38,6 +38,7 @@ The other types keep the shape that their own template or skill defines:
 | `chapter` | Questions this chapter answers, Mental model, How it works, On this platform, Observe it, Failure modes and trade-offs, Misconceptions and challenge questions, Teach-back checklist, Related. Templates: [postgresql-chapter.md](_templates/postgresql-chapter.md), [clickhouse-chapter.md](_templates/clickhouse-chapter.md). |
 | `runbook` | The sections in [runbook.md](_templates/runbook.md). |
 | `adr`, `rfc`, `research` | The record templates under [decisions](decisions/README.md), written with the `homelab-proposals` skill. |
+| `annex` | A page that sits beside one RFC and records its work: a tracking list, a delivery plan, a rollback record or a drill record. It has no fixed sections, and `owning_rfc` links the RFC. |
 | `hub` | A folder `README.md`: one line for each page it lists. |
 | `diagrams` | The diagram index that the `homelab-drawio` skill writes. |
 | `audit` | The row tables of the audit runbook that it executes. |
@@ -64,6 +65,7 @@ A page carries only the keys that `knowledge/page-types.json` declares: the keys
 | `chapter` | `audience`, `audience_note`, `prerequisites`, `deployment_status`, `deployment_status_note`, `platform_scope`, `evidence_context`, `this_page_owns`, `not_this_page` |
 | `reference` | `normative` |
 | `runbook`, `adr`, `rfc`, `research` | The keys that the template of the type carries. The file holds the full list. |
+| `annex` | `owning_rfc` |
 | `explanation`, `how-to`, `tutorial`, `service-api`, `hub`, `diagrams`, `audit` | None |
 | `template` | Any key that a type declares |
 
@@ -136,7 +138,7 @@ The words `MUST`, `SHOULD` and `MAY` appear only where `knowledge/page-types.jso
 
 | `normative` of the type | Pages that use the words |
 |---|---|
-| `true` | Every page of the type. Today: `service-api`. |
+| `true` | Every page of the type. Today: `service-api`, `adr` and `rfc`. A design record states requirements in these words. |
 | `"page"` | A page that sets `normative: true` in its frontmatter. Today: `reference`. |
 | Not set | None |
 

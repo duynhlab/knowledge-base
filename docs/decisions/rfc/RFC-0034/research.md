@@ -19,24 +19,6 @@ last_updated: "2026-10-28"
 
 Implementation tracking: [#1502](https://github.com/duynhlab/homelab/issues/1502). This work item does not change the record's design status.
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What labels and annotations are](#what-labels-and-annotations-are)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Alternatives](#alternatives)
-11. [Open questions](#open-questions)
-12. [FAQ](#faq)
-13. [References](#references)
-14. [Context7 audit log](#context7-audit-log)
-15. [Research review gate](#research-review-gate)
-
 ---
 
 ## Problem statement
@@ -417,8 +399,6 @@ repository.
 ---
 
 ## Research review gate
-
-<!-- All boxes ticked by the owner before copying RFC-0000/README.md → RFC-0034/README.md. -->
 
 - [ ] Answers a **real-world problem** recognizable at work (near-miss, design review, ops rollup)
 - [ ] **Problem statement** names situation, who feels it, and cost of doing nothing

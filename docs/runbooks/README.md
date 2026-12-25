@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The operations index links alert investigations by component and includes a Linux Kind telemetry checklist."
 ---
 

@@ -1,4 +1,5 @@
 ---
+type: annex
 summary: "The checklist tracks telemetry consumers through metric renaming, retirement of old names and documentation updates."
 ---
 
@@ -13,7 +14,7 @@ Label rename applied everywhere: `method→http_request_method`,
 `path→http_route`, `code→http_response_status_code`; grouping labels
 `app`/`namespace` are preserved by vmagent relabeling (D-3).
 
-## 1. Alerts — `prometheusrules/microservices/alerts.yaml` (17 alerts, 27 metric refs)
+## Alerts: `prometheusrules/microservices/alerts.yaml` (17 alerts, 27 metric refs)
 
 | Alert | Old expr basis | New expr basis | Status |
 |---|---|---|---|
@@ -37,7 +38,7 @@ Label rename applied everywhere: `method→http_request_method`,
 | *(new)* D-4 pipeline-health | — | `OtelMetricsPipelineExportFailures` on `otelcol_exporter_send_failed_metric_points_total` (needs the collector :8888 self-scrape — verify at P2 soak start) | cutover (P3) |
 | *(new)* gRPC east-west pair | — | `GrpcServerHighErrorRateOtel` + `GrpcServerHighLatencyP95Otel` | cutover (P3) |
 
-## 2. Recording rules — `recording-rules.yaml` (15 rules; record names re-mint)
+## Recording rules: `recording-rules.yaml` (15 rules; record names re-mint)
 
 | Old record | New record | Status |
 |---|---|---|
@@ -61,7 +62,7 @@ Label rename applied everywhere: `method→http_request_method`,
 > carries the fleet meaning under push (D-3). Anything consuming `job_app:*`
 > records is second-order blast radius: grep before P3.
 
-## 3. Sloth SLIs — `helm-charts/charts/mop/templates/slo.yaml` (3 SLIs, 7 refs)
+## Sloth SLIs: `helm-charts/charts/mop/templates/slo.yaml` (3 SLIs, 7 refs)
 
 | SLI | Old query basis | New | Status |
 |---|---|---|---|
@@ -73,7 +74,7 @@ Every Sloth-generated `slo:sli_error:ratio_rate*` rule and burn-rate alert
 regenerates from these — treat the mop bump + homelab rules as one reviewed
 pair (risk #3).
 
-## 4. Dashboards — `grafana-dashboards/dashboard/microservices-dashboard.json` (27 panels + 2 template vars, 28 query hits)
+## Dashboards: `grafana-dashboards/dashboard/microservices-dashboard.json` (27 panels + 2 template vars, 28 query hits)
 
 | Group | Panels | Status |
 |---|---|---|
@@ -89,7 +90,7 @@ pair (risk #3).
 
 Strategy: created "(new)" copies in P2, swapped at P3 (`microservices-dashboard-otel.json` canonical, grafana-dashboards#7/#8); **legacy `microservices-dashboard.json` deleted in P5**.
 
-## 5. Docs sweep (P5) — ✅ done — 19 files referencing `request_duration_seconds`
+## Docs sweep (P5): done, 19 files referencing `request_duration_seconds`
 
 `docs/observability/`: grafana/dashboard-reference.md · runbooks/observability-deep-dive.md ·
 runbooks/microservices-alerts.md · metrics/metrics-apps.md (full rewrite — the
@@ -101,7 +102,7 @@ observability/README.md · `docs/decisions/rfc/RFC-0013/README.md` (P3 pilot
 pattern). Plus exemplar-claim corrections (D-14) and
 `legacy-checkout` fence documentation.
 
-## 6. Scrape objects (P3)
+## Scrape objects (P3)
 
 | Object | Action | Status |
 |---|---|---|

@@ -29,34 +29,6 @@ last_updated: "2026-10-06"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [Executive findings](#executive-findings)
-4. [Evidence model](#evidence-model)
-5. [Authorization model](#authorization-model)
-6. [Ten-layer learning model](#ten-layer-learning-model)
-7. [Glossary](#glossary)
-8. [Deep dive: ownership and default privileges](#deep-dive-ownership-and-default-privileges)
-9. [Worked examples](#worked-examples)
-10. [CloudNativePG DatabaseRole 1.30](#cloudnativepg-databaserole-130)
-11. [Homelab as-built audit](#homelab-as-built-audit)
-12. [Candidate target architecture](#candidate-target-architecture)
-13. [Production scenario corpus](#production-scenario-corpus)
-14. [Security and failure analysis](#security-and-failure-analysis)
-15. [Experiment plan and evidence](#experiment-plan-and-evidence)
-16. [Integration paths](#integration-paths)
-17. [Alternatives](#alternatives)
-18. [Rollout shape](#rollout-shape)
-19. [Open questions](#open-questions)
-20. [FAQ](#faq)
-21. [References](#references)
-22. [Context7 audit log](#context7-audit-log)
-23. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

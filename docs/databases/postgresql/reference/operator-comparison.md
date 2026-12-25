@@ -133,7 +133,7 @@ temporarily unavailable.
 ## Related Documentation
 
 For CNPG's offline `pg_upgrade` and alternative migration methods, use the
-[maintenance guide](../../../runbooks/postgresql/maintenance-and-upgrades.md#postgresql-major-release--reference-not-a-scheduled-rollout).
+[maintenance guide](../../../runbooks/postgresql/maintenance-and-upgrades.md#postgresql-major-release-reference-not-a-scheduled-rollout).
 Upstream source: [CloudNativePG 1.30 PostgreSQL upgrades](https://cloudnative-pg.io/docs/1.30/postgres_upgrades/).
 
 - [cloudnativepg.md](../cloudnativepg.md) - CloudNativePG feature and operations deep dive.

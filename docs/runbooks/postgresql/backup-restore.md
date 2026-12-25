@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "PostgreSQL backup and restore procedures use RustFS for S3-compatible storage."
 ---
 

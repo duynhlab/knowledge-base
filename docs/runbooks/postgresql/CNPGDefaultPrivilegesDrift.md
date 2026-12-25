@@ -4,7 +4,6 @@ severity: critical
 source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
 clusters: "`platform-db`"
 custom_query: "`pg_default_privileges` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml)), per database in `target_databases`"
-guarded_entries: "per database `<svc>`: tables `<svc>_runtime=arwd/<svc>_owner`, sequences `<svc>_runtime=rU/<svc>_owner` (schema `public`), functions `<svc>_owner=X/<svc>_owner` with no PUBLIC entry (global)"
 ---
 
 # CNPGDefaultPrivilegesDrift
@@ -17,6 +16,8 @@ sequence, `f` function) in that database are missing or are not exactly the
 declared set. The role catalog CronJob (Job-owned databases) or the pgroles
 policy restores them; a drift that outlives them means the reconciler is
 failing.
+
+Guarded entries: per database `<svc>`: tables `<svc>_runtime=arwd/<svc>_owner`, sequences `<svc>_runtime=rU/<svc>_owner` (schema `public`), functions `<svc>_owner=X/<svc>_owner` with no PUBLIC entry (global).
 
 ## Impact
 

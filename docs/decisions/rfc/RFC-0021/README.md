@@ -357,7 +357,7 @@ count and retention hit zero.
   thirteen write-migration alerts silent throughout.
 - 2026-07-31 — Phase 4 opened: deprecation telemetry on Product's stock surface
   lands first; destructive steps stay gated on two weeks of zero usage (see
-  [cutover-rollback.md § Contract removal](./cutover-rollback.md#contract-removal-phase-4--not-reversible-gated-so-it-never-needs-to-be)).
+  [cutover-rollback.md § Contract removal](./cutover-rollback.md#contract-removal-phase-4-not-reversible-gated-so-it-never-needs-to-be)).
 - 2026-08-04 → 2026-08-05 — **Phase 4 shipped: the contraction**. Stock is gone from
   product-service in code, in the contract, and in the schema — the one phase whose
   steps cannot be undone, so each one shipped only behind evidence that nothing

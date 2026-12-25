@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Fresh Kind installations require checks for OpenBao readiness, secret synchronization and seeded KV paths."
 ---
 
@@ -60,7 +61,7 @@ ceremony if the issuer is down — per
 [add-secret-live-cluster.md](./add-secret-live-cluster.md). Only a
 fresh cluster (`make up`) seeds the full script.
 
-## Step 6 — Seed bootstrap-only Cloudflare token (operator)
+## Step 6: Seed bootstrap-only Cloudflare token (operator)
 
 **Local Kind:** nothing to do — `openbao-bootstrap` seeds a **dev placeholder** (`api_token="dev-cloudflare-placeholder"`) so the ExternalSecret syncs. Local `platform-edge-tls` is `homelab-ca`-issued (reconciled on Kind with the RFC-0024 bring-up), so the (failing) DNS-01 challenge is irrelevant.
 

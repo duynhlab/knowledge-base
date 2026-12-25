@@ -2,7 +2,6 @@
 type: runbook
 severity: critical
 category: databases
-cluster: "`product/product-db-replica`"
 metric: "`cnpg_collector_up`"
 threshold: zero collector targets for 5 minutes
 source: "`prometheusrules/postgres/dr-cluster-offline.yaml`"
@@ -23,6 +22,8 @@ the failure removes every series it would otherwise inspect.
 This differs from `CNPGClusterStandbyNotStreaming`. That alert sees a running
 standby whose WAL receiver stopped; this alert sees a DR cluster with no
 observable instances at all.
+
+Cluster: `product/product-db-replica`.
 
 ## Impact
 

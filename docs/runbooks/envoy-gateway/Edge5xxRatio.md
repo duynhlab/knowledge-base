@@ -41,7 +41,7 @@ A downstream/upstream gap means look at connectivity, not at application code:
 no healthy endpoint (`EdgeUpstreamUnhealthy` usually fires too), a NetworkPolicy
 change, or a Service with no ready pods.
 
-### Logs — the field that decides it
+### Logs: the field that decides it
 
 The edge access log carries `response_flags`, and it is the fastest
 discriminator in an incident: `-` means the upstream answered 5xx itself, `UF`

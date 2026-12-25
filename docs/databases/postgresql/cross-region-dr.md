@@ -81,7 +81,7 @@ flowchart LR
 ```
 
 Failover to region B is the same DR promotion as today
-([Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c--dr-promotion-rehearsal-quarterly)) —
+([Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c-dr-promotion-rehearsal-quarterly)) —
 `replica.enabled: false` — only the replica now lives elsewhere.
 
 ## Trade-offs
@@ -109,7 +109,7 @@ write. RPO in region B is therefore bounded by object-replication lag on top of
    [disaster-recovery.md known gap](./disaster-recovery.md#known-gaps-and-next-improvements)).
 3. **Stage 2:** stand up a second-region bucket with replication, then a second
    cluster hosting `product-db-replica` that recovers from it.
-4. **Prove it:** run a [Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c--dr-promotion-rehearsal-quarterly)
+4. **Prove it:** run a [Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c-dr-promotion-rehearsal-quarterly)
    promotion against the remote replica and record the measured RTO/RPO.
 
 ## References

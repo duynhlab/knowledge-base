@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "The vault_rotator procedure replaces the credential used to manage database passwords."
 ---
 
@@ -8,12 +9,12 @@ Use this runbook before reconciling the manifest that removes the compromised
 bootstrap password, or whenever the OpenBAO PostgreSQL rotation administrator
 must be rotated again.
 
-| | |
+| Item | Detail |
 |---|---|
-| **Scope** | `vault_rotator` on `platform-db` (product-db has its own `vault_rotator`, KV `product-db/vault-rotator`, Job in ns `product`; follow the same steps with `product`/`product-db` substituted) |
-| **Source of truth** | OpenBAO KV v2 `secret/local/databases/platform-db/vault-rotator` |
-| **Consumers** | `DatabaseRole/platform-db-role-vault-rotator`; `Job/openbao-db-config` |
-| **Blast radius** | Rotation of the cluster's runtime passwords (platform-db: user, notification, shipping, review) pauses while PostgreSQL and OpenBAO hold different administrator passwords; the current passwords keep working |
+| Scope | `vault_rotator` on `platform-db` (product-db has its own `vault_rotator`, KV `product-db/vault-rotator`, Job in ns `product`; follow the same steps with `product`/`product-db` substituted) |
+| Source of truth | OpenBAO KV v2 `secret/local/databases/platform-db/vault-rotator` |
+| Consumers | `DatabaseRole/platform-db-role-vault-rotator`; `Job/openbao-db-config` |
+| Blast radius | Rotation of the cluster's runtime passwords (platform-db: user, notification, shipping, review) pauses while PostgreSQL and OpenBAO hold different administrator passwords; the current passwords keep working |
 
 The credential previously appeared in Git. Treat it as compromised even after
 the literal disappears from the current tree; deleting text does not revoke a

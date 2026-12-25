@@ -27,7 +27,7 @@ follows. PostgreSQL is unaffected.
 
 ## Diagnosis
 
-### kubectl — is the worker alive?
+### kubectl: is the worker alive?
 
 ```bash
 POD=$(kubectl get pod -n "$NAMESPACE" -l "cnpg.io/cluster=$CLUSTER,cnpg.io/instanceRole=primary" -o name)
@@ -43,7 +43,7 @@ restart where `pg_stat_ch` was removed from `shared_preload_libraries` (then
 nothing enqueues either and this alert cannot fire) or a crash loop of the
 worker, which PostgreSQL logs with its exit status and restarts after 5 s.
 
-### kubectl — can it reach ClickHouse?
+### kubectl: can it reach ClickHouse?
 
 ```bash
 POD=$(kubectl get pod -n "$NAMESPACE" -l "cnpg.io/cluster=$CLUSTER,cnpg.io/instanceRole=primary" -o name)

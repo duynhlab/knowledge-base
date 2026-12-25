@@ -28,26 +28,6 @@ last_updated: "2026-08-10"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What Envoy Gateway is](#what-envoy-gateway-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Alternatives](#alternatives)
-11. [Open questions](#open-questions)
-12. [FAQ](#faq)
-13. [References](#references)
-14. [Context7 audit log](#context7-audit-log)
-15. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

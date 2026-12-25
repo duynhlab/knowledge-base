@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The edge index links Envoy Gateway alerts to their investigation procedures."
 ---
 

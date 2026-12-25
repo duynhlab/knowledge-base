@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "Database investigations cover CloudNativePG rules, custom PostgreSQL signals and operator health."
 ---
 

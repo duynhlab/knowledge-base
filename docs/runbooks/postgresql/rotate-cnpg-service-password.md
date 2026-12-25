@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "OpenBao rotates service runtime passwords on both PostgreSQL clusters."
 ---
 
@@ -15,13 +16,13 @@ Examples use product-db. For platform-db substitute namespace `platform`,
 cluster `platform-db`, pooler `platform-db-pooler-rw.platform:5432` (PgBouncer)
 and services `user`, `notification`, `shipping`, `review`.
 
-| | |
+| Item | Detail |
 |---|---|
-| **Scope** | product-db: `product`, `cart`, `order`, `payment`, `checkout`, `inventory`; platform-db: `user`, `notification`, `shipping`, `review` |
-| **Source of truth (runtime)** | OpenBAO `database/static-creds/<svc>-runtime`, rotated by the cluster's `vault_rotator` through `database/config/<cluster>` |
-| **Source of truth (migrator)** | OpenBAO `secret/local/databases/<cluster>/<svc>-migrator` (KV v2) |
-| **Consumers** | ESO (`refreshInterval: 15s`, store `openbao-db`) → Secret in `product` and the service namespace → the pod's mounted file (`DB_PASSWORD_FILE`, read on every new connection). The `DatabaseRole` has no `passwordSecret`; PgDog holds no copy (passthrough) |
-| **Design record** | [ADR-025](../../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/) · [ADR-089](../../decisions/adr/ADR-089-postgresql-access-contract/) |
+| Scope | product-db: `product`, `cart`, `order`, `payment`, `checkout`, `inventory`; platform-db: `user`, `notification`, `shipping`, `review` |
+| Source of truth (runtime) | OpenBAO `database/static-creds/<svc>-runtime`, rotated by the cluster's `vault_rotator` through `database/config/<cluster>` |
+| Source of truth (migrator) | OpenBAO `secret/local/databases/<cluster>/<svc>-migrator` (KV v2) |
+| Consumers | ESO (`refreshInterval: 15s`, store `openbao-db`) → Secret in `product` and the service namespace → the pod's mounted file (`DB_PASSWORD_FILE`, read on every new connection). The `DatabaseRole` has no `passwordSecret`; PgDog holds no copy (passthrough) |
+| Design record | [ADR-025](../../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/) · [ADR-089](../../decisions/adr/ADR-089-postgresql-access-contract/) |
 
 ## How a rotation propagates
 

@@ -20,23 +20,6 @@ last_updated: "2026-07-17"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What ClickHouse is](#what-clickhouse-is)
-4. [Core mechanism](#core-mechanism)
-5. [Platform as-built](#platform-as-built)
-6. [OTel SQL path (Phase B)](#otel-sql-path-phase-b)
-7. [Commerce analytics facts (Phase A — optional)](#commerce-analytics-facts-phase-a--optional)
-8. [Alternatives](#alternatives)
-9. [Open questions](#open-questions)
-10. [References](#references)
-11. [Context7 audit log](#context7-audit-log)
-12. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

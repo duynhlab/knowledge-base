@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Recovery drills test PostgreSQL restores and failovers against the disaster recovery plan."
 ---
 
@@ -36,7 +37,7 @@ recorded evidence did not happen.
 | Service owner | Runs the app smoke test against the recovered cluster |
 | Security owner | Confirms restore used the read-only/restore identity, reviews access |
 
-## Drill A — Restore-test (monthly)
+## Drill A: Restore-test (monthly)
 
 Restore to a **throwaway** cluster, never over the live one. This is the canonical
 proof that `s3://pg-backups-cnpg/product-db/` is restorable.
@@ -84,7 +85,7 @@ proof that `s3://pg-backups-cnpg/product-db/` is restorable.
 
 Full command reference: [Backup and restore](./backup-restore.md).
 
-## Drill B — Planned switchover (monthly)
+## Drill B: Planned switchover (monthly)
 
 Rehearses the HA path without an outage. Requires the CNPG plugin.
 
@@ -108,7 +109,7 @@ Record the observed cut-over time against the **≤ 1 min** SLO. Measure it with
 write probe rather than the cluster `phase`: on the recorded run the phase
 reported `healthy` at +30.5 s while writes had already recovered at +12.2 s.
 
-## Drill C — DR promotion rehearsal (quarterly)
+## Drill C: DR promotion rehearsal (quarterly)
 
 Rehearses recovery from **whole-cluster loss** using `product-db-replica`. Do **not**
 promote the live DR target during a routine drill — rehearse against a restored
@@ -134,7 +135,7 @@ kubectl cnpg status product-db-replica -n product    # expect: Primary, acceptin
 Then cut PgDog over to `product-db-replica-rw.product.svc.cluster.local` and smoke
 test. Record measured RTO/RPO.
 
-## Drill D — Restore-test for platform-db (quarterly)
+## Drill D: Restore-test for platform-db (quarterly)
 
 Restore `platform-db` into a **throwaway** cluster from its Barman
 Cloud Plugin backup (`s3://pg-backups-cnpg/platform-db/`)
@@ -167,7 +168,7 @@ asks for.
 | Sign-off (IC) | |
 
 
-### `DR-2026-08-A` — Drill A, product-db PITR (the Barman acceptance gate)
+### `DR-2026-08-A`: Drill A, product-db PITR (the Barman acceptance gate)
 
 | Field | Value |
 |-------|-------|
@@ -205,7 +206,7 @@ drills as recurring evidence is an open item in
 
 | Drill ID | Type | Date | Cluster | Measured RTO | Record |
 |----------|------|------|---------|--------------|--------|
-| `DR-2026-08-A` | A — PITR restore-test | 2026-08-07 | `product-db` | **2 m 12 s** (SLO ≤ 30 min) | [above](#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate) |
+| `DR-2026-08-A` | A — PITR restore-test | 2026-08-07 | `product-db` | **2 m 12 s** (SLO ≤ 30 min) | [above](#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) |
 | `DR-2026-08-B` | B — planned switchover | 2026-08-06 | `product-db` | **11.4 s** (SLO `< 30 s`) | [RFC-0021 GameDay § 010.2 evidence record](../../decisions/rfc/RFC-0021/gameday.md#0102-evidence-record) |
 
 Drill B lives inside the RFC-0021 GameDay record because it ran as one of that

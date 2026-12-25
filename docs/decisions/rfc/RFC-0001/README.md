@@ -62,7 +62,7 @@ reverse on failure) as ordinary, testable Go.
 
 - A generic workflow platform for all services (order fulfillment is the flagship/only workflow today).
 - Synchronous, low-latency request/response work (use a plain handler — see the when-to-use table).
-- east-west **mTLS** for the worker↔cluster link (NetworkPolicy is the interim fence — tracked in the [mTLS backlog RFC](../README.md#backlog--candidate-rfcs)).
+- east-west **mTLS** for the worker↔cluster link (NetworkPolicy is the interim fence — tracked in the [mTLS backlog RFC](../README.md#backlog-candidate-rfcs)).
 
 ## Proposal
 

@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The ClickHouse index maps alerts to investigations for the replicated OpenTelemetry database."
 ---
 

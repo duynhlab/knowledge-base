@@ -4,6 +4,11 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- Runbooks and design records pass the shape check with no baseline entry: 88 pages leave `knowledge/shape-baseline.json`. The edits are mechanical: a `type` on 45 pages, 87 headings without a number, an emoji, a dash clause or Title Case, 19 hand-written tables of contents removed, 9 metadata tables moved to the frontmatter or kept as plain tables, and 8 HTML comments removed or said in prose. No step of a runbook and no sentence of a record is reworded.
+- A new page type, `annex`, is a page beside one RFC that records its work (tracking list, delivery plan, rollback record, drill record). It carries `owning_rfc`. The types `adr` and `rfc` are normative: a design record may use `MUST`, `SHOULD` and `MAY`.
+- 14 one-off frontmatter keys on runbooks and records are now a sentence in the page, and `related_adrs` on ADR-025 is the declared `related_adr`. The 85 anchors that changed with a heading are in `knowledge/redirects.json`, and 33 links under `docs/` point at the new anchors.
+- Search adds its runbook weight only to an alert runbook, a page named for its alert. A procedure on the runbook shelf now carries `type: runbook` and ranks as a guide does, as it did before it had a type.
+
 - Frontmatter keys are declared: `knowledge/page-types.json` lists the keys of every page and the extra keys of each type, and the shape check has a `key` rule. The guide types carry no chapter keys and no `page_type`; the two chapter templates lose `page_type`. Pages that still carry an undeclared key are in the baseline.
 - "Where it lives" is an optional fixed section of `how-to`, `reference` and `tutorial`, and "Why it exists" of `explanation`. Links to files sit only in "On this platform" or "Where it lives"; a path may still be plain code in a step.
 - A `reference` page may opt in to `MUST`, `SHOULD` and `MAY` with `normative: true` in its frontmatter (`"normative": "page"` on the type). The CI/CD standard does, and leaves the baseline for that rule.

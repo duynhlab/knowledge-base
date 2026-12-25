@@ -1,4 +1,5 @@
 ---
+type: annex
 summary: "The historical Compose prototype tested the commerce replication path before its cluster rollout."
 ---
 

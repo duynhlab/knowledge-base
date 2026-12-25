@@ -119,7 +119,10 @@ function ranker(query: string) {
     if (title === phrase || stem(name) === phrase) base += 1000
     else if (count(title) === words.length) base += 200
     if (metrics && count(metrics) === words.length) base += 150
-    if (p.type === 'runbook' && p.current) base += 10
+    // An alert runbook is named for its alert; a procedure on the same shelf
+    // ranks as a guide does.
+    if (p.type === 'runbook' && p.current && /\/[A-Z][^/]*$/.test(p.file))
+      base += 10
     if (!p.current) base -= 30
     // A linked description can boost an eligible page, never supply a missing word.
     const hintMatches = Math.max(
