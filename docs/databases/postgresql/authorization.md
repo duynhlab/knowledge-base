@@ -1,31 +1,26 @@
 ---
-summary: "The owner, migrator and runtime roles of every service database."
+type: explanation
+summary: "Every service database has an owner, a migrator and a runtime role, and the platform decides what each may do."
+verified: ""
 ---
 
 # Database authorization
 
 Every service database has three roles: one owns the objects, one changes the
 schema, and one serves traffic. The platform creates them and decides what each
-may do; a service only receives a user name and a password. A compromised
-service can read and write its own rows; it cannot change, drop or take
-ownership of its own schema.
+may do; a service only receives a user name and a password. This page
+is for anyone who adds a service database or changes what a role may do; the
+test and drill records are in
+[authorization evidence](./authorization-evidence.md).
 
-| | |
-|---|---|
-| **Status** | **Deployed** on `platform-db` for `review`, `user`, `shipping` and `notification`, and on `product-db` for every product-db service (RFC-0029 product-db waves 1 and 2). Wave 2 adds `cart`, `order`, `checkout` and `payment`, with `order-worker` and `checkout-worker` on their service's runtime login: every service is on the split |
-| **Design records** | [RFC-0029](../../decisions/rfc/RFC-0029/) · [ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/) (three roles) · [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/) (the platform owns authorization; supersedes ADR-085) · [ADR-086](../../decisions/adr/ADR-086-guard-membership-options/) (guard) |
-| **Roles per service** | `<svc>_owner` (NOLOGIN) · `<svc>_migrator` (LOGIN, NOINHERIT, `role=<svc>_owner`) · `<svc>_runtime` (LOGIN) |
-| **Who applies what** | CNPG: runtime login, database, `pg_hba`, `db_authz` · role catalog Job + CronJob per cluster: owner, migrator, memberships, and (Job-owned services) in-database grants · pgroles: in-database grants for `user`, `shipping`, `notification` and all six product-db databases |
-| **What a service knows** | `DB_USER` / `DB_PASSWORD` for `migrate`/`seed` and for serving. No role name, no `GRANT`, no `SET ROLE` |
-| **Drift** | The CronJob re-applies every 10 minutes; `pg_role_membership`, `pg_role_config`, `pg_default_privileges` guards and their alerts; Kind gate rows |
-| **Rollout model** | Greenfield: no legacy login, no compatibility window. Rollback is `git revert` + a fresh `make up` |
-
-## Concept
+## Why it exists
 
 PostgreSQL decides what a session may do from the role it is acting as. Before
 this design, one role per service did everything: it logged in for traffic, ran
 migrations and owned every table. Whoever held that password could `DROP TABLE`,
 `ALTER` a column or change a grant, because the owner can always do that.
+
+## How it works
 
 The split gives each job its own identity:
 
@@ -34,6 +29,9 @@ The split gives each job its own identity:
 | `<svc>_owner` | never | the database, its schemas and every object | everything on its objects, but nobody holds a password for it |
 | `<svc>_migrator` | yes, from the `migrate` init container and the seed | nothing | becomes the owner at login: the platform sets `ALTER ROLE <svc>_migrator SET role = <svc>_owner`, and the membership is `INHERIT FALSE, SET TRUE`. `RESET ROLE` returns to the owner, not to the login |
 | `<svc>_runtime` | yes, from the service pods (through the pooler) | nothing | `SELECT/INSERT/UPDATE/DELETE` on tables and `USAGE/SELECT` on sequences, through the owner's default privileges |
+
+A compromised service can read and write its own rows; it cannot change, drop or
+take ownership of its own schema.
 
 Everything that is not "the service's own schema" is platform work. The service
 repo creates tables and indexes in its migrations and nothing else:
@@ -44,8 +42,6 @@ repo creates tables and indexes in its migrations and nothing else:
 | Owner and migrator roles, the migrator's `role=`, the migrator → owner membership, the migrator's password | Role catalog Job + CronJob, one per cluster (`platform-db/authz/`, `product-db/authz/`; one copy of `apply.sh` and `roles.sql`) |
 | In-database grants: `CONNECT`, `USAGE`, the owner's default privileges, grants on existing objects, `REVOKE EXECUTE … FROM PUBLIC` | Role catalog Job for `review`; a pgroles `PostgresPolicy` per database for `user`, `shipping`, `notification`, `product`, `inventory`, `cart`, `order`, `checkout`, `payment` |
 | The executor those jobs run as | `authz_admin` (bootstrap SQL) reached by the `db_authz` login (CNPG) |
-
-## Architecture
 
 ### Connection paths
 
@@ -169,8 +165,6 @@ flowchart LR
 Services read their two Secrets (runtime, migrator) and nothing else; they do
 not appear here because they write no authorization.
 
-## How it works in this platform
-
 ### Naming
 
 | Thing | Convention | Example (`review` on `platform-db`) |
@@ -181,7 +175,7 @@ not appear here because they write no authorization.
 | `Database` object | `<svc>-database`, `spec.owner: <svc>_owner` | `review-database` |
 | Secrets (cluster and app namespace, same name) | `<cluster>-<svc>-runtime-secret`, `<cluster>-<svc>-migrator-secret`; the owner has none | `platform-db-review-migrator-secret` |
 | OpenBAO KV | `secret/local/databases/<cluster>/<svc>-runtime`, `…/<svc>-migrator` | `secret/local/databases/platform-db/review-runtime` |
-| `pg_hba` | `hostssl <svc> <svc>_runtime …`, `hostssl <svc> <svc>_migrator …`, `hostssl <svc> db_authz …`. No line for the owner | — |
+| `pg_hba` | `hostssl <svc> <svc>_runtime …`, `hostssl <svc> <svc>_migrator …`, `hostssl <svc> db_authz …`. No line for the owner | n/a |
 | Executor | `authz_admin` (NOLOGIN, CREATEROLE) and `db_authz` (LOGIN, member of `authz_admin`), one pair per CNPG cluster | KV `…/platform-db/db-authz` |
 
 Names considered and not used:
@@ -381,158 +375,11 @@ need a one-time, privileged ownership transfer (`REASSIGN OWNED` or
 `ALTER … OWNER TO <svc>_owner`) run by an operator; that path is described for
 reference only and is **not exercised here**.
 
-## Evidence
-
-**Runtime test, 2026-10-14**, `postgres:18-alpine` container with the bootstrap
-roles CNPG would create (`authz_admin`, `db_authz IN ROLE authz_admin`,
-`review_runtime`), `apply.sh` run as `db_authz`, and the real review-service
-binary (`d14e06f`, `migratex/v0.39.0`) running `migrate` and `seed` as
-`review_migrator` with no role variable:
-
-```text
-     role       |     member      |   grantor   | adm | inh | set
------------------+-----------------+-------------+-----+-----+-----
- authz_admin     | db_authz        | postgres    | f   | t   | t
- review_migrator | authz_admin     | authz_admin | f   | t   | t
- review_migrator | authz_admin     | postgres    | t   | f   | f
- review_owner    | authz_admin     | authz_admin | f   | t   | t
- review_owner    | authz_admin     | postgres    | t   | f   | f
- review_owner    | review_migrator | authz_admin | f   | f   | t
-
- review_migrator | rolcanlogin t | rolinherit f | {role=review_owner}
-
- S | public | {review_runtime=rU/review_owner}
- f | -      | {review_owner=X/review_owner}
- r | public | {review_runtime=arwd/review_owner}
-
- tablename         | tableowner          -- after `migrate` as review_migrator
- reviews           | review_owner
- schema_migrations | review_owner
-
-review_runtime: SELECT count(*) FROM reviews → 12 · CREATE TABLE → permission
-denied for schema public · ALTER TABLE reviews → must be owner of table reviews
-review_migrator: SELECT current_user → review_owner
-```
-
-Drift drill, same container: `RESET role`, `INHERIT`, a new migrator password,
-the edge re-granted `INHERIT TRUE`, a removed default `DELETE`, a revoked
-`INSERT` and an extra `TRUNCATE` were all restored by the next run; runtime
-access to `schema_migrations` was revoked by it. A membership granted by
-`postgres` (`GRANT review_owner TO review_runtime`) made the run exit 1 with
-`permission denied to revoke privileges granted by role "postgres"`, and the
-other steps still ran.
-
-**Kind, fresh bring-up** (2026-10-15, Kubernetes 1.35.8, CNPG 1.30.1,
-PostgreSQL 18.6, review `2.6.0`, branch commit `eceab9dd`, DR replica off).
-Catalog read as `postgres` on the primary after the Job, the first CronJob run
-and review's migrate:
-
-```text
- rolname         | login | inherit | createrole | super | connlimit | rolconfig
- authz_admin     | f     | t       | t          | f     |        -1 |
- db_authz        | t     | t       | f          | f     |         4 |
- review_migrator | t     | f       | f          | f     |        -1 | {role=review_owner}
- review_owner    | f     | t       | f          | f     |        -1 |
- review_runtime  | t     | t       | f          | f     |        -1 |
-
- role            | member          | grantor     | inh | set | adm
- authz_admin     | db_authz        | postgres    | t   | t   | f
- review_migrator | authz_admin     | authz_admin | t   | t   | f
- review_migrator | authz_admin     | postgres    | f   | f   | t
- review_owner    | authz_admin     | authz_admin | t   | t   | f
- review_owner    | authz_admin     | postgres    | f   | f   | t
- review_owner    | review_migrator | authz_admin | f   | t   | f
-
- relname           | kind | owner        | relacl
- reviews           | r    | review_owner | {review_owner=arwdDxtm/review_owner,review_runtime=arwd/review_owner}
- reviews_id_seq    | S    | review_owner | {review_owner=rwU/review_owner,review_runtime=rU/review_owner}
- schema_migrations | r    | review_owner | {review_owner=arwdDxtm/review_owner}
-
- default ACL (review_owner) | S public {review_runtime=rU/review_owner}
-                            | f -      {review_owner=X/review_owner}
-                            | r public {review_runtime=arwd/review_owner}
-
- pg_hba_file_rules | 25 host {postgres} {db_authz} scram-sha-256
-                   | 26 host {review}   {db_authz} scram-sha-256
-```
-
-`schema_migrations` has a lower oid (16667) than `reviews_id_seq` (20553): the
-Job created it ten minutes before review's migrate. Gate output on the same
-cluster: `db-authz-check.sh` 12/12 PASS, `db-isolation-sweep.sh` 99/99 PASS
-(`db_authz` allowed only to `postgres` and `review`), `make e2e GATE=kind`
-saga 9/9, smoke 55/55 (K3.7 5/5), staff 59/59, operator 26/26.
-
-Drift drill, same cluster, as `postgres`:
-
-| Injected | Guard / alert | Repair |
-|---|---|---|
-| `GRANT TRUNCATE ON reviews TO review_runtime` | — (not a default ACL) | revoked by the next run |
-| `REVOKE DELETE` from the owner's table defaults | `cnpg_pg_default_privileges_drift` 1, `CNPGDefaultPrivilegesDrift` pending | restored |
-| `ALTER ROLE review_migrator RESET role` | `cnpg_pg_role_config_drift` 1, `CNPGRoleConfigDrift` pending | `{role=review_owner}` restored |
-| migrator → owner re-granted `t/t/f` by `authz_admin` | `cnpg_pg_role_membership_drift` 1, `CNPGRoleMembershipDrift` pending | back to `f/t/f` |
-| `GRANT review_owner TO review_runtime` (grantor `postgres`) | the run and the next scheduled run exit 1 (`permission denied to revoke privileges granted by role "postgres"`), grants still applied; `KubeJobFailed` firing after 5 min | revoked by hand, next run Complete |
-
-All three guard metrics read 1 within a minute of the injection and 0 within
-a minute of the repair run; `db-authz-check.sh` passed again afterwards.
-
-The first bring-up of this gate failed K3.8: review's migrate ran four
-seconds after a CronJob run and the owner's defaults handed the new
-`schema_migrations` to the runtime. That is why the Job now creates the table.
-
-**Kind, fresh bring-up for D2** (2026-10-15, same versions, branch commit
-`bb3a3010`, DR replica off). `user`, `shipping` and `notification` on the Job
-for roles and pgroles for grants; catalog read as `postgres` after migrate and
-seed:
-
-```text
- rolname               | login | inherit | createrole | connlimit | rolconfig
- db_authz              | t     | t       | f          |        10 |
- notification_migrator | t     | f       | f          |        -1 | {role=notification_owner}
- notification_owner    | f     | t       | f          |        -1 |
- notification_runtime  | t     | t       | f          |        -1 |
- vault_rotator         | t     | f       | t          |        -1 |
- (user_* and shipping_* match notification_*)
-
- role                  | member                | grantor     | inh | set | adm
- notification_owner    | notification_migrator | authz_admin | f   | t   | f
- notification_runtime  | vault_rotator         | postgres    | f   | f   | t
- (plus authz_admin's t/t/f and f/f/t edges on every owner and migrator)
-
- datname      | owner              | datacl
- platform     | platform           |
- notification | notification_owner | {=Tc/…,notification_owner=CTc/…,notification_migrator=c/…,notification_runtime=c/…}
-
- relname              | owner              | relacl
- notifications        | notification_owner | {notification_runtime=arwd/…,notification_owner=arwdDxtm/…}
- notifications_id_seq | notification_owner | {notification_runtime=rU/…,notification_owner=rwU/…}
- schema_migrations    | notification_owner | {notification_runtime=arwd/…,notification_owner=arwdDxtm/…}
-
- default ACL (notification_owner) | S public {notification_runtime=rU/notification_owner}
-                                  | f -      {notification_owner=X/notification_owner}
-                                  | r public {notification_runtime=arwd/notification_owner}
-```
-
-The runtime's CRUD on `schema_migrations` is the accepted PGR-10 gap. OpenBAO's
-`openbao-db-config` Job wrote static role `notification-runtime`, which set the
-runtime's password through `vault_rotator`; notification served on it. Gate
-output: `db-authz-check.sh` 48/48, `db-isolation-sweep.sh` platform-db 105/105
-and product-db 36/36, three `PostgresPolicy` Ready with no drift,
-`authz applied: roles [review user shipping notification] grants [review]`,
-`make e2e GATE=kind` green.
-
-Drift drill, same cluster, as `postgres`:
-
-| Injected | Guard / alert | Repair |
-|---|---|---|
-| `REVOKE SELECT ON user_profiles FROM user_runtime` | — | pgroles, 16 s later |
-| `GRANT TRUNCATE ON shipments TO shipping_runtime` | — | pgroles, within one 5 min interval |
-| `REVOKE DELETE` from `shipping_owner`'s table defaults | `cnpg_pg_default_privileges_drift` 1, `CNPGDefaultPrivilegesDrift` pending | pgroles, same reconcile; guard 0 half a minute later |
-| `ALTER ROLE shipping_migrator RESET role` | `cnpg_pg_role_config_drift` 1, `CNPGRoleConfigDrift` pending | the 07:10 CronJob run |
-| `GRANT shipping_owner TO shipping_runtime` (grantor `postgres`) | runs exit 1 on `roles/shipping` only (`permission denied to revoke privileges granted by role "postgres"`), the other services still applied; `KubeJobFailed` firing after 5 min | revoked by hand, next run Complete |
-
 ## Operations
 
 ### Re-run the catalog now
+
+This creates a one-off Job from the `platform-db-authz` CronJob and follows its log.
 
 ```bash
 kubectl -n platform create job --from=cronjob/platform-db-authz authz-manual-$(date +%s)
@@ -618,3 +465,43 @@ The `pg` mode switches identity with `SET SESSION AUTHORIZATION`, which checks
 privileges exactly as a login would but not authentication or `pg_hba`; those
 are the Kind gate's job (K3.4, K3.8, K3.9), which connects as the real logins.
 PG-04 still holds for a migrator without `role=`; the platform now sets it.
+
+## On this platform
+
+| Item | Current state |
+|---|---|
+| Status | **Deployed** on `platform-db` for `review`, `user`, `shipping` and `notification`, and on `product-db` for every product-db service (RFC-0029 product-db waves 1 and 2). Wave 2 adds `cart`, `order`, `checkout` and `payment`, with `order-worker` and `checkout-worker` on their service's runtime login: every service is on the split |
+| Roles per service | `<svc>_owner` (NOLOGIN) · `<svc>_migrator` (LOGIN, NOINHERIT, `role=<svc>_owner`) · `<svc>_runtime` (LOGIN) |
+| Who applies what | CNPG: runtime login, database, `pg_hba`, `db_authz` · role catalog Job + CronJob per cluster: owner, migrator, memberships, and (Job-owned services) in-database grants · pgroles: in-database grants for `user`, `shipping`, `notification` and all six product-db databases |
+| What a service knows | `DB_USER` / `DB_PASSWORD` for `migrate`/`seed` and for serving. No role name, no `GRANT`, no `SET ROLE` |
+| Drift | The CronJob re-applies every 10 minutes; `pg_role_membership`, `pg_role_config`, `pg_default_privileges` guards and their alerts; Kind gate rows |
+| Rollout model | Greenfield: no legacy login, no compatibility window. Rollback is `git revert` + a fresh `make up` |
+
+| Object | File |
+|---|---|
+| Role catalog of `platform-db`: `apply.sh`, `roles.sql`, `grants.sql` | [`kubernetes/infra/configs/databases/clusters/platform-db/authz/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/), [`apply.sh`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/apply.sh), [`roles.sql`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/roles.sql), [`grants.sql`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/grants.sql) |
+| Role catalog of `product-db` | [`kubernetes/infra/configs/databases/clusters/product-db/authz/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/authz/) |
+| pgroles `PostgresPolicy` for `user`, `shipping` and `notification` | [`kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/) |
+| Cluster `instance.yaml`: `pg_hba` and bootstrap SQL | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml), [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
+| Kind gate K3.4 sweep | [`scripts/db-isolation-sweep.sh`](repo:homelab/scripts/db-isolation-sweep.sh) |
+| Kind gate K3.8 and K3.9 check | [`scripts/db-authz-check.sh`](repo:homelab/scripts/db-authz-check.sh) |
+| Kind gate K3.7 smoke | [`scripts/k6/smoke.js`](repo:homelab/scripts/k6/smoke.js) |
+| Kind seed | [`scripts/kind-seed.sh`](repo:homelab/scripts/kind-seed.sh) |
+| local-stack roles | [`local-stack/postgres/init.sql`](repo:homelab/local-stack/postgres/init.sql) |
+| Authorization lab | [`scripts/pg-authz-lab/run.sh`](repo:homelab/scripts/pg-authz-lab/run.sh) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| `schema_migrations` on a pgroles-owned database | The runtime holds CRUD on it, accepted by decision ([the pgroles policies](#the-pgroles-policies), PGR-10) |
+| Cluster that already holds data | The one-time ownership transfer is described for reference only and is **not exercised here** ([rollback and existing data](#rollback-and-existing-data)) |
+| `pg` mode of the lab | It does not check authentication or `pg_hba` ([the lab](#the-lab)) |
+
+## Related
+
+- [Authorization evidence](./authorization-evidence.md): the runtime test, the Kind bring-ups and the drift drills.
+- [RFC-0029](../../decisions/rfc/RFC-0029/)
+- [ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/) (three roles)
+- [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/) (the platform owns authorization; supersedes ADR-085)
+- [ADR-086](../../decisions/adr/ADR-086-guard-membership-options/) (guard)

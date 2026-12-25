@@ -1,18 +1,17 @@
 ---
+type: explanation
 summary: "Pool mode determines which session features clients can use while limiting concurrent PostgreSQL connections."
+verified: ""
 ---
 
 # PostgreSQL poolers
 
 Connection pooling protects PostgreSQL from unbounded backend concurrency, but
-pool mode determines which session behaviors remain safe.
+pool mode determines which session behaviors remain safe. Status checks,
+credential rotation, adding backends, metrics, and incident response are in
+[pooler operations](../../runbooks/postgresql/pooler-operations.md).
 
-| Cluster | Pooler | Replicas | Endpoint | Mode | Routing |
-|---|---|---:|---|---|---|
-| `platform-db` | CNPG PgBouncer `Pooler` | 2 | `platform-db-pooler-rw.platform.svc:5432` | transaction | Primary only |
-| `product-db` | PgDog chart v0.92 (PgDog v0.1.61) | 3 | `pgdog-product.product.svc:6432` | transaction | Primary (`-rw`); opt-in replica reads for `product` (`-ro`) |
-
-## Why pooling exists
+## Why it exists
 
 PostgreSQL normally assigns a backend process to each connection. Idle or bursty
 application pools can therefore consume memory, process slots, and authentication
@@ -20,7 +19,9 @@ work without increasing useful database throughput. A pooler shares a bounded
 set of server connections and queues excess demand; it does not add database
 capacity.
 
-## Pool modes and compatibility
+## How it works
+
+### Pool modes and compatibility
 
 | Mode | Server connection lifetime | Multiplexing | Main compatibility boundary |
 |---|---|---|---|
@@ -33,7 +34,7 @@ tables, advisory locks, `LISTEN/NOTIFY`, cursors, and prepared statements.
 Application-side connection pools still need bounded sizes; stacking pools does
 not make concurrency free.
 
-## Current connection ownership
+### Current connection ownership
 
 ```mermaid
 flowchart LR
@@ -97,14 +98,13 @@ cache on the replica it lands on. Every login is the service's
 PgDog, and every `migrate` init container connects to `product-db-rw:5432`
 directly. The order and checkout workers use their service's runtime login.
 
-
 **CDC pooler.** `product-db-pooler-cdc` is a third pooler with one job: carry
 PeerDB's logical-replication and snapshot connections to product-db. It is a
 CNPG PgBouncer in **session** mode (a replication connection keeps its server
 connection for life, which PgDog's transaction mode cannot), TLS on both hops,
-admitting only the `peerdb` namespace — see [Commerce CDC](./cdc/README.md).
+admitting only the `peerdb` namespace. See [Commerce CDC](./cdc/README.md).
 
-## TLS
+### TLS
 
 PgDog terminates client TLS with the cert-manager `Certificate`
 `pgdog-product-tls` (ClusterIssuer `homelab-ca`, ECDSA P-256, 90 days, renewed
@@ -146,7 +146,7 @@ kubelet updates the mounted file, and the `tls-reload` sidecar sends PgDog
 `SIGHUP`, which re-reads the certificate in place; open sessions keep theirs
 ([pooler operations](../../runbooks/postgresql/pooler-operations.md#rotate-the-client-tls-certificate)).
 
-### PgBouncer (platform-db)
+#### PgBouncer (platform-db)
 
 The CNPG `Pooler` terminates client TLS with `platform-db-pooler-tls`
 (`homelab-ca`, ECDSA P-256, 90 days, renewed 15 days before expiry; DNS names
@@ -177,7 +177,7 @@ not store a second application password set. Temporal and Keycloak bypass the
 transaction pooler because their connection and prepared-statement behavior is
 outside the PgBouncer pilot.
 
-## Failure and change behavior
+### Failure and change behavior
 
 - CNPG PgBouncer follows the `platform-db-rw` service during failover. Password
   rotation is visible through live `auth_query` and needs no pooler reconcile.
@@ -200,14 +200,29 @@ Use [pooler operations](../../runbooks/postgresql/pooler-operations.md) for stat
 credential rotation, adding backends, metrics, and incident response. Confirm
 the owning service contract and deployment manifest before changing a DSN.
 
-## Manifest evidence
+## On this platform
 
-- `kubernetes/infra/configs/databases/clusters/product-db/poolers/helmrelease.yaml`
-- `kubernetes/infra/configs/databases/clusters/product-db/poolers/certificate.yaml`
-- `kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml`
-- `kubernetes/apps/services/*.yaml`
+| Cluster | Pooler | Replicas | Endpoint | Mode | Routing |
+|---|---|---:|---|---|---|
+| `platform-db` | CNPG PgBouncer `Pooler` | 2 | `platform-db-pooler-rw.platform.svc:5432` | transaction | Primary only |
+| `product-db` | PgDog chart v0.92 (PgDog v0.1.61) | 3 | `pgdog-product.product.svc:6432` | transaction | Primary (`-rw`); opt-in replica reads for `product` (`-ro`) |
 
-## References
+| Object | File |
+|---|---|
+| PgDog HelmRelease (`product-db`) | [`kubernetes/infra/configs/databases/clusters/product-db/poolers/helmrelease.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/poolers/helmrelease.yaml) |
+| PgDog client TLS Certificate | [`kubernetes/infra/configs/databases/clusters/product-db/poolers/certificate.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/poolers/certificate.yaml) |
+| CNPG PgBouncer `Pooler` (`platform-db`) | [`kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml) |
+| Service manifests (`kubernetes/apps/services/*.yaml`) | [`kubernetes/apps/services/`](repo:homelab/kubernetes/apps/services/) |
+
+## Related
+
+### On this site
+
+- [Pooler operations](../../runbooks/postgresql/pooler-operations.md): status checks, credential rotation, adding backends, metrics, and incident response.
+- [Commerce CDC](./cdc/README.md): the CDC pooler and its PeerDB client.
+- [Emergency rotation](../../runbooks/postgresql/rotate-cnpg-service-password.md#emergency-rotation-credential-exposed): rolling PgDog after a leaked password.
+
+### External references
 
 - [CloudNativePG 1.30 connection pooling](https://cloudnative-pg.io/docs/1.30/connection_pooling/)
 - [PgBouncer features](https://www.pgbouncer.org/features.html)

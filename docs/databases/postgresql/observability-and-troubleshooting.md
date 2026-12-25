@@ -1,26 +1,29 @@
 ---
+type: reference
 summary: "A symptom index connects PostgreSQL metrics to database evidence and troubleshooting procedures."
+verified: ""
 ---
 
 # PostgreSQL observability and troubleshooting
 
 Use this map to move from a symptom to the right metric, database evidence, and
-runbook without turning the first dashboard clue into a diagnosis.
-
-| Quick facts | |
-|---|---|
-| **Status** | Deployed operations guide for CloudNativePG |
-| **Clusters** | `platform-db`, `product-db`, and DR `product-db-replica` |
-| **Metrics** | CNPG built-in exporter and repository custom queries |
-| **Logs** | CNPG pod logs through Vector into VictoriaLogs |
-| **Traces** | Application database spans through OpenTelemetry |
-| **Alert runbooks** | [PostgreSQL runbook index](../../runbooks/postgresql/README.md) |
+runbook without turning the first dashboard clue into a diagnosis. The alert
+inventory is in the [PostgreSQL runbook index](../../runbooks/postgresql/README.md).
 
 ## Choosing a database signal
 
 Metrics show that a population changed, logs preserve discrete events, traces
 connect database time to a request, and PostgreSQL views describe current
 internal state. None is sufficient alone.
+
+| Quick facts | Value |
+|---|---|
+| Status | Deployed operations guide for CloudNativePG |
+| Clusters | `platform-db`, `product-db`, and DR `product-db-replica` |
+| Metrics | CNPG built-in exporter and repository custom queries |
+| Logs | CNPG pod logs through Vector into VictoriaLogs |
+| Traces | Application database spans through OpenTelemetry |
+| Alert runbooks | [PostgreSQL runbook index](../../runbooks/postgresql/README.md) |
 
 ```mermaid
 flowchart LR
@@ -152,10 +155,11 @@ timeline, wait events, blocker graph, relevant counter deltas, bounded plan, and
 sanitized logs. Never attach credentials, full connection strings, Secret
 objects, or unbounded query text from other tenants.
 
-## References
+## Related
 
-- [PostgreSQL metrics](monitoring/README.md)
-- [PostgreSQL alert runbooks](../../runbooks/postgresql/README.md)
-- [Monitoring and capacity](internals/14-monitoring-and-capacity.md)
-- [Emergency recovery](../../runbooks/postgresql/emergency-recovery.md)
-- [CloudNativePG](cloudnativepg.md)
+- [PostgreSQL metrics](monitoring/README.md): the metric inventory and the scrape path.
+- [PostgreSQL alert runbooks](../../runbooks/postgresql/README.md): the runbook filenames and deployed status.
+- [Monitoring and capacity](internals/14-monitoring-and-capacity.md): the internals chapter on investigation method.
+- [Emergency recovery](../../runbooks/postgresql/emergency-recovery.md): cluster down triage.
+- [CloudNativePG](cloudnativepg.md): the operator that runs the clusters.
+- [Alert lifecycle and runbook engineering](../../observability/alerting/alert-lifecycle-and-runbooks.md): the shared verification levels.

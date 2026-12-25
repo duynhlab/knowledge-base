@@ -649,7 +649,13 @@
       "references": "related"
     },
     "docs/databases/valkey/application-caching.md": {
-      "overview": "product-catalog-caching-with-valkey"
+      "overview": "how-it-works",
+      "product-catalog-caching-with-valkey": "how-it-works",
+      "get-productv1publicproducts--list-products": "get-productv1publicproducts-list-products",
+      "get-productv1publicproductsid--single-product": "get-productv1publicproductsid-single-product",
+      "get-productv1publicproductsiddetails--aggregation": "get-productv1publicproductsiddetails-aggregation",
+      "protected-catalog-writes--invalidation": "protected-catalog-writes-invalidation",
+      "references": "related"
     },
     "docs/services/graceful-shutdown.md": {
       "overview": "why-it-exists",
@@ -700,10 +706,12 @@
     },
     "docs/databases/valkey/README.md": {
       "overview": "valkey-reads-for-the-product-catalog",
-      "overview-1": "how-memory-limits-trigger-eviction"
+      "overview-1": "how-memory-limits-trigger-eviction",
+      "references": "related"
     },
     "docs/databases/postgresql/observability-and-troubleshooting.md": {
-      "overview": "choosing-a-database-signal"
+      "overview": "choosing-a-database-signal",
+      "references": "related"
     },
     "docs/runbooks/postgresql/backup-restore.md": {
       "overview": "backup-and-restore-methods-by-cluster"
@@ -713,10 +721,16 @@
       "postgresql-major-release--reference-not-a-scheduled-rollout": "postgresql-major-release-reference-not-a-scheduled-rollout"
     },
     "docs/databases/postgresql/security-and-access.md": {
-      "overview": "four-checks-for-database-access"
+      "overview": "four-checks-for-database-access",
+      "how-it-works-in-this-platform": "how-it-works",
+      "manifest-evidence": "on-this-platform",
+      "references": "related"
     },
     "docs/databases/postgresql/storage-and-capacity.md": {
-      "overview": "postgresql-concurrency-and-storage-limits"
+      "overview": "postgresql-concurrency-and-storage-limits",
+      "how-it-works-in-this-platform": "how-it-works",
+      "manifest-evidence": "on-this-platform",
+      "references": "related"
     },
     "docs/services/frontend/admin-portal/README.md": {
       "overview": "why-it-exists",
@@ -731,25 +745,75 @@
       "overview": "from-rule-evaluation-to-incident-response"
     },
     "docs/databases/clickhouse/README.md": {
-      "overview": "why-clickhouse-stores-logs-and-traces"
+      "overview": "why-clickhouse-stores-logs-and-traces",
+      "runbook--data-not-appearing": "data-not-appearing",
+      "the-datasource-as-deployed": "grafana",
+      "otel-schema-versions": "grafana",
+      "explore--tracelog-linking": "grafana",
+      "dashboard-grammar-raw-sql-panels": "grafana",
+      "the-standard-dashboard-suite--overview--logs--traces": "grafana",
+      "the-service-deep-dive-dashboard": "grafana",
+      "plugin-bundled-dashboards-fetched-by-url-on-the-cluster": "grafana",
+      "query-performance-rules": "grafana",
+      "dashboard-1": "dashboard",
+      "playground--mergetree-by-hand": "reading-path",
+      "connect": "reading-path",
+      "1-parts-rows-and-compression": "reading-path",
+      "2-watch-merges-happen": "reading-path",
+      "3-see-the-sparse-index-prune-granules": "reading-path",
+      "4-inspect-partitions--ttl": "reading-path",
+      "5-the-trace_id-materialized-view": "reading-path",
+      "references": "related"
     },
     "docs/databases/clickhouse/fundamentals.md": {
-      "overview": "when-to-use-columnar-analytics"
+      "overview": "when-to-use-columnar-analytics",
+      "partitions-and-ttl--the-lifecycle-pair": "partitions-and-ttl-the-lifecycle-pair",
+      "how-it-works-on-this-platform": "on-this-platform",
+      "references": "related"
     },
     "docs/databases/clickhouse/materialized-views.md": {
-      "overview": "trace-lookup-by-id"
+      "overview": "trace-lookup-by-id",
+      "1-confirm-to-not-inner-storage": "confirm-to-not-inner-storage",
+      "2-health-lives-on-the-target-table": "health-lives-on-the-target-table",
+      "3-lookup-then-explain-both-tables": "lookup-then-explain-both-tables",
+      "how-it-works-on-this-platform": "on-this-platform",
+      "references": "related"
     },
     "docs/databases/clickhouse/operations.md": {
-      "overview": "five-layers-of-clickhouse-troubleshooting"
+      "overview": "five-layers-of-clickhouse-troubleshooting",
+      "1-kubernetes-and-flux": "kubernetes-and-flux",
+      "2-scrape-coverage": "scrape-coverage",
+      "3-replica-and-keeper-state": "replica-and-keeper-state",
+      "4-schema-agreement": "schema-agreement",
+      "5-data-freshness": "data-freshness",
+      "references": "related"
     },
     "docs/databases/clickhouse/parts-merges-and-ttl.md": {
-      "overview": "how-inserts-become-mergetree-parts"
+      "overview": "how-inserts-become-mergetree-parts",
+      "references": "related"
     },
     "docs/databases/clickhouse/profiling.md": {
-      "overview": "clickhouse-sampling-and-pyroscope"
+      "overview": "clickhouse-sampling-and-pyroscope",
+      "operations": "on-this-site",
+      "prerequisites": "on-this-site",
+      "cpu-flame-graph-of-one-query": "on-this-site",
+      "memory-flame-graph-who-allocated-during-merges-and-inserts": "on-this-site",
+      "fallback-when-symbols-is-empty": "on-this-site",
+      "verify-it-on-the-live-cluster": "on-this-site",
+      "references": "external-references"
     },
     "docs/databases/clickhouse/schema-and-queries.md": {
-      "overview": "how-sorting-keys-and-codecs-affect-queries"
+      "overview": "how-sorting-keys-and-codecs-affect-queries",
+      "1-schema--order-by-prefix": "schema--order-by-prefix",
+      "logs--time-buckets-then-service": "logs-time-buckets-then-service",
+      "traces--service-then-span-name-then-time": "traces-service-then-span-name-then-time",
+      "2-query--explain-indexes--1": "query--explain-indexes--1",
+      "traces--service-prefix-cheap": "traces-service-prefix-cheap",
+      "logs--add-time-and-service-then-re-explain": "logs-add-time-and-service-then-re-explain",
+      "3-codecs-after-the-scan-is-clean": "codecs-after-the-scan-is-clean",
+      "how-it-works-on-this-platform": "on-this-platform",
+      "operations-snippets": "related",
+      "references": "external-references"
     },
     "docs/observability/logging/README.md": {
       "overview": "application-and-infrastructure-log-paths"
@@ -761,10 +825,12 @@
       "overview": "infrastructure-utilization-saturation-and-errors"
     },
     "docs/databases/postgresql/monitoring/builtin-metrics.md": {
-      "overview": "sources-of-built-in-cnpg-metrics"
+      "overview": "sources-of-built-in-cnpg-metrics",
+      "related-documentation": "related"
     },
     "docs/databases/postgresql/monitoring/custom-metrics.md": {
-      "overview": "custom-postgresql-monitoring-queries"
+      "overview": "custom-postgresql-monitoring-queries",
+      "related-documentation": "related"
     },
     "docs/observability/metrics/streaming-aggregation.md": {
       "overview": "time-series-cost-and-cardinality"
@@ -1284,6 +1350,78 @@
     },
     "docs/workflows/registry.md": {
       "what-each-one-is-for": "what-each-workflow-is-for",
+      "references": "related"
+    },
+    "docs/databases/clickhouse/analytics/README.md": {
+      "references": "related"
+    },
+    "docs/databases/postgresql/architecture.md": {
+      "operations": "on-this-site",
+      "manifest-evidence": "on-this-platform",
+      "references": "external-references"
+    },
+    "docs/databases/postgresql/authorization.md": {
+      "concept": "why-it-exists",
+      "architecture": "how-it-works",
+      "how-it-works-in-this-platform": "how-it-works",
+      "evidence": "related"
+    },
+    "docs/databases/postgresql/backup-policy.md": {
+      "operations-and-evidence": "on-this-site",
+      "manifest-evidence": "on-this-platform",
+      "references": "external-references"
+    },
+    "docs/databases/postgresql/cdc/README.md": {
+      "how-it-compares": "alternatives",
+      "references": "related"
+    },
+    "docs/databases/postgresql/cloudnativepg.md": {
+      "operations": "on-this-site",
+      "references": "external-references"
+    },
+    "docs/databases/postgresql/cross-region-dr.md": {
+      "current-reality--co-located": "current-reality-co-located",
+      "planned-stage-1--cross-zone-within-one-region": "planned-stage-1-cross-zone-within-one-region",
+      "planned-stage-2--cross-region": "planned-stage-2-cross-region",
+      "references": "related"
+    },
+    "docs/databases/postgresql/declarative-role-management.md": {
+      "references": "related"
+    },
+    "docs/databases/postgresql/disaster-recovery.md": {
+      "child-playbooks": "on-this-site",
+      "purpose-and-scope": "production-ready-drp-baseline",
+      "current-homelab-state": "on-this-platform",
+      "gap--next-improvement": "limits",
+      "current-homelab-state-1": "cnpg-drp-platform-db",
+      "current-homelab-state-2": "cnpg-drp-product-db-and-product-db-replica",
+      "production-baseline-1": "production-baseline",
+      "current-homelab-trade-offs": "known-gaps-and-next-improvements",
+      "references": "external-references"
+    },
+    "docs/databases/postgresql/extensions.md": {
+      "imagevolume-extensions--deployed-for-pg_stat_ch": "imagevolume-extension-deployed-for-pg_stat_ch",
+      "manifest-evidence": "on-this-platform",
+      "references": "external-references"
+    },
+    "docs/databases/postgresql/monitoring/query-telemetry.md": {
+      "references": "related"
+    },
+    "docs/databases/postgresql/monitoring/signals/index-hygiene.md": {
+      "caveats": "limits"
+    },
+    "docs/databases/postgresql/poolers.md": {
+      "why-pooling-exists": "why-it-exists",
+      "manifest-evidence": "on-this-platform",
+      "references": "related"
+    },
+    "docs/databases/postgresql/reference/backup-tooling-comparison.md": {
+      "references": "related"
+    },
+    "docs/databases/postgresql/reference/operator-comparison.md": {
+      "related-documentation": "related"
+    },
+    "docs/databases/postgresql/reliability-targets.md": {
       "references": "related"
     }
   }

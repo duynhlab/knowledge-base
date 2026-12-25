@@ -1,32 +1,27 @@
 ---
-summary: "Pg_stat_ch into ClickHouse."
+type: explanation
+summary: "How pg_stat_ch records one event per statement execution in PostgreSQL and ships it to ClickHouse, what it costs, and how to operate it."
+verified: ""
 ---
 
 # PostgreSQL query telemetry
+
+This page is the guide to the pg_stat_ch query telemetry signal: what is captured, how it flows, what it costs, and how to operate it. It is for anyone who reads the query events or operates the extension. The exporter query that watches its health is in the [custom metrics reference](custom-metrics.md).
+
+## Why it exists
 
 `pg_stat_statements` tells you which statement is expensive in total;
 `auto_explain` tells you why one slow execution was slow. Neither can say
 *when p99 moved from 8 ms to 80 ms, for which application, and whether the
 fast executions changed too*. **pg_stat_ch** records one event per statement
 execution inside PostgreSQL and ships it to ClickHouse, where the platform
-already keeps 90 days of logs and traces. This page is the signal's guide:
-what is captured, how it flows, what it costs, and how to operate it.
+already keeps 90 days of logs and traces.
 
-| Quick facts | |
-|---|---|
-| Extension | `pg_stat_ch` 0.4.0 (ClickHouse, Apache-2.0), PostgreSQL 16–18 |
-| Delivery | CNPG image-volume extension `ghcr.io/duynhlab/images/pg-stat-ch` (`/extensions/pg_stat_ch`), preloaded on `platform-db` and `product-db`; mounted but not preloaded on `product-db-replica` |
-| Transport | Native ClickHouse protocol, LZ4, `clickhouse-clickhouse.monitoring.svc:9000` without TLS (in-cluster), user `pg_stat_ch` (INSERT-only, its own settings profile pins the LZ4 codec) |
-| Store | ClickHouse database `pg_stat_ch` (DDL image `clickhouse-ddl` ≥ 1.2.1): `events_raw` 7 days hot → RustFS cold, 90 days; rollups `query_stats_5m`, `db_app_user_1m`, `errors_recent` (30 days) |
-| Loss model | ClickHouse unreachable: events **wait in the ring** and are dropped once it is full (8192 slots ≈ 7–15 min of Kind traffic). ClickHouse reachable but rejecting the insert: that batch is **lost**. Never retried by the server, never back-pressure on PostgreSQL |
-| Cost on PostgreSQL | ~2 % CPU in the extension; up to ~11 % TPS on a lock-heavy pgbench (upstream, 32 clients); shared memory ≈ `queue_capacity` × ~520 B + `string_area_size`, i.e. 20 MB per instance here (`pg_shmem_allocations`) |
-| Health | `cnpg_pg_stat_ch_*` (custom query) → `PgStatChExportFailing`, `PgStatChDroppingEvents`, `PgStatChNotExporting` |
-| Dashboard | `postgresql-query-telemetry` (Databases folder) — Go in `duynhlab/grafana-dashboards`, delivered by the as-code OCI artifact (≥ 0.7.0, which reads `application_name`), the first board on the logical `clickhouse` datasource |
-| Not covered | plan capture (use auto_explain), statements on the DR replica, local-stack (its Postgres is Alpine/musl; the release binary is glibc) |
+## How it works
 
-## What one event holds
+### What one event holds
 
-Every statement — DML, DDL, utility, and statements that *failed* — becomes a
+Every statement (DML, DDL, utility, and statements that *failed*) becomes a
 fixed set of 44 columns: start time and duration, `db_name`, `db_user`,
 `application_name`, `client_addr`, `pid`, the `query_id` fingerprint that
 `pg_stat_statements` and the auto_explain plans stream also carry
@@ -43,7 +38,7 @@ The extension inserts the client name as upstream's `app`; since clickhouse-ddl
 `PGAPPNAME` (ADR-089); a role whose statements arrive without one shows on the
 dashboard's *Statements without application_name* table.
 
-## How it flows
+### How it flows
 
 ```mermaid
 flowchart LR
@@ -180,7 +175,7 @@ joins an event to `pg_stat_statements` and to an auto_explain plan.
 - **Image volume, not a custom operand image.** CloudNativePG mounts the
   extension image read-only and appends its `lib/` and `share/` to
   `dynamic_library_path` / `extension_control_path`, which is enough for
-  `shared_preload_libraries` to find it — the CNPG catalog ships `pgaudit` and
+  `shared_preload_libraries` to find it. The CNPG catalog ships `pgaudit` and
   `timescaledb` the same way. The image is built *inside* the pinned operand
   image and `ldd`-checked there, so a library mismatch fails the image build,
   not a pod start. It also leaves the operand image free for other work
@@ -206,7 +201,7 @@ joins an event to `pg_stat_statements` and to an auto_explain plan.
   literals in `Cluster.spec.postgresql.parameters`. The manifests therefore
   carry `${PG_STAT_CH_CLICKHOUSE_PASSWORD}`, and `databases-local` substitutes
   it at apply time (`postBuild.substituteFrom`) from the Secret ESO lands in
-  `flux-system` — one OpenBAO path (`secret/local/infra/clickhouse/pg_stat_ch`)
+  `flux-system`: one OpenBAO path (`secret/local/infra/clickhouse/pg_stat_ch`)
   feeds both that Secret and the CHI's. Flux would substitute into every
   object the wave renders, so `configs/databases/kustomization.yaml` patches
   `kustomize.toolkit.fluxcd.io/substitute: disabled` onto all of them except
@@ -304,6 +299,25 @@ Removing the extension is the reverse: drop `pg_stat_ch` from
 `Database.spec.extensions` entry with `ensure: absent`, and only then the image
 volume. The ClickHouse database stays until its TTL drains it.
 
+## On this platform
+
+| Quick facts | Value |
+|---|---|
+| Extension | `pg_stat_ch` 0.4.0 (ClickHouse, Apache-2.0), PostgreSQL 16–18 |
+| Delivery | CNPG image-volume extension `ghcr.io/duynhlab/images/pg-stat-ch` (`/extensions/pg_stat_ch`), preloaded on `platform-db` and `product-db`; mounted but not preloaded on `product-db-replica` |
+| Transport | Native ClickHouse protocol, LZ4, `clickhouse-clickhouse.monitoring.svc:9000` without TLS (in-cluster), user `pg_stat_ch` (INSERT-only, its own settings profile pins the LZ4 codec) |
+| Store | ClickHouse database `pg_stat_ch` (DDL image `clickhouse-ddl` ≥ 1.2.1): `events_raw` 7 days hot → RustFS cold, 90 days; rollups `query_stats_5m`, `db_app_user_1m`, `errors_recent` (30 days) |
+| Loss model | ClickHouse unreachable: events **wait in the ring** and are dropped once it is full (8192 slots ≈ 7–15 min of Kind traffic). ClickHouse reachable but rejecting the insert: that batch is **lost**. Never retried by the server, never back-pressure on PostgreSQL |
+| Cost on PostgreSQL | ~2 % CPU in the extension; up to ~11 % TPS on a lock-heavy pgbench (upstream, 32 clients); shared memory ≈ `queue_capacity` × ~520 B + `string_area_size`, i.e. 20 MB per instance here (`pg_shmem_allocations`) |
+| Health | `cnpg_pg_stat_ch_*` (custom query) → `PgStatChExportFailing`, `PgStatChDroppingEvents`, `PgStatChNotExporting` |
+| Dashboard | `postgresql-query-telemetry` (Databases folder): Go in `duynhlab/grafana-dashboards`, delivered by the as-code OCI artifact (≥ 0.7.0, which reads `application_name`), the first board on the logical `clickhouse` datasource |
+
+| Object | File |
+|---|---|
+| Kustomization that patches `kustomize.toolkit.fluxcd.io/substitute: disabled` onto every object except the two `Cluster`s | [`kubernetes/infra/configs/databases/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/databases/kustomization.yaml) |
+| `platform-db` Cluster parameters | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) |
+| `product-db` Cluster parameters | [`kubernetes/infra/configs/databases/clusters/product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
+
 Verification: repository review 2026-10-13 against pg_stat_ch v0.4.0 sources
 and the CNPG 1.30 image-volume documentation. Runtime test on a fresh Kind
 2026-10-15 (Kubernetes 1.35.8, CNPG 1.30.1, PostgreSQL 18.6, ClickHouse
@@ -313,12 +327,25 @@ writer is refused `SELECT` (Code 497), and an 18-minute ClickHouse outage
 fired `PgStatChExportFailing` and `PgStatChDroppingEvents` without slowing
 PostgreSQL. Evidence: issue #1265.
 
-## References
+## Limits
 
-- [pg_stat_ch](https://github.com/ClickHouse/pg_stat_ch) — README, `docs/reference/configuration.mdx`, `docs/reference/events-schema.mdx`
+| Item | Limit |
+|---|---|
+| Plan capture | Not covered (use auto_explain) |
+| Statements on the DR replica | Not covered |
+| local-stack | Not covered (its Postgres is Alpine/musl; the release binary is glibc) |
+
+## Related
+
+### On this site
+
+- [Extensions on CloudNativePG](../extensions.md): delivery model and the telemetry-extension comparison
+- [Custom metrics reference](custom-metrics.md): the `pg_stat_ch` exporter query
+- Runbooks: [PgStatChExportFailing](../../../runbooks/postgresql/PgStatChExportFailing.md), [PgStatChDroppingEvents](../../../runbooks/postgresql/PgStatChDroppingEvents.md), [PgStatChNotExporting](../../../runbooks/postgresql/PgStatChNotExporting.md)
+
+### External references
+
+- [pg_stat_ch](https://github.com/ClickHouse/pg_stat_ch): README, `docs/reference/configuration.mdx`, `docs/reference/events-schema.mdx`
 - [CloudNativePG 1.30 image-volume extensions](https://cloudnative-pg.io/docs/1.30/imagevolume_extensions/)
 - [Flux post-build variable substitution](https://fluxcd.io/flux/components/kustomize/kustomizations/#post-build-variable-substitution)
 - [ClickHouse `users.xml` grants](https://clickhouse.com/docs/operations/settings/settings-users#grants)
-- [Extensions on CloudNativePG](../extensions.md) — delivery model and the telemetry-extension comparison
-- [Custom metrics reference](custom-metrics.md) — the `pg_stat_ch` exporter query
-- Runbooks: [PgStatChExportFailing](../../../runbooks/postgresql/PgStatChExportFailing.md), [PgStatChDroppingEvents](../../../runbooks/postgresql/PgStatChDroppingEvents.md), [PgStatChNotExporting](../../../runbooks/postgresql/PgStatChNotExporting.md)

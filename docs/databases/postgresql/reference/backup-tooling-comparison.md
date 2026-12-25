@@ -1,18 +1,16 @@
 ---
+type: reference
 summary: "WAL-G, pgBackRest and Barman differ in how they manage physical backups, storage and recovery automation."
+verified: ""
 ---
 
 # PostgreSQL physical backup tooling
 
 WAL-G, pgBackRest, and Barman all support physical PostgreSQL recovery, but they
 place automation, repository management, and operator integration in different
-layers.
-
-| Item | Scope |
-|---|---|
-| **Purpose** | Learning and design comparison |
-| **Current platform choice** | Documented separately in `backup-policy.md` |
-| **Not provided here** | Product selection without workload and restore evidence |
+layers. This page is a learning and design comparison: the current platform
+choice is documented separately in [`backup-policy.md`](../backup-policy.md). It does not provide
+product selection without workload and restore evidence.
 
 ## Comparison
 
@@ -52,7 +50,13 @@ meets recovery objectives. Feature count is secondary to tested restoration,
 clear failure signals, and an upgrade path compatible with the database control
 plane.
 
-## References
+## Related
+
+### On this site
+
+- [Backup policy](../backup-policy.md): the current platform choice.
+
+### External references
 
 - [WAL-G documentation](https://wal-g.readthedocs.io/)
 - [pgBackRest user guide](https://pgbackrest.org/user-guide.html)

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import { place } from './lib/place.mjs'
+import { classify } from './meta.mjs'
 import { parseMarkdown } from '@tanstack/markdown/parser'
 import { renderHtml } from '@tanstack/markdown/html'
 import { calloutsExtension } from '@tanstack/markdown/extensions/callouts'
@@ -504,10 +505,10 @@ test('MCP reads one section and cites file, anchor, status and revision', async 
       'unknown',
     )
     const view = await call('read_doc', {
-      file: 'docs/databases/clickhouse/README.md',
-      section: '5-the-trace_id-materialized-view',
+      file: 'docs/databases/clickhouse/playground.md',
+      section: 'the-trace_id-materialized-view',
     })
-    assert.match(view.markdown, /^### 5\. The .?trace_id.? materialized view/)
+    assert.match(view.markdown, /^### The .?trace_id.? materialized view/)
     // An anchor from before a heading was renamed still answers.
     const audit = await call('read_doc', {
       file: 'docs/reliability/kind-e2e-audit.md',
@@ -524,9 +525,7 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   assert.equal(hub.type, 'hub')
   assert.equal(hub.kind, 'Hub')
   // A README that has no type yet is still an index.
-  const untyped = by.get('docs/databases/README.md')
-  assert.equal(untyped.type, undefined)
-  assert.equal(untyped.kind, 'Index')
+  assert.equal(classify({}, 'docs/example/README.md').kind, 'Index')
   const generated = record(
     'docs/observability/instrumentation/event-catalog.generated.md',
   )

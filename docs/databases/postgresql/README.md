@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "The database index connects PostgreSQL lessons with deployed cluster design and recovery procedures."
+verified: ""
 ---
 
 # PostgreSQL
@@ -12,7 +14,7 @@ CloudNativePG manages PostgreSQL for the platform and commerce workloads.
 
 | Task | Start here |
 |---|---|
-| Study internals on deployed CNPG clusters | [14 chapters with a read-only lab each](./internals/README.md) ([#1137](https://github.com/duynhlab/homelab/issues/1137)) |
+| Study internals on deployed CNPG clusters | [14 chapters with a read-only lab each](./internals/README.md) |
 
 ### Understand this homelab
 
@@ -30,9 +32,11 @@ audit. Historical lab/drill records retain the versions they actually measured.
 | 6 | What must survive to recover data? | [Backup policy](./backup-policy.md), [DR](./disaster-recovery.md), then [targets and evidence](./reliability-targets.md) |
 | 7 | How do we diagnose and change the platform? | [Troubleshooting](./observability-and-troubleshooting.md), then [maintenance](../../runbooks/postgresql/maintenance-and-upgrades.md) |
 | 8 | How does data leave for analytics? | [Commerce CDC (PeerDB)](./cdc/README.md) |
-| 9 | Which extensions are installed or allowed? | [Extensions](./extensions.md) |
-| 10 | Which roles own, migrate and serve data on both clusters? | [Authorization](./authorization.md) (RFC-0029, ADR-088) |
-| 11 | Where can I inspect per-execution events and server-side percentiles? | [pg_stat_ch and ClickHouse](monitoring/query-telemetry.md) |
+| 9 | How do I check, recover or drill the CDC stream? | [Operate commerce CDC](./cdc/operations.md) |
+| 10 | Which extensions are installed or allowed? | [Extensions](./extensions.md) |
+| 11 | Which roles own, migrate and serve data on both clusters? | [Authorization](./authorization.md) (RFC-0029, ADR-088), then [evidence](./authorization-evidence.md) |
+| 12 | Which metrics and signals are collected, and which alerts read them? | [Metrics and monitoring](./monitoring/README.md) |
+| 13 | Where can I inspect per-execution events and server-side percentiles? | [pg_stat_ch and ClickHouse](monitoring/query-telemetry.md) |
 
 ### Operate and recover
 
@@ -53,6 +57,7 @@ audit. Historical lab/drill records retain the versions they actually measured.
 | Compare operators and backup tools or study retired Zalando procedures | [Database reference](./reference/README.md) |
 | Review planned direct migration, pooled consumers, verified TLS and workload attribution | [RFC-0029](../../decisions/rfc/RFC-0029/) for the plan and [architecture](./architecture.md) for current routing |
 | Assess independent failure domains | [Cross-region DR roadmap](./cross-region-dr.md) (**planned**, not deployed) |
+| See the connection, recovery and CDC paths as diagrams | [Database architecture diagrams](./diagrams/README.md) |
 | Find a design decision | [RFCs and ADRs](../../decisions/README.md) |
 
 ## Database inventory
@@ -62,11 +67,11 @@ audit. Historical lab/drill records retain the versions they actually measured.
 | **Operator** | CloudNativePG 1.30.1 |
 | **PostgreSQL** | 18.6 |
 | **Operational clusters** | `platform-db`, `product-db` |
-| **DR cluster** | `product-db-replica` — one instance, co-located recovery copy |
+| **DR cluster** | `product-db-replica`: one instance, co-located recovery copy |
 | **Poolers** | CNPG PgBouncer for `platform-db`; PgDog for `product-db`; a session-mode CNPG PgBouncer for CDC (`product-db-pooler-cdc`) |
-| **CDC** | PeerDB mirrors `order`, `checkout`, `payment` into ClickHouse — [Commerce CDC](./cdc/README.md) |
+| **CDC** | PeerDB mirrors `order`, `checkout`, `payment` into ClickHouse ([Commerce CDC](./cdc/README.md)) |
 | **Backup** | Barman Cloud plugin to RustFS-compatible object storage |
-| **Historical operator** | Zalando Postgres Operator — reference only, not deployed |
+| **Historical operator** | Zalando Postgres Operator: reference only, not deployed |
 
 ## References
 

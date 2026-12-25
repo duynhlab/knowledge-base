@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The audit index collects dated runtime evidence for ClickHouse behavior that manifests alone cannot establish."
 ---
 
@@ -7,7 +8,9 @@ summary: "The audit index collects dated runtime evidence for ClickHouse behavio
 Dated, sanitized evidence for claims that cannot be proved from manifests
 alone.
 
-| Quick facts | |
+## Quick facts
+
+| Fact | Value |
 |---|---|
 | **Scope** | ClickHouse, Keeper, OTel ingest, storage lifecycle, alert expressions |
 | **Environment** | Fresh local Kind cluster with an isolated `KUBECONFIG` |
@@ -25,7 +28,7 @@ alone.
 
 ## Audits
 
-- [2026-09-10 Kind audit](2026-09-10-kind.md) — rollout, seeded traffic,
+- [2026-09-10 Kind audit](2026-09-10-kind.md): rollout, seeded traffic,
   merge/TTL/cold-tier drills, 22 alert rules, runbook mapping, and PostgreSQL
   boundary checks.
 

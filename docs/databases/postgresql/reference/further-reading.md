@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "Official PostgreSQL resources extend the topics covered in the local internals lessons."
+verified: ""
 ---
 
 # PostgreSQL official references

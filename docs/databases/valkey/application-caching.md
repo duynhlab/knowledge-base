@@ -1,30 +1,18 @@
 ---
+type: explanation
 summary: "Services using Valkey follow shared rules for cache keys, cache misses, stampede prevention and fallback on failure."
+verified: ""
 ---
 
 # Application caching
 
-Cache-Aside contract for services that adopt Valkey — layer placement, stampede locking, key conventions, env vars, fail-open semantics, and invalidation boundaries. **Reference implementation:** product-service (catalog reads only).
+Cache-Aside (read-through), fail-open contract for services that adopt Valkey: layer placement, stampede locking, key conventions, env vars, fail-open semantics, and invalidation boundaries. **Reference implementation:** product-service (catalog reads only). **Platform ops** (Valkey Helm, eviction policy, metrics, troubleshooting) live in [Caching (platform)](README.md), and cross-service rules and roadmap in [RFC-0004](../../decisions/rfc/RFC-0004/) (provisional).
 
-> **Platform ops** (Valkey Helm, eviction policy, metrics,
-> troubleshooting) live in [Caching (platform)](README.md). Cross-service
-> rules and roadmap: [RFC-0004](../../decisions/rfc/RFC-0004/) (provisional).
-
-| Attribute | Value | RFC / ADR |
-|-----------|-------|-----------|
-| **Pattern** | Cache-Aside (read-through), fail-open | — |
-| **Reference impl** | product-service only (catalog) | — |
-| **Platform backend** | [Caching (platform)](README.md) — Valkey, eviction | — |
-| **Cross-cutting** | [Application observability](../../observability/instrumentation/README.md) · [product.md](../../services/api/product.md) | — |
-| **Design record** | — | [RFC-0004](../../decisions/rfc/RFC-0004/) (provisional) |
-
----
-
-## Product catalog caching with Valkey
+## How it works
 
 Valkey caching is integrated into the Product service to improve performance for read-heavy endpoints. The implementation follows the **Cache-Aside pattern** and includes **Stampede Prevention** (Distributed Locking) for hot keys, a pattern common in high-traffic read-scaling architectures.
 
-## Architecture Integration
+### Architecture integration
 
 The cache **abstraction** lives in the **Core Layer** (`internal/core/cache/`), following the same pattern as repository interfaces; the **cache-aside orchestration** (deciding when to read, populate, and invalidate) lives in the **Logic Layer**:
 
@@ -66,9 +54,9 @@ flowchart TD
     WebHandler -->|"JSON response"| Frontend
 ```
 
-### Layer Responsibilities
+#### Layer responsibilities
 
-- **Web Layer**: No changes - handles HTTP requests/responses as before
+- **Web Layer**: No changes. It handles HTTP requests/responses as before
 - **Logic Layer**: Implements Cache-Aside pattern
   - Check cache first via `ProductCache` interface
   - If cache hit → return cached data immediately
@@ -78,45 +66,48 @@ flowchart TD
   - `cache/valkey_client.go`: `ValkeyCacheClient` implementation (Redis-compatible)
   - `cache/product_cache.go`: `ProductCache` wrapper with key generation and JSON serialization
 
-## Cache Stampede Prevention
+### Cache stampede prevention
 
-> **Note:** This advanced pattern is common in high-traffic PostgreSQL read-scaling architectures.
+**Note:** This advanced pattern is common in high-traffic PostgreSQL read-scaling architectures.
 
-### The Problem: Thundering Herd
+#### The problem: thundering herd
+
 In a standard Cache-Aside pattern, a race condition occurs when a "hot" cache key expires:
+
 1. **Cache Miss**: Key expires for a popular item (e.g., "iPhone 16").
 2. **Concurrent Requests**: 1,000 users request this item simultaneously.
 3. **DB Overload**: All 1,000 requests see a cache miss and trigger 1,000 database queries at the exact same moment.
 4. **Impact**: Database CPU spikes, latency increases, potential outage.
 
-### The Solution: Distributed Locking
+#### The solution: distributed locking
+
 We implement a **Locking Mechanism** (using Redis `SETNX`) to ensure only **one** process refreshes the cache.
 
 1. **Request A** encounters cache miss.
 2. **Request A** acquires a lock (`lock:product:123`) with a short TTL (5s). The lock value is a **per-acquisition random token**.
-   - ✅ **Success**: Request A queries DB → updates cache → **releases the lock with a compare-and-delete** (a Lua script that deletes the key only if its value still equals A's token).
+   - **Success**: Request A queries DB → updates cache → **releases the lock with a compare-and-delete** (a Lua script that deletes the key only if its value still equals A's token).
 3. **Request B...Z** encounter cache miss.
 4. **Request B...Z** try to acquire lock.
-   - ❌ **Fail**: Lock already likely held by Request A.
+   - **Fail**: Lock already likely held by Request A.
    - **Wait**: They sleep 50ms and retry the cache check, for up to **500ms total**.
    - **Result**: They eventually read the fresh data put in cache by Request A.
 
 **Benefit**: DB load = 1 query (instead of 1,000) on the happy path.
 
-> **Why a token + compare-and-delete?** A plain `DEL` would let a slow request —
-> whose 5s lock TTL already expired and was re-acquired by another worker — delete
-> *someone else's* lock. The token-scoped release guarantees a worker only releases
-> the lock it still owns.
->
-> **Caveat — slow DB:** waiters give up after **500ms** and fall back to the DB to
-> stay available. If the DB fetch itself exceeds 500ms (the exact "slow DB" case),
-> multiple waiters fall through and query the DB. The lock bounds the herd on the
-> *happy path*, not under a pathologically slow DB; raising the waiter budget trades
-> availability for stronger herd protection.
+**Why a token + compare-and-delete?** A plain `DEL` would let a slow request
+(whose 5s lock TTL already expired and was re-acquired by another worker) delete
+*someone else's* lock. The token-scoped release guarantees a worker only releases
+the lock it still owns.
 
-## Cache-Aside Pattern Flow
+**Caveat (slow DB):** waiters give up after **500ms** and fall back to the DB to
+stay available. If the DB fetch itself exceeds 500ms (the exact "slow DB" case),
+multiple waiters fall through and query the DB. The lock bounds the herd on the
+*happy path*, not under a pathologically slow DB; raising the waiter budget trades
+availability for stronger herd protection.
 
-The product service mounts caching only on **read** endpoints below. Routes are defined in `cmd/main.go` of [`product-service`](https://github.com/duynhlab/product-service):
+### Cache-aside pattern flow
+
+The product service mounts caching only on **read** endpoints below. Routes are defined in `cmd/main.go` of `product-service`:
 
 | Method | Path | Audience | Caching |
 |---|---|---|---|
@@ -124,7 +115,7 @@ The product service mounts caching only on **read** endpoints below. Routes are 
 | `GET` | `/product/v1/public/products/:id` | public | detail cache (`product:{id}`) + stampede lock |
 | `GET` | `/product/v1/public/products/:id/details` | public | reuses detail cache (aggregates reviews) |
 
-### `GET /product/v1/public/products` — list products
+#### `GET /product/v1/public/products`: list products
 
 1. **Logic Layer** calls `productCache.GetProductList(ctx, filters)`.
 2. **Cache hit** → return cached products and total count immediately.
@@ -134,7 +125,7 @@ The product service mounts caching only on **read** endpoints below. Routes are 
    - Write result back via `productCache.SetProductList(ctx, filters, products, total)`.
    - Return data.
 
-### `GET /product/v1/public/products/:id` — single product
+#### `GET /product/v1/public/products/:id`: single product
 
 1. **Logic Layer** calls `productCache.GetProductOrSet(ctx, id, fetchFunc)`.
 2. **ProductCache** checks cache:
@@ -143,11 +134,11 @@ The product service mounts caching only on **read** endpoints below. Routes are 
 3. **Locking logic**:
    - **Acquired**: call `fetchFunc` (DB query), `SET product:{id}` (TTL `CACHE_TTL_PRODUCT_DETAIL`, default 10m **plus ≤10% jitter**), release the lock via token-scoped compare-and-delete, return data.
    - **Busy**: spin every 50ms (re-checking cache) up to 500ms; on timeout fall back to `fetchFunc` to keep the request available.
-   - **Fail-open**: if Valkey itself errors (the `GET` or the lock `SETNX`), the read degrades straight to `fetchFunc` (DB) instead of returning an error — see [Resilience & Failure Modes](#resilience--failure-modes).
+   - **Fail-open**: if Valkey itself errors (the `GET` or the lock `SETNX`), the read degrades straight to `fetchFunc` (DB) instead of returning an error. See [Resilience & failure modes](#resilience--failure-modes).
 
-#### Workflow (sequence)
+##### Workflow (sequence)
 
-The full single-product read path — cache hit, stampede-locked miss, waiter spin, and fail-open:
+The full single-product read path (cache hit, stampede-locked miss, waiter spin, and fail-open):
 
 ```mermaid
 sequenceDiagram
@@ -194,11 +185,11 @@ keeps the branches; this view adds where each participant runs.
 [![Sequence of a product read that misses Valkey and wins the stampede lock: browser, Envoy Gateway, product-service, Valkey, PgDog and product-db, in five phases](../../services/diagrams/product-cache-miss.svg)](../../services/diagrams/product-cache-miss.svg)
 Source: [`api/product-cache-miss.drawio`](../../services/diagrams/product-cache-miss.drawio) · [PNG](../../services/diagrams/img/product-cache-miss.png)
 
-### `GET /product/v1/public/products/:id/details` — aggregation
+#### `GET /product/v1/public/products/:id/details`: aggregation
 
 Reuses the same single-product cache path (calls `ProductService.GetProduct` internally) and then aggregates review data from the review service. The product portion benefits from the detail cache and stampede lock; review aggregation is not cached at this layer.
 
-### Protected catalog writes — invalidation
+#### Protected catalog writes: invalidation
 
 The Backoffice writes under `/product/v1/protected/` are the only writers of the
 catalog. The internal `POST /product/v1/internal/products` they replaced was
@@ -212,7 +203,7 @@ entry expires on its own TTL.
 | Update, publish, archive or restore a product | that product's detail key and the list cache |
 | Update a category | the list cache |
 
-## Resilience & Failure Modes
+## Resilience & failure modes
 
 The cache is a **performance optimization, not a system of record**. Both read paths
 **fail open**: any Valkey error (connection refused, timeout) is treated as a cache miss
@@ -225,26 +216,25 @@ and the read is served from PostgreSQL. A cache outage degrades latency, never a
 | **Slow DB (> 500ms waiter budget)** | Waiters fall back to the DB; the single-flight guarantee is best-effort under a slow DB (see the Stampede caveat). |
 | **Lock held by a crashed owner** | Auto-released by the 5s lock TTL; release is token-scoped compare-and-delete. |
 | **TTL jitter** | List/detail TTLs carry ≤10% random jitter so keys created together don't expire in a synchronized wave. |
-| **Negative caching** | **Not implemented** — repeated reads of a non-existent id always reach the DB (cache penetration). Acceptable today; revisit if hostile id-scanning appears. |
 
 ### Cache-aside write race (bounded-stale)
 
 `CreateProduct` invalidates the list cache *after* the DB write. A concurrent `ListProducts`
 that read the DB *before* the create committed can still write its (pre-create) result back
-*after* the invalidation — re-populating a stale list entry. This is the well-known cache-aside
+*after* the invalidation, re-populating a stale list entry. This is the well-known cache-aside
 read-populate-vs-invalidate race. It is **bounded by `CACHE_TTL_PRODUCT_LIST` (5m)**: the stale
 entry self-heals on expiry. Likewise the `SCAN`-based `InvalidateProductList` is not atomic and
 can miss a list key created mid-scan; the same 5m bound applies. Do not rely on the list cache
 for read-your-write consistency.
 
-## Cache Ownership & Invalidation Boundary
+## Cache ownership & invalidation boundary
 
 **product-service is the sole owner of the product cache.** Two assumptions hold today and
 must stay true, or the cache goes stale:
 
 1. **Products are effectively immutable after creation.** The service exposes only create +
    read (no `Update`/`Delete`), so the detail cache (`product:{id}`) never needs single-key
-   invalidation. **If an update/delete path is ever added it MUST call `InvalidateProduct(ctx, id)`**
+   invalidation. **If an update/delete path is ever added it must call `InvalidateProduct(ctx, id)`**
    (and `InvalidateProductList`), or the detail cache serves stale data for up to
    `CACHE_TTL_PRODUCT_DETAIL` (10m).
 2. **No other service writes product rows the cache reflects.** The `product-db` cluster is shared
@@ -255,18 +245,22 @@ must stay true, or the cache goes stale:
    product-service or publish an invalidation event. This is a deliberate, documented boundary.
    Cross-service bust on reserve/release is tracked in [RFC-0004](../../decisions/rfc/RFC-0004/) (not yet implemented).
 
-## Cache Key Structure
+## Cache key structure
 
-### Single Product
+### Single product
+
 ```text
 product:{id}
 ```
+
 Example: `product:123`
 
-### Product List
+### Product list
+
 ```text
 product:list:{sha256 of the normalized filter tuple}
 ```
+
 Example: `product:list:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`
 
 The key is the **SHA-256 of the normalized `{category, search, sortBy, order, page, limit}`
@@ -277,6 +271,7 @@ wrong result set. The `product:list:` prefix is preserved so the `product:list:*
 SCAN still matches every variant.
 
 **Normalized components** (defaults applied before hashing):
+
 - `category`: "all" if empty
 - `search`: "none" if empty
 - `sortBy`: "created_at" default
@@ -286,7 +281,7 @@ SCAN still matches every variant.
 
 ## Configuration
 
-### Environment Variables
+### Environment variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -298,11 +293,11 @@ SCAN still matches every variant.
 | `CACHE_TTL_PRODUCT_LIST` | `5m` | TTL for product list cache |
 | `CACHE_TTL_PRODUCT_DETAIL` | `10m` | TTL for single product cache |
 
-> Each cached key's TTL gets a small random **jitter (≤10%)** on write so that keys created
-> together (e.g. a warm-up burst) don't all expire in the same instant and trigger a
-> synchronized refresh wave.
+**Note:** Each cached key's TTL gets a small random **jitter (≤10%)** on write so that keys created
+together (e.g. a warm-up burst) don't all expire in the same instant and trigger a
+synchronized refresh wave.
 
-### Configuration Structure
+### Configuration structure
 
 ```go
 type CacheConfig struct {
@@ -325,7 +320,8 @@ Cache operations are traced via OpenTelemetry spans:
 - `cache.write_error`: Boolean attribute indicating cache write failures
 - `cache.invalidation_error`: Boolean attribute indicating cache invalidation failures
 
-**Example Trace:**
+**Example trace:**
+
 ```text
 product.list (Logic Layer)
   ├─ cache.hit: false
@@ -335,12 +331,33 @@ product.list (Logic Layer)
 
 Server-side Valkey metrics and hit-rate queries: [Caching (platform) § Observability](README.md#observability).
 
-## References
+## On this platform
 
-- [Caching (platform)](README.md) — Valkey deployment, eviction, ops
-- [RFC-0004](../../decisions/rfc/RFC-0004/) — cross-service caching contract (provisional)
-- [product.md](../../services/api/product.md) — product-specific cache policy summary
-- [Application observability](../../observability/instrumentation/README.md) — tracing middleware
+The reference implementation is product-service.
+
+| Object | File |
+|---|---|
+| Routes that mount caching | `cmd/main.go` of [`product-service`](https://github.com/duynhlab/product-service) |
+| Cache abstraction (Core Layer) | `internal/core/cache/` of `product-service` |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| **Negative caching** | **Not implemented**: repeated reads of a non-existent id always reach the DB (cache penetration). Acceptable today; revisit if hostile id-scanning appears. |
+| Cross-service bust on reserve/release | Tracked in [RFC-0004](../../decisions/rfc/RFC-0004/) (not yet implemented). |
+
+## Related
+
+### On this site
+
+- [Caching (platform)](README.md): Valkey deployment, eviction, ops
+- [RFC-0004](../../decisions/rfc/RFC-0004/): cross-service caching contract (provisional)
+- [product.md](../../services/api/product.md): product-specific cache policy summary
+- [Application observability](../../observability/instrumentation/README.md): tracing middleware
 - [3-Layer Architecture](../../services/communication.md#inside-each-service)
+
+### External references
+
 - [Redis Go Client](https://github.com/redis/go-redis)
 - [Cache-Aside Pattern](https://docs.aws.amazon.com/AmazonElastiCache/latest/red-ug/Strategies.html)

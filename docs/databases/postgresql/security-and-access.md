@@ -1,20 +1,16 @@
 ---
+type: explanation
 summary: "PostgreSQL access checks span network reachability, TLS, authentication and SQL privileges."
+verified: ""
 ---
 
 # PostgreSQL security and access
 
-Trace a connection through network access, TLS, authentication and SQL privileges before deciding what it protects.
+Trace a connection through network access, TLS, authentication and SQL privileges before deciding what it protects. The exact endpoints belong to [poolers](./poolers.md), and the owner/migrator/runtime split belongs to [authorization](./authorization.md).
 
-| Item | Current repository state |
-|---|---|
-| **Identity provisioning** | OpenBAO / ESO / CNPG declarative roles |
-| **Connection isolation** | Per-database/user HBA rules followed by a reject rule |
-| **Application ownership** | One service login still owns its database |
-| **Role separation** | Planned — RFC-0029, not deployed; see [authorization](./authorization.md) |
-| **TLS posture** | Depends on the connection hop; encryption does not imply certificate verification |
+## How it works
 
-## Four checks for database access
+### Four checks for database access
 
 Four independent checks apply. NetworkPolicy determines reachability; TLS can
 protect transport and authenticate the peer; HBA chooses the login method for
@@ -22,7 +18,7 @@ the database/user/address; PostgreSQL privileges determine allowed SQL. Passing
 one says nothing about the next. A pooler introduces a second connection, so
 inspect both client-to-pooler and pooler-to-database TLS.
 
-## Architecture
+### Architecture
 
 This diagram answers which layer owns an access decision. It is a connection
 model; the exact endpoints belong to [poolers](./poolers.md).
@@ -44,8 +40,6 @@ flowchart LR
     class Data data;
 ```
 
-## How it works in this platform
-
 ### HBA and transport
 
 CNPG installs its own internal access rules around the user-supplied HBA rules.
@@ -59,7 +53,7 @@ authentication does not continue down the list looking for another method.
   verification is the client's `sslmode=verify-full`. Every service, worker,
   pooler, migration, seed and authz login is on `hostssl` and verifies the
   server. On platform-db only `temporal`, `keycloak` and `vault_rotator` keep
-  `host` ([#1296](https://github.com/duynhlab/homelab/issues/1296)).
+  `host` (#1296).
 - Both clusters, and the DR cluster `product-db-replica`, serve a server
   certificate from `homelab-ca` (`<cluster>-server-tls`, cert-manager, 90
   days, renewed 15 days before expiry) through `spec.certificates.serverTLSSecret` and `serverCASecret`,
@@ -71,8 +65,8 @@ authentication does not continue down the list looking for another method.
   restart.
 - The OpenBAO database engine connects to both clusters with `sslmode=require`
   (encrypted, server not verified): product-db admits it on `hostssl`,
-  platform-db still on `host`; verifying the server is part of
-  [#1296](https://github.com/duynhlab/homelab/issues/1296).
+  platform-db still on `host`; verifying the server is
+  part of #1296.
 
 Verified TLS needs trusted CA material and hostname validation at the client
 (for libpq, `verify-full`), with certificates covering the chosen endpoint.
@@ -80,8 +74,8 @@ Changing an HBA rule alone cannot deliver that. Today every service → pooler
 hop, both poolers → primary, and migrations, seeds and the authz Jobs → primary
 do it ([poolers](poolers.md#tls)). pgroles stays `sslMode: require`: its
 policy has no root-certificate field and its chart cannot mount a CA. Temporal,
-Keycloak and OpenBAO are tracked by
-[#1296](https://github.com/duynhlab/homelab/issues/1296).
+Keycloak and OpenBAO are
+tracked by #1296.
 
 ### Credentials and reconciliation
 
@@ -151,14 +145,34 @@ HBA rejection, invalid password and SQL permission denial before changing access
 Use [pooler operations](../../runbooks/postgresql/pooler-operations.md) and
 [password rotation](../../runbooks/postgresql/rotate-cnpg-service-password.md) for remediation.
 
-## Manifest evidence
+## On this platform
 
-- [Product HBA](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
-- [Platform HBA](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
-- [OpenBAO database connection](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml)
-- [CNPG PgBouncer](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml)
+| Item | Current repository state |
+|---|---|
+| Identity provisioning | OpenBAO / ESO / CNPG declarative roles |
+| Connection isolation | Per-database/user HBA rules followed by a reject rule |
+| Application ownership | One service login still owns its database |
+| Role separation | Planned (RFC-0029), not deployed; see [authorization](./authorization.md) |
+| TLS posture | Depends on the connection hop; encryption does not imply certificate verification |
 
-## References
+| Object | File |
+|---|---|
+| Product HBA | [`kubernetes/infra/configs/databases/clusters/product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
+| Platform HBA | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) |
+| OpenBAO database connection | [`kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml) |
+| CNPG PgBouncer | [`kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml) |
+
+## Related
+
+### On this site
+
+- [Poolers](./poolers.md): the exact endpoints and the TLS of each pooled hop.
+- [Authorization](./authorization.md): the owner/migrator/runtime split and membership evidence.
+- [Declarative role management](./declarative-role-management.md): the service triplet and Secret lifecycle.
+- [Rotator credential runbook](../../runbooks/postgresql/rotate-vault-rotator-credential.md): the `vault-rotator` management identity.
+- [Pooler operations](../../runbooks/postgresql/pooler-operations.md) and [password rotation](../../runbooks/postgresql/rotate-cnpg-service-password.md): remediation.
+
+### External references
 
 - [CloudNativePG 1.30 security](https://cloudnative-pg.io/docs/1.30/security/)
 - [CloudNativePG 1.30 certificates](https://cloudnative-pg.io/docs/1.30/certificates/)

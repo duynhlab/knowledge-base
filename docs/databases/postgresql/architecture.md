@@ -1,11 +1,19 @@
 ---
+type: explanation
 summary: "Two CloudNativePG clusters serve workloads while a third continuously recovers a local copy of product-db."
+verified: ""
 ---
 
 # Database architecture
 
 Two CloudNativePG clusters serve workloads and one continuously recovering
-cluster provides a co-located DR copy of product data.
+cluster provides a co-located DR copy of product data. This page is for anyone
+who needs to know what runs and where applications connect. It does not
+describe PostgreSQL engine internals, which are in the
+[internals chapters](./internals/README.md), or the planned cross-region
+topology, which is in the [cross-region DR roadmap](./cross-region-dr.md).
+
+## How it works
 
 | Cluster | Namespace | PostgreSQL | Instances | Purpose |
 |---|---|---:|---:|---|
@@ -13,13 +21,7 @@ cluster provides a co-located DR copy of product data.
 | `product-db` | `product` | 18.6 | 3 | Catalog and checkout-domain databases |
 | `product-db-replica` | `product` | 18.6 | 1 (3 on promotion) | Object-store-fed recovery copy of `product-db` |
 
-Version inventory comes from repository pins, reviewed at main `d421daf3` on
-2026-10-06: CNPG operator **1.30.1**, chart **0.29.0**, PostgreSQL **18.6** and
-Barman Cloud plugin chart **0.8.1**. Confirm running versions before operations;
-this review did not perform a new live-cluster audit. Historical evidence keeps
-the versions measured on its recorded date.
-
-## Current topology
+### Current topology
 
 This diagram answers which deployed component owns each database connection and
 recovery path. It does not describe PostgreSQL engine internals or the planned
@@ -73,6 +75,7 @@ flowchart TB
 
 The Draw.io view below answers the same question with the detail the Mermaid map
 leaves out:
+
 - the exact host each client group connects to;
 - the migration Jobs that always target the `-rw` services;
 - OpenBao rotating the ten runtime passwords on both clusters;
@@ -82,7 +85,7 @@ leaves out:
 
 Source: [`databases/topology.drawio`](diagrams/topology.drawio) · [PNG](diagrams/img/topology.png)
 
-## Cluster behavior
+### Cluster behavior
 
 Both operational clusters declare synchronous quorum `ANY 1` with
 `dataDurability: required`. Each has one primary and two standby instances; CNPG
@@ -106,7 +109,7 @@ individual pod identity and replication role are not.
 recovery. It is neither a fourth in-cluster standby nor independent regional DR:
 it shares the same Kubernetes environment and object-storage failure domain.
 
-## Connection paths
+### Connection paths
 
 - Platform services use the CNPG PgBouncer transaction pooler over client TLS
   and verify it (`sslmode=verify-full`); PgBouncer refuses plaintext. Temporal
@@ -130,7 +133,22 @@ through PgDog's opt-in profile with a 2 s lag ban and primary fallback
 consistency guarantee: a read right after a primary commit may observe
 replication lag. That is why every other read stays on the primary.
 
-## Database inventory
+## On this platform
+
+Version inventory comes from repository pins, reviewed at main `d421daf3` on
+2026-10-06: CNPG operator **1.30.1**, chart **0.29.0**, PostgreSQL **18.6** and
+Barman Cloud plugin chart **0.8.1**. Confirm running versions before operations;
+this review did not perform a new live-cluster audit. Historical evidence keeps
+the versions measured on its recorded date.
+
+| Object | File |
+|---|---|
+| Database controllers | [`kubernetes/infra/controllers/databases/`](repo:homelab/kubernetes/infra/controllers/databases/) |
+| Database clusters | [`kubernetes/infra/configs/databases/clusters/`](repo:homelab/kubernetes/infra/configs/databases/clusters/) |
+| `databases-cnpg-dr` Kustomize entry | [`kubernetes/infra/configs/databases-cnpg-dr/`](repo:homelab/kubernetes/infra/configs/databases-cnpg-dr/) |
+| Service inputs | [`kubernetes/apps/services/`](repo:homelab/kubernetes/apps/services/) |
+
+### Database inventory
 
 | Cluster | Databases declared or adopted by current manifests |
 |---|---|
@@ -150,7 +168,9 @@ roles come from the cluster's role catalog Job
 Database content such as application tables remains owned by migrations and
 services, not by the infrastructure manifests.
 
-## Operations
+## Related
+
+### On this site
 
 - [CloudNativePG control plane](./cloudnativepg.md)
 - [Storage and capacity](./storage-and-capacity.md)
@@ -163,14 +183,7 @@ services, not by the infrastructure manifests.
 - [Database runbooks](../../runbooks/postgresql/procedures.md)
 - [Commerce CDC (PeerDB)](./cdc/README.md)
 
-## Manifest evidence
-
-- `kubernetes/infra/controllers/databases/`
-- `kubernetes/infra/configs/databases/clusters/`
-- `kubernetes/infra/configs/databases-cnpg-dr/`
-- `kubernetes/apps/services/`
-
-## References
+### External references
 
 - [CloudNativePG 1.30 architecture](https://cloudnative-pg.io/docs/1.30/architecture/)
 - [CloudNativePG 1.30 service management](https://cloudnative-pg.io/docs/1.30/service_management/)

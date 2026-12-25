@@ -1,24 +1,23 @@
 ---
-summary: "A sampler checks commerce data freshness even when the staff portal receives no traffic."
+type: explanation
+summary: "How the analytics sampler reports commerce data freshness without portal traffic, what its signals and alerts mean, and how to investigate them."
+verified: ""
 ---
 
 # Analytics telemetry and operations
 
 Analytics must reveal stale commerce data even when nobody opens the portal.
-Its sampler measures target-observed source freshness — on Kind the real CDC
-heartbeat path (pg_cron in product-db → PeerDB → ClickHouse,
-[docs/databases/postgresql/cdc](../../postgresql/cdc/README.md)); in local-stack the
-fixture's `analytics-heartbeat` container stands in for it. It does not replace the per-request freshness checks that authorize an API
-response.
+This page explains the sampler that measures freshness, its signals and alerts,
+and how to investigate them. The API itself is in the
+[Analytics contract](../../../services/api/analytics.md).
 
-**Status: the signals and the alert rules are deployed; the dashboard in this
-directory is still a candidate.** The sampler, its three gauges, the DB duration
-histogram and the ClickHouse client spans ship with `analytics-service`
-(`v0.1.0`) in local-stack (row C23) and on Kind (row K5.11, run
-2026-10-23). The five alerts below load on Kind from
-[`analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml).
-The CDC path under them has its own slot alerts in the
-[CDC hub](../../postgresql/cdc/README.md#operations).
+## How it works
+
+The analytics sampler measures target-observed source freshness: on Kind the real CDC
+heartbeat path (pg_cron in product-db → PeerDB → ClickHouse,
+[CDC hub](../../postgresql/cdc/README.md)); in local-stack the
+fixture's `analytics-heartbeat` container stands in for it. It does not replace the per-request freshness checks that
+authorize an API response.
 
 | Fact | Contract |
 |---|---|
@@ -31,7 +30,7 @@ The CDC path under them has its own slot alerts in the
 | API | [Analytics contract](../../../services/api/analytics.md); response freshness stays per-request |
 | Audit | [Source review and Linux qualification](audit.md) |
 
-## Signals and their meaning
+### Signals and their meaning
 
 | OTel instrument | Type / unit | Dimensions | Meaning |
 |---|---|---|---|
@@ -54,7 +53,7 @@ There is no dual publishing under one metric name. If a prototype has already
 written the histogram, restrict the dashboard to the new release and retire its
 old `_bucket`, `_sum`, and `_count` queries.
 
-## Trace and log ownership
+### Trace and log ownership
 
 The shared middleware owns the HTTP server span, RED metrics and access record.
 The business span `analytics.overview` carries a bounded
@@ -76,7 +75,7 @@ trace-linked detailed reason is not guaranteed for every request. HTTP error
 metrics and freshness state remain available independently of trace sampling.
 Public API errors remain `ANALYTICS_UNAVAILABLE`.
 
-## Identity and cardinality budget
+### Identity and cardinality budget
 
 Use `service.name=analytics` (the fleet short name from `OTEL_SERVICE_NAME`, as compose and the ResourceSet set it) and the shared resource builder. Set the
 release version and a distinct pod identity on every replica. The current
@@ -109,7 +108,7 @@ one-hot state, time since sampler success, and query p95. **Never sum lag across
 replicas**: summation makes two healthy replicas appear twice as stale.
 
 The alerts are a loaded `PrometheusRule`
-([`analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml)).
+(`analytics-alerts.yaml`, linked under [On this platform](#on-this-platform)).
 The names are the ones VictoriaMetrics stores after
 OTLP-to-Prometheus unit suffixing, verified on local-stack 2026-10-22:
 `analytics_source_lag_seconds`, `analytics_source_state_ratio` (unit `1`
@@ -141,7 +140,7 @@ use scrape `up` as the health signal for an OTLP push application.
 3. On stale/unavailable, check the heartbeat writer first: on Kind the pg_cron
    jobs on product-db (`cron.job`, `cron.job_run_details`), then follow
    replication slot and mirror → object transport → target heartbeat view
-   ([CDC operations](../../postgresql/cdc/README.md#operations)); in local-stack
+   ([CDC operations](../../postgresql/cdc/operations.md#check-health)); in local-stack
    the fixture's `analytics-heartbeat` container.
    Check all three sources;
    a healthy source cannot certify a different source's data.
@@ -179,10 +178,30 @@ SHAs before tagging:
    ClickHouse query-log trace correlation. C22, G8 performance, G9 browser and
    G10 full A/B/C qualification remain independent runtime gates.
 
-## References
+## On this platform
+
+**Status: the signals and the alert rules are deployed; the dashboard in this
+directory is still a candidate.** The sampler, its three gauges, the DB duration
+histogram and the ClickHouse client spans ship with `analytics-service`
+(`v0.1.0`) in local-stack (row C23) and on Kind (row K5.11, run
+2026-10-23). The five alerts in [Dashboard and alerts](#dashboard-and-alerts) load on Kind from
+`analytics-alerts.yaml`.
+The CDC path under them has its own slot alerts in the
+[CDC operations](../../postgresql/cdc/operations.md#verify).
+
+| Object | File |
+|---|---|
+| `PrometheusRule` with the five analytics alerts | [`kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml) |
+
+## Related
+
+### On this site
 
 - [ADR-069](../../../decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/)
 - [RFC-0030](../../../decisions/rfc/RFC-0030/)
 - [Metric contract](../../../observability/instrumentation/metrics.md)
+
+### External references
+
 - [OpenTelemetry database metrics](https://opentelemetry.io/docs/specs/semconv/db/database-metrics/)
 - [OpenTelemetry metric API](https://opentelemetry.io/docs/specs/otel/metrics/api/)

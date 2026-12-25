@@ -1,21 +1,16 @@
 ---
+type: explanation
 summary: "PostgreSQL sizing accounts for concurrent activity and recovery space alongside table storage."
+verified: ""
 ---
 
 # PostgreSQL storage and capacity
 
-Size the database for concurrent work and recovery headroom, not just the size of its tables.
+Size the database for concurrent work and recovery headroom, not just the size of its tables. This page owns the Kubernetes resource implications; the engine mechanics are in the [internals chapters](./internals/README.md).
 
-| Item | Repository configuration |
-|---|---|
-| **Operational clusters** | `platform-db`, `product-db`: three instances each |
-| **DR cluster** | `product-db-replica`: one instance in continuous recovery |
-| **Storage per instance** | 10Gi, StorageClass `standard`; no separate `walStorage` |
-| **Operational pod budget** | 512Mi memory request, 1Gi limit; 100m CPU request |
-| **DR pod budget** | 256Mi memory request, 512Mi limit |
-| **Evidence boundary** | Manifest configuration; usage and provisioner capabilities require runtime inspection |
+## How it works
 
-## PostgreSQL concurrency and storage limits
+### PostgreSQL concurrency and storage limits
 
 The useful capacity of PostgreSQL is the concurrency it can serve while keeping
 latency, replication and maintenance healthy. More connections can reduce that
@@ -27,7 +22,7 @@ Read [processes and memory](./internals/01-processes-and-memory.md),
 [monitoring and capacity](./internals/14-monitoring-and-capacity.md) for the
 engine mechanics. This page owns their Kubernetes resource implications.
 
-## Architecture
+### Architecture
 
 This diagram answers which workloads compete for one instance's resources.
 Every replica has its own copy of this budget.
@@ -49,8 +44,6 @@ flowchart TB
     class Queries,Maintenance,Memory,WAL,Backend platform;
     class Volume data;
 ```
-
-## How it works in this platform
 
 ### Memory and connections
 
@@ -93,7 +86,7 @@ need different recovery paths. Never delete files from `pg_wal` to free space;
 doing so can make the database or its recovery chain unusable.
 
 Separate WAL volumes, snapshots and larger storage are upstream capabilities,
-**reference — not deployed here**. A StorageClass called `standard` says nothing
+**reference: not deployed here**. A StorageClass called `standard` says nothing
 by itself about expansion, topology, snapshot support or durable hardware.
 Inspect the actual provisioner and PVCs before selecting an expansion procedure.
 
@@ -131,13 +124,35 @@ Record peak concurrency, growth rate, backup/restore duration and replica rebuil
 time before calling a size sufficient. No new capacity measurement was performed
 for this documentation review.
 
-## Manifest evidence
+## On this platform
 
-- [Operational product cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
-- [Operational platform cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
-- [DR cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml)
+| Item | Repository configuration |
+|---|---|
+| Operational clusters | `platform-db`, `product-db`: three instances each |
+| DR cluster | `product-db-replica`: one instance in continuous recovery |
+| Storage per instance | 10Gi, StorageClass `standard`; no separate `walStorage` |
+| Operational pod budget | 512Mi memory request, 1Gi limit; 100m CPU request |
+| DR pod budget | 256Mi memory request, 512Mi limit |
+| Evidence boundary | Manifest configuration; usage and provisioner capabilities require runtime inspection |
 
-## References
+| Object | File |
+|---|---|
+| Operational product cluster | [`kubernetes/infra/configs/databases/clusters/product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
+| Operational platform cluster | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) |
+| DR cluster | [`kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) |
+
+## Related
+
+### On this site
+
+- [Processes and memory](./internals/01-processes-and-memory.md), [WAL and checkpoints](./internals/04-wal-and-checkpoints.md) and [monitoring and capacity](./internals/14-monitoring-and-capacity.md): the engine mechanics.
+- [Poolers](./poolers.md): connection ownership.
+- [Commerce CDC](./cdc/README.md): the CDC logical slots and their alerts.
+- [Cross-region roadmap](./cross-region-dr.md): regional DR.
+- [Observability and troubleshooting](./observability-and-troubleshooting.md): how to distinguish memory, I/O, pool and WAL pressure.
+- [Maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md): changes.
+
+### External references
 
 - [CloudNativePG 1.30 storage](https://cloudnative-pg.io/docs/1.30/storage/)
 - [CloudNativePG 1.30 resource management](https://cloudnative-pg.io/docs/1.30/resource_management/)

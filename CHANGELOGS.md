@@ -4,6 +4,9 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The pages of `docs/databases/` follow the page standard: 42 pages leave `knowledge/shape-baseline.json`. 5 pages are split out of them: ClickHouse `grafana`, `playground` and `profiling-flame-graphs`; PostgreSQL `authorization-evidence` and `cdc/operations`. The domain gains an `open-questions` page with the doubts raised during the rewrite. No fact was checked: every rewritten page has `verified: ""`.
+- Links under `docs/` follow the moved database headings, and links about a CDC procedure lead to `cdc/operations`. The renamed anchors are in `knowledge/redirects.json`. The PostgreSQL hub lists its monitoring and diagram pages. The test for a README without a type uses a constructed page, since `docs/databases/README.md` is now a hub.
+
 - The 39 guide pages of seven domains follow the page standard and leave `knowledge/shape-baseline.json`. 12 pages are split out of them: networking `cert-manager-setup`, `envoy-gateway-operations` and `tls-hops`; platform `flux-waves`, `seed-data`, `add-a-service`, `roll-out-a-service-image` and `mcp-servers-connect`; reliability `slo/service-slos`; security `openbao-deployment`; services `pkg-releases`; workflows `worker-autoscaling-operations`. Each domain (networking, workflows, platform, security, CI/CD, reliability, services) gains an `open-questions` page with the doubts raised during the rewrite. No fact was checked: every page has `verified: ""`.
 - Links under `docs/` follow the moved headings, and the glossary names Flux waves as the owner of **wave**. The renamed anchors are in `knowledge/redirects.json`. The map holds anchors of one page only, so a heading that moved to another page leads to the section of the old page that links the new one. The domain hubs list every page of their folder, and the sidebar order names the new pages.
 

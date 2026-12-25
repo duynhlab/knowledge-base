@@ -453,7 +453,7 @@ Before continuing, explain these without rereading the chapter:
 
 - [Parts, merges, partitions, and TTL](../parts-merges-and-ttl.md) — merge
   pressure, guard dimensions, TTL mechanics
-- [ClickHouse platform hub — Playground](../README.md#playground--mergetree-by-hand) —
+- [ClickHouse platform hub — Playground](../playground.md) —
   hands-on part-name anatomy (its `OPTIMIZE` step is not usable under this
   path's safety boundary)
 - [MergeTree layout](03-mergetree.md) — what is inside the part this chapter

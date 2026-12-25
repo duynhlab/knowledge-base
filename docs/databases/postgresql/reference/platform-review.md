@@ -1,10 +1,14 @@
 ---
+type: audit
 summary: "Review findings link database documentation corrections to evidence and identify remaining infrastructure work."
+verified: ""
 ---
 
 # Database platform documentation review
 
 Review findings connect documentation corrections to evidence and keep infrastructure follow-ups separate from implemented changes.
+
+## Review boundary
 
 | Item | Review boundary |
 |---|---|
