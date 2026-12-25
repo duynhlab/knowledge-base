@@ -22,6 +22,9 @@ export type Entry = {
   metrics?: string
   type?: string
   state: string
+  // Only on a page that carries the key: '' until the page has been checked
+  // against the platform, then "YYYY-MM-DD <repo>@<sha>".
+  verified?: string
 }
 export type Filter = {
   type?: string
@@ -31,6 +34,8 @@ export type Filter = {
   part?: string
   severity?: string
   status?: string
+  // Pages that carry `verified`: 'no' still unchecked, 'yes' checked.
+  verified?: 'no' | 'yes'
   // 'current' hides archived, superseded and withdrawn pages and templates;
   // 'live' also hides proposals; 'all' hides nothing.
   scope?: 'current' | 'live' | 'all'
@@ -53,6 +58,11 @@ export function allowed(p: Entry, f: Filter) {
   if (f.part && p.part !== f.part) return false
   if (f.severity && !p.severity.includes(f.severity)) return false
   if (f.status && p.lifecycle !== f.status) return false
+  if (
+    f.verified &&
+    (p.verified === undefined || (f.verified === 'yes') !== !!p.verified)
+  )
+    return false
   // Asking for a status or for templates is asking on purpose.
   if (f.status || f.type === 'template' || f.scope === 'all') return true
   if (p.historical || p.type === 'template') return false
@@ -164,6 +174,13 @@ export function search(
     .slice(0, limit)
     .map((x) => x.p)
 }
+// The line a page shows about its check against the platform, if it takes part.
+export const checked = (verified?: string) =>
+  verified === undefined
+    ? ''
+    : verified
+      ? 'Checked against the platform on ' + verified.split(' ')[0]
+      : 'Not yet checked against the platform'
 // The label a result shows: Runbook · Warning · Active.
 export const label = (p: Entry) =>
   [p.kind, ...p.severity, p.lifecycle]

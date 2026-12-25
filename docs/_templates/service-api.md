@@ -61,10 +61,10 @@ Use the same rows in every service document.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../local-stack/compose.yaml) · `kubernetes/apps/services/{service}.yaml` |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · `kubernetes/apps/services/{service}.yaml` |
 | **Runtime modes** | `api` <!-- + migrate / seed / worker / reaper --> | Implemented | [Code map](#code-map) |
 | **HTTP server** | {public/private/protected/internal/none} · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | Edge `HTTPRoute` on `{canonical prefixes}`; `{internal prefixes}` off-edge | Implemented | [HTTP API](#http-api) · [edge routes](../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | Edge `HTTPRoute` on `{canonical prefixes}`; `{internal prefixes}` off-edge | Implemented | [HTTP API](#http-api) · [edge routes](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | None <!-- or `package.Service/RPCs` · `:9090` --> | None | — |
 | **gRPC clients** | None <!-- or short callee list --> | None | — |
 | **Worker** | None <!-- or `{worker}` · queue `{queue}` --> | None | — |

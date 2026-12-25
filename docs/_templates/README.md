@@ -4,52 +4,41 @@ type: template
 
 # Page templates
 
-Every page in `docs/` serves one dominant reader contract
-([ADR-083](../decisions/adr/ADR-083-documentation-steward/README.md)). Pick the
-contract from the reader's question, copy its template, and remove the author
-comments and the review gate before publishing. The
-[homelab-docs skill](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/SKILL.md) owns how a
-page is written and reviewed; this directory owns only the shapes.
+Every page under `docs/` has one type, and each type has one template here. Pick the type from the reader's question, copy its template, set `type`, replace every `{placeholder}` and delete the comments.
 
-| Reader question | Contract | Template | Area variants that already implement it |
-|---|---|---|---|
-| Can you walk me to a first success? | Tutorial | [`tutorial.md`](tutorial.md) | — |
-| How do I accomplish or recover from this task? | How-to | [`how-to.md`](how-to.md) | Alert runbooks: [`runbooks/_TEMPLATE.md`](runbook.md) |
-| What is the exact contract or value? | Reference | [`reference.md`](reference.md) | Service contracts: [`api/_template-service.md`](service-api.md) |
-| Why does the system work this way? | Explanation | [`explanation.md`](explanation.md) | Learning chapters: [`databases/fundamentals/_template.md`](postgresql-chapter.md), [`clickhouse/internals/_template.md`](clickhouse-chapter.md) |
+[Docs conventions](../conventions.md) owns the rules: the sections of each type, the start of a page, the wording and the glossary. This folder holds only the files to copy.
 
-An area variant wins over the generic template when the page belongs to that
-area's series. A hub (an area `README.md`) is navigation, not a contract: it
-lists pages with one line each and follows the hub rules in the skill.
+| Reader's question | Type | Template |
+|---|---|---|
+| Why does it work this way? | `explanation` | [`explanation.md`](explanation.md) |
+| How do I do this task? | `how-to` | [`how-to.md`](how-to.md) |
+| What is the exact value or contract? | `reference` | [`reference.md`](reference.md) |
+| Can you walk me to a first success? | `tutorial` | [`tutorial.md`](tutorial.md) |
+| What does this service promise its callers? | `service-api` | [`service-api.md`](service-api.md) |
+| How does this mechanism work inside? | `chapter` | [`postgresql-chapter.md`](postgresql-chapter.md), [`clickhouse-chapter.md`](clickhouse-chapter.md) |
+| This alert fired. What now? | `runbook` | [`runbook.md`](runbook.md) |
+
+A page that belongs to a series or an area uses that template, not the generic one. An ADR, an RFC and a research page start from the record templates under [decisions](../decisions/README.md).
 
 ## What every template shares
 
-- Frontmatter that states the audience, prerequisites, deployment
-  status, evidence context, and the one question the page owns.
-- Observable outcomes instead of "understand" or "learn".
-- A command and its output in separate, language-tagged fences, with the
-  environment and date the output was observed.
-- Terms defined on first use; an analogy names where it stops matching.
-- A **Next steps** section that points to one or two pages in reading order.
-- A review gate at the end that the author deletes before publishing.
+- Frontmatter with `type: template`, a `summary` placeholder and an empty `verified`.
+- The H1, then a lead placeholder with no heading.
+- The sections of the type, in order, each with a short comment for the author.
+- Placeholders in braces.
+
+A template may hold HTML comments. A published page holds none.
 
 ## Executable examples
 
-ADR-083 classifies a fenced command with an HTML marker on the line before
-the fence:
+[ADR-083](../decisions/adr/ADR-083-documentation-steward/README.md) classifies a fenced command with a marker on the line before the fence:
 
 ```markdown
 <!-- example-policy: ci-safe -->
 ```
 
-Allowed values are `ci-safe`, `ephemeral`, and `review-only`; a missing marker
-means `review-only`. Destructive commands, production access, secret rotation,
-Flux reconciliation, and real-data mutation are always `review-only`. No CI
-job executes examples yet, so the marker records intent for the reader and
-for a future check.
+The values are `ci-safe`, `ephemeral` and `review-only`. A missing marker means `review-only`. No check runs the examples yet, so the marker records intent.
 
 ## Before publishing
 
-Run `scripts/docs-check.sh <file>` (links and anchors, fence tags, Mermaid
-render, token patterns, inbound links), then the review passes in
-[homelab-docs § review framework](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/skills/homelab-docs/references/review-framework.md).
+Run `npm run docs:check`. It checks the links, the fences, the frontmatter and the shape of the page.

@@ -20,6 +20,21 @@
 #            pages need none)
 #   alertexpr  a runbook quotes an alert expression that differs from the rule
 #            of that name under kubernetes/ (scripts/docs-alertcheck.py)
+# Page shape, for pages under docs/ (scripts/docs-shapecheck.py, which reads
+# the types in knowledge/page-types.json and tolerates the counts in
+# knowledge/shape-baseline.json):
+#   type       no `type`, an unknown type, or a type on the wrong shelf
+#   section    an H2 the type does not allow there, a required one missing,
+#              fixed sections out of order, or a title in the wrong case
+#   lead       the first block after the H1 is not a plain paragraph
+#   heading    a numbered heading, an emoji, an em or en dash, or Title Case
+#   html       a raw HTML tag or comment outside code
+#   metatable  a two-column table of bold keys between the H1 and the first H2
+#   toc        a hand-written table of contents
+#   callout    an admonition that is not a paragraph starting `**Note:**`
+#   normative  MUST, SHOULD or MAY on a type without `normative: true`
+#   outlink    a relative link that leaves docs/ (write repo:<name>/<path>)
+#   baseline   a page has fewer findings than the baseline records
 # CHANGELOG.md is skipped: released sections are append-only history whose
 # links pointed at files that existed at release time. Template files
 # (docs/_templates/, *_template*.md) are checked, but their {placeholder}
@@ -74,6 +89,13 @@ for f in "${files[@]}"; do
   case "$f" in docs/runbooks/*.md) [ -f "$f" ] && book_files+=("$f") ;; esac
 done
 [ ${#book_files[@]} -gt 0 ] && { python3 -I scripts/docs-alertcheck.py "${book_files[@]}" >> "$findings" || true; }
+
+# 1c. page shape for pages under docs/
+shape_files=()
+for f in "${files[@]}"; do
+  case "$f" in docs/*.md) [ -f "$f" ] && shape_files+=("$f") ;; esac
+done
+[ ${#shape_files[@]} -gt 0 ] && { python3 -I scripts/docs-shapecheck.py "${shape_files[@]}" >> "$findings" || true; }
 
 checked=()
 for f in "${files[@]}"; do

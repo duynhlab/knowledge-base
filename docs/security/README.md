@@ -22,7 +22,7 @@ whom once admitted (east-west micro-segmentation on kindnet, which enforces).
 |---|---|
 | Admission engine | Kyverno (chart `3.9.1`, engine v1.19.1, single-replica controllers on Kind) |
 | Policies | 7 deployed (Audit, except `disallow-default-namespace` which Enforces) + 1 disabled + 3 planned — [catalog](policy-catalog.md) |
-| PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [known gaps](policy-catalog.md#known-gaps--history) |
+| PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [known gaps](policy-catalog.md#limits) |
 | Exceptions | none active (the last two were removed as inert on 2026-09-30, ADR-078 step 3); owner + expiry mandatory, accepted only from ns `kyverno` — [registry](policy-exceptions.md) |
 | Segmentation | 15 committed NetworkPolicies (12 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](../networking/network-policies.md) |
 | Verification | `make validate` · `scripts/edge-isolation-sweep.sh` · `scripts/db-isolation-sweep.sh` |

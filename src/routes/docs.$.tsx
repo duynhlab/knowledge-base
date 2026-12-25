@@ -11,6 +11,7 @@ import {
 import { ReadingRail, SmallGraph } from '../components/MiniGraph'
 import { useReading } from '../components/Reading'
 import { Connections } from '../components/Connections'
+import { checked } from '../search'
 type Page = (typeof catalog)[number] & {
   headings: { id: string; title: string; level: number }[]
   summary: string
@@ -20,6 +21,7 @@ type Page = (typeof catalog)[number] & {
   tags: Record<string, string>
   facts: { label: string; html: string }[]
   aliases: Record<string, string>
+  verified?: string
 }
 const pages = import.meta.glob<Page>('../../.generated/meta/*.json', {
   import: 'default',
@@ -177,6 +179,15 @@ function Guide() {
               severity: {level}
             </label>
           ))}
+          {p.verified !== undefined && (
+            <a
+              className="checked"
+              href={'/docs/?verified=' + (p.verified ? 'yes' : 'no')}
+              title={p.verified || undefined}
+            >
+              {checked(p.verified)}
+            </a>
+          )}
         </p>
         {p.historical && !p.replacement && (
           <blockquote>

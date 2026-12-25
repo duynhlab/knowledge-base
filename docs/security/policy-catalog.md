@@ -1,94 +1,132 @@
 ---
-summary: "The catalog lists Kyverno policies and identifies whether the platform enforces or audits them."
+type: reference
+summary: "Look up each Kyverno policy on the platform, its tier, mode and scope, and what a manifest must satisfy to pass them."
+verified: ""
 ---
 
 # Policy catalog
 
-Authoritative list of Kyverno policies enforced (or audited) on the duynhlab platform.
-Source manifests live in `kubernetes/infra/configs/kyverno/cluster-policies/`.
-Every PolicyException is registered in [`policy-exceptions.md`](policy-exceptions.md);
-the folder hub is [`README.md`](README.md).
+This page is the authoritative list of the Kyverno policies the platform enforces or audits, with the tier, mode and scope of each, and the criteria a manifest must satisfy to pass them. It is for anyone who writes or reviews a manifest. It leaves out the PolicyExceptions, which are registered in [policy exceptions](policy-exceptions.md), and the per-service NetworkPolicy rules, which are in [network policies](../networking/network-policies.md).
 
-Prod modes are **planned** — the production overlay
-(`kubernetes/clusters/production/`) is still a stub; only the local Kind
-cluster runs these policies today.
+## Conventions
 
-| Policy | Tier | Mode (local) | Mode (prod, planned) | failurePolicy | Scope |
-|--------|------|--------------|----------------------|---------------|-------|
-| `pss-baseline/` (10 `ValidatingPolicy`, vendored from `kyverno/policies` pod-security-vpol/baseline, ADR-078) | 1 | Audit | Enforce | Ignore | All namespaces except 7 infra ns (kube-system, kube-public, kube-node-lease, flux-system, kyverno, cert-manager, external-secrets-system) |
-| `pss-restricted-apps` | 1 | **Disabled** | **Disabled** | — | App namespaces (10) — see [Known gaps](#known-gaps--history) |
-| `disallow-latest-tag` | 1 | Audit | Enforce | Ignore | All except kube-system, flux-system, kyverno. Three rules: a container tag is required, `:latest` is forbidden, and since ADR-077 an **image volume** (`volumes[].image.reference`) must carry `@sha256:`. `ValidatingPolicy` (CEL) since 2026-09-30, ADR-078 |
-| `require-resources` | 1 | Audit | Enforce | Ignore | The 10 app namespaces. `ValidatingPolicy` (CEL) since 2026-09-30, ADR-078 |
-| `require-probes` | 1 | Audit | Enforce | Ignore | The 10 app namespaces. `ValidatingPolicy` (CEL) since 2026-09-30, ADR-078 |
-| `disallow-default-namespace` | 1 | **Enforce** | Enforce | Fail | All Pods. `ValidatingPolicy` with `validationActions: [Deny]` since 2026-09-30, ADR-078 |
+A **tier** ranks a policy by how mandatory it is. Each row is one tier.
+
+| Tier | Meaning |
+|------|---------|
+| 1 | Mandatory baseline. Enforced on all environments after the audit window. |
+| 2 | High-value security: image verification and NetworkPolicy validation. Enforced after Tier 1 is stable. |
+| 3 | Mutate and Generate convenience policies. Optional but recommended. |
+| 4 | Cleanup and housekeeping. Always Enforce. |
+
+A **mode** is what a policy does when it matches. Each row is one value the mode columns use.
+
+| Mode | Meaning |
+|------|---------|
+| Audit | The policy reports a violation and blocks nothing. |
+| Enforce | The policy acts: a validating policy denies the request, a cleanup policy deletes the object. |
+| Generate | The policy creates an object. |
+| Disabled | The policy manifest exists but is commented out. |
+| planned | The policy is not deployed. |
+
+Other terms the tables use:
+
+- **Local** is the local Kind cluster. **Production** is the production cluster, which does not run these policies yet (see [Limits](#limits)).
+- **App namespaces** are the 10 namespaces the app policies select.
+- An **app-tier namespace** is a namespace labelled `platform.duynhlab.dev/tier: app`.
+- **n/a** means the column does not apply to that row.
+
+## Policies
+
+Each row is one policy, or one folder of policies, with its tier, its mode on each cluster, its `failurePolicy` and the namespaces or objects it selects.
+
+| Policy | Tier | Mode (local) | Mode (production, planned) | failurePolicy | Scope |
+|--------|------|--------------|----------------------------|---------------|-------|
+| `pss-baseline/` | 1 | Audit | Enforce | Ignore | All namespaces except 7 infra namespaces: kube-system, kube-public, kube-node-lease, flux-system, kyverno, cert-manager, external-secrets-system |
+| `pss-restricted-apps` | 1 | Disabled | Disabled | n/a | App namespaces (10). See [Limits](#limits) |
+| `disallow-latest-tag` | 1 | Audit | Enforce | Ignore | All namespaces except kube-system, flux-system, kyverno |
+| `require-resources` | 1 | Audit | Enforce | Ignore | The 10 app namespaces |
+| `require-probes` | 1 | Audit | Enforce | Ignore | The 10 app namespaces |
+| `disallow-default-namespace` | 1 | Enforce | Enforce | Fail | All Pods |
 | `verify-images-cosign` | 2 | planned | planned | Ignore | `ghcr.io/duynhlab/*` |
 | `require-network-policy` | 2 | planned | planned | Ignore | App namespaces |
 | `default-deny-networkpolicy` | 3 | Generate | Generate | n/a | App-tier namespaces (`platform.duynhlab.dev/tier: app`) |
 | `add-default-labels` | 3 | planned | planned | Ignore | All Pods |
-| `cleanup-completed-pods` | 4 | Enforce | Enforce | n/a | Succeeded/Failed Pods **older than 24h**, swept every 30m (excludes kube-system, flux-system, kyverno). `DeletingPolicy` since 2026-09-30 (ADR-078) |
+| `cleanup-completed-pods` | 4 | Enforce | Enforce | n/a | Succeeded and Failed Pods, except in kube-system, flux-system, kyverno |
 
-The cleanup policy needs `cleanup-controller-rbac.yaml` (a ClusterRole
-aggregated to Kyverno's cleanup controller) — deployed alongside it, not a
-policy itself.
+## Policy kinds and rules
 
-## Acceptance criteria for AI-generated manifests
+Each row is one deployed policy, with the Kyverno kind it is written as and what it does.
 
-Any manifest produced by AI agents for this repo MUST satisfy:
+| Policy | Kind | What it does |
+|--------|------|--------------|
+| `pss-baseline/` | 10 `ValidatingPolicy` (CEL) | The Pod Security Standards (PSS) baseline, vendored from `kyverno/policies` pod-security-vpol/baseline. |
+| `disallow-latest-tag` | `ValidatingPolicy` (CEL) | Three rules: a container tag is required, `:latest` is forbidden, and an image volume (`volumes[].image.reference`) must carry `@sha256:`. |
+| `require-resources` | `ValidatingPolicy` (CEL) | Checks the resource requests and limits listed in [What a manifest must satisfy](#what-a-manifest-must-satisfy). |
+| `require-probes` | `ValidatingPolicy` (CEL) | Checks the probes listed in [What a manifest must satisfy](#what-a-manifest-must-satisfy). |
+| `disallow-default-namespace` | `ValidatingPolicy` with `validationActions: [Deny]` | Denies a Pod in the `default` namespace. |
+| `default-deny-networkpolicy` | `GeneratingPolicy` | Generates a `deny-all-ingress` NetworkPolicy. See [Generated NetworkPolicy](#generated-networkpolicy). |
+| `cleanup-completed-pods` | `DeletingPolicy` | Deletes Succeeded and Failed Pods older than 24h. The sweep runs every 30m. It needs a ClusterRole aggregated to Kyverno's cleanup controller. That ClusterRole is deployed alongside the policy and is not a policy itself. |
 
-1. **Namespace** explicit and not `default`.
-2. **Image** of the multi-level form `ghcr.io/duynhlab/<repo>/<image>:<sha>` or `:vX.Y.Z` (e.g. `ghcr.io/duynhlab/product-service/product-service:abc1234`). Never `:latest`.
-3. **resources.requests** for `cpu` and `memory` declared on every container.
-4. **resources.limits.memory** declared (cpu limit is optional but recommended).
-5. **livenessProbe** and **readinessProbe** on the main container.
-6. **securityContext** compatible with PSS baseline:
-   - no `privileged: true`
-   - no `hostNetwork`, `hostPID`, `hostIPC`
-   - no `hostPath` volumes (unless covered by PolicyException)
-7. *(Aspirational while `pss-restricted-apps` is disabled — see
-   [Known gaps](#known-gaps--history).)* For app namespaces, PSS restricted:
-   - `runAsNonRoot: true`
-   - `allowPrivilegeEscalation: false`
-   - `capabilities.drop: [ALL]`
-   - `seccompProfile.type: RuntimeDefault`
-   - `readOnlyRootFilesystem: true` (write to mounted volumes only)
+## What a manifest must satisfy
 
-## Tier definitions
+Each row is one criterion. A manifest that an AI agent produces for the platform must satisfy every row marked Required.
 
-- **Tier 1** — Mandatory baseline, enforced on all environments after audit window.
-- **Tier 2** — High-value security (image verify, NetworkPolicy validate). Enforced after Tier 1 stable.
-- **Tier 3** — Mutate / Generate convenience policies. Optional but recommended.
-- **Tier 4** — Cleanup / housekeeping. Always Enforce.
+| Field | Criterion | Status |
+|-------|-----------|--------|
+| Namespace | Explicit, and not `default`. | Required |
+| Image | The multi-level form `ghcr.io/duynhlab/<repo>/<image>:<sha>` or `:vX.Y.Z`, e.g. `ghcr.io/duynhlab/product-service/product-service:abc1234`. Never `:latest`. | Required |
+| `resources.requests` | `cpu` and `memory` declared on every container. | Required |
+| `resources.limits.memory` | Declared. A cpu limit is optional but recommended. | Required |
+| `livenessProbe` and `readinessProbe` | Present on the main container. | Required |
+| `securityContext`, PSS baseline | No `privileged: true`. No `hostNetwork`, `hostPID` or `hostIPC`. No `hostPath` volumes, unless a PolicyException covers them. | Required |
+| `securityContext`, PSS restricted, app namespaces only | `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile.type: RuntimeDefault`, and `readOnlyRootFilesystem: true` (write to mounted volumes only). | Aspirational while `pss-restricted-apps` is disabled. See [Limits](#limits) |
 
-## Known gaps & history
+## Generated NetworkPolicy
 
-**`pss-restricted-apps` — disabled since 2026-08-17.** The Kind audit showed
-the platform cannot satisfy it: three of the four restricted requirements are
-manifest changes, but `runAsNonRoot` fails structurally — the service images
-declare no non-root `USER` and the binary is not world-executable, so a pod
-pinned to a non-root uid dies at exec. Two further gaps: the `migrate`
-initContainer has no `securityContext` (under `mop` it was chart-owned; since
-the move to `duynh` it is declared in the domain ResourceSets, so this one is now
-a manifest change here), and the `pgdog` chart exposes none.
-In Audit mode it blocked nothing and produced 63 standing findings that were
-unactionable from this repo — noise that trains readers to ignore the policy
-report. The policy is commented out verbatim in
-`cluster-policies/pss-restricted-apps.yaml`; its header records the conditions
-for re-enabling (a non-root `USER` in the service images first).
-**The PSS baseline is unaffected and still runs** (since 2026-09-30 as ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`).
+Each row is one property of the object that `default-deny-networkpolicy` generates.
 
-## NetworkPolicy enforcement
+| Property | Value |
+|----------|-------|
+| Generated object | A `deny-all-ingress` NetworkPolicy |
+| Target | Every namespace labelled `platform.duynhlab.dev/tier: app` |
+| Trigger | CREATE or UPDATE |
+| Options | `generateExisting`, `synchronize`, `orphanDownstreamOnPolicyDelete` |
+| Ownership | The policy is the sole owner of that object in those namespaces. No static copy exists there, and `make validate` refuses one. |
+| Matching allow policies | Explicit allow NetworkPolicies, reconciled by the `network-policies-local` Flux Kustomization |
+| Namespace outside the target | `identity` is not app-tier. It keeps a static `deny-all-ingress`, reconciled with the allow policies. |
 
-`default-deny-networkpolicy` (a `GeneratingPolicy` since ADR-078) **generates**
-a `deny-all-ingress` NetworkPolicy into every namespace labelled
-`platform.duynhlab.dev/tier: app` (CREATE or UPDATE; `generateExisting`,
-`synchronize`, `orphanDownstreamOnPolicyDelete`). It is the **sole owner** of that
-object in those namespaces: the static copies that `network-policies/` also
-shipped until 2026-09-30 are gone, and `make validate` refuses one coming back.
-The matching explicit allow policies live in
-`kubernetes/infra/configs/network-policies/` and are reconciled by the
-`network-policies-local` Flux Kustomization (`identity`, which is not app-tier,
-keeps its static `deny-all-ingress` there).
+The per-service caller matrix, the allowed-ingress topology, the kindnet enforcement status and the GitOps wiring are in [network policies](../networking/network-policies.md).
 
-**Full reference** — per-service caller matrix, allowed-ingress topology,
-kindnet enforcement status, and GitOps wiring:
-[`network-policies.md`](../networking/network-policies.md).
+## Where it lives
+
+Each row is one object this page names and the file or folder that holds it.
+
+| Object | File |
+|--------|------|
+| Kyverno policy manifests | [`kubernetes/infra/configs/kyverno/cluster-policies/`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/) |
+| The ten PSS baseline policies | [`kubernetes/infra/configs/kyverno/cluster-policies/pss-baseline/`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/pss-baseline/) |
+| `pss-restricted-apps`, commented out verbatim, with its re-enable conditions in the header | [`kubernetes/infra/configs/kyverno/cluster-policies/pss-restricted-apps.yaml`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/pss-restricted-apps.yaml) |
+| ClusterRole for the cleanup controller | [`kubernetes/infra/configs/kyverno/cluster-policies/cleanup-controller-rbac.yaml`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/cleanup-controller-rbac.yaml) |
+| Explicit allow NetworkPolicies and the static `deny-all-ingress` of `identity` | [`kubernetes/infra/configs/network-policies/`](repo:homelab/kubernetes/infra/configs/network-policies/) |
+| Production overlay | [`kubernetes/clusters/production/`](repo:homelab/kubernetes/clusters/production/) |
+
+## Limits
+
+| Item | Limit |
+|------|-------|
+| Production | The production modes are planned. The production overlay is still a stub, so only the local Kind cluster runs these policies today. |
+| Planned policies | `verify-images-cosign`, `require-network-policy` and `add-default-labels` are planned on both clusters. |
+| `pss-restricted-apps` | Disabled. The platform cannot satisfy it: three of the four restricted requirements are manifest changes, but `runAsNonRoot` fails structurally. In Audit mode the policy blocks nothing and produces 63 standing findings that no manifest change can clear, which trains readers to ignore the policy report. The PSS baseline is unaffected and still runs. |
+| `runAsNonRoot` | The service images declare no non-root `USER` and the binary is not world-executable, so a pod pinned to a non-root uid dies at exec. |
+| `migrate` initContainer | It has no `securityContext`. The domain ResourceSets declare it, so adding one is a manifest change. |
+| `pgdog` chart | It exposes no `securityContext`. |
+| Re-enabling `pss-restricted-apps` | The header of the policy file records the conditions. The first is a non-root `USER` in the service images. |
+
+## Related
+
+- [Security](README.md): the folder hub.
+- [Policy exceptions](policy-exceptions.md): the register of every PolicyException.
+- [Network policies](../networking/network-policies.md): the full NetworkPolicy reference.
+- [ADR-077](../decisions/adr/ADR-077-image-volume-schema-delivery/README.md): the source of the image volume rule in `disallow-latest-tag`.
+- [ADR-078](../decisions/adr/ADR-078-migrate-kyverno-policies-to-cel-types/README.md): the source of the CEL policy kinds (`ValidatingPolicy`, `GeneratingPolicy`, `DeletingPolicy`) and of the vendored PSS baseline.

@@ -4,6 +4,11 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- A page standard: every page has a `type`, and each type has a fixed order of sections, in `knowledge/page-types.json`. `docs/conventions.md` is the written standard, with the writing rules and a glossary of the platform's terms. The four generic templates in `docs/_templates/` are rewritten to the new sections and lose the frontmatter keys that nothing read.
+- A page links a file in another repository with a `repo:<name>/<path>` link target. `knowledge/repos.json` lists the repositories, and the site turns the link into the repository's address. A relative link that leaves `docs/` is no longer the way.
+- The `verified` frontmatter key records the date and the commit at which a page was checked against the platform. It is empty after a rewrite, and the site shows which pages are not yet checked.
+- `npm run docs:check` runs a shape check, `scripts/docs-shapecheck.py`, against `knowledge/page-types.json`. Pages written before the standard are listed in `knowledge/shape-baseline.json`, which only shrinks.
+
 - RFC-0035 research: an application event bus on Apache Kafka, with RabbitMQ compared throughout (`docs/decisions/rfc/RFC-0035/research.md`). Status `researching`; nothing is deployed. Five Draw.io views sit beside it in `RFC-0035/diagrams/` until the RFC is accepted. Moved from the platform repository's pull request 1708, where the six review rounds remain.
 - `docs/services/api/notification.md` records the delivery key that order's workflows send, the replay on a repeated key, and the refund notice.
 

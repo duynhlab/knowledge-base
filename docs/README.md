@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The platform index links service repositories, API contracts, infrastructure setup, operational procedures and design records."
 ---
 
@@ -25,6 +26,7 @@ The duynhlab platform runs 11 Go services, a React storefront and a back-office 
 | Set an SLO, load-test or qualify a release | [Reliability and testing](./reliability/README.md) |
 | Compare the storefront and operator portal | [Frontend](./services/frontend/README.md) |
 | Find a repository, image or CI build | [Repositories](#repositories) |
+| Learn how these pages are written | [Docs conventions](./conventions.md) |
 | Write a page or follow the repository workflow | [Page templates](./_templates/README.md) and [agent instructions](../AGENTS.md) |
 
 ## Repositories

@@ -1,0 +1,1013 @@
+{
+  "docs/README.md": {
+    "outlink": 1
+  },
+  "docs/ci-cd/README.md": {
+    "normative": 1,
+    "type": 1
+  },
+  "docs/ci-cd/branching-and-release.md": {
+    "outlink": 2,
+    "section": 6
+  },
+  "docs/ci-cd/pipeline.md": {
+    "section": 3
+  },
+  "docs/ci-cd/rulesets.md": {
+    "section": 1
+  },
+  "docs/ci-cd/standard.md": {
+    "normative": 49,
+    "outlink": 1,
+    "section": 2
+  },
+  "docs/ci-cd/testing-and-quality.md": {
+    "section": 3
+  },
+  "docs/databases/README.md": {
+    "type": 1
+  },
+  "docs/databases/clickhouse/README.md": {
+    "heading": 8,
+    "metatable": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/databases/clickhouse/analytics/README.md": {
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/databases/clickhouse/analytics/audit.md": {
+    "type": 1
+  },
+  "docs/databases/clickhouse/audits/2026-09-10-kind.md": {
+    "metatable": 1
+  },
+  "docs/databases/clickhouse/audits/README.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/fundamentals.md": {
+    "heading": 1,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/internals/01-architecture.md": {
+    "heading": 2,
+    "outlink": 7
+  },
+  "docs/databases/clickhouse/internals/02-query-pipeline.md": {
+    "heading": 2,
+    "outlink": 1
+  },
+  "docs/databases/clickhouse/internals/03-mergetree.md": {
+    "heading": 2
+  },
+  "docs/databases/clickhouse/internals/04-parts-and-merges.md": {
+    "outlink": 2
+  },
+  "docs/databases/clickhouse/internals/05-replication.md": {
+    "outlink": 3
+  },
+  "docs/databases/clickhouse/internals/06-keeper.md": {
+    "outlink": 3
+  },
+  "docs/databases/clickhouse/internals/07-sharding.md": {
+    "outlink": 2
+  },
+  "docs/databases/clickhouse/internals/08-ingestion-pipeline.md": {
+    "heading": 1,
+    "outlink": 7
+  },
+  "docs/databases/clickhouse/internals/09-materialized-views.md": {
+    "outlink": 3
+  },
+  "docs/databases/clickhouse/internals/10-storage-s3.md": {
+    "heading": 1,
+    "outlink": 3
+  },
+  "docs/databases/clickhouse/internals/11-failure-recovery.md": {
+    "outlink": 2
+  },
+  "docs/databases/clickhouse/internals/12-scaling.md": {
+    "outlink": 3
+  },
+  "docs/databases/clickhouse/internals/README.md": {
+    "section": 3
+  },
+  "docs/databases/clickhouse/materialized-views.md": {
+    "heading": 3,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/operations.md": {
+    "heading": 5,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/parts-merges-and-ttl.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/profiling.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/clickhouse/schema-and-queries.md": {
+    "heading": 7,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/README.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/architecture.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/authorization.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/backup-policy.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/cdc/README.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/cloudnativepg.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/cross-region-dr.md": {
+    "heading": 3,
+    "type": 1
+  },
+  "docs/databases/postgresql/declarative-role-management.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/disaster-recovery.md": {
+    "heading": 5,
+    "type": 1
+  },
+  "docs/databases/postgresql/extensions.md": {
+    "heading": 1,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/internals/01-processes-and-memory.md": {
+    "outlink": 5
+  },
+  "docs/databases/postgresql/internals/02-storage-pages-and-tuples.md": {
+    "outlink": 3
+  },
+  "docs/databases/postgresql/internals/03-buffer-manager-and-io.md": {
+    "outlink": 5
+  },
+  "docs/databases/postgresql/internals/04-wal-and-checkpoints.md": {
+    "outlink": 8
+  },
+  "docs/databases/postgresql/internals/05-mvcc-and-snapshots.md": {
+    "outlink": 4
+  },
+  "docs/databases/postgresql/internals/06-locking-and-wait-events.md": {
+    "outlink": 4
+  },
+  "docs/databases/postgresql/internals/07-vacuum-and-freezing.md": {
+    "outlink": 3
+  },
+  "docs/databases/postgresql/internals/08-query-processing.md": {
+    "outlink": 5
+  },
+  "docs/databases/postgresql/internals/09-indexes-and-access-methods.md": {
+    "outlink": 2
+  },
+  "docs/databases/postgresql/internals/10-schema-and-integrity.md": {
+    "outlink": 2
+  },
+  "docs/databases/postgresql/internals/11-partitioning-and-retention.md": {
+    "heading": 1,
+    "outlink": 2
+  },
+  "docs/databases/postgresql/internals/12-replication-and-slots.md": {
+    "outlink": 8
+  },
+  "docs/databases/postgresql/internals/13-backup-and-pitr.md": {
+    "outlink": 6
+  },
+  "docs/databases/postgresql/internals/14-monitoring-and-capacity.md": {
+    "outlink": 4
+  },
+  "docs/databases/postgresql/internals/README.md": {
+    "section": 3
+  },
+  "docs/databases/postgresql/monitoring/README.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/monitoring/builtin-metrics.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/monitoring/custom-metrics.md": {
+    "heading": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/monitoring/query-telemetry.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/monitoring/signals/capacity-planning.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/monitoring/signals/index-hygiene.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/observability-and-troubleshooting.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/poolers.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/reference/README.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/reference/backup-tooling-comparison.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/reference/further-reading.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/reference/operator-comparison.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/reference/platform-review.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/databases/postgresql/reliability-targets.md": {
+    "type": 1
+  },
+  "docs/databases/postgresql/security-and-access.md": {
+    "metatable": 1,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/databases/postgresql/storage-and-capacity.md": {
+    "metatable": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/databases/valkey/README.md": {
+    "metatable": 1,
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/databases/valkey/application-caching.md": {
+    "callout": 1,
+    "heading": 6,
+    "normative": 1,
+    "type": 1
+  },
+  "docs/decisions/README.md": {
+    "type": 1
+  },
+  "docs/decisions/adr/ADR-004-enable-openbao-audit-logging/README.md": {
+    "html": 1
+  },
+  "docs/decisions/adr/ADR-005-openbao-ha-raft/README.md": {
+    "html": 1
+  },
+  "docs/decisions/adr/ADR-030-temporal-workflow-versioning/README.md": {
+    "metatable": 1
+  },
+  "docs/decisions/adr/ADR-044-envoy-gateway-platform-edge/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/adr/ADR-045-local-first-edge-rate-limiting/README.md": {
+    "outlink": 2
+  },
+  "docs/decisions/adr/ADR-046-e2e-gate-kind-fallback/README.md": {
+    "outlink": 2
+  },
+  "docs/decisions/adr/ADR-051-trusted-operator-resolution/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/adr/ADR-052-converge-the-customer-spa-on-the-portal-stack/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/adr/ADR-056-k6-e2e-assertion-layer/README.md": {
+    "outlink": 2
+  },
+  "docs/decisions/adr/ADR-064-all-workers-under-controller/README.md": {
+    "outlink": 2
+  },
+  "docs/decisions/adr/ADR-087-homelab-private-and-web-access/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/adr/README.md": {
+    "toc": 1,
+    "type": 1
+  },
+  "docs/decisions/rfc/README.md": {
+    "heading": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0000/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0008/research.md": {
+    "html": 1,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0011/README.md": {
+    "outlink": 6
+  },
+  "docs/decisions/rfc/RFC-0014/tracking.md": {
+    "heading": 12,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0017/README.md": {
+    "normative": 1
+  },
+  "docs/decisions/rfc/RFC-0018/README.md": {
+    "outlink": 3
+  },
+  "docs/decisions/rfc/RFC-0019/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0020/research.md": {
+    "html": 3,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0021/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0021/cutover-rollback.md": {
+    "heading": 4,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0021/gameday.md": {
+    "heading": 6,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0021/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0022/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0022/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0023/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0023/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0024/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0025/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0025/research.md": {
+    "outlink": 1,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0026/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0026/research.md": {
+    "outlink": 5,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0027/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0028/README.md": {
+    "normative": 1
+  },
+  "docs/decisions/rfc/RFC-0028/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0029/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0030/phase0.md": {
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0030/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0031/delivery-plan.md": {
+    "heading": 10,
+    "type": 1
+  },
+  "docs/decisions/rfc/RFC-0032/README.md": {
+    "normative": 1
+  },
+  "docs/decisions/rfc/RFC-0032/research.md": {
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0033/README.md": {
+    "outlink": 1
+  },
+  "docs/decisions/rfc/RFC-0033/research.md": {
+    "outlink": 2,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0034/research.md": {
+    "html": 1,
+    "outlink": 9,
+    "toc": 1
+  },
+  "docs/decisions/rfc/RFC-0035/research.md": {
+    "outlink": 20,
+    "toc": 1
+  },
+  "docs/networking/README.md": {
+    "type": 1
+  },
+  "docs/networking/cert-manager.md": {
+    "heading": 22,
+    "outlink": 16,
+    "type": 1
+  },
+  "docs/networking/envoy-gateway.md": {
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/observability/README.md": {
+    "heading": 2,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/alerting/README.md": {
+    "heading": 1,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/alerting/alert-catalog.md": {
+    "heading": 10,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
+    "heading": 5,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/alerting/dashboard-comparison.md": {
+    "heading": 2,
+    "type": 1
+  },
+  "docs/observability/alerting/slo-burn-rate-alerts.md": {
+    "heading": 11,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/observability/audits/2026-10-23-telemetry-documentation.md": {
+    "outlink": 1
+  },
+  "docs/observability/grafana/README.md": {
+    "type": 1
+  },
+  "docs/observability/grafana/dashboard-reference.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/grafana/dashboards-v2.md": {
+    "heading": 10,
+    "type": 1
+  },
+  "docs/observability/grafana/datasources.md": {
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/observability/grafana/rbac-multi-team.md": {
+    "type": 1
+  },
+  "docs/observability/grafana/variables.md": {
+    "callout": 2,
+    "heading": 20,
+    "type": 1
+  },
+  "docs/observability/instrumentation/README.md": {
+    "heading": 3,
+    "normative": 5,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/instrumentation/implement-in-go.md": {
+    "heading": 5,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/instrumentation/logs.md": {
+    "type": 1
+  },
+  "docs/observability/instrumentation/metrics.md": {
+    "type": 1
+  },
+  "docs/observability/instrumentation/profiling.md": {
+    "type": 1
+  },
+  "docs/observability/instrumentation/tracing.md": {
+    "type": 1
+  },
+  "docs/observability/logging/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/logging/logsql-guide.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/logging/vector.md": {
+    "metatable": 1,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/observability/logging/victorialogs.md": {
+    "heading": 1,
+    "metatable": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/observability/metrics/README.md": {
+    "type": 1
+  },
+  "docs/observability/metrics/histograms.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/metrics-apps.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/metrics-catalog.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/metrics-infra.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/promql-guide.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/streaming-aggregation.md": {
+    "heading": 1,
+    "metatable": 1,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/metrics/victoriametrics.md": {
+    "heading": 7,
+    "metatable": 1,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/observability/opentelemetry/README.md": {
+    "heading": 2,
+    "type": 1
+  },
+  "docs/observability/opentelemetry/collector.md": {
+    "heading": 3,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/opentelemetry/fundamentals.md": {
+    "heading": 6,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/profiling/README.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/observability/tracing/README.md": {
+    "heading": 12,
+    "type": 1
+  },
+  "docs/observability/tracing/architecture.md": {
+    "type": 1
+  },
+  "docs/observability/tracing/backends-comparison.md": {
+    "heading": 1,
+    "type": 1
+  },
+  "docs/observability/tracing/service-graph.md": {
+    "heading": 2,
+    "metatable": 1,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/observability/tracing/victoriatraces.md": {
+    "heading": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/platform/README.md": {
+    "outlink": 6,
+    "type": 1
+  },
+  "docs/platform/application-delivery.md": {
+    "heading": 33,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/platform/architecture/README.md": {
+    "outlink": 3
+  },
+  "docs/platform/diagrams/README.md": {
+    "outlink": 1
+  },
+  "docs/platform/mcp-servers.md": {
+    "heading": 5,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/platform/setup.md": {
+    "heading": 11,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/platform/work-tracking.md": {
+    "html": 2,
+    "outlink": 2,
+    "section": 3
+  },
+  "docs/reliability/README.md": {
+    "type": 1
+  },
+  "docs/reliability/kind-e2e-audit.md": {
+    "heading": 20,
+    "metatable": 1,
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/reliability/slo/README.md": {
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/reliability/slo/annotation-driven-slo-controller.md": {
+    "heading": 3,
+    "type": 1
+  },
+  "docs/reliability/slo/error-budget-policy.md": {
+    "heading": 3,
+    "type": 1
+  },
+  "docs/reliability/slo/fundamentals.md": {
+    "heading": 15,
+    "type": 1
+  },
+  "docs/reliability/slo/getting-started.md": {
+    "type": 1
+  },
+  "docs/runbooks/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/clickhouse/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/clickhouse/slow-query-flame-graph.md": {
+    "heading": 6,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/envoy-gateway/Edge5xxRatio.md": {
+    "heading": 1
+  },
+  "docs/runbooks/envoy-gateway/README.md": {
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/runbooks/keda/README.md": {
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/runbooks/kubernetes/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/kyverno/KyvernoAdmissionDenying.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/kyverno/KyvernoAdmissionLatencyHigh.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/kyverno/KyvernoPolicyRuleErrors.md": {
+    "outlink": 2
+  },
+  "docs/runbooks/kyverno/README.md": {
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/runbooks/observability/telemetry-kind-verification.md": {
+    "heading": 5,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/CNPGClusterInstancesOnSameNode.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/postgresql/CNPGClusterOffline.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/postgresql/CNPGClusterZoneSpreadWarning.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/postgresql/PgStatChDroppingEvents.md": {
+    "heading": 2
+  },
+  "docs/runbooks/postgresql/PgStatChExportFailing.md": {
+    "heading": 1
+  },
+  "docs/runbooks/postgresql/PgStatChNotExporting.md": {
+    "heading": 2
+  },
+  "docs/runbooks/postgresql/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/add-service-database.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/backup-restore.md": {
+    "type": 1
+  },
+  "docs/runbooks/postgresql/cnpg-dr-replica-bootstrap.md": {
+    "heading": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/emergency-recovery.md": {
+    "heading": 7,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/maintenance-and-upgrades.md": {
+    "heading": 1,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/plan-regression-investigation.md": {
+    "heading": 8,
+    "html": 1,
+    "metatable": 1,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/pooler-operations.md": {
+    "type": 1
+  },
+  "docs/runbooks/postgresql/procedures.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/restore-and-failover-drills.md": {
+    "heading": 5,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/rotate-cnpg-service-password.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/postgresql/rotate-vault-rotator-credential.md": {
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/secrets/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/secrets/add-eso-secret.md": {
+    "heading": 5,
+    "type": 1
+  },
+  "docs/runbooks/secrets/add-secret-live-cluster.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/runbooks/secrets/add-service-dynamic-credentials.md": {
+    "heading": 6,
+    "type": 1
+  },
+  "docs/runbooks/secrets/cert-manager-troubleshooting.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/dynamic-credentials-debug.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/eso-sync-failure.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/openbao-initial-setup.md": {
+    "heading": 1,
+    "type": 1
+  },
+  "docs/runbooks/secrets/openbao-unseal.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/raft-snapshot-restore.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/reviewer-jwt-auth-failure.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/revoke-compromised-credential.md": {
+    "type": 1
+  },
+  "docs/runbooks/secrets/rotate-static-secret.md": {
+    "heading": 3,
+    "type": 1
+  },
+  "docs/runbooks/services/FulfillmentStartOutboxFailed.md": {
+    "heading": 5
+  },
+  "docs/runbooks/services/MicroserviceNoSuccessfulRequests.md": {
+    "heading": 1
+  },
+  "docs/runbooks/services/MicroserviceNoTraffic.md": {
+    "heading": 1
+  },
+  "docs/runbooks/services/OrderReconcilerInvariantBreach.md": {
+    "heading": 1
+  },
+  "docs/runbooks/services/OrderSagaNotCompleting.md": {
+    "outlink": 1
+  },
+  "docs/runbooks/services/OtelMetricsPipelineExportFailures.md": {
+    "metatable": 1,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/runbooks/services/PaymentReconciliationDiscrepancy.md": {
+    "heading": 1
+  },
+  "docs/runbooks/services/README.md": {
+    "outlink": 7,
+    "type": 1
+  },
+  "docs/runbooks/temporal/README.md": {
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/runbooks/valkey/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/security/README.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/security/keycloak.md": {
+    "metatable": 1,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/security/kyverno.md": {
+    "metatable": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/security/openbao.md": {
+    "callout": 3,
+    "heading": 44,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/security/policy-exceptions.md": {
+    "normative": 1,
+    "type": 1
+  },
+  "docs/security/secrets.md": {
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/services/README.md": {
+    "heading": 3,
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/services/api/admin.md": {
+    "heading": 7,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/services/api/analytics.md": {
+    "outlink": 1,
+    "type": 1
+  },
+  "docs/services/api/cart.md": {
+    "heading": 2,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/services/api/checkout.md": {
+    "heading": 4,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/services/api/inventory.md": {
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/services/api/notification.md": {
+    "heading": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/services/api/order.md": {
+    "heading": 1,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/services/api/payments.md": {
+    "heading": 1,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/services/api/product.md": {
+    "outlink": 5,
+    "type": 1
+  },
+  "docs/services/api/review.md": {
+    "heading": 1,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/services/api/shipping.md": {
+    "heading": 3,
+    "outlink": 6,
+    "type": 1
+  },
+  "docs/services/api/user.md": {
+    "heading": 4,
+    "outlink": 3,
+    "type": 1
+  },
+  "docs/services/catalog.md": {
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/services/communication.md": {
+    "heading": 6,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/services/frontend/README.md": {
+    "heading": 1,
+    "metatable": 1,
+    "outlink": 4,
+    "type": 1
+  },
+  "docs/services/frontend/admin-portal/README.md": {
+    "metatable": 1,
+    "outlink": 6,
+    "type": 1
+  },
+  "docs/services/graceful-shutdown.md": {
+    "heading": 2,
+    "metatable": 1,
+    "type": 1
+  },
+  "docs/services/identity.md": {
+    "type": 1
+  },
+  "docs/services/pkg.md": {
+    "type": 1
+  },
+  "docs/workflows/README.md": {
+    "type": 1
+  },
+  "docs/workflows/registry.md": {
+    "html": 3,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/workflows/temporal.md": {
+    "heading": 10,
+    "outlink": 2,
+    "type": 1
+  },
+  "docs/workflows/worker-autoscaling.md": {
+    "heading": 7,
+    "metatable": 1,
+    "type": 1
+  }
+}

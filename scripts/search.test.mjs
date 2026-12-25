@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/client'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { search, expandIndex } from '../src/search.ts'
+import { search, expandIndex, allowed, checked } from '../src/search.ts'
 
 const load = (name) => JSON.parse(readFileSync('.generated/' + name + '.json'))
 const catalog = load('catalog')
@@ -79,4 +79,42 @@ test('search_docs preserves the area and returns a heading read_doc can open', a
   } finally {
     await client.close()
   }
+})
+
+test('The verified filter keeps only pages that carry the key', () => {
+  const page = (file, verified) => ({
+    ...catalog[0],
+    file,
+    title: 'Quokka crossing',
+    summary: '',
+    metrics: '',
+    historical: false,
+    current: true,
+    type: undefined,
+    verified,
+  })
+  const pages = [
+    page('docs/legacy.md', undefined),
+    page('docs/open.md', ''),
+    page('docs/done.md', '2026-12-25 homelab@6a999fe3'),
+  ]
+  const files = (filter) =>
+    pages.filter((p) => allowed(p, filter)).map((p) => p.file)
+  assert.deepEqual(files({}), [
+    'docs/legacy.md',
+    'docs/open.md',
+    'docs/done.md',
+  ])
+  assert.deepEqual(files({ verified: 'no' }), ['docs/open.md'])
+  assert.deepEqual(files({ verified: 'yes' }), ['docs/done.md'])
+  assert.deepEqual(
+    search(pages, 'quokka', { verified: 'no' }).map((p) => p.file),
+    ['docs/open.md'],
+  )
+  assert.equal(checked(undefined), '')
+  assert.equal(checked(''), 'Not yet checked against the platform')
+  assert.equal(
+    checked('2026-12-25 homelab@6a999fe3'),
+    'Checked against the platform on 2026-12-25',
+  )
 })

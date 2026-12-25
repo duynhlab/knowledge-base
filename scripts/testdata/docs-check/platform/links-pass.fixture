@@ -1,0 +1,4 @@
+# Pass: repo links
+
+[file](repo:homelab/kubernetes/app.yaml) [lines](repo:homelab/kubernetes/app.yaml#L1-L2)
+[folder](repo:homelab/kubernetes/) [anchor](repo:homelab/README.md#a-heading)

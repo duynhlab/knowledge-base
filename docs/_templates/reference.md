@@ -1,81 +1,45 @@
 ---
 type: template
-page_type: reference
-mirrors: "{Manifest path, CRD, registry, or command output this page is derived from}"
-count: "{N, derived by the command in § How this page is derived}"
-deployment_status: "{Deployed / mixed — status column per row}"
-evidence_context: "{Repository SHA and date the rows were derived}"
-this_page_owns: "{The exact names and values listed here}"
-not_this_page: "{The explanation page; the how-to that changes these values}"
+summary: "{One sentence: the names or values the page lets the reader look up}"
+verified: ""
 ---
 
-<!--
-Reference template (ADR-083 contract: "What is the exact contract or value?").
-Copy the file, replace every {placeholder}, and delete all author comments and
-the review gate before publishing.
-
-A reference is neutral and complete: one row per thing, the same columns on
-every row, exact names in code formatting, and a derived count with the
-command that derives it. It explains nothing; it links the explanation page.
-A service contract uses docs/_templates/service-api.md instead.
--->
+<!-- Target type: reference. In the copy, set `type: reference` and delete every comment. -->
 
 # {Thing} reference
 
-<!-- One sentence: what this page lists and what the list mirrors in the system. -->
+{Lead, one to three sentences: what the rows are, who looks them up, and what the page leaves out.}
 
-{What the rows are, and the manifest, registry, or output they mirror.}
+## Conventions
 
-## How to use this page
+<!-- Optional. The columns, units and status words used on this page. -->
 
-<!--
-Two or three lines: how the rows are grouped, what the status column means,
-and the lookup the reader most often makes.
--->
+{What each column means and how the rows are grouped.}
 
-{Grouping, status vocabulary (deployed, **planned**, **reference — not
-deployed**), and the common lookup.}
+## {Group of rows}
 
-## {Group 1}
+<!-- Free slot, required: one section for each group. The same columns in every row.
+     Exact names in code formatting. No explanation. Link the page that explains. -->
 
-| Name | Value or shape | Default | Owner | Status | Record |
-|---|---|---|---|---|---|
-| `{exact name}` | {value, type, or shape} | {default, or "required"} | {manifest path or component} | {deployed / **planned**} | [{ADR/RFC}]({link}) |
+| Name | Value | Default |
+|---|---|---|
+| `{exact name}` | {value or shape} | {default, or "required"} |
 
-## {Group 2}
+## {Next group of rows}
 
-| Name | Value or shape | Default | Owner | Status | Record |
-|---|---|---|---|---|---|
-| `{exact name}` | {…} | {…} | {…} | {…} | {…} |
+| Name | Value | Default |
+|---|---|---|
+| `{exact name}` | {value or shape} | {default, or "required"} |
 
-## How this page is derived
+## Limits
 
-<!--
-The command that produces the count and the names. The alert catalog's
-`scripts/alert-catalog-counts.sh` is the model: derive, never increment by
-hand.
--->
+<!-- Optional. Hard numbers only. -->
 
-```bash
-{command that lists the rows or counts them}
-```
-
-```text
-{abbreviated real output}
-```
+| Item | Limit |
+|---|---|
+| {Item} | {Limit} |
 
 ## Related
 
-- [{Explanation}]({link}) — why these values are set this way.
-- [{How-to}]({link}) — how to change one safely.
-
-<!--
-## Review gate — delete before publishing
-
-- [ ] Every row has the same columns; names match the manifest or output
-      exactly.
-- [ ] The count is derived by the stated command on the stated date.
-- [ ] Every not-deployed row carries its status label and its record.
-- [ ] The page explains nothing that the explanation page owns.
-- [ ] `scripts/docs-check.sh <this file>` exits 0.
--->
+- [{Explanation}]({link}): {why the values are set this way}.
+- [{How-to}]({link}): {how to change one}.

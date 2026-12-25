@@ -1170,6 +1170,11 @@ figure button {
 .tags label.status {
   margin: 0;
 }
+.tags .checked {
+  align-self: center;
+  font-size: 12px;
+  color: var(--muted);
+}
 .tags [data-tag='severity'][data-value^='critical'] {
   border-color: #c0392b;
   color: #c0392b;

@@ -14,5 +14,6 @@ audit that qualifies a release.
 | Add an SLO to a service | [Getting started with SLOs](slo/getting-started.md) |
 | Know what happens when a budget is spent | [Error budget policy](slo/error-budget-policy.md) |
 | Run or read a load test | [k6](k6.md) |
+| Run the k6 checks and read a failure | [Run the k6 checks](k6-run.md) |
 | Qualify a release on Kind | [Kind E2E audit](kind-e2e-audit.md) |
 | Understand burn-rate alerts | [SLO burn-rate alerts](../observability/alerting/slo-burn-rate-alerts.md) |

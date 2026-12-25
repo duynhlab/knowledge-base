@@ -25,6 +25,12 @@ const filters: [keyof Filter, string, string[]][] = [
   ['domain', 'Area', values((p) => p.section)],
   ['severity', 'Severity', ['critical', 'warning', 'info']],
   ['status', 'Status', values((p) => p.lifecycle)],
+  // Offered once a page records a check against the platform.
+  [
+    'verified',
+    'Checked',
+    nav.some((p) => p.verified !== undefined) ? ['no', 'yes'] : [],
+  ],
 ]
 // The query words inside a line of text, marked.
 function Marked({ text, words }: { text: string; words: string[] }) {
@@ -131,21 +137,23 @@ export function SearchBox({
           }}
         />
         <div className="filters">
-          {filters.map(([key, name, options]) => (
-            <select
-              key={key}
-              aria-label={name}
-              value={filter[key] || ''}
-              onChange={(e) =>
-                setFilter({ ...filter, [key]: e.target.value || undefined })
-              }
-            >
-              <option value="">{name}</option>
-              {options.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </select>
-          ))}
+          {filters.map(([key, name, options]) =>
+            options.length ? (
+              <select
+                key={key}
+                aria-label={name}
+                value={filter[key] || ''}
+                onChange={(e) =>
+                  setFilter({ ...filter, [key]: e.target.value || undefined })
+                }
+              >
+                <option value="">{name}</option>
+                {options.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            ) : null,
+          )}
           <label>
             <input
               type="checkbox"

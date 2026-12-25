@@ -3,6 +3,9 @@ import { place } from './lib/place.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { Client } from '@modelcontextprotocol/client'
 
@@ -570,7 +573,9 @@ test('Renamed anchors and the source revision are on record', () => {
   }
   // The docs are this repository's; links out of them go to the platform's.
   assert.ok(!fs.existsSync('knowledge/source.json'))
-  assert.match(json('knowledge/platform.json').repository, /homelab$/)
+  const known = json('knowledge/repos.json')
+  assert.match(known.repos[known.default].url, /homelab$/)
+  assert.ok(!fs.existsSync('knowledge/platform.json'))
   assert.match(origin.fingerprint, /^[0-9a-f]{16}$/)
   assert.equal(typeof origin.uncommitted, 'boolean')
 })
@@ -610,4 +615,123 @@ test('Production pages hide links that only work on this machine', () => {
       ),
       name,
     )
+})
+
+// A small docs tree indexed the way a project's working tree is, so a rule
+// can be tested without a page of the real docs having to show it.
+function indexed(pages) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-index-'))
+  fs.mkdirSync(dir + '/knowledge')
+  for (const name of fs.readdirSync('knowledge'))
+    if (name.endsWith('.json'))
+      fs.copyFileSync('knowledge/' + name, dir + '/knowledge/' + name)
+  fs.writeFileSync(
+    dir + '/knowledge/redirects.json',
+    '{"pages":{},"anchors":{}}',
+  )
+  fs.writeFileSync(
+    dir + '/knowledge/source.json',
+    JSON.stringify({
+      ref: '0'.repeat(40),
+      branch: 'test',
+      uncommitted: false,
+      fingerprint: '',
+      tree: 'working tree',
+    }),
+  )
+  for (const [file, text] of Object.entries(pages)) {
+    fs.mkdirSync(path.dirname(dir + '/' + file), { recursive: true })
+    fs.writeFileSync(dir + '/' + file, text)
+  }
+  const summary = execFileSync(
+    process.execPath,
+    [path.resolve('scripts/index.mjs')],
+    { cwd: dir, encoding: 'utf8' },
+  )
+  const read = (name) => fs.readFileSync(dir + '/.generated/' + name, 'utf8')
+  return {
+    summary,
+    read,
+    json: (name) => JSON.parse(read(name)),
+    done: () => fs.rmSync(dir, { recursive: true, force: true }),
+  }
+}
+test('The real docs have no unresolved link', () => {
+  assert.deepEqual(json('.generated/link-report.json').unresolved, [])
+})
+test('A repo: link goes to the named repository, and an unknown name is unresolved', () => {
+  const known = json('knowledge/repos.json')
+  const { url, ref } = known.repos[known.default]
+  const page =
+    '# Links\n\n[lines](repo:homelab/kubernetes/infra/x.yaml#L10-L20)\n' +
+    '[slash](repo:homelab/kubernetes/infra/) [bare](repo:homelab/scripts)\n' +
+    '[top](repo:homelab) [relative](../../kubernetes/y.yaml)\n' +
+    '[unknown](repo:nowhere/x.yaml)\n'
+  const built = indexed({ 'docs/platform/links.md': page })
+  try {
+    const html = built.read('articles/platform~links.md.html')
+    const base = url + '/'
+    for (const href of [
+      base + 'blob/' + ref + '/kubernetes/infra/x.yaml#L10-L20',
+      base + 'tree/' + ref + '/kubernetes/infra',
+      base + 'tree/' + ref + '/scripts',
+      base + 'tree/' + ref,
+      base + 'blob/' + ref + '/kubernetes/y.yaml',
+    ])
+      assert.ok(html.includes('<a href="' + href + '">'), href)
+    assert.ok(!html.includes('repo:'))
+    assert.ok(!html.includes('nowhere'))
+    const report = built.json('link-report.json')
+    assert.deepEqual(report.unresolved, [
+      'docs/platform/links.md -> repo:nowhere/x.yaml',
+    ])
+    assert.deepEqual(report.outside, [
+      'docs/platform/links.md -> kubernetes/y.yaml',
+    ])
+    assert.match(built.summary, /unresolved: 1/)
+    // The source of a page is served as it was written.
+    assert.equal(built.read('public/raw/docs/platform/links.md'), page)
+  } finally {
+    built.done()
+  }
+})
+test('verified is carried only for a page that has the key', () => {
+  const page = (title, line) =>
+    '---\nsummary: "' +
+    title +
+    ' is a page about the platform."\n' +
+    line +
+    'owner: someone\n---\n\n# ' +
+    title +
+    '\n'
+  const built = indexed({
+    'docs/platform/legacy.md': page('Legacy', ''),
+    'docs/platform/quoted.md': page('Quoted', 'verified: ""\n'),
+    'docs/platform/bare.md': page('Bare', 'verified:\n'),
+    'docs/platform/done.md': page(
+      'Done',
+      'verified: "2026-12-25 homelab@6a999fe3"\n',
+    ),
+  })
+  try {
+    const of = (list) =>
+      Object.fromEntries(list.map((p) => [p.file.split('/').pop(), p.verified]))
+    const expected = {
+      'bare.md': '',
+      'done.md': '2026-12-25 homelab@6a999fe3',
+      'legacy.md': undefined,
+      'quoted.md': '',
+    }
+    for (const name of ['catalog.json', 'nav.json'])
+      assert.deepEqual(of(built.json(name)), expected, name)
+    assert.ok(!('verified' in built.json('meta/platform~legacy.md.json')))
+    assert.match(built.summary, /unverified: 2/)
+    // Shown in the strip above the page, so not again under Page details.
+    assert.deepEqual(
+      built.json('meta/platform~done.md.json').facts.map((f) => f.label),
+      ['Owner'],
+    )
+  } finally {
+    built.done()
+  }
 })

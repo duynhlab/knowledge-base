@@ -22,6 +22,7 @@
     "docs:check": "./scripts/docs-check.sh",
     "docs:alerts": "python3 -I scripts/docs-alertcheck.py",
     "docs:status": "python3 -I scripts/docs-statuscheck.py",
+    "docs:shape": "python3 -I scripts/docs-shapecheck.py",
     "docs:selftest": "./scripts/docs-check-selftest.sh",
     "docs:events": "python3 scripts/semconv-catalog-check.py",
     "docs:events:refresh": "./scripts/semconv-catalog-refresh.sh"

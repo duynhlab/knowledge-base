@@ -202,6 +202,13 @@ records the change. The obligation "Point `platform-engineer` to the
 templates" is met by `homelab-docs` pointing to `docs/_templates/` (#1476);
 `platform-engineer` routes to that skill. Nothing else in § Decision changes.
 
+### 2026-12-25
+
+The four contracts are now enforced as page types. `knowledge/page-types.json`
+holds the type of each contract and its sections in order, and the shape check
+reads that file. [Docs conventions](../../../conventions.md) is the written
+standard. Nothing in § Decision changes.
+
 ## History
 
 | Date | Status / adoption | Change |
@@ -210,3 +217,4 @@ templates" is met by `homelab-docs` pointing to `docs/_templates/` (#1476);
 | 2026-11-01 | Accepted / Partial | ADR-090 accepted: the "no second documentation skill" clause is superseded (§ Amendments); tracking issue #1477 |
 | 2026-11-01 | Accepted / Partial | The four templates land under `docs/_templates/`, pointed to by the `homelab-docs` skill per ADR-090; `scripts/docs-check.sh` runs the navigation checks on changed pages in CI |
 | 2026-11-01 | Accepted / Not started | [ADR-090](../ADR-090-homelab-docs-skill/) (Proposed) would partly supersede the "no second project documentation skill" clause: `homelab-docs` shipped in #1474. The contracts, review split and example policy are unchanged |
+| 2026-12-25 | Accepted / Partial | The four contracts are enforced as page types from `knowledge/page-types.json`; [Docs conventions](../../../conventions.md) is the written standard (§ Amendments) |

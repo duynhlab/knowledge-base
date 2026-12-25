@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import shelves from '../../.generated/navigation.json'
 import catalog from '../../.generated/nav.json'
+import { allowed, type Entry } from '../search'
 const number = (n: number) => String(n).padStart(2, '0')
 type Item = { url: string; file: string; label: string }
 type Page = (typeof catalog)[number]
@@ -60,11 +61,17 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
   const [opened, setOpened] = useState(index)
   const [openPart, setOpenPart] = useState(part?.key ?? '')
   const [filter, setFilter] = useState('')
+  // ?verified=no or yes lists the pages of every shelf by their check
+  // against the platform.
+  const [verified, setVerified] = useState<'no' | 'yes'>()
   const mobile = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const query = new URLSearchParams(location.search).get('q')
-    if (query) {
-      setFilter(query)
+    const asked = new URLSearchParams(location.search)
+    const query = asked.get('q')
+    const state = asked.get('verified')
+    if (state === 'no' || state === 'yes') setVerified(state)
+    if (query) setFilter(query)
+    if (query || state === 'no' || state === 'yes') {
       if (matchMedia('(max-width:760px)').matches) mobile.current?.showModal()
     }
     const selected = document.querySelector('.side .selected')
@@ -118,14 +125,19 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
       )
     })
   }
-  const inShelf = catalog.filter((p) => p.shelf === shelf.key)
-  const found = filter.trim()
-    ? inShelf.filter((p) =>
-        (p.file + ' ' + p.title)
-          .toLowerCase()
-          .includes(filter.trim().toLowerCase()),
-      )
-    : []
+  const inShelf = catalog.filter((p) =>
+    verified
+      ? allowed(p as Entry, { verified, scope: 'all' })
+      : p.shelf === shelf.key,
+  )
+  const found =
+    filter.trim() || verified
+      ? inShelf.filter((p) =>
+          (p.file + ' ' + p.title)
+            .toLowerCase()
+            .includes(filter.trim().toLowerCase()),
+        )
+      : []
   const panel = (
     <>
       <a className="kbintro" href={shelf.url}>
@@ -143,9 +155,22 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
-      {filter.trim() ? (
+      {filter.trim() || verified ? (
         <>
-          <small>{found.length} matches</small>
+          <small>
+            {found.length}{' '}
+            {verified === 'no'
+              ? 'not yet checked against the platform'
+              : verified
+                ? 'checked against the platform'
+                : 'matches'}
+            {verified && (
+              <>
+                {' · '}
+                <a href={page.url}>Show all</a>
+              </>
+            )}
+          </small>
           <div className="sub">
             {found.map((p) => entry({ ...p, label: p.title }))}
           </div>

@@ -1,0 +1,4 @@
+# Fail: repo links
+
+[unknown repository](repo:nowhere/kubernetes/app.yaml) [gone](repo:homelab/kubernetes/missing.yaml)
+[case](repo:homelab/Kubernetes/app.yaml) [anchor](repo:homelab/README.md#no-such-heading)

@@ -1,0 +1,7 @@
+{
+  "about": "Repositories a page may link into with repo:<name>/<path>. checkout is where a local copy sits, relative to this repository, for the link check.",
+  "default": "homelab",
+  "repos": {
+    "homelab": { "url": "https://github.com/duynhlab/homelab", "ref": "main", "checkout": "../homelab" }
+  }
+}
