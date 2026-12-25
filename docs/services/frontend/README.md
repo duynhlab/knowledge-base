@@ -25,7 +25,7 @@ platform view; the code lives in its own repository per app.
 |---|---|---|
 | **Repository** | `frontend` | **`admin-service`** — not `frontend` |
 | **Image** | `ghcr.io/duynhlab/frontend/frontend` | `ghcr.io/duynhlab/admin-service/admin-service` |
-| **ResourceSet** | `rs-frontend` ([`frontend-rs.yaml`](../../../kubernetes/apps/frontend-rs.yaml)) | `rs-backoffice` ([`backoffice-rs.yaml`](../../../kubernetes/apps/backoffice-rs.yaml)) |
+| **ResourceSet** | `rs-frontend` ([`frontend-rs.yaml`](repo:homelab/kubernetes/apps/frontend-rs.yaml)) | `rs-backoffice` ([`backoffice-rs.yaml`](repo:homelab/kubernetes/apps/backoffice-rs.yaml)) |
 | **Namespace** | `frontend` | `backoffice` |
 | **Cluster host** | `local.duynh.me` | `backoffice.duynh.me` |
 | **local-stack** | `:3001` — through the edge | `:3009` — **served directly, not through the edge** |
@@ -89,7 +89,7 @@ stated rather than left to any chart default.
 
 Liveness and readiness both `httpGet /health`. Delivery is a Flux `ResourceSet`
 per app, and `apps-local` health-checks `rs-frontend` and `rs-backoffice`
-directly ([`clusters/local/apps.yaml`](../../../kubernetes/clusters/local/apps.yaml)),
+directly ([`clusters/local/apps.yaml`](repo:homelab/kubernetes/clusters/local/apps.yaml)),
 so a bad bundle fails the app Kustomization rather than going unnoticed.
 
 ## Known gaps
@@ -98,7 +98,7 @@ Verified against the manifests, not assumed:
 
 | Gap | Evidence |
 |-----|----------|
-| **Neither namespace has a NetworkPolicy** | `kubernetes/infra/configs/network-policies/` has a file per service namespace and none for `frontend` or `backoffice`. [`identity.yaml`](../../../kubernetes/infra/configs/network-policies/identity.yaml) says so itself: *"Still NOT listed: frontend and backoffice"* |
+| **Neither namespace has a NetworkPolicy** | `kubernetes/infra/configs/network-policies/` has a file per service namespace and none for `frontend` or `backoffice`. [`identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml) says so itself: *"Still NOT listed: frontend and backoffice"* |
 | **No dashboard and no alert for either app** | nothing under `kubernetes/infra/configs/observability/` names `frontend` or `admin-service`. A bundle that 404s is visible only as edge 4xx |
 | **The portal has no edge parity in local-stack** | compose serves it directly on `:3009`; in the cluster it is an `HTTPRoute` behind the gateway. Edge-level behaviour for the portal can only be tested on Kind |
 

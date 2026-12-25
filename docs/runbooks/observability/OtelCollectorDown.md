@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: observability
-source: "[Rule manifest](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/otel-collector-alerts.yaml)"
+source: "[Rule manifest](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/otel-collector-alerts.yaml)"
 metrics: "`up{job=~\".*otel-collector.*\"} == 0`"
 status: active
 status_note: in repository configuration

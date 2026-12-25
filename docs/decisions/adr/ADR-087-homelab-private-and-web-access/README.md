@@ -229,7 +229,7 @@ These are future acceptance scenarios, **not tests executed by this docs change*
 - [ADR-044 — Envoy Gateway](../ADR-044-envoy-gateway-platform-edge/)
 - [ADR-062 — staff authorization](../ADR-062-staff-groups-sso/)
 - [Identity contract](../../../services/identity.md)
-- [Existing Envoy admin CIDR policies](../../../../kubernetes/infra/configs/envoy-gateway/policies/security-admin-cidr.yaml)
+- [Existing Envoy admin CIDR policies](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-admin-cidr.yaml)
 - [Tailscale homelab guide](https://tailscale.com/use-cases/homelab)
 - [Tailscale subnet routers](https://tailscale.com/docs/features/subnet-routers)
 - [Tailscale Operator architecture](https://tailscale.com/docs/kubernetes-operator/concepts/architecture)

@@ -270,7 +270,7 @@ was retired in RFC-0014 P3). Streaming aggregation lives on vmagent's
 remote-write path, so it applies regardless of how samples enter. The VM
 Operator exposes it declaratively on the `VMAgent` CR, so
 the pilot is a GitOps-only change to
-[`vmagent.yaml`](../../../kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml)
+[`vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml)
 — no new components, no router tier (one vmagent = one aggregator = the
 sharding invariants hold trivially):
 

@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "Heading faults: a number, an emoji, a dash and Title Case."
 ---
 

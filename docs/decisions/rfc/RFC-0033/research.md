@@ -1003,12 +1003,12 @@ allowing an expert to jump directly to reference or operations.
 
 ### Homelab sources of truth
 
-- [`AGENTS.md`](../../../../AGENTS.md)
+- [`AGENTS.md`](repo:homelab/AGENTS.md)
 - [Platform-engineer skill](https://github.com/duynhlab/homelab/blob/4d080563dc2e3f84137f4a249d0795b7f077fafa/.agents/skills/platform-engineer/SKILL.md)
 - [Repository and platform index](../../../README.md)
 - [API contract index](../../../services/README.md)
 - [Application delivery](../../../platform/application-delivery.md)
-- [Local-stack E2E release audit](../../../../local-stack/docs/e2e-audit.md)
+- [Local-stack E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md)
 
 The two social posts supplied with this research were used as discovery leads, not as
 authority. Their distinctive claims are recorded in the source-triage table so reviewers

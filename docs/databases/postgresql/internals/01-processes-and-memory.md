@@ -62,7 +62,7 @@ platform view in [CloudNativePG](../cloudnativepg.md)).
 | `shared memory` | The mapped region all processes share: shared buffers, WAL buffers, lock tables |
 | `work_mem` | The private-memory ceiling for one sort or hash operation — one query may run several at once |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -95,7 +95,7 @@ How a connection in this platform becomes a running backend:
    which authenticates against `pg_hba` rules. In `product-db`, each service
    role may reach only its own database and everything else hits a trailing
    `reject` (Repository fact —
-   [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)).
+   [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)).
 4. **Execute.** The backend parses, plans, and executes statements
    ([Query processing](08-query-processing.md)), reading pages through shared
    buffers ([03](03-buffer-manager-and-io.md)) and writing WAL
@@ -159,14 +159,14 @@ flowchart TD
   the auxiliaries are optional helpers — commits, recovery bounds, and vacuum
   all stall if their process stalls.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Per-connection backend cost | `max_connections 200`, fronted by poolers so services do not own 200 raw backends | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [Poolers](../poolers.md) | Repository fact |
-| Shared buffers sizing | `shared_buffers 256MB` inside a 1Gi pod memory limit (512Mi request) | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Private operation memory | `work_mem 32MB`, `maintenance_work_mem 512MB` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Parallel query workers | `max_worker_processes 8`, `max_parallel_workers_per_gather 4` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Per-connection backend cost | `max_connections 200`, fronted by poolers so services do not own 200 raw backends | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [Poolers](../poolers.md) | Repository fact |
+| Shared buffers sizing | `shared_buffers 256MB` inside a 1Gi pod memory limit (512Mi request) | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Private operation memory | `work_mem 32MB`, `maintenance_work_mem 512MB` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Parallel query workers | `max_worker_processes 8`, `max_parallel_workers_per_gather 4` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 | PG 18 asynchronous I/O processes | `io_method` is not set, so the default `worker` with `io_workers 3` applies | [I/O settings](https://www.postgresql.org/docs/18/runtime-config-resource.html); absence in the manifest; live `pg_settings` and three `io worker` processes on 2026-10-01 | Live observation (lab below) |
 | Process supervision | Instance manager as PID 1, probe endpoints, signal filtering | [CloudNativePG](../cloudnativepg.md) · [instance manager](https://cloudnative-pg.io/docs/1.30/instance_manager) | Repository fact |
 
@@ -176,7 +176,7 @@ assumption that the poolers keep concurrency far below the cap and most
 queries never sort 32MB. Capacity reasoning continues in
 [Monitoring and capacity](14-monitoring-and-capacity.md).
 
-## Observe it on the live cluster
+## Observe it
 
 This lab takes a census of every process type in one instance and separates
 session state from process type — the two things a connection count alone
@@ -338,14 +338,16 @@ Before continuing, explain these without rereading the chapter:
 - [ ] Why `max_connections 200` with `work_mem 32MB` is a trade-off and not a
   budget.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Databases architecture](../architecture.md) — topology and connection paths
 - [CloudNativePG](../cloudnativepg.md) — operator and instance-manager boundary
 - [Poolers](../poolers.md) — why raw backend counts stay low
 - Next: [Storage, pages, and tuples](02-storage-pages-and-tuples.md)
 
-## References
+### External references
 
 - [PostgreSQL 18 — architectural fundamentals](https://www.postgresql.org/docs/18/tutorial-arch.html)
 - [PostgreSQL 18 — resource consumption settings](https://www.postgresql.org/docs/18/runtime-config-resource.html)

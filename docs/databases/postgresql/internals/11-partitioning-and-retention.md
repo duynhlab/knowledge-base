@@ -57,7 +57,7 @@ PostgreSQL without the partition key inside the unique index.
 | `DETACH CONCURRENTLY` | The two-transaction detach that avoids blocking the parent, at the cost of restrictions and a possible `FINALIZE` step |
 | `default partition` | The catch-all child for unmatched keys; it weakens pruning and complicates attach proofs |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -122,14 +122,14 @@ is needed.
   the retention drop interval; thousands of tiny children buy planning cost,
   lock lists, and monitoring noise for pruning you may never need.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
 | Declarative partitioning | No service migration declares `PARTITION BY`; no partitioned application table exists in any of the ten service repositories | service-repo SQL migrations (checked 2026-09-29); schema ownership per the [databases hub](../README.md) | Repository fact |
 | Partition-drop retention | Not used in PostgreSQL here; bulk time-based retention on this platform is ClickHouse's job (`ttl_only_drop_parts` dropping whole daily parts) | [ClickHouse parts, merges, partitions, and TTL](../../clickhouse/parts-merges-and-ttl.md) | Repository fact |
-| Pruning settings | `enable_partition_pruning` left at default on; partition-wise join/aggregate not configured | [`instance.yaml` GUC block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) has no partition settings | Repository fact |
-| Per-table size visibility | `pg_table_size` exporter rows would surface a partition census automatically if one appeared | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Pruning settings | `enable_partition_pruning` left at default on; partition-wise join/aggregate not configured | [`instance.yaml` GUC block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) has no partition settings | Repository fact |
+| Per-table size visibility | `pg_table_size` exporter rows would surface a partition census automatically if one appeared | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
 
 The contrast is deliberate and worth internalizing: the platform's
 high-volume, time-expiring data (logs, traces) lives in ClickHouse where
@@ -138,7 +138,7 @@ transactional service data with row-level lifecycles. A future partitioned
 table here would need the evidence in the failure table below, not a habit
 imported from the OLAP side.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab takes a partition census. On this platform the expected result is
 **empty** — that emptiness is the observation, proving the repository fact
@@ -271,9 +271,9 @@ PostgreSQL tables hold mutable transactional state with row-level lifecycles,
 where constraints, HOT updates, and vacuum do the work. Importing the OLAP
 habit buys the costs in the failure table with none of the drop-retention
 benefit until a real complete-range lifecycle exists (repository fact — see
-[How homelab uses it](#how-homelab-uses-it)).
+[How homelab uses it](#on-this-platform)).
 
-### Challenge: an audit-events table is projected to grow 5 GB/month with a hard 12-month retention and every query bounded to a time window — partition it?
+### Challenge: an audit-events table is projected to grow 5 GB/month with a hard 12-month retention and every query bounded to a time window, partition it?
 
 **Model answer:** this is the textbook yes: monthly range partitions on the
 event timestamp, matching grain to the retention interval, 13 children online,
@@ -296,7 +296,9 @@ Before continuing, explain these without rereading the chapter:
       not a failed lab.
 - [ ] The full cost side of the partition trade, in your own words.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Schema and integrity](10-schema-and-integrity.md) — constraint and lock
   groundwork
@@ -306,7 +308,7 @@ Before continuing, explain these without rereading the chapter:
   — the platform's actual partition-drop retention, in its native engine
 - [Replication and slots](12-replication-and-slots.md) — next chapter
 
-## References
+### External references
 
 - [Table partitioning](https://www.postgresql.org/docs/18/ddl-partitioning.html)
 - [CREATE TABLE — partitioning and unique constraints](https://www.postgresql.org/docs/18/sql-createtable.html)

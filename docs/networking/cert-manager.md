@@ -19,16 +19,16 @@ This guide documents how cert-manager is wired into Flux in this repo: **two Clu
 
 | Purpose | Path |
 |--------|------|
-| Jetstack `HelmRepository` | [`kubernetes/clusters/local/sources/helm/jetstack.yaml`](../../kubernetes/clusters/local/sources/helm/jetstack.yaml) |
-| cert-manager `HelmRelease` | [`kubernetes/infra/controllers/cert-manager/helmrelease.yaml`](../../kubernetes/infra/controllers/cert-manager/helmrelease.yaml) |
-| trust-manager `HelmRelease` | [`kubernetes/infra/controllers/cert-manager/trust-manager-helmrelease.yaml`](../../kubernetes/infra/controllers/cert-manager/trust-manager-helmrelease.yaml) |
-| ClusterIssuers (selfsigned + homelab-ca + LE) | [`kubernetes/infra/configs/cert-manager/clusterissuers.yaml`](../../kubernetes/infra/configs/cert-manager/clusterissuers.yaml) |
-| Platform edge Certificate | [`kubernetes/infra/configs/envoy-gateway/certificate.yaml`](../../kubernetes/infra/configs/envoy-gateway/certificate.yaml) |
-| trust-manager Bundle | [`kubernetes/infra/configs/cert-manager/bundles.yaml`](../../kubernetes/infra/configs/cert-manager/bundles.yaml) |
-| Committed CA PEM (Bundle source) | [`kubernetes/infra/configs/cert-manager/ca-source/homelab-ca.crt`](../../kubernetes/infra/configs/cert-manager/ca-source/homelab-ca.crt) |
-| Static CA copy source dir | [`kubernetes/infra/configs/cert-manager/ca-source/`](../../kubernetes/infra/configs/cert-manager/ca-source/) |
-| Cloudflare API token ExternalSecret | [`kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml`](../../kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml) |
-| Flux `Kustomization` (configs) | [`kubernetes/clusters/local/cert-manager-config.yaml`](../../kubernetes/clusters/local/cert-manager-config.yaml) |
+| Jetstack `HelmRepository` | [`kubernetes/clusters/local/sources/helm/jetstack.yaml`](repo:homelab/kubernetes/clusters/local/sources/helm/jetstack.yaml) |
+| cert-manager `HelmRelease` | [`kubernetes/infra/controllers/cert-manager/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/cert-manager/helmrelease.yaml) |
+| trust-manager `HelmRelease` | [`kubernetes/infra/controllers/cert-manager/trust-manager-helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/cert-manager/trust-manager-helmrelease.yaml) |
+| ClusterIssuers (selfsigned + homelab-ca + LE) | [`kubernetes/infra/configs/cert-manager/clusterissuers.yaml`](repo:homelab/kubernetes/infra/configs/cert-manager/clusterissuers.yaml) |
+| Platform edge Certificate | [`kubernetes/infra/configs/envoy-gateway/certificate.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/certificate.yaml) |
+| trust-manager Bundle | [`kubernetes/infra/configs/cert-manager/bundles.yaml`](repo:homelab/kubernetes/infra/configs/cert-manager/bundles.yaml) |
+| Committed CA PEM (Bundle source) | [`kubernetes/infra/configs/cert-manager/ca-source/homelab-ca.crt`](repo:homelab/kubernetes/infra/configs/cert-manager/ca-source/homelab-ca.crt) |
+| Static CA copy source dir | [`kubernetes/infra/configs/cert-manager/ca-source/`](repo:homelab/kubernetes/infra/configs/cert-manager/ca-source/) |
+| Cloudflare API token ExternalSecret | [`kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml`](repo:homelab/kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml) |
+| Flux `Kustomization` (configs) | [`kubernetes/clusters/local/cert-manager-config.yaml`](repo:homelab/kubernetes/clusters/local/cert-manager-config.yaml) |
 
 **ACME solver:** **DNS-01 via Cloudflare** is the only solver in use. The Kind cluster does not need to be reachable from the internet — only Cloudflare API access (publish a TXT on the `duynh.me` zone) is required. HTTP-01 is intentionally not configured (it would require a public LB).
 
@@ -80,7 +80,7 @@ flowchart LR
 | Internal | `selfsigned-bootstrap` → `homelab-ca` Certificate → `homelab-ca` ClusterIssuer | The PostgreSQL server and pooler certificates and the per-namespace `*-db-ca-trust` anchors (ADR-089), future internal mTLS (RFC-0020, planned), the two live-CA trust anchors (`openbao-idp-trust`, `flux-web-idp-trust`), **and `platform-edge-tls` on local Kind** (via the overlay patch — reconciled with the RFC-0024 bring-up) | Workloads that mount `homelab-ca-bundle` (trust-manager) |
 | Public | `letsencrypt-staging` / `letsencrypt-prod` (DNS-01 via Cloudflare) | `platform-edge-tls` (browser-facing wildcard) **on prod — planned, not deployed** | Browsers (Mozilla bundle covers LE roots) |
 
-> **Local vs prod:** on the local Kind cluster the `platform-edge-tls` wildcard is issued by the internal `homelab-ca` (Kind has no real `duynh.me` DNS zone / Cloudflare token, so LE DNS-01 can't complete — a browser warning is expected unless `homelab-ca` is trusted). On prod it would be Let's Encrypt via Cloudflare DNS-01 — **planned**: `kubernetes/clusters/production/` declares no cert-manager or edge Kustomization yet. Webhook serving certs do not come from `homelab-ca` either: each chart (cert-manager, Kyverno, Temporal Worker Controller, Barman plugin) runs its own self-signed Issuer. The switch is a `spec.patches` override in [`clusters/local/envoy-gateway-config.yaml`](../../kubernetes/clusters/local/envoy-gateway-config.yaml) (not `cert-manager-config.yaml` — the edge Certificate lives in the `envoy-gateway` Kustomization, not the `cert-manager` one); prod has no such patch. The patch reconciled on Kind with the RFC-0024 bring-up (#791) and has since passed the end-to-end Kind gate ([Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+> **Local vs prod:** on the local Kind cluster the `platform-edge-tls` wildcard is issued by the internal `homelab-ca` (Kind has no real `duynh.me` DNS zone / Cloudflare token, so LE DNS-01 can't complete — a browser warning is expected unless `homelab-ca` is trusted). On prod it would be Let's Encrypt via Cloudflare DNS-01 — **planned**: `kubernetes/clusters/production/` declares no cert-manager or edge Kustomization yet. Webhook serving certs do not come from `homelab-ca` either: each chart (cert-manager, Kyverno, Temporal Worker Controller, Barman plugin) runs its own self-signed Issuer. The switch is a `spec.patches` override in [`clusters/local/envoy-gateway-config.yaml`](repo:homelab/kubernetes/clusters/local/envoy-gateway-config.yaml) (not `cert-manager-config.yaml` — the edge Certificate lives in the `envoy-gateway` Kustomization, not the `cert-manager` one); prod has no such patch. The patch reconciled on Kind with the RFC-0024 bring-up (#791) and has since passed the end-to-end Kind gate ([Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
 
 ---
 
@@ -327,7 +327,7 @@ spec:
     - "*.duynh.me"
 ```
 
-> **Local overlay:** the base manifest above uses `letsencrypt-prod`, but [`clusters/local/envoy-gateway-config.yaml`](../../kubernetes/clusters/local/envoy-gateway-config.yaml) patches `issuerRef.name` → `homelab-ca` on the local Kind cluster (self-signed; no ACME). Only prod would issue this cert from Let's Encrypt (planned — no production cluster deploys it yet). The `envoy-gateway-config-local` Kustomization carrying this patch has reconciled on Kind (RFC-0024 bring-up, #791) and has since passed the full Kind gate (see [`kind-e2e-audit.md` § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+> **Local overlay:** the base manifest above uses `letsencrypt-prod`, but [`clusters/local/envoy-gateway-config.yaml`](repo:homelab/kubernetes/clusters/local/envoy-gateway-config.yaml) patches `issuerRef.name` → `homelab-ca` on the local Kind cluster (self-signed; no ACME). Only prod would issue this cert from Let's Encrypt (planned — no production cluster deploys it yet). The `envoy-gateway-config-local` Kustomization carrying this patch has reconciled on Kind (RFC-0024 bring-up, #791) and has since passed the full Kind gate (see [`kind-e2e-audit.md` § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
 
 On prod, switch `letsencrypt-prod` → `letsencrypt-staging` while iterating to avoid LE prod rate limits.
 
@@ -341,7 +341,7 @@ If a new subdomain (e.g. `newtool.duynh.me`) is added as an HTTPRoute, **no Cert
 
 Envoy Gateway is the only edge control plane. TLS terminates once, on the
 `platform` Gateway's `https` listener
-([`kubernetes/infra/configs/envoy-gateway/gateway.yaml`](../../kubernetes/infra/configs/envoy-gateway/gateway.yaml)),
+([`kubernetes/infra/configs/envoy-gateway/gateway.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/gateway.yaml)),
 via `certificateRefs` pointing at the `platform-edge-tls` Secret. HTTPRoute
 objects carry **no** TLS block and **no** `cert-manager.io/cluster-issuer`
 annotation — a route only declares `hostnames` and path matches; the listener
@@ -370,7 +370,7 @@ resources:
 ```
 
 The platform edge Certificate is **not** in this directory — it is owned by
-[`configs/envoy-gateway/certificate.yaml`](../../kubernetes/infra/configs/envoy-gateway/certificate.yaml),
+[`configs/envoy-gateway/certificate.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/certificate.yaml),
 reconciled by the separate `envoy-gateway-config-local` Kustomization (§6).
 
 **File:** `kubernetes/clusters/local/cert-manager-config.yaml`
@@ -514,7 +514,7 @@ rotate underneath us.
 ### 11.2 Opting a namespace in
 
 Add the label to the `Namespace` resource (managed in
-[`kubernetes/infra/controllers/namespaces.yaml`](../../kubernetes/infra/controllers/namespaces.yaml)):
+[`kubernetes/infra/controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml)):
 
 ```yaml
 apiVersion: v1
@@ -563,7 +563,7 @@ For Go workloads, `SSL_CERT_FILE` makes `crypto/tls` use the bundle as its
 **only** trust store. To merge with the system root pool instead, mount at
 `/etc/ssl/certs/homelab-ca.crt` (subPath) and let Go combine them. That merged
 shape is the one the Bundle manifest's header names
-([`bundles.yaml`](../../kubernetes/infra/configs/cert-manager/bundles.yaml));
+([`bundles.yaml`](repo:homelab/kubernetes/infra/configs/cert-manager/bundles.yaml));
 both are valid, so pick one per workload. No workload mounts the bundle yet.
 
 ### 11.4 CA rotation

@@ -1,7 +1,7 @@
 ---
 type: runbook
 severity: warning
-source: "deep-signal ([`deep-signals-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml))"
+source: "deep-signal ([`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml))"
 clusters: "`platform-db`, `product-db`"
 custom_queries: "`pg_blocking_queries`, `pg_locks_count`, `pg_stat_activity_count`"
 grafana: "pg-maintenance (Locks & Blocking row)"

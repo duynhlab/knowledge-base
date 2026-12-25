@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 severity_note: "(demoted from critical)"
-manifest: "[`alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
 ---
 
 # MicroserviceLatencyCritical

@@ -62,7 +62,7 @@ number can mislead.
 | `deallocation` | Eviction of the least-executed `pg_stat_statements` entries when the `max` table is full |
 | `saturation` | The state where backlog grows under steady load, regardless of any percentage threshold |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -105,7 +105,7 @@ One counter's journey, insert to alert:
    (ratio from `pg_stat_checkpointer`) evaluate the series and page.
 
 The deployed worked example (Repository fact —
-[`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml)):
+[`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml)):
 `pg_stat_statements` is exported scoped to `current_database()` with
 `calls`, `total_exec_time`, block counters, and PostgreSQL 18's renamed
 `shared_blk_read_time`/`shared_blk_write_time`; `pg_stat_io` is exported with
@@ -166,13 +166,13 @@ primary for a standby whose replay position you must verify first
 latency mitigation; that converts a visible incident into bloat and wraparound
 risk ([chapter 07](07-vacuum-and-freezing.md)).
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Cumulative statistics + timing | `track_io_timing on`; `pg_stat_statements.track all`, `.max 10000` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) parameters | Repository fact |
-| Exporter over custom SQL | Identical ConfigMap on both operational clusters; 15 s scrape with instance-role label | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml); PodMonitors per cluster | Repository fact |
-| Alerts over the series | Deep-signals group (blocked queries, deadlocks, autovacuum, cache hit, temp spill, checkpoint pressure, wraparound, slots, archive, long transactions) | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Cumulative statistics + timing | `track_io_timing on`; `pg_stat_statements.track all`, `.max 10000` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) parameters | Repository fact |
+| Exporter over custom SQL | Identical ConfigMap on both operational clusters; 15 s scrape with instance-role label | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml); PodMonitors per cluster | Repository fact |
+| Alerts over the series | Deep-signals group (blocked queries, deadlocks, autovacuum, cache hit, temp spill, checkpoint pressure, wraparound, slots, archive, long transactions) | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 | Plan evidence at runtime | `auto_explain` ≥ 1 s, `ANALYZE on`, JSON format parsed by Vector into the log pipeline | Same manifest, `auto_explain.*`; format rationale in its comment | Repository fact |
 | Historical plan regressions | Investigated from logs/traces, not fabricated live | [Plan-regression runbook](../../../runbooks/postgresql/plan-regression-investigation.md) | Repository fact |
 
@@ -182,7 +182,7 @@ appear in any dashboard — `pg_stat_activity` during the event is the only
 witness. That asymmetry is why the investigation loop starts from impact and
 time window, not from whichever chart moved.
 
-## Observe it on the live cluster
+## Observe it
 
 One bounded sweep tying each capacity budget to its per-database counters,
 with the reset timestamp that makes them interpretable.
@@ -360,7 +360,9 @@ Before continuing, explain these without rereading the chapter:
       user-facing latency complaint.
 - [ ] Why failover sits outside the mitigation hierarchy.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Observability and troubleshooting](../observability-and-troubleshooting.md) — symptom-first triage and the safe session header
 - [PostgreSQL alert runbooks](../../../runbooks/postgresql/README.md) — per-alert procedures this chapter deliberately does not own
@@ -368,7 +370,7 @@ Before continuing, explain these without rereading the chapter:
 - [Query processing](08-query-processing.md) — plan evidence and `auto_explain`
 - [PostgreSQL internals learning path](README.md) — the curriculum this chapter closes
 
-## References
+### External references
 
 - [The cumulative statistics system](https://www.postgresql.org/docs/18/monitoring-stats.html)
 - [Statistics configuration (`stats_fetch_consistency`, `track_io_timing`)](https://www.postgresql.org/docs/18/runtime-config-statistics.html)

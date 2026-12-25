@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: correctness
-manifest: "[`rfc0021-write-migration.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
+manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_saga_compensation_total{step,result}`"
 ---
 

@@ -15,7 +15,7 @@ if providers, resources or propagation are new to you.
 | Bootstrap and stop | One provider lifecycle per API or worker process | [Shared contract](README.md), [shutdown](../../services/graceful-shutdown.md) |
 | Instrument boundaries | HTTP/gRPC/DB children retain the caller context | [Tracing](tracing.md) |
 | Explain business behavior | Safe errors, one decision log, meaningful counters | [Logs](logs.md), [metrics](metrics.md), [tracing](tracing.md) |
-| Verify delivery | Versioned evidence from tests and the actual environment | [Release gate](../../../local-stack/docs/e2e-audit.md), [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md) |
+| Verify delivery | Versioned evidence from tests and the actual environment | [Release gate](repo:homelab/local-stack/docs/e2e-audit.md), [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md) |
 
 ## Before editing
 

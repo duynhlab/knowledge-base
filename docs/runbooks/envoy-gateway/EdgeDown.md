@@ -2,8 +2,8 @@
 type: runbook
 severity: critical
 category: availability
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
-metrics: "`up{job=\"envoy-gateway\"}` (data plane, scraped by [`podmonitors/envoy-gateway-proxy.yaml`](../../../kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml))"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+metrics: "`up{job=\"envoy-gateway\"}` (data plane, scraped by [`podmonitors/envoy-gateway-proxy.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml))"
 ---
 
 # EdgeDown

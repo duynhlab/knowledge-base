@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: traffic
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`edge:rq_429_ratio:rate5m` (local rate-limit `rate_limited` counter)"
 ---
 

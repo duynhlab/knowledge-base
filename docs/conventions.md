@@ -34,8 +34,8 @@ The other types keep the shape that their own template or skill defines:
 
 | Type | Shape |
 |---|---|
-| `service-api` | The section order in [service-api.md](_templates/service-api.md). |
-| `chapter` | The series template: [postgresql-chapter.md](_templates/postgresql-chapter.md) or [clickhouse-chapter.md](_templates/clickhouse-chapter.md). |
+| `service-api` | Why it exists, Architecture, topic sections, HTTP API, gRPC API, Data model, Temporal participation, Business rules, Callers and dependencies, Operations, Where it lives, Limits, Related, Revision history. Related and Revision history are required. Template: [service-api.md](_templates/service-api.md). |
+| `chapter` | Questions this chapter answers, Mental model, How it works, On this platform, Observe it, Failure modes and trade-offs, Misconceptions and challenge questions, Teach-back checklist, Related. Templates: [postgresql-chapter.md](_templates/postgresql-chapter.md), [clickhouse-chapter.md](_templates/clickhouse-chapter.md). |
 | `runbook` | The sections in [runbook.md](_templates/runbook.md). |
 | `adr`, `rfc`, `research` | The record templates under [decisions](decisions/README.md), written with the `homelab-proposals` skill. |
 | `hub` | A folder `README.md`: one line for each page it lists. |

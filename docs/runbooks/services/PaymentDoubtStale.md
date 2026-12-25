@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: "correctness / money — unresolved provider outcome"
-manifest: "[`rfc0021-phase6.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml)"
+manifest: "[`rfc0021-phase6.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml)"
 metrics: "`payment_doubt_oldest_age_seconds`, `payment_doubt_open`"
 ---
 

@@ -14,7 +14,7 @@ inventory and layout are checked below; query changes must be verified in Kind.
 | Item | Evidence |
 |---|---|
 | Dashboard | `microservices-monitoring-001-otel` |
-| Delivery | [OCI pin](../../../kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml) → Flux → GrafanaManifest |
+| Delivery | [OCI pin](repo:homelab/kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml) → Flux → GrafanaManifest |
 | Verified artifact | `v0.9.0`, source `e0dd18d00fe0ac8faa87465e478f72ba7b4d3098` |
 | Digest | `sha256:c91745fcfb88f9701a2f2667157a185a32bb56fbc822a486e8f6b9f242ae2ca9` |
 | Verification | Generated spec at the tag inspected on 2026-12-04; 35 elements, 7 rows; no live Grafana query |

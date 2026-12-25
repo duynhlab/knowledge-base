@@ -524,8 +524,8 @@ services moved to local JWT verification.
 ## Edge exposure
 
 - No `/internal/` audience is exposed at either edge — verified in
-  [local-stack routes.yaml](../../local-stack/gateway/eg/routes.yaml) and
-  [cluster routes/api.yaml](../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml).
+  [local-stack routes.yaml](repo:homelab/local-stack/gateway/eg/routes.yaml) and
+  [cluster routes/api.yaml](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml).
 - **The route path is what enforces this, not NetworkPolicy.** Every route in
   both environments is declared on an audience-scoped prefix
   (`/product/v1/public/`, `/cart/v1/private/`, `/order/v1/private/`, …), so an

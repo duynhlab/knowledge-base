@@ -59,7 +59,7 @@ physical archive has no such automatic scratch copy.
 The shared meanings of *part*, *partition*, and *merge* are in the
 [learning-path glossary](README.md#shared-glossary).
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -88,7 +88,7 @@ The shared meanings of *part*, *partition*, and *merge* are in the
    `perform_ttl_move_on_insert` is `false` on the `cold` volume, even a
    late-arriving row whose move TTL has already expired lands hot first and is
    relocated in the background; an INSERT never waits on RustFS (repository
-   fact — [CHI storage policy](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
+   fact — [CHI storage policy](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
 2. **Move at seven days.** The table TTL
    `toDateTime(Timestamp) + toIntervalDay(7) TO VOLUME 'cold'` marks the part
    for relocation (repository fact —
@@ -155,18 +155,18 @@ flowchart LR
   bucket receives this fan-out three times — nothing in the diagram is shared
   between replicas except the bucket itself.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| S3-type disk with local metadata | Disk `s3` → `http://rustfs-svc.rustfs.svc.cluster.local:9000/clickhouse-otel/{replica}/`, metadata under `/var/lib/clickhouse/disks/s3/` | [CHI `03-storage-rustfs.xml`](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
+| S3-type disk with local metadata | Disk `s3` → `http://rustfs-svc.rustfs.svc.cluster.local:9000/clickhouse-otel/{replica}/`, metadata under `/var/lib/clickhouse/disks/s3/` | [CHI `03-storage-rustfs.xml`](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
 | `{replica}` macro in a disk endpoint | Intended to give each replica its own bucket prefix; the manifest itself flags macro expansion in a disk endpoint as **unverified** | CHI comment above `03-storage-rustfs.xml` | Repository fact about intent; expansion is a verification item for the live lab below |
 | Cache disk over object storage | `s3_cache`, `max_size` 1Gi on the PVC path | Same CHI file | Repository fact |
 | Storage policy volumes and `move_factor` | Policy `hot_cold`: `hot` = disk `default`, `cold` = disk `s3_cache`, `move_factor: 0`, `perform_ttl_move_on_insert: false` | Same CHI file | Repository fact |
 | Move TTL and delete TTL | `+7d TO VOLUME 'cold'`, `+90d` delete, `ttl_only_drop_parts = 1` on `otel_logs` and `otel_traces` | [DDL](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql) | Repository fact |
 | Default policy (no tiering) | `otel_traces_trace_id_ts`: delete-only TTL at 90d, local disk for life | [DDL](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/30-otel_traces_trace_id_ts.sql) | Repository fact |
 | Zero-copy replication | `allow_remote_fs_zero_copy_replication: 0` — each replica uploads and deletes its own blobs | Same CHI file; [upstream default and DR advice](https://clickhouse.com/docs/concepts/features/configuration/server-config/storing-data) | Repository fact |
-| Object store capacity | RustFS runs standalone with `dataStorageSize: 1Gi` | [RustFS HelmRelease](../../../../kubernetes/infra/controllers/storage/rustfs/helmrelease.yaml) | Repository fact |
+| Object store capacity | RustFS runs standalone with `dataStorageSize: 1Gi` | [RustFS HelmRelease](repo:homelab/kubernetes/infra/controllers/storage/rustfs/helmrelease.yaml) | Repository fact |
 
 Two of these rows deserve emphasis. First, the CHI's own commentary is candid
 that on Kind the tiering buys the **production shape**, not capacity: the hot
@@ -205,7 +205,7 @@ on Kind, one node filesystem — is unrecoverable data loss, accepted for
 telemetry with a 90-day life. [Chapter 11](11-failure-recovery.md) owns the
 diagnosis order when a storage layer fails.
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -359,7 +359,7 @@ Lose the PVC and the replica loses its cold parts too, even though the objects
 still sit in the bucket; recovery is a fetch from another replica, not from the
 bucket. The bucket alone is not a restorable copy of the table.
 
-### "Three copies in the bucket is waste — turn on zero-copy replication"
+### "Three copies in the bucket is waste: turn on zero-copy replication"
 
 That trade was considered and refused. Zero-copy replicates only metadata and
 shares one set of blobs between replicas, but it is disabled by default since
@@ -397,7 +397,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] Why an S3 lifecycle rule on `clickhouse-otel` would corrupt reads even
       though it "only deletes old objects".
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Cold tier on RustFS](../README.md#cold-tier-on-rustfs) — the platform hub's
   operational account of the same disks
@@ -408,7 +410,7 @@ Before continuing, explain these without rereading the chapter:
   failure rows join the full diagnosis tree
 - [ADR-065 — replicated topology](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md)
 
-## References
+### External references
 
 - [ClickHouse: external disks for storing data](https://clickhouse.com/docs/concepts/features/configuration/server-config/storing-data)
 - [ClickHouse: MergeTree — multiple block devices and storage policies](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)

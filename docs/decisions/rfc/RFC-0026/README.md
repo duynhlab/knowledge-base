@@ -409,6 +409,6 @@ started before the rollout completed on the old build).
   topology; records that no compose worker sets the versioning variables
 - [`docs/workflows/temporal.md`](../../../workflows/temporal.md) — as-built workflows and versioning
 - [`docs/reliability/kind-e2e-audit.md`](../../../reliability/kind-e2e-audit.md) — K1.7
-- [`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) — A15
+- [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — A15
 - [`temporalio/temporal-worker-controller`](https://github.com/temporalio/temporal-worker-controller)
 - [Temporal — Kubernetes controller](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller)

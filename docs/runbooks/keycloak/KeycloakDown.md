@@ -2,10 +2,10 @@
 type: runbook
 severity: critical
 category: availability
-source: "[`keycloak/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
+source: "[`keycloak/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
 metrics: "`up{job=\"keycloak\"}`"
 status: active
-local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](../../../local-stack/observability/vmalert/rules/keycloak.yaml) — same `job=\"keycloak\"`, no label rewrite"
+local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](repo:homelab/local-stack/observability/vmalert/rules/keycloak.yaml) — same `job=\"keycloak\"`, no label rewrite"
 ---
 
 # KeycloakDown

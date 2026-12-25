@@ -26,7 +26,7 @@ Data-loss risk if primary failed uncleanly without sync replica acknowledgment.
 
 Exporter scrape can fail with HTTP 500 while Postgres is healthy — duplicate
 metric labelsets from mis-scoped custom queries (see
-[`cnpg/README.md`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md)).
+[`cnpg/README.md`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md)).
 Verify pods before declaring outage:
 
 ```bash

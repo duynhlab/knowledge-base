@@ -56,7 +56,7 @@ flowchart LR
 
 ## References
 
-- [AGENTS.md § Kyverno admission rules](../../AGENTS.md) — the operative contract for every manifest
+- [AGENTS.md § Kyverno admission rules](repo:homelab/AGENTS.md) — the operative contract for every manifest
 - [docs/security/kyverno.md](kyverno.md) — controller deployment, rollout history
 - [docs/services/communication.md § edge exposure](../services/communication.md) — audience doctrine the fences implement
 - [docs/security/keycloak.md](keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling

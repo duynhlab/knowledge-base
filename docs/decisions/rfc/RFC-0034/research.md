@@ -58,7 +58,7 @@ Implementation tracking: [#1502](https://github.com/duynhlab/homelab/issues/1502
 
 - **Near-miss / incident:** losing `platform.duynhlab.dev/tier: app` off a namespace once
   made Kyverno delete that namespace's generated deny-all-ingress NetworkPolicy
-  (recorded 2026-09-29 in [`namespaces.yaml`](../../../../kubernetes/infra/controllers/namespaces.yaml)) — a label drives a security control.
+  (recorded 2026-09-29 in [`namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml)) — a label drives a security control.
 - **Two-prefix hazard:** `platform.duynhlab/backup: "cnpg"` and friends select namespaces
   for `ClusterExternalSecret` credential delivery; a writer who reaches for the more common
   `platform.duynhlab.dev/` prefix by habit produces a selector that matches nothing and
@@ -207,12 +207,12 @@ the key load-bearing (or "informational" when nothing selects on it).
 
 | Key | Set on | Reads it / effect |
 |-----|--------|-------------------|
-| `domain` | `ResourceSetInputProvider` ([`kubernetes/apps/services/*.yaml`](../../../../kubernetes/apps/services)), domain `ResourceSet` selector ([`domains/*-rs.yaml`](../../../../kubernetes/apps/domains)) | Flux ResourceSet discovery — routes a service into its domain. **Load-bearing.** |
-| `tier: app` | app namespaces ([`namespaces.yaml`](../../../../kubernetes/infra/controllers/namespaces.yaml)) | Vector / NetworkPolicy / Kyverno. **Load-bearing** (drove deny-all-ingress generation, 2026-09-29). |
-| `otlp-logs` | service pods via `duynh` chart `podLabels` ([`fulfillment-rs.yaml`](../../../../kubernetes/apps/domains/fulfillment-rs.yaml)) | Vector `extra_label_selector: otlp-logs!=true` ([`vector.yaml`](../../../../kubernetes/infra/controllers/logging/vector/vector.yaml)) — double-ingest guard. **Load-bearing.** |
+| `domain` | `ResourceSetInputProvider` ([`kubernetes/apps/services/*.yaml`](repo:homelab/kubernetes/apps/services/)), domain `ResourceSet` selector ([`domains/*-rs.yaml`](repo:homelab/kubernetes/apps/domains/)) | Flux ResourceSet discovery — routes a service into its domain. **Load-bearing.** |
+| `tier: app` | app namespaces ([`namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml)) | Vector / NetworkPolicy / Kyverno. **Load-bearing** (drove deny-all-ingress generation, 2026-09-29). |
+| `otlp-logs` | service pods via `duynh` chart `podLabels` ([`fulfillment-rs.yaml`](repo:homelab/kubernetes/apps/domains/fulfillment-rs.yaml)) | Vector `extra_label_selector: otlp-logs!=true` ([`vector.yaml`](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml)) — double-ingest guard. **Load-bearing.** |
 | `needs-trust` | namespace (e.g. profiling) | ClusterExternalSecret trust distribution. **Load-bearing.** |
 | `owner`, `expires-at` | Kyverno `PolicyException` objects | Humans + exception hygiene ([`docs/security/policy-exceptions.md`](../../../security/policy-exceptions.md)). Informational. |
-| `rfc`, `adr` | scalers/workers ([`order-fulfillment-scaler.yaml`](../../../../kubernetes/apps/order-fulfillment-scaler.yaml)) | Change provenance. Informational. |
+| `rfc`, `adr` | scalers/workers ([`order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml)) | Change provenance. Informational. |
 | `source`, `chart-version` | PrometheusRule objects | Alert-rule provenance (homelab-authored vs chart). Informational. |
 
 ### Custom prefix `platform.duynhlab/*` — **no `.dev`** (the inconsistency)
@@ -240,7 +240,7 @@ to *that* baseline, not to a blank slate.
 | `instance` | **Rendered** (`duynh.selectorLabels` → `.Release.Name`) | Upstream charts | — |
 | `version` | **Rendered** (`duynh.labels`, from `.Chart.AppVersion`) | Upstream charts | Rare on homelab-authored loose manifests |
 | `managed-by` | **Rendered** (`duynh.labels` → `.Release.Service` = `Helm`) | Upstream charts | — |
-| `component` | **Not a chart default** — only set per-service via `podLabels` override ([`fulfillment-rs.yaml`](../../../../kubernetes/apps/domains/fulfillment-rs.yaml) sets `component: api`) | Partial (CNPG, ESO) | No fleet-wide guarantee; value chosen per ResourceSet, not by the chart |
+| `component` | **Not a chart default** — only set per-service via `podLabels` override ([`fulfillment-rs.yaml`](repo:homelab/kubernetes/apps/domains/fulfillment-rs.yaml) sets `component: api`) | Partial (CNPG, ESO) | No fleet-wide guarantee; value chosen per ResourceSet, not by the chart |
 | `part-of` | **Never rendered** by the chart | Partial (`rsip-product` `part-of: backend-services`, some PrometheusRules) | `-l app.kubernetes.io/part-of` rollup is unreliable; values disagree (`backend-services` vs none) |
 | `environment: local` (unprefixed) | Set on namespaces, not chart workloads | Every namespace | Private key, collision-prone; environment axis not under a platform prefix |
 
@@ -392,7 +392,7 @@ Official documentation only (synthesized in-house; no third-party tutorials embe
 - Kubernetes — Labels and Selectors: <https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/>
 - Kubernetes — Annotations: <https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/>
 - Kubernetes — Well-Known Labels, Annotations and Taints: <https://kubernetes.io/docs/reference/labels-annotations-taints/>
-- Homelab admission rules: [`AGENTS.md`](../../../../AGENTS.md) · [`docs/security/policy-catalog.md`](../../../security/policy-catalog.md)
+- Homelab admission rules: [`AGENTS.md`](repo:homelab/AGENTS.md) · [`docs/security/policy-catalog.md`](../../../security/policy-catalog.md)
 - `duynh` chart label helpers: [`helm-charts/charts/duynh/templates/_helpers.tpl`](https://github.com/duynhlab/helm-charts/blob/main/charts/duynh/templates/_helpers.tpl) (`duynh.labels`, `duynh.selectorLabels`, `duynh.podLabels`)
 
 ---

@@ -64,7 +64,7 @@ absent — which is exactly when it becomes expensive.
 | `restart_lsn` | The oldest WAL position a slot still pins on the primary |
 | `designated primary` | The one instance of a replica cluster that performs recovery from the source; promotable in DR |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -83,7 +83,7 @@ absent — which is exactly when it becomes expensive.
   applied the commit: with `synchronous_commit = on`, replay lag is invisible
   to the committing session. (Upstream invariant; the deployed level is the
   default `on` — Repository fact, no override in
-  [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml).)
+  [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml).)
 - A synchronous acknowledgement proves that enough standbys processed the
   commit; it does not prove that an arbitrary remaining failover candidate has
   it. CloudNativePG's separate failover-quorum mechanism provides that stronger
@@ -115,7 +115,7 @@ Inside `product-db`, all three instances participate in one quorum:
 CloudNativePG renders `synchronous_standby_names = 'ANY 1 (pod-2, pod-3, ...)'`
 from `synchronous: {method: any, number: 1}` — the operator forbids setting
 the GUC directly (Repository fact —
-[`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
+[`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
 `synchronous` block; upstream rendering per the
 [CloudNativePG replication documentation](https://cloudnative-pg.io/docs/1.30/replication)).
 `dataDurability: required` means the commit wait is never silently relaxed:
@@ -127,7 +127,7 @@ resource whose single instance runs as a **designated primary** in continuous
 recovery: its `externalClusters` entry names the Barman object store, so the
 operator configures the restore path instead of `primary_conninfo` — step 1
 of the loop, forever, with no step 3 (Repository fact —
-[`product-db-replica/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml);
+[`product-db-replica/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml);
 mechanism per the
 [CloudNativePG replica cluster documentation](https://cloudnative-pg.io/docs/1.30/replica_cluster)).
 
@@ -163,18 +163,18 @@ sequenceDiagram
   availability, restore polling, download, and replay. `archive_timeout` bounds
   only the low-traffic wait for a forced segment switch.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Quorum synchronous commit `ANY N` | `method: any, number: 1, dataDurability: required` on `product-db` and `platform-db` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) `synchronous` block | Repository fact |
+| Quorum synchronous commit `ANY N` | `method: any, number: 1, dataDurability: required` on `product-db` and `platform-db` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) `synchronous` block | Repository fact |
 | `synchronous_commit` level | Default `on` (flush on the quorum standby), not `remote_apply` | Same manifest — no override in `parameters` | Repository fact |
 | Failover safety gate | `failoverQuorum` is not enabled; synchronous commit and safe promotion are distinct guarantees | Same manifest · [CloudNativePG failover quorum](https://cloudnative-pg.io/docs/1.30/failover/) | Repository fact + Upstream invariant |
 | HA replication slots per standby | Operator-managed slots, plus `synchronizeLogicalDecoding: true` | Same manifest, `replicationSlots.highAvailability` | Repository fact |
 | Failover slot synchronization | `sync_replication_slots: "on"`, `hot_standby_feedback: "on"` | Same manifest, parameters block | Repository fact |
-| Standalone replica cluster in continuous recovery | `product-db-replica`: 1 instance, `replica.enabled`, source `product-db-primary` via Barman object store; three instances until 2026-09-29, reduced because each standby's restore polling cost more CPU than the serving cluster ([#1134](https://github.com/duynhlab/homelab/pull/1134)) | [`product-db-replica/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) header + `replica`/`externalClusters` | Repository fact |
-| Slot-retained WAL as a failure signal | `CNPGInactiveSlotRetainingWAL` alert; per-alert runbook | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) · [runbook](../../../runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md) | Repository fact |
-| Lag alerting | `CNPGClusterStandbyNotStreaming`, physical-replication-lag warning/critical, `CNPGDRClusterOffline` | [`replication-health.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/replication-health.yaml) · [`dr-cluster-offline.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/dr-cluster-offline.yaml) | Repository fact |
+| Standalone replica cluster in continuous recovery | `product-db-replica`: 1 instance, `replica.enabled`, source `product-db-primary` via Barman object store; three instances until 2026-09-29, reduced because each standby's restore polling cost more CPU than the serving cluster ([#1134](https://github.com/duynhlab/homelab/pull/1134)) | [`product-db-replica/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) header + `replica`/`externalClusters` | Repository fact |
+| Slot-retained WAL as a failure signal | `CNPGInactiveSlotRetainingWAL` alert; per-alert runbook | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) · [runbook](../../../runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md) | Repository fact |
+| Lag alerting | `CNPGClusterStandbyNotStreaming`, physical-replication-lag warning/critical, `CNPGDRClusterOffline` | [`replication-health.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/replication-health.yaml) · [`dr-cluster-offline.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/dr-cluster-offline.yaml) | Repository fact |
 | Measured failover cost | Switchover 11.4 s in the recorded drill | [Reliability targets](../reliability-targets.md) | Repository fact (their evidence) |
 
 Why it matters here: the deployed quorum means a single standby restart does
@@ -190,7 +190,7 @@ copies of failover-enabled logical slots and can serve them after promotion
 (Upstream invariant —
 [replication slot synchronization](https://www.postgresql.org/docs/18/logicaldecoding-explanation.html#LOGICALDECODING-REPLICATION-SLOTS-SYNCHRONIZATION)).
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads the acknowledgement ladder on the `product-db` primary, the
 slot inventory, and the DR replica's replay position — case-study steps 2
@@ -383,7 +383,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] Why synchronous acknowledgement and safe failover are different
       guarantees when `failoverQuorum` is not enabled.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [WAL and checkpoints](04-wal-and-checkpoints.md) — case-study steps 1 and 3
 - [Backup and PITR](13-backup-and-pitr.md) — timelines and what promotion rewrites
@@ -391,7 +393,7 @@ Before continuing, explain these without rereading the chapter:
 - [DR replica bootstrap runbook](../../../runbooks/postgresql/cnpg-dr-replica-bootstrap.md) — the promotion procedure
 - [Reliability targets](../reliability-targets.md) — measured switchover and PITR drills
 
-## References
+### External references
 
 - [Log-shipping standby servers](https://www.postgresql.org/docs/18/warm-standby.html)
 - [`synchronous_commit` and WAL settings](https://www.postgresql.org/docs/18/runtime-config-wal.html)

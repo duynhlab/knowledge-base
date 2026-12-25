@@ -1,7 +1,7 @@
 ---
 type: runbook
 severity: critical
-manifest: "[`alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
 ---
 
 # MicroserviceDown

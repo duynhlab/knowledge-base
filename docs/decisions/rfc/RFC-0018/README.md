@@ -376,9 +376,9 @@ Render every changed Mermaid block with `mmdc` before merge (AGENTS.md diagram w
 | [`docs/observability/alerting/README.md`](../../../observability/alerting/README.md) | Index sync |
 | [`docs/runbooks/postgresql/pooler-operations.md`](../../../runbooks/postgresql/pooler-operations.md) | Add pgdog-platform |
 | [`docs/README.md`](../../README.md) | Fix PgDog runbook index (line ~292) |
-| [`kubernetes/infra/configs/databases/README.md`](../../../../kubernetes/infra/configs/databases/README.md) | Infra hub |
-| [`kubernetes/infra/configs/databases/clusters/README.md`](../../../../kubernetes/infra/configs/databases/clusters/README.md) | Cluster table |
-| [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/README.md`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/README.md) | cnpg-platform-db |
+| [`kubernetes/infra/configs/databases/README.md`](repo:homelab/kubernetes/infra/configs/databases/README.md) | Infra hub |
+| [`kubernetes/infra/configs/databases/clusters/README.md`](repo:homelab/kubernetes/infra/configs/databases/clusters/README.md) | Cluster table |
+| [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/README.md`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/README.md) | cnpg-platform-db |
 
 ### P1 — fix stale names (ops copy-paste broken today)
 

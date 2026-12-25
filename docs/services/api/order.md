@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Order owns durable order records and coordinates fulfillment after basket validation."
 ---
 
@@ -9,17 +10,17 @@ only writer of orders and the only place the fulfillment saga starts.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`order.yaml`](../../../kubernetes/apps/services/order.yaml) |
-| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) + `worker` | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [Operations](#operations) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`order.yaml`](repo:homelab/kubernetes/apps/services/order.yaml) |
+| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) + `worker` | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [Operations](#operations) |
 | **HTTP server** | private + protected · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/order/v1/private/` and `/protected/`, each with its realm-specific JWT policy | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/order/v1/private/` and `/protected/`, each with its realm-specific JWT policy | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | `OrderService/CreateOrder` · `:9090` | Implemented | [gRPC API](#grpc-api) |
-| **gRPC clients** | shipping, payment, and inventory enrichment reads | Implemented | [Callers & dependencies](#callers--dependencies) |
+| **gRPC clients** | shipping, payment, and inventory enrichment reads | Implemented | [Callers & dependencies](#callers-and-dependencies) |
 | **Worker** | `order-worker` · queue `order-fulfillment` | Implemented | [Temporal participation](#temporal-participation) |
 | **Temporal** | Orchestrates fulfillment and cancellation workflows | Implemented | [Temporal participation](#temporal-participation) · [registry](../../workflows/registry.md#registry) |
 | **Events** | None | None | — |
 
-Known gaps: [accepted cancellation and startup limits](#known-gaps).
+Limits: [accepted cancellation and startup limits](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -29,18 +30,6 @@ Known gaps: [accepted cancellation and startup limits](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | Customer subject, order history, money totals, and opaque payment-method token |
 | **Design records** | [ADR-018](../../decisions/adr/ADR-018-checkout-order-boundary/) · [ADR-031](../../decisions/adr/ADR-031-fulfillment-start-outbox/) · [ADR-033](../../decisions/adr/ADR-033-order-status-cancellation/) · [RFC-0015](../../decisions/rfc/RFC-0015/) · [RFC-0021](../../decisions/rfc/RFC-0021/) · [ADR-054](../../decisions/adr/ADR-054-temporal-worker-controller/) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Orchestrator — owns the workflow, the worker, and every activity |
-| **Workflow** | `OrderFulfillmentWorkflow` + `CancellationWorkflow` (`internal/saga/`) |
-| **Worker** | `order-worker` — same image, `worker` subcommand; **versioned** via the Temporal Worker Controller (server-side deployment `order/order-fulfillment`, build id derived from the pod template — [ADR-054](../../decisions/adr/ADR-054-temporal-worker-controller/)), workflows run `Pinned`. A drained version scales to zero after 1h and is deleted after 24h |
-| **Task queue** | `order-fulfillment` (Temporal namespace `mop`) |
-| **Workflow ID** | `order-fulfillment-<orderID>`; cancellation episodes use `order-cancellation-<orderID>-v<epoch>` (epoch = observed `orders.version`, so a legally repeated episode gets a fresh id) |
-| **Start semantics** | Detached-context start after the order row commits (see [Saga handoff](#the-saga-handoff-start-after-commit)) |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
 
@@ -108,40 +97,6 @@ gRPC mTLS is **planned** (not deployed); today the east-west fence is
 NetworkPolicy — only checkout may dial order `:9090`. In-cluster gRPC
 addressing is `dns:///order.order.svc.cluster.local:9090` (single multi-port
 Service).
-
-## Data model
-
-Two tables (`db/migrations/sql/`), money as `int64` **minor units** since
-migration 000006 — exact arithmetic, and the unit the payment path speaks:
-
-| Table | Key columns | Constraints |
-|-------|-------------|-------------|
-| `orders` | `id`, `user_id`, money columns, `status`, `version`, `idempotency_key`, reason columns (`failure_code`, `cancellation_reason`, `manual_review_reason`), workflow identity, per-state timestamps | `CHECK (total = subtotal + shipping + tax - discount)`; `CHECK (status IN …)` — the seven FSM states (000014); partial unique index on `(user_id, idempotency_key)` where key not null |
-
-**Bounded failure reasons** (`orders.failure_code` + `order_status_history.reason`,
-validated by the domain's `knownReasons` set): `PAYMENT_DECLINED`,
-`PAYMENT_OUTCOME_UNKNOWN`, `INVENTORY_UNAVAILABLE`, `INSUFFICIENT_STOCK`,
-**`UNKNOWN_SKU`** (since 1.13.2 — inventory has no balance row for a line, a data
-gap the saga must not file as customer demand; same terminal flow as a shortage,
-payment voided, and like a shortage it skips the ambiguous release because
-`SKU_NOT_FOUND` definitively took nothing), `SHIPMENT_UNAVAILABLE`,
-`CONFIRMATION_FAILED`, `COMPENSATION_INCOMPLETE`, `WORKFLOW_START_FAILED`,
-`CUSTOMER_REQUEST`, `OPERATOR_RESOLVED`. The column is `VARCHAR(64)` with no
-CHECK, so a new reason needs no migration — the domain set is the authority.
-
-| `order_items` | `order_id` (FK cascade), `product_id`, `product_name`, `quantity`, `price`, `subtotal` | `CHECK (subtotal = quantity * price)` |
-| `order_status_history` | `order_id`, `from_status`, `to_status`, `actor_type`, `actor_id`, `command_id`, `reason` | `UNIQUE (order_id, command_id)` — the replay anchor; `CHECK` on actor type. Append-only; begins at the v1.10.0 cutover (no backfill) |
-| `order_processing_projection` | `order_id` PK, `stage` (12-stage `CHECK`), `last_successful_step`, `last_error_code` | UX-only projection; best-effort writes, never a correctness gate |
-| `cancellation_requests` | `order_id` PK, `status`, `epoch`, attempt/lease columns | The cancellation start outbox (lean sibling of ADR-031 — no payment token); re-armed per episode by epoch |
-
-`user_id` is the Keycloak `sub` — a string UUID since the RFC-0024 P3 cutover
-([ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)); it and `product_id`
-are cross-service references without FKs (each service owns its own DB, and
-identity lives in the IdP). The Temporal workflow inputs
-(`OrderFulfillmentInput`/`NotifyInput`/`CancellationInput`) carry the same
-string `UserID`; the pre-P3 `strconv.Atoi` on the subject is gone. `product_name`
-is denormalized on purpose: an order must render historically even after the
-catalog changes.
 
 ## HTTP API
 
@@ -231,7 +186,53 @@ so subtotal arithmetic cannot overflow `int64`, and `payment_method` must be an
 opaque `tok_` reference — PAN-shaped input (even in `product_name`) is rejected
 with a generic message that never echoes the value.
 
-## Business rules & techniques
+## Data model
+
+Two tables (`db/migrations/sql/`), money as `int64` **minor units** since
+migration 000006 — exact arithmetic, and the unit the payment path speaks:
+
+| Table | Key columns | Constraints |
+|-------|-------------|-------------|
+| `orders` | `id`, `user_id`, money columns, `status`, `version`, `idempotency_key`, reason columns (`failure_code`, `cancellation_reason`, `manual_review_reason`), workflow identity, per-state timestamps | `CHECK (total = subtotal + shipping + tax - discount)`; `CHECK (status IN …)` — the seven FSM states (000014); partial unique index on `(user_id, idempotency_key)` where key not null |
+
+**Bounded failure reasons** (`orders.failure_code` + `order_status_history.reason`,
+validated by the domain's `knownReasons` set): `PAYMENT_DECLINED`,
+`PAYMENT_OUTCOME_UNKNOWN`, `INVENTORY_UNAVAILABLE`, `INSUFFICIENT_STOCK`,
+**`UNKNOWN_SKU`** (since 1.13.2 — inventory has no balance row for a line, a data
+gap the saga must not file as customer demand; same terminal flow as a shortage,
+payment voided, and like a shortage it skips the ambiguous release because
+`SKU_NOT_FOUND` definitively took nothing), `SHIPMENT_UNAVAILABLE`,
+`CONFIRMATION_FAILED`, `COMPENSATION_INCOMPLETE`, `WORKFLOW_START_FAILED`,
+`CUSTOMER_REQUEST`, `OPERATOR_RESOLVED`. The column is `VARCHAR(64)` with no
+CHECK, so a new reason needs no migration — the domain set is the authority.
+
+| `order_items` | `order_id` (FK cascade), `product_id`, `product_name`, `quantity`, `price`, `subtotal` | `CHECK (subtotal = quantity * price)` |
+| `order_status_history` | `order_id`, `from_status`, `to_status`, `actor_type`, `actor_id`, `command_id`, `reason` | `UNIQUE (order_id, command_id)` — the replay anchor; `CHECK` on actor type. Append-only; begins at the v1.10.0 cutover (no backfill) |
+| `order_processing_projection` | `order_id` PK, `stage` (12-stage `CHECK`), `last_successful_step`, `last_error_code` | UX-only projection; best-effort writes, never a correctness gate |
+| `cancellation_requests` | `order_id` PK, `status`, `epoch`, attempt/lease columns | The cancellation start outbox (lean sibling of ADR-031 — no payment token); re-armed per episode by epoch |
+
+`user_id` is the Keycloak `sub` — a string UUID since the RFC-0024 P3 cutover
+([ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)); it and `product_id`
+are cross-service references without FKs (each service owns its own DB, and
+identity lives in the IdP). The Temporal workflow inputs
+(`OrderFulfillmentInput`/`NotifyInput`/`CancellationInput`) carry the same
+string `UserID`; the pre-P3 `strconv.Atoi` on the subject is gone. `product_name`
+is denormalized on purpose: an order must render historically even after the
+catalog changes.
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | Orchestrator — owns the workflow, the worker, and every activity |
+| **Workflow** | `OrderFulfillmentWorkflow` + `CancellationWorkflow` (`internal/saga/`) |
+| **Worker** | `order-worker` — same image, `worker` subcommand; **versioned** via the Temporal Worker Controller (server-side deployment `order/order-fulfillment`, build id derived from the pod template — [ADR-054](../../decisions/adr/ADR-054-temporal-worker-controller/)), workflows run `Pinned`. A drained version scales to zero after 1h and is deleted after 24h |
+| **Task queue** | `order-fulfillment` (Temporal namespace `mop`) |
+| **Workflow ID** | `order-fulfillment-<orderID>`; cancellation episodes use `order-cancellation-<orderID>-v<epoch>` (epoch = observed `orders.version`, so a legally repeated episode gets a fresh id) |
+| **Start semantics** | Detached-context start after the order row commits (see [Saga handoff](#the-saga-handoff-start-after-commit)) |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+## Business rules
 
 ### Order status FSM
 
@@ -323,7 +324,7 @@ Both transports delegate the kickoff to one package
 | An unservable participant on a REPLAY answers the existing order, not an error | The call is idempotent, so an error would say "not placed" about an order that was — and checkout treats anything but `InvalidArgument` as transient, retrying forever and eventually minting a second order (a second authorize and capture) |
 | The refusal also lives inside `fulfillment.Start` | It is the single place a saga is created, so a future start path inherits it. The workflow-level panic is the last backstop, not the guard: it fails only the workflow TASK, while the call still answers success and the row closes |
 
-### Protected (Backoffice — RFC-0023 Trains 3 and 7)
+### Protected (Backoffice, RFC-0023 Trains 3 and 7)
 
 Staff-realm guard chain per [api.md § Protected route conventions](../communication.md#protected-route-conventions)
 (edge `jwt-edge-staff` → in-service staff verifier → `backoffice_admin`).
@@ -361,7 +362,7 @@ history row commit in one transaction; the command id is
 `resolve:<id>:v<version>:<target>`, which is what makes a retry a replay.
 Counter: `order.operator.resolve.total{target,reason,result}`.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Transport | Purpose |
 |-----------|------|-----------|---------|
@@ -372,15 +373,6 @@ Counter: `order.operator.resolve.total{target,reason,result}`.
 | Outbound (worker) | shipping, payment, notification | gRPC | Saga activities: create/cancel shipment, authorize/capture/void/refund, send email |
 | Outbound (worker) | inventory | gRPC | The saga's only stock authority since RFC-0021 P4: reserve/commit/release, plus the cancellation disposition (`GetReservation`/`Release`) and the reconciler's repairs |
 | Outbound (worker) | cart | REST `DELETE /cart/v1/internal/cart/:user_id` | Best-effort clear-cart — the platform's documented REST exception, NetworkPolicy-fenced, tokenless (no bearer token in workflow history) |
-
-## Known gaps
-
-| Gap | Status | Plan |
-|-----|--------|------|
-| Committed stock is not restocked on cancellation (`RESTOCK_SKIPPED` — inventory.v1 has no `Return` RPC) | **Accepted shrinkage** | [ADR-033](../../decisions/adr/ADR-033-order-status-cancellation/) revisit trigger: flip one branch of `resolveInventoryDisposition` when the RPC exists |
-| Reconciler does not settle `cancelled` (terminal set is `{confirmed, failed, completed}`) | **Accepted** | The CancellationWorkflow settles its own stock; `OrderStuckCancelling` is the backstop |
-| An order refused for an unservable stock participant stays `pending` forever | **Accepted, alerted** | Its outbox row goes terminal, which fires `FulfillmentStartOutboxFailed` (critical); the remedy is per-code in that runbook. Nothing writes `WORKFLOW_START_FAILED` to the order — the dispatcher has no order writer, and that is true of every give-up path, not just this one |
-| gRPC mTLS on `:9090` | **Planned** | RFC-0020 research; NetworkPolicy remains the fence until then |
 
 ## Operations
 
@@ -401,7 +393,7 @@ curl -s http://localhost:8080/order/v1/private/orders \
   -H "Authorization: Bearer $JWT"
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/order-service`](https://github.com/duynhlab/order-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -419,7 +411,16 @@ Paths in [`duynhlab/order-service`](https://github.com/duynhlab/order-service). 
 | | `db/migrations/sql/` | Schema migrations |
 | | `pkg/proto/order/v1/order.proto` | Proto |
 
-## References
+## Limits
+
+| Gap | Status | Plan |
+|-----|--------|------|
+| Committed stock is not restocked on cancellation (`RESTOCK_SKIPPED` — inventory.v1 has no `Return` RPC) | **Accepted shrinkage** | [ADR-033](../../decisions/adr/ADR-033-order-status-cancellation/) revisit trigger: flip one branch of `resolveInventoryDisposition` when the RPC exists |
+| Reconciler does not settle `cancelled` (terminal set is `{confirmed, failed, completed}`) | **Accepted** | The CancellationWorkflow settles its own stock; `OrderStuckCancelling` is the backstop |
+| An order refused for an unservable stock participant stays `pending` forever | **Accepted, alerted** | Its outbox row goes terminal, which fires `FulfillmentStartOutboxFailed` (critical); the remedy is per-code in that runbook. Nothing writes `WORKFLOW_START_FAILED` to the order — the dispatcher has no order writer, and that is true of every give-up path, not just this one |
+| gRPC mTLS on `:9090` | **Planned** | RFC-0020 research; NetworkPolicy remains the fence until then |
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, pagination
 - [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../README.md#service-contracts)
@@ -428,3 +429,9 @@ Paths in [`duynhlab/order-service`](https://github.com/duynhlab/order-service). 
 - [ADR-018](../../decisions/adr/ADR-018-checkout-order-boundary/) — checkout→order boundary
 - [ADR-051](../../decisions/adr/ADR-051-trusted-operator-resolution/) — why the resolve command trusts the operator, and what it records instead
 - [OrderManualReviewBacklog runbook](../../runbooks/services/OrderManualReviewBacklog.md) — operating the parked queue
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

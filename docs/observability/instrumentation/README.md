@@ -185,7 +185,7 @@ file that owns the detail:
 The table above records the 2026-09-24 rollout state. The registry and C22 gate
 have since landed; C22 validates a documented, sanitized producer subset rather
 than every raw emission. Current scope and exclusions are in the
-[release gate](../../../local-stack/docs/e2e-audit.md) and audit F14.
+[release gate](repo:homelab/local-stack/docs/e2e-audit.md) and audit F14.
 
 **Privacy boundary** ([ADR-071](../../decisions/adr/ADR-071-telemetry-event-data-contract/) (access/event schema, privacy)) applies to all four signals: no authorization, cookie, password, token, secret, API key, private key,
 request/response body, client IP, peer address, full User-Agent, connection string,

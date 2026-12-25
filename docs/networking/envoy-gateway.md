@@ -538,7 +538,7 @@ value rather than assuming it.
 
 `make e2e GATE=compose` asserts the HTTP-shaped rows of the audit, including the
 route, JWT and rate-limit rows above. The complete gate is
-[the E2E release audit](../../local-stack/docs/e2e-audit.md); its cluster twin is
+[the E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md); its cluster twin is
 [kind-e2e-audit.md](../reliability/kind-e2e-audit.md).
 
 ### Failure modes worth knowing
@@ -619,7 +619,7 @@ and gives the edge nowhere to send anything.
    plane's own config cannot live in a watched directory.
 2. `make validate`.
 3. Bring the local stack up and run the
-   [E2E release audit](../../local-stack/docs/e2e-audit.md). Route and policy
+   [E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md). Route and policy
    changes are exactly what its Phase A and Phase C rows exist to catch;
    validation alone has never caught any of the failure modes above.
 4. Keep the two environments' field names and route names aligned. A log field
@@ -676,11 +676,11 @@ Kind-fallback arm was never needed.
 
 ## References
 
-- [`local-stack/gateway/eg/`](../../local-stack/gateway/eg/) — local resources,
+- [`local-stack/gateway/eg/`](repo:homelab/local-stack/gateway/eg/) — local resources,
   each file documenting its own non-obvious decisions
-- [`kubernetes/infra/configs/envoy-gateway/`](../../kubernetes/infra/configs/envoy-gateway/)
+- [`kubernetes/infra/configs/envoy-gateway/`](repo:homelab/kubernetes/infra/configs/envoy-gateway/)
   — cluster resources
-- [E2E release audit](../../local-stack/docs/e2e-audit.md) — the gate that
+- [E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) — the gate that
   asserts the behaviour described here
 - [`docs/services/communication.md`](../services/communication.md) — edge exposure and the per-service contracts
 - [`docs/services/identity.md`](../services/identity.md) — the token contract the edge pre-checks and the services enforce

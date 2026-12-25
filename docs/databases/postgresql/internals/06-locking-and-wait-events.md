@@ -58,7 +58,7 @@ reasoning must always go through the conflict matrix, not intuition.
 | `wait event` | The labelled reason a backend is not on CPU: class (`Lock`, `LWLock`, `IO`, `Client`, ...) plus a specific name |
 | `deadlock` | A cycle in the waits-for graph; detected after `deadlock_timeout` and broken by aborting one participant |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -105,14 +105,14 @@ bookkeeping per backend instead of in the shared lock table. Sustained
 `LWLock` waits are a saturation signal (buffer mapping, WAL insert), not an
 application bug — that boundary matters when reading the census below.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Lock waits are silent by default | `log_lock_waits: "on"` logs any wait crossing `deadlock_timeout`, so every >1 s queue leaves a log line | [product-db GUC block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Waiters are countable from `pg_locks` / `pg_blocking_pids` | Exported per cluster as `cnpg_pg_blocking_queries_blocked_queries` and `cnpg_pg_locks_count_count` (query `pg_locks_count`, column `count`) | [`pg_blocking_queries`, `pg_locks_count` custom queries](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
-| Blocking becomes an incident only when sustained | `CNPGBlockedQueries` fires at `> 0` held for 10 m; `CNPGDeadlocksIncreasing` on any deadlock increase over 10 m | [deep-signals alerts](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
-| Wait-event classes locate the stalled layer | Active backends are exported grouped by class (`Lock`, `IO`, `LWLock`, ... or `CPU`) | [`pg_wait_events` custom query](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Lock waits are silent by default | `log_lock_waits: "on"` logs any wait crossing `deadlock_timeout`, so every >1 s queue leaves a log line | [product-db GUC block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Waiters are countable from `pg_locks` / `pg_blocking_pids` | Exported per cluster as `cnpg_pg_blocking_queries_blocked_queries` and `cnpg_pg_locks_count_count` (query `pg_locks_count`, column `count`) | [`pg_blocking_queries`, `pg_locks_count` custom queries](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Blocking becomes an incident only when sustained | `CNPGBlockedQueries` fires at `> 0` held for 10 m; `CNPGDeadlocksIncreasing` on any deadlock increase over 10 m | [deep-signals alerts](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Wait-event classes locate the stalled layer | Active backends are exported grouped by class (`Lock`, `IO`, `LWLock`, ... or `CPU`) | [`pg_wait_events` custom query](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
 | Transaction mode pooling multiplexes sessions | Through PgDog/PgBouncer, one client's lock can be held by a backend another client observes — a reason labs and lock forensics connect directly | [Poolers](../poolers.md) | Repository fact |
 
 The alert thresholds encode a diagnosis order: a 10-minute-old `Lock` wait has
@@ -120,7 +120,7 @@ a root blocker worth naming, while deadlocks — already auto-resolved by the
 engine — alert because *recurrence* means a lock-ordering bug in application
 code, not a database failure.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab takes a wait-event census and walks any blocking chain to its root.
 On a healthy idle cluster the chain query returns zero rows — that is the
@@ -299,7 +299,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off behind `deadlock_timeout` — detection latency versus
   detector cost.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [MVCC and snapshots](05-mvcc-and-snapshots.md) — why readers are absent from
   every queue here
@@ -310,7 +312,7 @@ Before continuing, explain these without rereading the chapter:
 - [CNPGBlockedQueries runbook](../../../runbooks/postgresql/CNPGBlockedQueries.md)
   and [CNPGDeadlocksIncreasing runbook](../../../runbooks/postgresql/CNPGDeadlocksIncreasing.md)
 
-## References
+### External references
 
 - [Explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html)
 - [Wait events and `pg_wait_events`](https://www.postgresql.org/docs/18/monitoring-stats.html)

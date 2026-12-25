@@ -153,10 +153,10 @@ Use [pooler operations](../../runbooks/postgresql/pooler-operations.md) and
 
 ## Manifest evidence
 
-- [Product HBA](../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
-- [Platform HBA](../../../kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
-- [OpenBAO database connection](../../../kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml)
-- [CNPG PgBouncer](../../../kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml)
+- [Product HBA](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
+- [Platform HBA](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
+- [OpenBAO database connection](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml)
+- [CNPG PgBouncer](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml)
 
 ## References
 

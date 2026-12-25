@@ -13,7 +13,7 @@ sources, because no single one carries both halves.
 | **Topology source** | VictoriaTraces dependency API — `/select/jaeger/api/dependencies` |
 | **Per-edge RED source** | ClickHouse self-join over `otel.otel_traces` |
 | **Dashboard** | **Service Graph** (`uid: service-graph`), folder *Microservices / Golden Signals* |
-| **Manifests** | [`grafana-dashboard-service-graph.yaml`](../../../kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-service-graph.yaml), [`service-graph.json`](../../../kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json) |
+| **Manifests** | [`grafana-dashboard-service-graph.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-service-graph.yaml), [`service-graph.json`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json) |
 | **Decision record** | [ADR-059](../../decisions/adr/ADR-059-retire-tempo/README.md) |
 | **Measured** | 34 dependency-API edges, 24 ClickHouse service→service edges (2026-08-25, Kind) |
 

@@ -57,7 +57,7 @@ that is exactly what MergeTree avoids.
 | `part_type` | `Wide` (file per column) or `Compact` (all columns in one file) |
 | `skip index` | A secondary index that can only *exclude* granule blocks, never locate rows |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -119,7 +119,7 @@ each extra column in a SELECT has a real, linear cost — its own seeks, its own
 decompression — and why PREWHERE ([chapter 02](02-query-pipeline.md)) reads
 filter columns first.
 
-### Binary search vs generic exclusion — the deployed keys as the worked example
+### Binary search vs generic exclusion: the deployed keys as the worked example
 
 The sorting keys in the deployed DDL *(Repository facts —
 [otel_logs](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql),
@@ -172,7 +172,7 @@ The deployed choices *(Repository facts — DDL above)*:
   A token query consults the part-level token index instead of scanning
   `Body` bytes; it is part-level token lookup, not per-granule exclusion.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
@@ -188,7 +188,7 @@ Note what is *absent*: no projections, no sampling key, no explicit
 `min_bytes_for_wide_part`. The schema leans on the two mechanisms this page
 explains — sort order and skip summaries — and nothing else.
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -321,7 +321,7 @@ service-first querying as the *traces* table's job, whose sort key leads with
 `ServiceName`. *(Inference from the DDL and the measured behavior in
 [Schema and queries](../schema-and-queries.md).)*
 
-### Challenge: `otel_traces` has `bloom_filter(0.001)` on `TraceId` at `GRANULARITY 1`. A trace-ID lookup still reports reading ~30 granules across 6 parts, not 1–2. Why is that expected, and which two files answered the query before any `.bin` was touched?
+### Challenge: `otel_traces` has `bloom_filter(0.001)` on `TraceId` at `GRANULARITY 1`. A trace-ID lookup still reports reading ~30 granules across 6 parts, not 1-2. Why is that expected, and which two files answered the query before any `.bin` was touched?
 
 **Model answer:** Expected because (a) spans of one trace spread across time
 and arrive in different inserts, so several parts hold matches, and (b) a
@@ -346,14 +346,16 @@ Before continuing, explain these without rereading the chapter:
       `pk_in_memory` each prove — and one thing each cannot prove.
 - [ ] The write-side price of the eight text indexes on `otel_logs`.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Schema and queries](../schema-and-queries.md) — applying this to real query tuning
 - [ClickHouse fundamentals — MergeTree section](../fundamentals.md#mergetree-parts-partitions-merges-sparse-index)
 - [Parts, merges, partitions, and TTL](../parts-merges-and-ttl.md) — the platform lifecycle page
 - Next: [Parts and merges](04-parts-and-merges.md) — how these directories are born, named, and replaced
 
-## References
+### External references
 
 - [MergeTree table engine](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)
 - [A practical introduction to sparse primary indexes](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)

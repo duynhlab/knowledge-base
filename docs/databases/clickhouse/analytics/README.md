@@ -16,7 +16,7 @@ directory is still a candidate.** The sampler, its three gauges, the DB duration
 histogram and the ClickHouse client spans ship with `analytics-service`
 (`v0.1.0`) in local-stack (row C23) and on Kind (row K5.11, run
 2026-10-23). The five alerts below load on Kind from
-[`analytics-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml).
+[`analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml).
 The CDC path under them has its own slot alerts in the
 [CDC hub](../../postgresql/cdc/README.md#operations).
 
@@ -109,7 +109,7 @@ one-hot state, time since sampler success, and query p95. **Never sum lag across
 replicas**: summation makes two healthy replicas appear twice as stale.
 
 The alerts are a loaded `PrometheusRule`
-([`analytics-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml)).
+([`analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml)).
 The names are the ones VictoriaMetrics stores after
 OTLP-to-Prometheus unit suffixing, verified on local-stack 2026-10-22:
 `analytics_source_lag_seconds`, `analytics_source_state_ratio` (unit `1`

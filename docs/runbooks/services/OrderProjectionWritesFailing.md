@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: UX / observability
-manifest: "[`rfc0021-phase5.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
+manifest: "[`rfc0021-phase5.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
 metrics: "`order_projection_write_failures_total`, `order_saga_complete_failures_total`"
 ---
 

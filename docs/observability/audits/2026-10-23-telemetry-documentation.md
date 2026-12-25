@@ -407,4 +407,4 @@ are follow-up review candidates, not a request to add empty boilerplate.
 | [docs/services/graceful-shutdown.md](../../services/graceful-shutdown.md) | Service contract | Structure only | — |
 | [docs/observability/instrumentation/implement-in-go.md](../instrumentation/implement-in-go.md) | Service author guide | Focused edit | — |
 | [docs/reliability/kind-e2e-audit.md](../../reliability/kind-e2e-audit.md) | Operator / verification | Structure only | — |
-| [local-stack/docs/e2e-audit.md](../../../local-stack/docs/e2e-audit.md) | Operator / verification | Structure only | — |
+| [local-stack/docs/e2e-audit.md](repo:homelab/local-stack/docs/e2e-audit.md) | Operator / verification | Structure only | — |

@@ -55,7 +55,7 @@ that statement.
 | `cost` | A unitless estimate built from page-fetch and per-row constants; not a prediction of milliseconds |
 | `selectivity` | The estimated fraction of rows a predicate keeps, derived from statistics |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -100,7 +100,7 @@ index scans win earlier. `effective_cache_size` (deployed **1.5GB**) tells the
 planner how much of an index is probably already cached; it prices reads, it
 does not allocate memory. (Upstream invariant —
 [planner cost constants](https://www.postgresql.org/docs/18/runtime-config-query.html);
-repository fact — [`product-db` GUCs](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml).)
+repository fact — [`product-db` GUCs](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml).)
 
 Join methods and when each wins:
 
@@ -123,23 +123,23 @@ workers — deployed caps are `max_parallel_workers_per_gather 4` within
 - The executor never revisits the planner's choice. A misestimate surfaces as
   actual-vs-estimated row divergence, not as a plan change mid-flight.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| `random_page_cost` default 4.0 | `1.1` on both operational clusters (SSD assumption) | [`instance.yaml` planner block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| `random_page_cost` default 4.0 | `1.1` on both operational clusters (SSD assumption) | [`instance.yaml` planner block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 | `effective_cache_size` | `1.5GB` against a 1Gi pod memory limit — the planner is told about node-level page cache the pod's limit does not cap | same GUC block | Repository fact |
 | Statistics resolution | `default_statistics_target 100` (upstream default) declared explicitly | same GUC block | Repository fact |
-| Plan capture for slow statements | `auto_explain.log_min_duration 1s`, `log_analyze on`, `log_format json` — Vector parses the JSON payload into the log pipeline | [`instance.yaml` auto_explain block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Workload history | `pg_stat_statements.track all`, `max 10000`, exported by the monitoring ConfigMap | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
-| Temp-file spill visibility | `log_temp_files 0` + `CNPGTempFileSpill` alert | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Plan capture for slow statements | `auto_explain.log_min_duration 1s`, `log_analyze on`, `log_format json` — Vector parses the JSON payload into the log pipeline | [`instance.yaml` auto_explain block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Workload history | `pg_stat_statements.track all`, `max 10000`, exported by the monitoring ConfigMap | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Temp-file spill visibility | `log_temp_files 0` + `CNPGTempFileSpill` alert | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 
 The `auto_explain` JSON format is load-bearing: Vector's parser reads the
 payload after `plan:` as JSON, so the upstream default `text` format would
 divert every captured plan to the parse-failure sink instead of the log
 pipeline (repository fact — comment in the GUC block).
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads one plan and one workload ranking. It is read-only: plain
 `EXPLAIN` never executes the statement, and the `pg_stat_statements` read is a
@@ -311,7 +311,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off `auto_explain.log_analyze on` accepts to capture real
       plans.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Indexes and access methods](09-indexes-and-access-methods.md) — the access
   paths the planner prices
@@ -321,7 +323,7 @@ Before continuing, explain these without rereading the chapter:
 - [Buffer manager and I/O](03-buffer-manager-and-io.md) — where plan execution
   pays its I/O bill
 
-## References
+### External references
 
 - [The path of a query](https://www.postgresql.org/docs/18/query-path.html)
 - [Planner/optimizer](https://www.postgresql.org/docs/18/planner-optimizer.html)

@@ -720,7 +720,7 @@ Log ingest and query paths: [VictoriaLogs (logging)](../logging/victorialogs.md)
 
 ## Grafana Integration
 
-The Grafana metrics datasource ([`datasource-victoriametrics.yaml`](../../../kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml)) uses the **VictoriaMetrics plugin** (`victoriametrics-metrics-datasource`) and points to VMSingle:
+The Grafana metrics datasource ([`datasource-victoriametrics.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml)) uses the **VictoriaMetrics plugin** (`victoriametrics-metrics-datasource`) and points to VMSingle:
 
 ```yaml
 spec:

@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Cart maintains a basket per user and gives checkout a read-only snapshot with amounts in minor units."
 ---
 
@@ -8,17 +9,17 @@ Cart turns browsing intent into a per-user, mutable basket — and hands checkou
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`cart.yaml`](../../../kubernetes/apps/services/cart.yaml) |
-| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [Code map](#code-map) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`cart.yaml`](repo:homelab/kubernetes/apps/services/cart.yaml) |
+| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [Where it lives](#where-it-lives) |
 | **HTTP server** | private + internal clear · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/cart/v1/private/` only; tokenless internal clear stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/cart/v1/private/` only; tokenless internal clear stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | `CartService/GetCart` · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | REST participant via `ClearCart` | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | None | None | — |
 
-Known gaps: [planned gRPC mTLS](#known-gaps).
+Limits: [planned gRPC mTLS](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -28,22 +29,6 @@ Known gaps: [planned gRPC mTLS](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | User-scoped shopping intent keyed by the Keycloak subject |
 | **Design records** | [ADR-021](../../decisions/adr/ADR-021-cart-grpc-read-surface/) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Participant (side-effect, REST) |
-| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
-| **This service's steps** | `ClearCart` activity → `DELETE /cart/v1/internal/cart/:userId` after fulfillment — best-effort, no compensation |
-| **Idempotency** | Delete-all-rows for one `user_id` — naturally idempotent; a replayed clear is a no-op |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
-
-Cart is the only saga participant reached over REST instead of gRPC — a
-documented exception: the internal route lets the worker clear a cart **without
-storing a user JWT in workflow history**, and a failed clear must never fail
-the saga (the order already exists; a stale basket is a UX blemish, not a
-money bug).
 
 ## Why it exists
 
@@ -88,26 +73,6 @@ the read-only gRPC snapshot. gRPC mTLS east-west is **Planned** (platform-wide
 — see [api.md § Edge exposure](../communication.md#edge-exposure)); today NetworkPolicy is
 the fence.
 
-## Data model
-
-One table — `cart_items` (`db/migrations/sql/000001_init_schema.up.sql`):
-
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | `SERIAL PK` | Item id surfaced as `:itemId` in the API |
-| `user_id` | `VARCHAR(255) NOT NULL` | The Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
-| `product_id` | `INTEGER NOT NULL` | Cross-service reference to product — no FK |
-| `product_name` | `VARCHAR(255) NOT NULL` | Display snapshot at add time |
-| `product_price` | `DECIMAL(10,2) NOT NULL` | **Add-time price snapshot** — display only, never the charge price |
-| `quantity` | `INTEGER NOT NULL CHECK (quantity > 0)` | Positive-only, enforced in SQL and in logic |
-| `created_at` / `updated_at` | `TIMESTAMP` | |
-
-`UNIQUE (user_id, product_id)` is the shape-defining constraint: one row per
-product per user, so "add the same product again" is an upsert, never a
-duplicate line. Money is float dollars in this DB and on the browser wire;
-the int64 minor-units conversion happens exactly once, at the gRPC boundary
-(see Business rules).
-
 ## HTTP API
 
 Shared rules (auth model, error envelope, pagination, data conventions) live
@@ -131,7 +96,7 @@ that narrow prefix, not the whole service on a wide `/cart/` prefix.
 Service paths are identical in both (Variant A pass-through, no path
 rewrite) — see [api.md § Edge exposure](../communication.md#edge-exposure).
 
-### Add item — `POST /cart/v1/private/cart`
+### Add item: `POST /cart/v1/private/cart`
 
 ```json
 {
@@ -146,7 +111,7 @@ The write is an upsert on `(user_id, product_id)` — adding an existing
 product increments its quantity. The `INSERT … ON CONFLICT` form also
 guarantees the pooler routes the statement to the primary.
 
-### Cart response — `GET /cart/v1/private/cart`
+### Cart response: `GET /cart/v1/private/cart`
 
 ```json
 {
@@ -210,7 +175,43 @@ Contract behavior worth knowing:
 Runtime conventions (single multi-port Service, `dns:///` addressing,
 deadlines, health): [api.md § gRPC Runtime Model](../communication.md#grpc-runtime-model).
 
-## Business rules & techniques
+## Data model
+
+One table — `cart_items` (`db/migrations/sql/000001_init_schema.up.sql`):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `SERIAL PK` | Item id surfaced as `:itemId` in the API |
+| `user_id` | `VARCHAR(255) NOT NULL` | The Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
+| `product_id` | `INTEGER NOT NULL` | Cross-service reference to product — no FK |
+| `product_name` | `VARCHAR(255) NOT NULL` | Display snapshot at add time |
+| `product_price` | `DECIMAL(10,2) NOT NULL` | **Add-time price snapshot** — display only, never the charge price |
+| `quantity` | `INTEGER NOT NULL CHECK (quantity > 0)` | Positive-only, enforced in SQL and in logic |
+| `created_at` / `updated_at` | `TIMESTAMP` | |
+
+`UNIQUE (user_id, product_id)` is the shape-defining constraint: one row per
+product per user, so "add the same product again" is an upsert, never a
+duplicate line. Money is float dollars in this DB and on the browser wire;
+the int64 minor-units conversion happens exactly once, at the gRPC boundary
+(see Business rules).
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | Participant (side-effect, REST) |
+| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
+| **This service's steps** | `ClearCart` activity → `DELETE /cart/v1/internal/cart/:userId` after fulfillment — best-effort, no compensation |
+| **Idempotency** | Delete-all-rows for one `user_id` — naturally idempotent; a replayed clear is a no-op |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+Cart is the only saga participant reached over REST instead of gRPC — a
+documented exception: the internal route lets the worker clear a cart **without
+storing a user JWT in workflow history**, and a failed clear must never fail
+the saga (the order already exists; a stale basket is a UX blemish, not a
+money bug).
+
+## Business rules
 
 - **Two-price authority model.** Cart answers *what* is selected;
   product answers *what it costs now*. Cart's stored price exists so checkout
@@ -242,7 +243,7 @@ deadlines, health): [api.md § gRPC Runtime Model](../communication.md#grpc-runt
 | Which user owns the private cart? | JWT subject verified by `pkg/authmw` |
 | Who may call the tokenless internal clear? | NetworkPolicy-restricted order workload |
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Caller | Transport | What it does |
 |--------|-----------|--------------|
@@ -253,17 +254,6 @@ deadlines, health): [api.md § gRPC Runtime Model](../communication.md#grpc-runt
 Cart itself calls no other service — no gRPC client, no outbound REST. Its
 only dependency is its database. Platform call graph:
 [api.md § Current East-West Call Graph](../communication.md#current-east-west-call-graph).
-
-## Known gaps
-
-- ~~Legacy order→cart REST pricing hop~~ — **Gone.** The legacy
-  `POST /order/v1/private/orders` path and its cart pricing read were removed
-  in RFC-0021 P5 (order 1.11.0); checkout is the single entry and product is
-  the price authority ([RFC-0015](../../decisions/rfc/RFC-0015/), now
-  implemented). The one REST exception left on cart is the worker's
-  internal cart clear.
-- **gRPC mTLS** — Planned platform-wide (RFC-0020 research); `GetCart` is
-  unauthenticated by design today, with NetworkPolicy as the fence.
 
 ## Operations
 
@@ -289,7 +279,7 @@ curl -s http://localhost:8080/cart/v1/private/cart \
   -H "Authorization: Bearer $TOKEN" | jq .
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/cart-service`](https://github.com/duynhlab/cart-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -305,7 +295,18 @@ Paths in [`duynhlab/cart-service`](https://github.com/duynhlab/cart-service). Tr
 | | `db/migrations/sql/`, `db/seed/sql/` | Migrations & seed |
 | | `pkg/proto/cart/v1/cart.proto` | Proto contract |
 
-## References
+## Limits
+
+- ~~Legacy order→cart REST pricing hop~~ — **Gone.** The legacy
+  `POST /order/v1/private/orders` path and its cart pricing read were removed
+  in RFC-0021 P5 (order 1.11.0); checkout is the single entry and product is
+  the price authority ([RFC-0015](../../decisions/rfc/RFC-0015/), now
+  implemented). The one REST exception left on cart is the worker's
+  internal cart clear.
+- **gRPC mTLS** — Planned platform-wide (RFC-0020 research); `GetCart` is
+  unauthenticated by design today, with NetworkPolicy as the fence.
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules (auth, error envelope, gRPC runtime model)
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
@@ -314,3 +315,9 @@ Paths in [`duynhlab/cart-service`](https://github.com/duynhlab/cart-service). Tr
 - [ADR-020](../../decisions/adr/ADR-020-checkout-revalidation-policy/) — checkout re-validation policy
 - [checkout.md](./checkout.md) · [product.md](./product.md) · [order.md](./order.md) — neighbor contracts
 - [temporal.md](../../workflows/temporal.md) — saga deep dive
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

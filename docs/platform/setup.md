@@ -222,7 +222,7 @@ make flux-up
 
 > OpenTofu owns only the ephemeral bootstrap mechanism; re-running `make flux-up`
 > with unchanged manifests is a no-op (`make tf-plan` shows zero diff). See
-> [`terraform/README.md`](../../terraform/README.md).
+> [`terraform/README.md`](repo:homelab/terraform/README.md).
 
 **Verification:**
 ```bash

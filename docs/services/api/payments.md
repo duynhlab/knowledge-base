@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Payment authorizes and captures tokenized payments and records money movements in a double-entry ledger."
 ---
 
@@ -10,17 +11,17 @@ reconciliation loop that proves the books match the provider.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster; mockpay provider in both | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`payment.yaml`](../../../kubernetes/apps/services/payment.yaml) |
-| **Runtime modes** | `api` + `migrate` + `mockpay` | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [Code map](#code-map) |
+| **Deployment** | local-stack + cluster; mockpay provider in both | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`payment.yaml`](repo:homelab/kubernetes/apps/services/payment.yaml) |
+| **Runtime modes** | `api` + `migrate` + `mockpay` | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [Where it lives](#where-it-lives) |
 | **HTTP server** | private + public webhook + internal + protected · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | private, signed public webhook, and protected groups; internal reconciliation stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | private, signed public webhook, and protected groups; internal reconciliation stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | read + authorize/capture/void/refund RPCs · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None; provider calls use HTTP | None | — |
 | **Worker** | None; outbox and reconciliation loops run in the API process | None | — |
 | **Temporal** | Money-step gRPC participant | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | Transactional outbox + signed inbound mockpay webhooks | Implemented | [Ledger + outbox](#ledger--outbox-settle-once-tell-everyone-at-least-once) · [Webhook HMAC](#mockpay--webhook-hmac) |
 
-Known gaps: [reconciliation limits](#known-gaps).
+Limits: [reconciliation limits](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -30,16 +31,6 @@ Known gaps: [reconciliation limits](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | Customer subject, financial ledger and provider references; only opaque `tok_` methods are accepted, never PAN data |
 | **Design records** | [RFC-0010](../../decisions/rfc/RFC-0010/) · [RFC-0021](../../decisions/rfc/RFC-0021/) · [ADR-034](../../decisions/adr/ADR-034-provider-outcome-ambiguity/) · [ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/) · [ADR-036](../../decisions/adr/ADR-036-single-writer-lease/) · [ADR-037](../../decisions/adr/ADR-037-per-request-refund-identity/) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Participant (gRPC) |
-| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
-| **This service's steps** | `Authorize`, `Capture` (steps); `Void`, `Refund` (compensations) |
-| **Idempotency** | Order-keyed: `order:<id>` (Authorize), `refund:order:<id>` (Refund); Capture/Void replay by state |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
 
@@ -87,23 +78,6 @@ gRPC addressing is `dns:///payment.payment.svc.cluster.local:9090` (single
 multi-port Service); gRPC mTLS is **planned**, not deployed — NetworkPolicy
 is the east-west fence ([api.md](../communication.md#security)).
 
-## Data model
-
-All amounts are `int64` **minor units** (2000 = $20.00). `payment_method` is
-an opaque `tok_` test token — PAN-like data is never accepted, stored, or logged.
-
-| Table | Purpose | Key facts |
-|-------|---------|-----------|
-| `payments` | The PaymentIntent | Stored `status` (FSM below); `partially_refunded` is **derived** (`0 < refunded < amount` while `captured`), never stored |
-| `refunds` | First-class refund rows | `pending → processing → succeeded/failed`; never a mutation of the payment row. A `processing` refund still **reserves** its amount against the capture |
-| `payment_attempts` | One row per provider round-trip | `outcome_class ∈ SUCCESS/BUSINESS_DECLINE/RETRYABLE_FAILURE/UNKNOWN`, the provider's answer, and **the idempotency key it was sent under**. An UNKNOWN row with no `resolved_at` is the open-doubt worklist ([ADR-034](../../decisions/adr/ADR-034-provider-outcome-ambiguity/)) |
-| `ledger_accounts` | Fixed chart of accounts | `customer_funds` (asset), `merchant_revenue` (revenue) |
-| `ledger_transactions` / `ledger_entries` | Double-entry postings | `kind ∈ capture/refund/reversal`; every transaction balances (Σdebits = Σcredits); append-only triggers block UPDATE/DELETE **and TRUNCATE** — corrections are reversing transactions |
-| `outbox_events` | Transactional outbox | `payment.captured`, `payment.refunded`, `payment.capture_reversed` — written in the same tx as the ledger posting |
-| `webhook_events` | Webhook dedup + correlation | Idempotent by `event_id`; status `processed`/`orphaned` |
-| `reconciliation_runs` / `reconciliation_discrepancies` | Drift reports | Hourly reaper prunes runs older than 30 days |
-| `reconciliation_watermark` | Where the last **completed** pass finished | Single row by construction (boolean PK CHECKed true); advances only on completion and only forwards ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/)) |
-
 ## HTTP API
 
 | Method | Path | Audience | Purpose |
@@ -145,7 +119,34 @@ removed.
 | `Refund` | `order_id, amount_minor, reason, refund_request_id` → `Refund` | compensation | Return captured funds; idempotent by key `refund:order:<id>:<refund_request_id>`. The **caller** names the refund, because only the caller knows whether two refunds are the same intent — order sends `compensation` and `cancellation`. An empty id keeps the historical `refund:order:<id>` key ([ADR-037](../../decisions/adr/ADR-037-per-request-refund-identity/)) |
 | `GetPayment` | `order_id` → `Payment` | — | Read snapshot for order-details enrichment; owner-scoping is the caller's job (order authorizes first; NetworkPolicy is the fence) |
 
-## Business rules & techniques
+## Data model
+
+All amounts are `int64` **minor units** (2000 = $20.00). `payment_method` is
+an opaque `tok_` test token — PAN-like data is never accepted, stored, or logged.
+
+| Table | Purpose | Key facts |
+|-------|---------|-----------|
+| `payments` | The PaymentIntent | Stored `status` (FSM below); `partially_refunded` is **derived** (`0 < refunded < amount` while `captured`), never stored |
+| `refunds` | First-class refund rows | `pending → processing → succeeded/failed`; never a mutation of the payment row. A `processing` refund still **reserves** its amount against the capture |
+| `payment_attempts` | One row per provider round-trip | `outcome_class ∈ SUCCESS/BUSINESS_DECLINE/RETRYABLE_FAILURE/UNKNOWN`, the provider's answer, and **the idempotency key it was sent under**. An UNKNOWN row with no `resolved_at` is the open-doubt worklist ([ADR-034](../../decisions/adr/ADR-034-provider-outcome-ambiguity/)) |
+| `ledger_accounts` | Fixed chart of accounts | `customer_funds` (asset), `merchant_revenue` (revenue) |
+| `ledger_transactions` / `ledger_entries` | Double-entry postings | `kind ∈ capture/refund/reversal`; every transaction balances (Σdebits = Σcredits); append-only triggers block UPDATE/DELETE **and TRUNCATE** — corrections are reversing transactions |
+| `outbox_events` | Transactional outbox | `payment.captured`, `payment.refunded`, `payment.capture_reversed` — written in the same tx as the ledger posting |
+| `webhook_events` | Webhook dedup + correlation | Idempotent by `event_id`; status `processed`/`orphaned` |
+| `reconciliation_runs` / `reconciliation_discrepancies` | Drift reports | Hourly reaper prunes runs older than 30 days |
+| `reconciliation_watermark` | Where the last **completed** pass finished | Single row by construction (boolean PK CHECKed true); advances only on completion and only forwards ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/)) |
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | Participant (gRPC) |
+| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
+| **This service's steps** | `Authorize`, `Capture` (steps); `Void`, `Refund` (compensations) |
+| **Idempotency** | Order-keyed: `order:<id>` (Authorize), `refund:order:<id>` (Refund); Capture/Void replay by state |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+## Business rules
 
 ### The money FSM
 
@@ -389,7 +390,7 @@ positive of precisely this shape: a provider build that discarded its
 `from`/`to` bounds made a bounded internal set face the whole ledger, and every
 older charge read as missing on our side.
 
-### Protected (Backoffice — RFC-0023 Train 3)
+### Protected (Backoffice, RFC-0023 Train 3)
 
 Staff-realm guard chain per [api.md § Protected route conventions](../communication.md#protected-route-conventions).
 Read-only: refunds and recon triggers stay `internal`.
@@ -426,7 +427,7 @@ payment-service calls them, and no `HTTPRoute` exposes them.
 mockpay posts its events back to payment's signed webhook,
 `/payment/v1/public/payments/webhooks/mockpay`.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Contract |
 |-----------|------|----------|
@@ -435,28 +436,6 @@ mockpay posts its events back to payment's signed webhook,
 | Inbound | mockpay | Signed webhook → `/payment/v1/public/payments/webhooks/mockpay` |
 | Inbound | Browser via the edge | `/payment/v1/private/payments…` (edge JWT + `pkg/authmw`) |
 | Outbound | mockpay | Provider HTTP port (charge/capture/void/refund, `GET /transactions`) — payment is not a gRPC client of any service; see [mockpay provider API](#mockpay-provider-api) |
-
-## Known gaps
-
-- **Reconciliation limits (deliberate, tracked):** refund *amounts* aren't
-  reconciled (the provider reports a refunded flag only — don't read a clean run
-  as "refunds reconcile"); currency isn't carried on the report (single-currency
-  platform). The unbounded scan and the missing discrepancy alert were **closed**
-  in RFC-0021 P6 ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/),
-  homelab #646).
-- **Window constants are guesses at this scale** — a 1h lookback and a 5m
-  settlement lag are honest defaults, not measurements. Real provider latency
-  should re-derive both.
-- **A parked authorize with no recorded key cannot be resolved automatically.**
-  The charge key comes from the caller's `Idempotency-Key`, so only rows written
-  before migration 000011 have this shape: finite, alerted, and an operator's job
-  ([PaymentDoubtSweepFailing](../../runbooks/services/PaymentDoubtSweepFailing.md)).
-- **`replicaCount` stays 1.** The reconciler's lease is now cross-process, but
-  migration 000007 (`idempotency_keys.payment_id` → `subject_id`) is not
-  rolling-safe, so the lease is not a licence to scale
-  ([ADR-036](../../decisions/adr/ADR-036-single-writer-lease/)).
-- **Outbox sink is a log publisher** — a real broker requires revisiting the
-  claim-transaction-across-network-I/O caveat in `outbox_relay.go`.
 
 ## Operations
 
@@ -517,7 +496,7 @@ curl http://payment:8080/payment/v1/internal/payments/reconciliation/runs/2
   and left the key unsealed, unpausing re-drove **the same key** to `succeeded`,
   and a lost charge answered a definite 404 → refund `failed` → order parked.
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/payment-service`](https://github.com/duynhlab/payment-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -534,9 +513,37 @@ Paths in [`duynhlab/payment-service`](https://github.com/duynhlab/payment-servic
 | | `db/migrations/sql/` | Migrations (ledger triggers, outbox) |
 | | `pkg/proto/payment/v1/` | Proto |
 
-## References
+## Limits
+
+- **Reconciliation limits (deliberate, tracked):** refund *amounts* aren't
+  reconciled (the provider reports a refunded flag only — don't read a clean run
+  as "refunds reconcile"); currency isn't carried on the report (single-currency
+  platform). The unbounded scan and the missing discrepancy alert were **closed**
+  in RFC-0021 P6 ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/),
+  homelab #646).
+- **Window constants are guesses at this scale** — a 1h lookback and a 5m
+  settlement lag are honest defaults, not measurements. Real provider latency
+  should re-derive both.
+- **A parked authorize with no recorded key cannot be resolved automatically.**
+  The charge key comes from the caller's `Idempotency-Key`, so only rows written
+  before migration 000011 have this shape: finite, alerted, and an operator's job
+  ([PaymentDoubtSweepFailing](../../runbooks/services/PaymentDoubtSweepFailing.md)).
+- **`replicaCount` stays 1.** The reconciler's lease is now cross-process, but
+  migration 000007 (`idempotency_keys.payment_id` → `subject_id`) is not
+  rolling-safe, so the lease is not a licence to scale
+  ([ADR-036](../../decisions/adr/ADR-036-single-writer-lease/)).
+- **Outbox sink is a log publisher** — a real broker requires revisiting the
+  claim-transaction-across-network-I/O caveat in `outbox_relay.go`.
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC conventions (auth, error envelope, pagination, gRPC runtime)
 - [order.md](./order.md) · [temporal.md](../../workflows/temporal.md) — saga handoff and compensation
 - [workflows.md](../../workflows/registry.md) · [Service contracts](../README.md#service-contracts)
 - [RFC-0010](../../decisions/rfc/RFC-0010/) — full design; ADRs [007](../../decisions/adr/ADR-007-double-entry-payment-ledger/) ledger · [008](../../decisions/adr/ADR-008-mockpay-standalone-provider/) mockpay · [009](../../decisions/adr/ADR-009-saga-authorize-early-capture-late/) auth-early/capture-late · [010](../../decisions/adr/ADR-010-shared-idempotency-library/) idempotency · [011](../../decisions/adr/ADR-011-detect-only-reconciliation/) detect-only · [012](../../decisions/adr/ADR-012-reconciliation-auto-heal/) auto-heal
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

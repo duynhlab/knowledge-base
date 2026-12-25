@@ -39,9 +39,9 @@ recorded in [ADR-045](../../decisions/adr/ADR-045-local-first-edge-rate-limiting
 
 | Item | Location |
 |------|----------|
-| HelmRelease | [`kubernetes/infra/controllers/caching/valkey/helmrelease.yaml`](../../../kubernetes/infra/controllers/caching/valkey/helmrelease.yaml) |
-| Flux Kustomization | [`kubernetes/clusters/local/caching.yaml`](../../../kubernetes/clusters/local/caching.yaml) (depends on `monitoring-local` for ServiceMonitor CRD) |
-| HelmRepository | [`kubernetes/clusters/local/sources/helm/valkey.yaml`](../../../kubernetes/clusters/local/sources/helm/valkey.yaml) |
+| HelmRelease | [`kubernetes/infra/controllers/caching/valkey/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/caching/valkey/helmrelease.yaml) |
+| Flux Kustomization | [`kubernetes/clusters/local/caching.yaml`](repo:homelab/kubernetes/clusters/local/caching.yaml) (depends on `monitoring-local` for ServiceMonitor CRD) |
+| HelmRepository | [`kubernetes/clusters/local/sources/helm/valkey.yaml`](repo:homelab/kubernetes/clusters/local/sources/helm/valkey.yaml) |
 | Service DNS | `valkey.cache-system.svc.cluster.local:6379` |
 | Auth / persistence | Disabled in local dev (`auth.enabled: false`, `persistence.enabled: false`) |
 | Resources | requests `20m`/`32Mi`, limits `50m`/`64Mi` |
@@ -132,7 +132,7 @@ under `maxmemory`; if it doesn't, you get constant eviction churn (watch the
 per-key bookkeeping cost.
 
 Configured in Helm: `extraConfig: maxmemory-policy allkeys-lru` in
-[`helmrelease.yaml`](../../../kubernetes/infra/controllers/caching/valkey/helmrelease.yaml).
+[`helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/caching/valkey/helmrelease.yaml).
 
 ## One consumer, one database
 
@@ -194,7 +194,7 @@ Valkey metrics are scraped via the chart's **ServiceMonitor** (redis_exporter):
 - `redis_keyspace_hits_total`: Cache hits
 - `redis_keyspace_misses_total`: Cache misses
 
-Recording rules: [`kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/recording-rules.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/recording-rules.yaml)
+Recording rules: [`kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/recording-rules.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/recording-rules.yaml)
 (`valkey:memory:usage_ratio`, `valkey:keyspace:hit_ratio5m`, `valkey:evictions:rate5m`, …).
 
 **Cache hit rate (instance-wide):**

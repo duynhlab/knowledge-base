@@ -6,13 +6,13 @@ summary: "The cluster audit checks what Flux delivers to a freshly created Kind 
 
 The cluster gate: the runbook that proves Flux delivered what the manifests
 promise, on a Kind cluster built from zero. Twin of
-[`local-stack/docs/e2e-audit.md`](../../local-stack/docs/e2e-audit.md) — the
+[`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — the
 Compose gate — and deliberately **not** a repeat of it.
 
 | Attribute | Value |
 |-----------|-------|
 | **Applies to** | The Kind cluster `homelab`, brought up from this repository |
-| **Complements** | [Compose E2E release audit](../../local-stack/docs/e2e-audit.md). That gate proves the application contract; this one proves delivery, admission, the real edge, and cluster-only telemetry |
+| **Complements** | [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md). That gate proves the application contract; this one proves delivery, admission, the real edge, and cluster-only telemetry |
 | **Execution** | By hand, in `bash`, on a cluster recreated from scratch. macOS + podman and Linux + Docker are both supported — see [K0](#k0--the-machine) |
 | **Estimated** | 90–120 minutes, most of it waiting on reconciliation |
 | **Evidence** | The block in [K6.1](#k6--evidence-and-teardown), pasted into the pull request or release record |
@@ -108,7 +108,7 @@ the tag exists; running it earlier audits the previous release.
    telemetry and adopted-but-stale Flux objects both make a re-used cluster
    unable to tell "this candidate produced it" from "the last run left it".
 4. **Run every shell block in `bash`.** The two zsh traps documented in the
-   [Compose gate](../../local-stack/docs/e2e-audit.md) apply verbatim: `USERNAME`
+   [Compose gate](repo:homelab/local-stack/docs/e2e-audit.md) apply verbatim: `USERNAME`
    is a zsh special parameter, so `USERNAME=alice ./keycloak-token.sh` silently
    mints a token for the host account; and zsh does not word-split unquoted
    parameters, so multi-word command handles are passed as one argument.
@@ -685,7 +685,7 @@ cannot be derived from a single file — they get their own row (K2.3).
 - [ ] **K3.6** **The four MCP servers — 💤 not deployed since 2026-08-21.** The
   owner turned them off: they were unused and the biggest idle consumers on the
   Kind host (`victoria-metrics-mcp` alone held 662Mi). `mcp.yaml` is commented out
-  in [`clusters/local/kustomization.yaml`](../../kubernetes/clusters/local/kustomization.yaml),
+  in [`clusters/local/kustomization.yaml`](repo:homelab/kubernetes/clusters/local/kustomization.yaml),
   along with the `GrafanaServiceAccount` that minted their Grafana token and the
   `routes/mcp.yaml` HTTPRoutes. Re-enable by uncommenting those three lines.
   **Run this row only after re-enabling.** It asserted the four HelmReleases plus
@@ -2298,7 +2298,7 @@ Also from this run: the two podman sysctls now in
 
 ## References
 
-- [Compose E2E release audit](../../local-stack/docs/e2e-audit.md) — the twin gate
+- [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) — the twin gate
 - [Setup guide](../platform/setup.md) — bring-up commands, podman prerequisites, seed data, the full Flux graph
 - [Platform hub](../platform/README.md) — deployed vs planned, doc map
 - [Application delivery](../platform/application-delivery.md) — ResourceSets, image pins, domain labels

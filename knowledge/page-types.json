@@ -11,75 +11,284 @@
     "explanation": {
       "question": "Why does it work this way?",
       "template": "explanation.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
       "sections": [
-        { "title": "How it works", "required": true },
-        { "free": true },
-        { "title": "On this platform", "required": true },
-        { "title": "Limits" },
-        { "title": "Alternatives" },
-        { "title": "Related", "required": true }
+        {
+          "title": "How it works",
+          "required": true
+        },
+        {
+          "free": true
+        },
+        {
+          "title": "On this platform",
+          "required": true
+        },
+        {
+          "title": "Limits"
+        },
+        {
+          "title": "Alternatives"
+        },
+        {
+          "title": "Related",
+          "required": true
+        }
       ]
     },
     "how-to": {
       "question": "How do I do this task?",
       "template": "how-to.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
       "sections": [
-        { "title": "Before you start" },
-        { "title": "Steps", "required": true },
-        { "free": true },
-        { "title": "Verify", "required": true },
-        { "title": "Roll back" },
-        { "title": "Troubleshooting" },
-        { "title": "Related", "required": true }
+        {
+          "title": "Before you start"
+        },
+        {
+          "title": "Steps",
+          "required": true
+        },
+        {
+          "free": true
+        },
+        {
+          "title": "Verify",
+          "required": true
+        },
+        {
+          "title": "Roll back"
+        },
+        {
+          "title": "Troubleshooting"
+        },
+        {
+          "title": "Related",
+          "required": true
+        }
       ]
     },
     "reference": {
       "question": "What is the exact value or contract?",
       "template": "reference.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
       "sections": [
-        { "title": "Conventions" },
-        { "free": true, "required": true },
-        { "title": "Limits" },
-        { "title": "Related", "required": true }
+        {
+          "title": "Conventions"
+        },
+        {
+          "free": true,
+          "required": true
+        },
+        {
+          "title": "Limits"
+        },
+        {
+          "title": "Related",
+          "required": true
+        }
       ]
     },
     "tutorial": {
       "question": "Can you walk me to a first success?",
       "template": "tutorial.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
       "sections": [
-        { "title": "Before you start", "required": true },
-        { "title": "Steps", "required": true },
-        { "free": true },
-        { "title": "Check your work", "required": true },
-        { "title": "Clean up" },
-        { "title": "Next steps", "required": true }
+        {
+          "title": "Before you start",
+          "required": true
+        },
+        {
+          "title": "Steps",
+          "required": true
+        },
+        {
+          "free": true
+        },
+        {
+          "title": "Check your work",
+          "required": true
+        },
+        {
+          "title": "Clean up"
+        },
+        {
+          "title": "Next steps",
+          "required": true
+        }
       ]
     },
     "service-api": {
       "question": "What does this service promise its callers?",
       "template": "service-api.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
       "normative": true,
       "revisions": true,
-      "sections": null
+      "sections": [
+        {
+          "title": "Why it exists"
+        },
+        {
+          "title": "Architecture"
+        },
+        {
+          "free": true
+        },
+        {
+          "title": "HTTP API"
+        },
+        {
+          "title": "gRPC API"
+        },
+        {
+          "title": "Data model"
+        },
+        {
+          "title": "Temporal participation"
+        },
+        {
+          "title": "Business rules"
+        },
+        {
+          "title": "Callers and dependencies"
+        },
+        {
+          "title": "Operations"
+        },
+        {
+          "title": "Where it lives"
+        },
+        {
+          "title": "Limits"
+        },
+        {
+          "title": "Related",
+          "required": true
+        },
+        {
+          "title": "Revision history",
+          "required": true
+        }
+      ]
     },
     "chapter": {
       "question": "How does this mechanism work inside?",
       "template": "postgresql-chapter.md",
-      "shelves": ["guides"],
+      "shelves": [
+        "guides"
+      ],
+      "sections": [
+        {
+          "title": "Questions this chapter answers",
+          "required": true
+        },
+        {
+          "title": "Mental model",
+          "required": true
+        },
+        {
+          "title": "How it works",
+          "required": true
+        },
+        {
+          "title": "On this platform",
+          "required": true
+        },
+        {
+          "title": "Observe it",
+          "required": true
+        },
+        {
+          "title": "Failure modes and trade-offs",
+          "required": true
+        },
+        {
+          "title": "Misconceptions and challenge questions"
+        },
+        {
+          "title": "Teach-back checklist"
+        },
+        {
+          "title": "Related",
+          "required": true
+        }
+      ]
+    },
+    "hub": {
+      "question": "What is in this folder?",
+      "shelves": [
+        "guides",
+        "runbooks",
+        "decisions"
+      ],
+      "lead": false,
       "sections": null
     },
-    "hub": { "question": "What is in this folder?", "shelves": ["guides", "runbooks", "decisions"], "lead": false, "sections": null },
-    "diagrams": { "question": "What does it look like?", "shelves": ["guides", "decisions"], "sections": null },
-    "audit": { "question": "Did the gate pass, and on what evidence?", "shelves": ["guides"], "sections": null },
-    "runbook": { "question": "This alert fired. What now?", "template": "runbook.md", "shelves": ["runbooks"], "lead": false, "sections": null },
-    "adr": { "question": "What was decided, and why?", "shelves": ["decisions"], "lead": false, "sections": null },
-    "rfc": { "question": "What is proposed?", "shelves": ["decisions"], "lead": false, "sections": null },
-    "research": { "question": "What do we know before deciding?", "shelves": ["decisions"], "lead": false, "sections": null },
-    "template": { "question": "What shape does a new page start from?", "shelves": ["_templates", "decisions"], "lead": false, "sections": null }
+    "diagrams": {
+      "question": "What does it look like?",
+      "shelves": [
+        "guides",
+        "decisions"
+      ],
+      "sections": null
+    },
+    "audit": {
+      "question": "Did the gate pass, and on what evidence?",
+      "shelves": [
+        "guides"
+      ],
+      "sections": null
+    },
+    "runbook": {
+      "question": "This alert fired. What now?",
+      "template": "runbook.md",
+      "shelves": [
+        "runbooks"
+      ],
+      "lead": false,
+      "sections": null
+    },
+    "adr": {
+      "question": "What was decided, and why?",
+      "shelves": [
+        "decisions"
+      ],
+      "lead": false,
+      "sections": null
+    },
+    "rfc": {
+      "question": "What is proposed?",
+      "shelves": [
+        "decisions"
+      ],
+      "lead": false,
+      "sections": null
+    },
+    "research": {
+      "question": "What do we know before deciding?",
+      "shelves": [
+        "decisions"
+      ],
+      "lead": false,
+      "sections": null
+    },
+    "template": {
+      "question": "What shape does a new page start from?",
+      "shelves": [
+        "_templates",
+        "decisions"
+      ],
+      "lead": false,
+      "sections": null
+    }
   }
 }

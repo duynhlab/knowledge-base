@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: correctness / control plane
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`status_update_total{status=\"failure\"}`, `xds_snapshot_create_total{status=\"failure\"}`, `xds_snapshot_update_total{status=\"failure\"}`"
 ---
 

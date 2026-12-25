@@ -19,7 +19,7 @@ Zone outage can destroy majority of cluster — data loss and extended outage.
 
 ## Diagnosis
 
-Production checklist from [`cnpg/README.md`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md):
+Production checklist from [`cnpg/README.md`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md):
 
 1. Uncomment `metricLabelsAllowlist` for `topology.kubernetes.io/zone` in kube-state-metrics.
 2. Label nodes per AZ.

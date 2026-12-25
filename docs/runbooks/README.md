@@ -53,7 +53,7 @@ Domain-specific rows and diagnosis dialects live in each folder README's
 
 ## Related Documentation
 
-- [homelab-troubleshooting skill](../../.agents/skills/homelab-troubleshooting/SKILL.md) — how agents route an alert to these runbooks and diagnose read-only first
+- [homelab-troubleshooting skill](repo:homelab/.agents/skills/homelab-troubleshooting/SKILL.md) — how agents route an alert to these runbooks and diagnose read-only first
 - [Alert lifecycle and runbook engineering](../observability/alerting/alert-lifecycle-and-runbooks.md) — signal and runbook validation contract
 - [Alerting Strategy](../observability/alerting/README.md) -- 2-layer alerting architecture
 - [SLO System](../reliability/slo/README.md) -- SLO definitions and burn-rate alerts

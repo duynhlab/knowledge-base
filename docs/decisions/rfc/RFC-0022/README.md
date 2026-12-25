@@ -518,7 +518,7 @@ supported at any point.
 - **Clean rebuild:** one command produces Keycloak + DBs + Kong + services +
   deterministic users; seeds are idempotent; auth-service is not built, routed,
   deployed, health-checked, or documented as live.
-- Full [local-stack E2E release audit](../../../../local-stack/docs/e2e-audit.md)
+- Full [local-stack E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md)
   gates the tags that ship this.
 
 ## Resulting decisions

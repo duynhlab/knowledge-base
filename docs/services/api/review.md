@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Review stores one rating per shopper and product and serves ratings to clients."
 ---
 
@@ -10,17 +11,17 @@ details aggregation.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`review.yaml`](../../../kubernetes/apps/services/review.yaml) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`review.yaml`](repo:homelab/kubernetes/apps/services/review.yaml) |
 | **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [Operations](#operations) |
 | **HTTP server** | public + private · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/review/v1/public/` and `/private/`; JWT policy on private writes | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/review/v1/public/` and `/private/`; JWT policy on private writes | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | `ReviewService/GetProductReviews` · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | None | None | — |
 | **Events** | None | None | — |
 
-Known gaps: [none scheduled; two accepted limits](#known-gaps).
+Limits: [none scheduled; two accepted limits](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -30,11 +31,6 @@ Known gaps: [none scheduled; two accepted limits](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | User subject plus user-generated review title and comment |
 | **Design records** | None |
-
-## Temporal participation
-
-None — this service does not start or participate in Temporal workflows.
-See [workflows.md](../../workflows/registry.md).
 
 ## Why it exists
 
@@ -49,7 +45,7 @@ SPA into an orchestrator. Two consumers, two transports, one logic layer:
 
 The service also owns one business invariant end to end: **one review per
 user per product**, enforced at the database (unique constraint) rather than
-only in application code — see [Business rules](#business-rules--techniques).
+only in application code — see [Business rules](#business-rules).
 
 ## Architecture
 
@@ -76,30 +72,6 @@ The HTTP and gRPC adapters are thin transports over the same
 `internal/logic/v1` service, so both paths return identical data and share
 one validation surface. Nothing except the edge and product may dial review —
 the namespace NetworkPolicy admits only those two callers on `8080`/`9090`.
-
-## Data model
-
-One table; migrations are embedded and applied by the `migrate` subcommand
-(init container in the cluster).
-
-| Column | Type | Constraint |
-|--------|------|-----------|
-| `id` | `SERIAL` | primary key |
-| `product_id` | `INTEGER NOT NULL` | references product catalog by id — cross-service, **no FK** |
-| `user_id` | `VARCHAR(255) NOT NULL` | the Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
-| `rating` | `INTEGER` | `CHECK (rating >= 1 AND rating <= 5)` |
-| `title` | `VARCHAR(255)` | optional |
-| `comment` | `TEXT` | required by the API contract (DB allows NULL) |
-| `created_at`, `updated_at` | `TIMESTAMP` | default `CURRENT_TIMESTAMP` |
-
-- **Uniqueness:** `UNIQUE (product_id, user_id)` (`uq_reviews_product_user`,
-  migration `000003`) — the database-level authority for "one review per user
-  per product".
-- **Indexes:** `product_id` (the list path), `user_id`, `rating`.
-- Cross-service ids are stored without foreign keys because product and auth
-  own their tables in different databases; referential trust is by contract.
-- Demo reviews are seeded only by the explicit `seed` subcommand (dev-only;
-  refused when `ENV` is production).
 
 ## HTTP API
 
@@ -192,9 +164,38 @@ Behavioral details worth knowing:
   multi-port Service (the old `review-grpc` headless twin was removed).
   gRPC mTLS is **Planned** (not deployed); NetworkPolicy is the current fence.
 
-## Business rules & techniques
+## Data model
 
-### One review per user per product — 23505 → 409
+One table; migrations are embedded and applied by the `migrate` subcommand
+(init container in the cluster).
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| `id` | `SERIAL` | primary key |
+| `product_id` | `INTEGER NOT NULL` | references product catalog by id — cross-service, **no FK** |
+| `user_id` | `VARCHAR(255) NOT NULL` | the Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
+| `rating` | `INTEGER` | `CHECK (rating >= 1 AND rating <= 5)` |
+| `title` | `VARCHAR(255)` | optional |
+| `comment` | `TEXT` | required by the API contract (DB allows NULL) |
+| `created_at`, `updated_at` | `TIMESTAMP` | default `CURRENT_TIMESTAMP` |
+
+- **Uniqueness:** `UNIQUE (product_id, user_id)` (`uq_reviews_product_user`,
+  migration `000003`) — the database-level authority for "one review per user
+  per product".
+- **Indexes:** `product_id` (the list path), `user_id`, `rating`.
+- Cross-service ids are stored without foreign keys because product and auth
+  own their tables in different databases; referential trust is by contract.
+- Demo reviews are seeded only by the explicit `seed` subcommand (dev-only;
+  refused when `ENV` is production).
+
+## Temporal participation
+
+None — this service does not start or participate in Temporal workflows.
+See [workflows.md](../../workflows/registry.md).
+
+## Business rules
+
+### One review per user per product: 23505 → 409
 
 The invariant is enforced twice, and the second layer is the one that
 actually holds under concurrency:
@@ -232,7 +233,7 @@ removed the subject's `strconv.Atoi` entirely — including the repository-level
 conversion whose error was silently swallowed (`review_repo.go:82` pre-P3),
 so a non-numeric subject can no longer degrade a query quietly.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Transport | Notes |
 |-----------|------|-----------|-------|
@@ -244,14 +245,6 @@ so a non-numeric subject can no longer degrade a query quietly.
 NetworkPolicy (`kubernetes/infra/configs/network-policies/review.yaml`):
 default deny-all ingress; only the `envoy-gateway` and `product` namespaces are
 admitted, on ports `8080` and `9090`.
-
-## Known gaps
-
-None. Two accepted design limits, documented rather than scheduled for
-removal: the gRPC response caps at 10,000 reviews per product (observable via
-`grpc_reviews_truncated_total`), and reviews are write-once — no update or
-delete route exists yet (the `ErrReviewNotFound`/`ErrUnauthorized` sentinels
-are reserved for that future surface).
 
 ## Operations
 
@@ -291,7 +284,7 @@ grpcurl -plaintext -d '{"product_id":"1"}' \
   review.review.svc.cluster.local:9090 review.v1.ReviewService/GetProductReviews
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/review-service`](https://github.com/duynhlab/review-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -310,10 +303,24 @@ Paths in [`duynhlab/review-service`](https://github.com/duynhlab/review-service)
 | | `db/seed/sql/` | Dev-only seed |
 | | `pkg/proto/review/v1/review.proto` | Proto |
 
-## References
+## Limits
+
+None. Two accepted design limits, documented rather than scheduled for
+removal: the gRPC response caps at 10,000 reviews per product (observable via
+`grpc_reviews_truncated_total`), and reviews are write-once — no update or
+delete route exists yet (the `ErrReviewNotFound`/`ErrUnauthorized` sentinels
+are reserved for that future surface).
+
+## Related
 
 - [api.md](../communication.md) — shared URL model, auth, error envelope, pagination, gRPC runtime model
 - [workflows.md](../../workflows/registry.md) — Temporal registry (review: None)
 - [Service contracts](../README.md#service-contracts)
 - [product.md](./product.md) — the details aggregation that calls `GetProductReviews`
 - [microservices.md](../catalog.md) — feature matrix
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

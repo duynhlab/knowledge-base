@@ -2,10 +2,10 @@
 type: runbook
 severity: warning
 category: errors
-source: "[`keycloak/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
+source: "[`keycloak/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
 metrics: "`keycloak_user_events_total{event=\"login\", error, realm, client_id}`"
 status: active
-local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](../../../local-stack/observability/vmalert/rules/keycloak.yaml) — same labels, no rewrite"
+local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](repo:homelab/local-stack/observability/vmalert/rules/keycloak.yaml) — same labels, no rewrite"
 ---
 
 # KeycloakLoginFailureRatioHigh

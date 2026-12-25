@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: correctness
-manifest: "[`checkout-availability.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/checkout-availability.yaml)"
+manifest: "[`checkout-availability.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/checkout-availability.yaml)"
 metrics: "`checkout_availability_check_total{result}`"
 applies_to: "checkout **0.5.0+**"
 ---

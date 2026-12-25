@@ -248,7 +248,7 @@ round-trips the attempt log does not distinguish.
 **Claim.** From the alert this drill had to explain, firing since 09:11:15 with a
 real `payment_reconciliation_discrepancies_total{kind="missing_internal"} = 1`:
 
-> [`rfc0021-phase6.yaml:141-145`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml) — "Parked payments are excluded from the report by design … so anything counted here is real drift"
+> [`rfc0021-phase6.yaml:141-145`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml) — "Parked payments are excluded from the report by design … so anything counted here is real drift"
 
 > [`PaymentReconciliationDiscrepancy.md:58-60`](../../../runbooks/services/PaymentReconciliationDiscrepancy.md) — "Drive corrections **through the service**: a capture retry, a void, or a refund posts the ledger legs and the outbox event together. Direct SQL changes the row and leaves the ledger asserting the opposite."
 
@@ -256,7 +256,7 @@ real `payment_reconciliation_discrepancies_total{kind="missing_internal"} = 1`:
 by the question, not found in the books.
 
 **Root cause.** mockpay was pinned at `1.0.0`
-([`kubernetes/apps/mockpay.yaml`](../../../../kubernetes/apps/mockpay.yaml), set
+([`kubernetes/apps/mockpay.yaml`](repo:homelab/kubernetes/apps/mockpay.yaml), set
 once in PR #438 and never bumped) while payment ran `1.5.0`. mockpay `1.0.0`'s
 `GET /transactions` reads `page`/`page_size` only — it has no `created_at` on the
 transaction at all, so it **cannot** honour `from`/`to` and returns the whole

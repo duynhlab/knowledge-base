@@ -192,8 +192,8 @@ Checkout follows the same mechanism since
 [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/): its worker is a
 `WorkerDeployment` (`checkout-abandon`, Pinned) with the same Progressive rollout.
 [RFC-0026](../decisions/rfc/RFC-0026/) originally left it unversioned. See
-[order-worker.yaml](../../kubernetes/apps/order-worker.yaml) and
-[checkout-worker.yaml](../../kubernetes/apps/checkout-worker.yaml).
+[order-worker.yaml](repo:homelab/kubernetes/apps/order-worker.yaml) and
+[checkout-worker.yaml](repo:homelab/kubernetes/apps/checkout-worker.yaml).
 
 ## Standard roles
 

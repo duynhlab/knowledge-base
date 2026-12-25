@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: correctness / money
-manifest: "[`rfc0021-phase5.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
+manifest: "[`rfc0021-phase5.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
 metrics: "`order_cancelling_backlog`"
 ---
 

@@ -19,7 +19,7 @@ Implemented / Partial / Planned / None / Archived.
 
 Availability describes whether a capability exists, never runtime business
 state. Technical debt, deprecated surfaces, and no-caller surfaces belong in
-Known gaps because they can coexist with an implemented capability.
+Limits because they can coexist with an implemented capability.
 
 Depth guide:
 - Simple HTTP-only service: 180–300 lines.
@@ -62,7 +62,7 @@ Use the same rows in every service document.
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
 | **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · `kubernetes/apps/services/{service}.yaml` |
-| **Runtime modes** | `api` <!-- + migrate / seed / worker / reaper --> | Implemented | [Code map](#code-map) |
+| **Runtime modes** | `api` <!-- + migrate / seed / worker / reaper --> | Implemented | [Where it lives](#where-it-lives) |
 | **HTTP server** | {public/private/protected/internal/none} · `:8080` | Implemented | [HTTP API](#http-api) |
 | **Edge exposure** | Edge `HTTPRoute` on `{canonical prefixes}`; `{internal prefixes}` off-edge | Implemented | [HTTP API](#http-api) · [edge routes](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | None <!-- or `package.Service/RPCs` · `:9090` --> | None | — |
@@ -71,7 +71,7 @@ Use the same rows in every service document.
 | **Temporal** | None | None | — |
 | **Events** | None <!-- or published/consumed event families --> | None | — |
 
-Known gaps: [None](#known-gaps).
+Limits: [None](#limits).
 
 <!--
 Part 3 — Stable identity and ownership metadata.
@@ -90,37 +90,6 @@ Versioning: link api.md § versioning — do not duplicate platform policy here.
 | **Cache** | None <!-- or cache name, purpose, authority rule --> |
 | **Sensitive data** | None <!-- or PII/token/financial classification --> |
 | **Design records** | `RFC-NNNN` <!-- link ../proposals/rfc/RFC-NNNN/ once numbered, or None --> |
-
-## Temporal participation
-
-<!--
-Part 4 — Select ONE shape.
-
-NONE:
-None — this service does not start or participate in Temporal workflows.
-See [workflows.md](../workflows/registry.md).
-
-PARTICIPANT:
-Use the table below and remove orchestrator-only rows that do not apply.
-
-ORCHESTRATOR:
-Keep workflow ID, queue, start semantics, pivot, retry, compensation, and
-versioning rows.
--->
-
-| Field | Value |
-|-------|-------|
-| **Role** | Participant (gRPC) <!-- or Orchestrator / Participant (REST) --> |
-| **Workflow / owner** | `OrderFulfillmentWorkflow` · owned by order |
-| **Worker / task queue** | `{worker}` · `{queue}` <!-- or None for a pure participant --> |
-| **Entry point** | {handler/command/signal that starts or reaches the workflow} |
-| **Workflow ID** | `{stable-id-pattern}` <!-- orchestrator only --> |
-| **This service's steps** | `{Activity}`, `{Compensation}` (compensation) |
-| **Pivot / post-pivot rule** | {pivot or None; mandatory-forward vs best-effort} |
-| **Idempotency** | {business key and replay behavior} |
-| **Retry / timeout ownership** | {Temporal policy owner and service-side limits} |
-| **Versioning** | {workflow patch/version strategy or None} |
-| **Deep dive** | [workflows.md](./workflows.md#{workflow-anchor}) · `{deep-dive}.md` <!-- link it once named --> |
 
 ## Why it exists
 
@@ -184,14 +153,6 @@ flowchart LR
     classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
 ```
 
-## Data model
-
-<!--
-Part 7 — As-built tables, constraints, money units.
-Name authoritative writer vs projection/snapshot columns.
-Tag undeployed columns or tables as Planned.
--->
-
 ## HTTP API
 
 <!--
@@ -241,7 +202,46 @@ workflow, so an RPC that is not safe to repeat is a defect, not a caveat.
 | RPC | Request → Response | Saga | Notes |
 |-----|--------------------|------|-------|
 
-## Business rules & techniques
+## Data model
+
+<!--
+Part 7 — As-built tables, constraints, money units.
+Name authoritative writer vs projection/snapshot columns.
+Tag undeployed columns or tables as Planned.
+-->
+
+## Temporal participation
+
+<!--
+Part 4 — Select ONE shape.
+
+NONE:
+None — this service does not start or participate in Temporal workflows.
+See [workflows.md](../workflows/registry.md).
+
+PARTICIPANT:
+Use the table below and remove orchestrator-only rows that do not apply.
+
+ORCHESTRATOR:
+Keep workflow ID, queue, start semantics, pivot, retry, compensation, and
+versioning rows.
+-->
+
+| Field | Value |
+|-------|-------|
+| **Role** | Participant (gRPC) <!-- or Orchestrator / Participant (REST) --> |
+| **Workflow / owner** | `OrderFulfillmentWorkflow` · owned by order |
+| **Worker / task queue** | `{worker}` · `{queue}` <!-- or None for a pure participant --> |
+| **Entry point** | {handler/command/signal that starts or reaches the workflow} |
+| **Workflow ID** | `{stable-id-pattern}` <!-- orchestrator only --> |
+| **This service's steps** | `{Activity}`, `{Compensation}` (compensation) |
+| **Pivot / post-pivot rule** | {pivot or None; mandatory-forward vs best-effort} |
+| **Idempotency** | {business key and replay behavior} |
+| **Retry / timeout ownership** | {Temporal policy owner and service-side limits} |
+| **Versioning** | {workflow patch/version strategy or None} |
+| **Deep dive** | [workflows.md](./workflows.md#{workflow-anchor}) · `{deep-dive}.md` <!-- link it once named --> |
+
+## Business rules
 
 <!--
 Part 10 — Invariants, FSMs, idempotency keys, caching strategy, side effects.
@@ -249,18 +249,11 @@ Use a stateDiagram-v2 when state is non-trivial.
 Link RFC/ADR for rationale — keep this section as operational rules, not the essay.
 -->
 
-## Callers & dependencies
+## Callers and dependencies
 
 <!--
 Part 11 — Consumer services and upstream callees.
 East-west detail per api.md call graph — do not redraw the full platform topology.
--->
-
-## Known gaps
-
-<!--
-Part 12 — Technical debt, no-caller routes, planned removals, deprecation windows.
-Write "None." if empty.
 -->
 
 ## Operations
@@ -279,7 +272,7 @@ effect is retried, queued, or lost. This is the question asked at 3am and it is
 the one most often missing.
 -->
 
-## Code map
+## Where it lives
 
 <!--
 Part 14 — Verify paths against the actual service repo.
@@ -297,7 +290,14 @@ Transport peers call `logic/v1`; logic calls `core` only
 | **core** | `internal/core/` | Domain, repositories, ports |
 | **Platform** | `cmd/main.go`, `config/`, `db/migrations/`, `pkg/proto/` | Bootstrap, schema, contract |
 
-## References
+## Limits
+
+<!--
+Part 12 — Technical debt, no-caller routes, planned removals, deprecation windows.
+Write "None." if empty.
+-->
+
+## Related
 
 <!--
 Part 15 — api.md, workflows.md, RFC/ADRs, runbooks.
@@ -315,7 +315,7 @@ Author checklist — delete this block before committing the filled document.
 
 Each line names the evidence that proves a claim. Tick it because you opened the
 file, not because the statement sounds right. Anything you could not verify is
-marked `Planned` or listed under Known gaps; it is never left as an unqualified
+marked `Planned` or listed under Limits; it is never left as an unqualified
 present-tense sentence.
 
 - [ ] Routes match the router — internal/web/v1/
@@ -331,3 +331,11 @@ present-tense sentence.
 - [ ] Every link resolves, and each service contract is linked directly
 - [ ] Current explanations replace stale notes; dated verification identifies its scope and evidence
 -->
+
+## Revision history
+
+<!-- Newest first. One row per change a caller would notice. -->
+
+| Date | Revision | Changes |
+|---|---|---|
+| {YYYY-MM-DD} | {1.0} | {What changed for a caller} |

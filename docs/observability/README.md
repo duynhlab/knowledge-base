@@ -34,7 +34,7 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 | Trace ingest, fan-out and retention | [Signal paths](diagrams/README.md#signal-flow-and-retention), [fan-out diagram](diagrams/README.md#collector-fan-out-and-direct-paths) and [Collector pipelines](opentelemetry/collector.md) |
 | Follow one request through web, logic and core | [Service architecture and APM](instrumentation/README.md#3-layer-service-architecture--apm-integration) |
 | Instrument and test a Go service | [Implementation guide](instrumentation/implement-in-go.md) and [application contract](instrumentation/README.md) |
-| Compare Compose and Kind | [Local stack parity matrix](../../local-stack/docs/observability.md) for vmagent, vmalert, ClickHouse engine health, Temporal scrape and file-provisioned dashboard twins |
+| Compare Compose and Kind | [Local stack parity matrix](repo:homelab/local-stack/docs/observability.md) for vmagent, vmalert, ClickHouse engine health, Temporal scrape and file-provisioned dashboard twins |
 
 ## Verify telemetry
 

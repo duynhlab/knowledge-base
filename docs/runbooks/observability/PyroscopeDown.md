@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: observability
-source: "[Rule manifest](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/pyroscope-alerts.yaml)"
+source: "[Rule manifest](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/pyroscope-alerts.yaml)"
 metrics: "`up{job=~\".*pyroscope.*\"} == 0`"
 status: active
 status_note: in repository configuration

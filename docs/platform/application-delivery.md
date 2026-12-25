@@ -282,7 +282,7 @@ have no runtime effect.
    `sha-<short>` tag from the `build` job summary.
 2. Update every homelab consumer of that image in one pin pull request, then
    `make validate`, `make flux-push` and `make flux-sync`.
-3. Run the [local-stack E2E audit](../../local-stack/docs/e2e-audit.md) and the
+3. Run the [local-stack E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) and the
    [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned commits. Every row must pass
    before those commits are promoted and tagged.
 

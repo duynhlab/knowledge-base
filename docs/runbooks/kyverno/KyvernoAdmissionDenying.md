@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: errors
-source: "[`kyverno/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
+source: "[`kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
 metrics: "`kyverno_admission_requests_total{request_allowed=\"false\"}`"
 status: active
 dashboard: "GitOps → Kyverno"
@@ -84,7 +84,7 @@ _time:30m namespace:"kyverno" | filter _msg:~"denied|not allowed" | limit 50
    `disallow-default-namespace` exists because it is.
 2. If the refusal is legitimate but the workload must ship now, the sanctioned
    route is a `PolicyException` under
-   [`configs/kyverno/exceptions/`](../../../kubernetes/infra/configs/kyverno/exceptions/)
+   [`configs/kyverno/exceptions/`](repo:homelab/kubernetes/infra/configs/kyverno/exceptions/)
    carrying `platform.duynhlab.dev/owner` and `expires-at`, plus a row in
    [`policy-exceptions.md`](../../security/policy-exceptions.md). Add a
    **skip** case to the policy's fixture under `configs/kyverno/tests/` in the

@@ -7,7 +7,7 @@ environment: "GitHub organization `duynhlab`; no cluster mutation"
 changes_state: "Issues, relationships, labels, and Project fields"
 evidence_context: "Project and issue inventory inspected 2026-11-01; see linked trackers for current work"
 this_page_owns: "Work intake, selection, progress, and completion"
-not_this_page: "[Design approval](../decisions/README.md), [release gates](../../AGENTS.md#build-test-deploy), or PR text (the duynhlab plugin's `git-pr` skill)"
+not_this_page: "[Design approval](../decisions/README.md), [release gates](repo:homelab/AGENTS.md#build-test-deploy), or PR text (the duynhlab plugin's `git-pr` skill)"
 ---
 
 # Track platform work
@@ -58,7 +58,7 @@ Use one bracketed prefix and an English title when creating or renaming issues:
 | Independent accepted ADR implementation tracker | `[ADR-NNN] <decision title>` | `adr` |
 | RFC implementation index | `[RFC-NNNN] <tracking purpose>` | `Task` |
 
-Use the matching [issue form](../../.github/ISSUE_TEMPLATE/); its title is a default,
+Use the matching [issue form](repo:homelab/.github/ISSUE_TEMPLATE/); its title is a default,
 not an enforcement rule. Replace the ADR number placeholder. An RFC index uses
 `Task` and links its ADR trackers; it does not replace them or approve a design.
 ADR documentation obligations remain native `Task` sub-issues with the `[Docs]`
@@ -123,7 +123,7 @@ unset until that release is selected; use the organization Project across repos.
 
 ### Labels
 
-The catalog is [`.github/labels.yaml`](../../.github/labels.yaml). Label sync retains
+The catalog is [`.github/labels.yaml`](repo:homelab/.github/labels.yaml). Label sync retains
 automation-owned labels. Change a label used by tooling only after checking its
 consumers.
 

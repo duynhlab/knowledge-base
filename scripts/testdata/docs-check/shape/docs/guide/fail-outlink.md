@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "Links that leave docs."
 ---
 

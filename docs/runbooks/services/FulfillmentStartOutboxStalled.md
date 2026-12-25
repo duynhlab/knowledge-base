@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: availability / correctness
-manifest: "[`rfc0021-write-migration.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
+manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_fulfillment_start_outbox_oldest_age_seconds`"
 ---
 

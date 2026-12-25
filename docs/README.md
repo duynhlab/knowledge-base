@@ -27,7 +27,7 @@ The duynhlab platform runs 11 Go services, a React storefront and a back-office 
 | Compare the storefront and operator portal | [Frontend](./services/frontend/README.md) |
 | Find a repository, image or CI build | [Repositories](#repositories) |
 | Learn how these pages are written | [Docs conventions](./conventions.md) |
-| Write a page or follow the repository workflow | [Page templates](./_templates/README.md) and [agent instructions](../AGENTS.md) |
+| Write a page or follow the repository workflow | [Page templates](./_templates/README.md) and [agent instructions](repo:homelab/AGENTS.md) |
 
 ## Repositories
 

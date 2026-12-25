@@ -60,7 +60,7 @@ globally by the sorting key, which pamphlets on a shelf never do.
 | `active part` | A part that serves queries; merges demote their inputs to inactive (outdated) without deleting them immediately |
 | `asynchronous insert` | A server-side buffer that collects many small INSERT statements and flushes them as one block, trading immediate durability for fewer parts |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -179,7 +179,7 @@ study:
   than 18 merges lie behind it.
 - **Max block 456 is not proof of 457 client INSERT requests.** The deployed
   collector inserts with `async_insert=true` (repository fact —
-  [`otel-collector.yaml`](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)),
+  [`otel-collector.yaml`](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)),
   so one block typically aggregates many buffered insert queries; conversely a
   large flush can split into several blocks. Block numbers count blocks, not
   requests — and not rows. Measured: block numbers advanced from 7054 to 7210
@@ -222,11 +222,11 @@ Mutations are forbidden on this shared cluster
 ([observation safety](README.md#observation-safety)); they appear here only so
 you can recognize a five-field part name if one ever shows up in evidence.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Async-insert buffering before block formation | The ClickHouse exporter sets `async_insert: true` on its connection; batching upstream of it is 512–1024 items or 5 s | [`otel-collector.yaml`](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
+| Async-insert buffering before block formation | The ClickHouse exporter sets `async_insert: true` on its connection; batching upstream of it is 512–1024 items or 5 s | [`otel-collector.yaml`](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
 | Acknowledgement mode `wait_for_async_insert` | Not set in the exporter config, so the server default applies: acknowledge only after the buffer flushes to a part | [Async inserts](https://clickhouse.com/docs/optimize/asynchronous-inserts); live `system.settings`: `wait_for_async_insert = 1`, `changed = 0` (2026-09-30) | Observed |
 | One part per flushed block, per partition | Daily partitions (`PARTITION BY toDate(...)`) mean a flush spanning midnight writes at least two parts | [`10-otel_logs.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql) | Repository fact |
 | Whole-part TTL drops | `ttl_only_drop_parts = 1` on all three `otel` tables — expired data leaves as `RemovePart` of whole parts, never as row rewrites | [`10-otel_logs.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql), [`30-otel_traces_trace_id_ts.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/30-otel_traces_trace_id_ts.sql) | Repository fact |
@@ -239,7 +239,7 @@ writes per minute into a few blocks, and daily partitions keep every merge
 local to one day. When part counts still climb, the causes and responses are
 owned by [Parts, merges, partitions, and TTL](../parts-merges-and-ttl.md).
 
-## Observe it on the live cluster
+## Observe it
 
 This lab lists today's parts of `otel_logs`, decodes one from its name, and
 reads its lineage from `system.part_log`. The parts it names are the ones
@@ -447,7 +447,9 @@ Before continuing, explain these without rereading the chapter:
       support.
 - [ ] The trade-off merges buy: what gets cheaper, and what pays for it.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Parts, merges, partitions, and TTL](../parts-merges-and-ttl.md) — merge
   pressure, guard dimensions, TTL mechanics
@@ -460,7 +462,7 @@ Before continuing, explain these without rereading the chapter:
   replicas
 - [ClickHouse runtime audits](../audits/README.md) — dated part evidence
 
-## References
+### External references
 
 - [Parts — core concepts](https://clickhouse.com/docs/concepts/core-concepts/parts)
 - [Asynchronous inserts](https://clickhouse.com/docs/optimize/asynchronous-inserts)

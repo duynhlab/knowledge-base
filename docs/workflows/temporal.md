@@ -1149,7 +1149,7 @@ hand — which is why the shape is worth knowing rather than forgetting.
   registers **`VersioningBehaviorPinned`** in order-service — a saga holding money
   and stock is never moved onto a new build mid-flight.
 - A new build is **one line**: the image tag in
-  [`kubernetes/apps/order-worker.yaml`](../../kubernetes/apps/order-worker.yaml),
+  [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml),
   a single `WorkerDeployment` that is never copied. The controller creates the new
   versioned Deployment, registers the version, ramps `10% → 50%` with 30-second
   pauses, and promotes it to Current — no CronJob, no `kubectl create job`, and
@@ -1255,7 +1255,7 @@ How to deploy the worker, run the saga locally, and watch it in production.
 - **In-cluster.** Since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/)
   the worker is **not chart-rendered at all**: it is a `WorkerDeployment` (wired to the
   cluster-wide `ClusterConnection` `temporal-mop`, Worker Controller ≥ 1.10)
-  in [`kubernetes/apps/order-worker.yaml`](../../kubernetes/apps/order-worker.yaml)
+  in [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml)
   (namespace `order`), whose `spec.template` is a raw pod spec. The service chart is
   deliberately out of the path — the accepted cost is that nothing keeps that template
   in step with the chart's future defaults. The Temporal Worker Controller creates one

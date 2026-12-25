@@ -98,8 +98,8 @@ ports must be free; project isolation does not isolate host port bindings.
 
 ## Artifact and compatibility contract
 
-Image digests are pinned in the [Compose overlay](../../../../local-stack/compose.analytics.yaml);
-pg_cron package checksums are pinned in its [Dockerfile](../../../../local-stack/analytics/postgres/Dockerfile).
+Image digests are pinned in the [Compose overlay](repo:homelab/local-stack/compose.analytics.yaml);
+pg_cron package checksums are pinned in its [Dockerfile](repo:homelab/local-stack/analytics/postgres/Dockerfile).
 
 - Core source: tag `v0.37.5`, commit `053ba64d0ec492438977d4e2bbe5f7b511aeb6ba`.
 - Chart: `v0.9.16`, commit `68ffa1449384d155ea03d3676c8be44d294833d4`; its

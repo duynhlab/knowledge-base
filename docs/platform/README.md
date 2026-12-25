@@ -11,7 +11,7 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 | Page | When to read |
 |---|---|
 | [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts, seed data, full Flux graph, project tree |
-| [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](../../local-stack/docs/e2e-audit.md) |
+| [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) |
 | [`application-delivery.md`](application-delivery.md) | Add a service, ResourceSet contract, image pins, domain labels |
 
 ## Operate the cluster
@@ -74,7 +74,7 @@ specific Kustomization or run `make sync`.
 |-----|----------------|
 | [Track platform work](work-tracking.md) | Issue intake, priorities, Project views, and evidence before completion |
 | [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts, seed data, full Flux graph, project tree |
-| [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](../../local-stack/docs/e2e-audit.md) |
+| [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) |
 | [`application-delivery.md`](application-delivery.md) | Add a service, ResourceSet contract, image pins, domain labels |
 | [`envoy-gateway.md`](../networking/envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
 | [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) | Who owns `replicas`, the backlog signal and how to read it, the alert traps a Kind drill exposed |
@@ -91,7 +91,7 @@ Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/che
 
 ## References
 
-- [`kubernetes/clusters/local/`](../../kubernetes/clusters/local/) — Flux Kustomization CRs
-- [`kubernetes/infra/`](../../kubernetes/infra/) — controllers + configs
-- [`kubernetes/apps/`](../../kubernetes/apps/) — ResourceSets and InputProviders
-- [`terraform/README.md`](../../terraform/README.md) — Flux Operator bootstrap
+- [`kubernetes/clusters/local/`](repo:homelab/kubernetes/clusters/local/) — Flux Kustomization CRs
+- [`kubernetes/infra/`](repo:homelab/kubernetes/infra/) — controllers + configs
+- [`kubernetes/apps/`](repo:homelab/kubernetes/apps/) — ResourceSets and InputProviders
+- [`terraform/README.md`](repo:homelab/terraform/README.md) — Flux Operator bootstrap

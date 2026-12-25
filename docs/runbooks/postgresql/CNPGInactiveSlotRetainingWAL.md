@@ -1,7 +1,7 @@
 ---
 type: runbook
 severity: warning
-source: "deep-signal ([`deep-signals-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml))"
+source: "deep-signal ([`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml))"
 clusters: "`platform-db`, `product-db`"
 metrics: "`cnpg_pg_replication_slots_pg_wal_lsn_diff`, `cnpg_pg_replication_slots_active`, `cnpg_pg_replication_in_recovery`"
 grafana: CloudNativePG cluster board

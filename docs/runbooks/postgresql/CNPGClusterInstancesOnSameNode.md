@@ -3,7 +3,7 @@ type: runbook
 severity: warning
 source: chart
 status: gated
-status_note: "rule commented out in [`kustomization.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/kustomization.yaml) until production"
+status_note: "rule commented out in [`kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/kustomization.yaml) until production"
 ---
 
 # CNPGClusterInstancesOnSameNode
@@ -19,7 +19,7 @@ Violates HA spread assumption — single node failure can take out quorum.
 
 ## Diagnosis
 
-Production checklist from [`cnpg/README.md`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md):
+Production checklist from [`cnpg/README.md`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/README.md):
 
 1. Confirm `kube_pod_info` uses `exported_namespace` / `exported_pod` labels.
 2. Uncomment rule in kustomization when ready.

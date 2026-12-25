@@ -2,8 +2,8 @@
 type: runbook
 severity: critical
 category: availability
-source: "[`kyverno/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
-metrics: "`up{job=~\"kyverno-.*-metrics|kyverno-svc-metrics\"}`, `kyverno_info` — from the chart's per-controller ServiceMonitors ([`kyverno/helmrelease.yaml`](../../../kubernetes/infra/controllers/kyverno/helmrelease.yaml))"
+source: "[`kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
+metrics: "`up{job=~\"kyverno-.*-metrics|kyverno-svc-metrics\"}`, `kyverno_info` — from the chart's per-controller ServiceMonitors ([`kyverno/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/kyverno/helmrelease.yaml))"
 status: active
 dashboard: "GitOps → Kyverno"
 local_stack: "not present — no Kubernetes admission layer in the compose stack"

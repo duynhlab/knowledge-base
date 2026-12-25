@@ -65,7 +65,7 @@ vacuum), while write-back keeps its old division of labor.
 | `ring buffer` | A small private slot set for bulk reads/writes and vacuum, isolating them from the main pool |
 | `io_method` | PG 18 server setting selecting how asynchronous-eligible I/O executes: `worker` (default), `io_uring`, or `sync` |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -114,16 +114,16 @@ A read miss on PostgreSQL 18, in causal order:
    its evictions recycle ring slots (`pg_stat_io.reuses`, contexts `bulkread`
    / `vacuum`), so one reporting query cannot flush the hot working set.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Shared buffer pool size | `shared_buffers 256MB` per instance, `effective_cache_size 1.5GB` telling the planner about the OS cache above it | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Shared buffer pool size | `shared_buffers 256MB` per instance, `effective_cache_size 1.5GB` telling the planner about the OS cache above it | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 | PG 18 AIO configuration | `io_method`/`io_workers` unset in manifests → upstream defaults `worker` / 3 | [I/O settings](https://www.postgresql.org/docs/18/runtime-config-resource.html); absence in the manifest; live `pg_settings` on 2026-10-01 | Live observation (lab below) |
-| Readahead hinting | `effective_io_concurrency 200` (SSD-tuned); in 18 this feeds the AIO depth rather than only `fadvise` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [release notes](https://www.postgresql.org/docs/18/release-18.html) | Repository fact |
-| I/O timing visibility | `track_io_timing on`, so `pg_stat_io` `*_time` columns carry real milliseconds | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Per-backend-type I/O accounting | The `pg_stat_io` custom query exports reads/writes/hits/evictions/reuses with PG 18 `read_bytes`/`write_bytes` | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
-| Cache-effectiveness alerting | `CNPGLowCacheHitRatio` fires below 90 % hit rate under real load | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Readahead hinting | `effective_io_concurrency 200` (SSD-tuned); in 18 this feeds the AIO depth rather than only `fadvise` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [release notes](https://www.postgresql.org/docs/18/release-18.html) | Repository fact |
+| I/O timing visibility | `track_io_timing on`, so `pg_stat_io` `*_time` columns carry real milliseconds | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Per-backend-type I/O accounting | The `pg_stat_io` custom query exports reads/writes/hits/evictions/reuses with PG 18 `read_bytes`/`write_bytes` | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Cache-effectiveness alerting | `CNPGLowCacheHitRatio` fires below 90 % hit rate under real load | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 | Buffer-content inspection | `pg_buffercache` is **not installed** | [Extensions](../extensions.md) | Repository fact — disposable lab only |
 
 256MB of shared buffers under a 1Gi pod limit is a deliberate small-pool
@@ -131,7 +131,7 @@ bet: the OS page cache (and the Kind host's shared disk) absorbs the rest.
 That makes `pg_stat_io.evictions` the number to watch — a small pool under
 pressure evicts constantly, and the view names *who* paid for it.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads the effective AIO configuration and the per-process I/O ledger
 — which backend types read, wrote, hit, and evicted, in which contexts.
@@ -292,7 +292,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] One `pg_stat_io` row and the limit of what it proves.
 - [ ] The trade-off inside `shared_buffers 256MB` on a 1Gi pod.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Observability and troubleshooting](../observability-and-troubleshooting.md)
   — the symptom-first view of the same signals
@@ -300,7 +302,7 @@ Before continuing, explain these without rereading the chapter:
 - Previous: [Storage, pages, and tuples](02-storage-pages-and-tuples.md) ·
   Next: [WAL and checkpoints](04-wal-and-checkpoints.md)
 
-## References
+### External references
 
 - [PostgreSQL 18 — resource consumption and I/O settings](https://www.postgresql.org/docs/18/runtime-config-resource.html)
 - [PostgreSQL 18 — `pg_stat_io`](https://www.postgresql.org/docs/18/monitoring-stats.html)

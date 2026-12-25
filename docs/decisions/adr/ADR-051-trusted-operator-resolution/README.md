@@ -250,7 +250,7 @@ a new ADR that supersedes this one.
   exhaustion paths create this queue
 - [`docs/services/api/order.md`](../../../services/api/order.md) — the as-built contract
 - [OrderManualReviewBacklog runbook](../../../runbooks/services/OrderManualReviewBacklog.md)
-- [local-stack E2E audit](../../../../local-stack/docs/e2e-audit.md) — row A20
+- [local-stack E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) — row A20
 
 ## History
 

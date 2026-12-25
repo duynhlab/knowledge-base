@@ -35,7 +35,7 @@ dialect, a **second config language** that must be kept semantically in sync wit
 cluster's manifests by hand. Eleven services gate on its `service_healthy` state (a
 `kong health` healthcheck), and the frontend gates on the gateway. This compose stack
 carries the platform's **E2E release-audit gate**
-([`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md)): all
+([`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md)): all
 A/B/C rows are mandatory before any tag that touches a service repo, `pkg`, gateway
 config, `compose.yaml`, or the SPA.
 
@@ -230,7 +230,7 @@ new ADR that supersedes this one.
 - [RFC-0024 research](../../rfc/RFC-0024/research.md) — standalone-mode verification (Context7 audit row), blast-radius local-stack row, FAQ on the one honest unknown
 - [ADR-044](../ADR-044-envoy-gateway-platform-edge/) — the edge whose local story this decides
 - [ADR-045](../ADR-045-local-first-edge-rate-limiting/) — the rate-limit mechanism the spike must prove locally
-- [`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) — the gate whose placement this ADR conditions
+- [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — the gate whose placement this ADR conditions
 
 ## History
 

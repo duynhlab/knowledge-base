@@ -258,4 +258,4 @@ rather than discovered.
 - [ADR-049](../../adr/ADR-049-admin-portal-tanstack-spa/) — the portal stack and the revisit trigger this RFC exercises
 - [ADR-043](../../adr/ADR-043-oidc-browser-workload-trust/) — the browser auth model kept unchanged
 - [RFC-0015](../RFC-0015/README.md) — the checkout funnel the storefront implements
-- [`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) — Phase B rows to rewrite
+- [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — Phase B rows to rewrite

@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Notification records email and SMS attempts and exposes a user inbox."
 ---
 
@@ -11,17 +12,17 @@ so a failed notice never rolls back the order that triggered it.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`notification.yaml`](../../../kubernetes/apps/services/notification.yaml) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`notification.yaml`](repo:homelab/kubernetes/apps/services/notification.yaml) |
 | **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [Operations](#operations) |
 | **HTTP server** | private + internal send twins · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/notification/v1/private/` only; internal send routes stay off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/notification/v1/private/` only; internal send routes stay off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | `NotificationService/SendEmail`, `SendSMS` · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | gRPC participant: after the pivot, and after a refund | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | None | None | — |
 
-Known gaps: [provider, dedupe, and no-caller surfaces](#known-gaps).
+Limits: [provider, dedupe, and no-caller surfaces](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -31,16 +32,6 @@ Known gaps: [provider, dedupe, and no-caller surfaces](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | User subject, recipient address or phone, subject, and message body |
 | **Design records** | None |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Participant (gRPC) |
-| **Workflow** | `OrderFulfillmentWorkflow` and `CancellationWorkflow` (both owned by order, run by order-worker) |
-| **This service's steps** | `SendNotification`, `SendReceipt` (fulfillment, after the `ConfirmOrder` pivot); `SendRefundNotification` (fulfillment, after the refund that compensates a failed confirm; cancellation, after it refunds a captured payment). All call `SendEmail`; best-effort, **no compensation** |
-| **Idempotency** | `delivery_key` on `SendEmailRequest`: the saga sends `order:<id>:type:<t>:version:1`, and a retried activity replays the original inbox row ([Delivery semantics](#delivery-semantics--at-least-once-best-effort-never-blocking)) |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
 
@@ -84,34 +75,7 @@ flowchart LR
 Both transports are thin adapters over the same logic layer, so gRPC and HTTP
 return identical notification objects. `SendSMS` and the internal HTTP send
 twins are wired but have **no live caller** (kept documented — see
-[Known gaps](#known-gaps)).
-
-## Data model
-
-One table, owner-scoped by `user_id`:
-
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | `SERIAL PRIMARY KEY` | Returned as a string on the wire |
-| `user_id` | `VARCHAR(255) NOT NULL` | The Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
-| `title` | `VARCHAR(255) NOT NULL` | Email subject / `"SMS"` |
-| `message` | `TEXT` | Email body / SMS text |
-| `type` | `VARCHAR(50)` | `email` or `sms` from the send path; seed also uses domain types (`order_placed`, …) |
-| `read` | `BOOLEAN DEFAULT FALSE` | The only mutable field |
-| `delivery_key` | `VARCHAR(255)`, nullable | Send idempotency key; partial unique index `uq_notifications_delivery_key` where not null (migration `000002_delivery_key`) |
-| `created_at` | `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` | RFC3339 on the wire |
-
-Two quirks worth knowing:
-
-- **No `status` column.** The API's `status` field is synthesized as `"sent"`
-  by the repository on every read and write — the schema has no delivery
-  state because no delivery provider exists yet.
-- **Title/message fallback.** If one of title/message is empty, the other is
-  substituted on both write and read, so neither field is ever blank in a
-  response.
-
-Seed data (local/dev only, `seed` subcommand — never `migrate`) loads 8 demo
-notifications across 3 users with mixed read state.
+[Limits](#limits)).
 
 ## HTTP API
 
@@ -186,9 +150,46 @@ binding rules (`user_id`, `subject`, `body` required); the gRPC path does
 **not** — subject/body arrive as-is and the repository's title/message
 fallback fills any blank. Storage failures map to `Internal`.
 
-## Business rules & techniques
+## Data model
 
-### Delivery semantics — at-least-once, best-effort, never blocking
+One table, owner-scoped by `user_id`:
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `SERIAL PRIMARY KEY` | Returned as a string on the wire |
+| `user_id` | `VARCHAR(255) NOT NULL` | The Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) — identity lives in the IdP, **no FK** |
+| `title` | `VARCHAR(255) NOT NULL` | Email subject / `"SMS"` |
+| `message` | `TEXT` | Email body / SMS text |
+| `type` | `VARCHAR(50)` | `email` or `sms` from the send path; seed also uses domain types (`order_placed`, …) |
+| `read` | `BOOLEAN DEFAULT FALSE` | The only mutable field |
+| `delivery_key` | `VARCHAR(255)`, nullable | Send idempotency key; partial unique index `uq_notifications_delivery_key` where not null (migration `000002_delivery_key`) |
+| `created_at` | `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` | RFC3339 on the wire |
+
+Two quirks worth knowing:
+
+- **No `status` column.** The API's `status` field is synthesized as `"sent"`
+  by the repository on every read and write — the schema has no delivery
+  state because no delivery provider exists yet.
+- **Title/message fallback.** If one of title/message is empty, the other is
+  substituted on both write and read, so neither field is ever blank in a
+  response.
+
+Seed data (local/dev only, `seed` subcommand — never `migrate`) loads 8 demo
+notifications across 3 users with mixed read state.
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | Participant (gRPC) |
+| **Workflow** | `OrderFulfillmentWorkflow` and `CancellationWorkflow` (both owned by order, run by order-worker) |
+| **This service's steps** | `SendNotification`, `SendReceipt` (fulfillment, after the `ConfirmOrder` pivot); `SendRefundNotification` (fulfillment, after the refund that compensates a failed confirm; cancellation, after it refunds a captured payment). All call `SendEmail`; best-effort, **no compensation** |
+| **Idempotency** | `delivery_key` on `SendEmailRequest`: the saga sends `order:<id>:type:<t>:version:1`, and a retried activity replays the original inbox row ([Delivery semantics](#delivery-semantics-at-least-once-best-effort-never-blocking)) |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+## Business rules
+
+### Delivery semantics: at-least-once, best-effort, never blocking
 
 Order's workflows call `SendEmail` at three points: the confirmation and the
 receipt after the pivot (`ConfirmOrder`), and the refund notice after a
@@ -227,7 +228,7 @@ Every customer-facing read and mutation of the inbox filters by `user_id`
 read) filter by `id` and `user_id` together. No inbox path fetches a
 notification without the owner. The one owner-free lookup is the delivery-key
 replay on the trusted send path
-([Delivery semantics](#delivery-semantics--at-least-once-best-effort-never-blocking)). Enumeration
+([Delivery semantics](#delivery-semantics-at-least-once-best-effort-never-blocking)). Enumeration
 returns `404` uniformly.
 
 ### Bounded business metrics
@@ -241,7 +242,7 @@ SDK's default buckets (sized for milliseconds) would collapse every sub-10s
 send into the first bucket. Labels are bounded enumerable values (RFC-0017):
 no ids, no recipient text.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Transport | Purpose |
 |-----------|------|-----------|---------|
@@ -251,17 +252,6 @@ no ids, no recipient text.
 
 Cluster gRPC address: `dns:///notification.notification.svc.cluster.local:9090`
 (local-stack: `dns:///notification:9090`).
-
-## Known gaps
-
-- **`SendSMS` has no caller** — RPC and HTTP twin are implemented and tested
-  but nothing dials them. Kept documented per platform policy (No caller).
-- **Internal HTTP send twins have no caller** — machine producers use gRPC;
-  the twins remain as transport parity, fenced off the edge.
-- **No real email/SMS provider** — `status` is hardcoded `"sent"`; delivery
-  is persistence. The latency histogram already wraps the seam.
-- **`SendSMS` has no delivery key** — only `SendEmailRequest` carries
-  `delivery_key`; an SMS send has no caller today, so nothing retries it.
 
 ## Operations
 
@@ -296,7 +286,7 @@ Cluster gRPC address: `dns:///notification.notification.svc.cluster.local:9090`
     -H "Authorization: Bearer $TOKEN"
   ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/notification-service`](https://github.com/duynhlab/notification-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -313,7 +303,18 @@ Paths in [`duynhlab/notification-service`](https://github.com/duynhlab/notificat
 | | `db/migrations/sql/`, `db/seed/sql/` | Schema / seed |
 | | `pkg/proto/notification/v1/notification.proto` | Proto |
 
-## References
+## Limits
+
+- **`SendSMS` has no caller** — RPC and HTTP twin are implemented and tested
+  but nothing dials them. Kept documented per platform policy (No caller).
+- **Internal HTTP send twins have no caller** — machine producers use gRPC;
+  the twins remain as transport parity, fenced off the edge.
+- **No real email/SMS provider** — `status` is hardcoded `"sent"`; delivery
+  is persistence. The latency histogram already wraps the seam.
+- **`SendSMS` has no delivery key** — only `SendEmailRequest` carries
+  `delivery_key`; an SMS send has no caller today, so nothing retries it.
+
+## Related
 
 - [api.md](../communication.md) — shared auth, error envelope, pagination, gRPC runtime model
 - [workflows.md](../../workflows/registry.md) — workflow registry
@@ -321,3 +322,9 @@ Paths in [`duynhlab/notification-service`](https://github.com/duynhlab/notificat
 - [order.md](./order.md) — the orchestrator's contract
 - [Service contracts](../README.md#service-contracts)
 - [microservices.md](../catalog.md) — feature matrix
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

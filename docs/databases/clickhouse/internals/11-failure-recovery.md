@@ -59,7 +59,7 @@ and absence of *data* are different symptoms.
 Shared meanings of *part*, *merge*, *replica*, and *Keeper* are in the
 [learning-path glossary](README.md#shared-glossary).
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -144,17 +144,17 @@ deliberately observed only naturally occurring behavior.
 | One PVC lost | Two replicas serve everything | Third replica until it refetches | Nothing — parts refetch from peers; cold metadata rebuilds by fetch, not from the bucket |
 | All three PVCs + bucket | — | — | Everything: **no backup exists** (repository fact — [ADR-065 § out of scope](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md#out-of-scope)); on Kind one node filesystem is exactly this blast radius |
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Alert-to-layer mapping | 23 alert rules in group `observability-clickhouse`, each with a runbook, covering every layer in the tree | [Alert rules](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml); [runbook index](../../../runbooks/clickhouse/README.md) | Repository fact |
+| Alert-to-layer mapping | 23 alert rules in group `observability-clickhouse`, each with a runbook, covering every layer in the tree | [Alert rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml); [runbook index](../../../runbooks/clickhouse/README.md) | Repository fact |
 | Read-only detection | `ClickHouseReadonlyReplica` on `ReadonlyReplica > 0` for 5m | Same rules file | Repository fact |
 | Lag detection | `ClickHouseReplicationLag` on max absolute delay > 300s for 10m | Same rules file | Repository fact |
 | Parts-pressure detection | `ClickHouseTooManyParts*` at 300 — a tenth of the upstream delay threshold, so the alert leads the engine's own throttle by design | Same rules file; [upstream defaults](https://clickhouse.com/docs/reference/settings/merge-tree-settings/parts-to) | Repository fact + upstream invariant |
-| Schema as code | DDL ships as a digest-pinned image; drift is a diff between `SHOW CREATE TABLE` and the [SQL files](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/00-database.sql) | [Schema Job](../../../../kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
+| Schema as code | DDL ships as a digest-pinned image; drift is a diff between `SHOW CREATE TABLE` and the [SQL files](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/00-database.sql) | [Schema Job](repo:homelab/kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
 | Data-loss signal | `ClickHouseReplicatedDataLoss` (critical, 1m) watches lost-part counters | Same rules file | Repository fact |
-| No restore path | No `clickhouse-backup`; durability = 3 replicas + per-replica cold objects | Absence across `kubernetes/`; [chapter 10](10-storage-s3.md#how-homelab-uses-it) | Repository fact |
+| No restore path | No `clickhouse-backup`; durability = 3 replicas + per-replica cold objects | Absence across `kubernetes/`; [chapter 10](10-storage-s3.md#on-this-platform) | Repository fact |
 
 The deliberate asymmetry is worth stating: the platform invests in *detection*
 (23 alerts, one runbook each) and in *redundancy* (three replicas, quorum
@@ -162,7 +162,7 @@ coordination), and explicitly not in *restore* (no backups). For 90-day
 telemetry that trade is coherent — but it means the diagnosis tree's job is to
 keep small failures from compounding into its one unrecoverable leaf.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab is the healthy-baseline sweep: run the tree's core evidence queries
 when nothing is wrong, so you know each fingerprint's normal shape before an
@@ -357,7 +357,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off this platform made between redundancy and restore, and the
       one failure it cannot come back from.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [ClickHouse operations](../operations.md) — triage order, health ladder, and
   the recovery checklist this chapter deliberately does not copy
@@ -370,7 +372,7 @@ Before continuing, explain these without rereading the chapter:
 - [Scaling decisions](12-scaling.md) — the next chapter: when the recurring
   fingerprint is capacity, not fault
 
-## References
+### External references
 
 - [ClickHouse: data replication — recovery after failures](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication)
 - [ClickHouse: `system.replicas`](https://clickhouse.com/docs/reference/system-tables/replicas)

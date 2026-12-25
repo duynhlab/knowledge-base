@@ -61,7 +61,7 @@ where the analogy stops matching ClickHouse.
 |---|---|
 | `{term}` | {One-sentence definition} |
 
-## How it works internally
+## How it works
 
 <!--
 Start with invariants, then explain implementation detail. Cover the applicable
@@ -103,7 +103,7 @@ reference state must appear in the node or edge label.
 - {The relationship the diagram makes visible.}
 - {The tempting but incorrect conclusion the diagram does not imply.}
 
-## How homelab uses it
+## On this platform
 
 <!--
 Separate generic ClickHouse mechanics from deployment-specific facts. Link the
@@ -117,7 +117,7 @@ smallest canonical source. Do not copy large manifest or DDL blocks.
 Explain why the deployed setting matters to the mechanism. Do not turn this
 section into a configuration inventory.
 
-## Observe it on the live cluster
+## Observe it
 
 <!--
 This is one embedded evidence lab, not a general runbook. It must be bounded,
@@ -232,7 +232,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] {One real output row and the limit of what it proves.}
 - [ ] {The main cost or trade-off of this mechanism.}
 
-## Related documentation
+## Related
+
+### On this site
 
 <!--
 Link canonical in-repo owners. Use descriptive link text. Keep “read next” to
@@ -242,7 +244,7 @@ five deliberate choices or fewer.
 - {Canonical platform or operations page}
 - {Previous or next learning chapter}
 
-## References
+### External references
 
 <!--
 Use current primary sources: official documentation, source code, specification,
@@ -255,7 +257,7 @@ as well as listing the source here.
 ---
 <!-- Keep observation dates with their evidence; use Git/PRs for editorial history. -->
 
-## Review gate — do not copy into the published chapter
+## Review gate: do not copy into the published chapter
 
 ### Purpose and progression
 

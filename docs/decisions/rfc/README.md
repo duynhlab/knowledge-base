@@ -38,7 +38,7 @@ diagram *before* anyone builds it. Examples:
 | **Template** | [`RFC-0000/`](RFC-0000/) (v3) | Copy source only — **never** a live proposal | — |
 | **Research** | `RFC-NNNN/research.md` | [`RFC-0000/research.md`](RFC-0000/research.md) | What **real-world problem** are we solving, how does the tech work, and how does it compare to what we run? |
 | **RFC** | `RFC-NNNN/README.md` | [`RFC-0000/README.md`](RFC-0000/README.md) (v3) | What do we decide, target architecture, rollout? |
-| **Domain doc** (optional) | `docs/<area>/<topic>/README.md` | [`AGENTS.md`](../../../AGENTS.md) docs conventions | How does it work **in this platform**? |
+| **Domain doc** (optional) | `docs/<area>/<topic>/README.md` | [`AGENTS.md`](repo:homelab/AGENTS.md) docs conventions | How does it work **in this platform**? |
 
 **Flow:** real-world problem in `research.md` → [research review gate](RFC-0000/research.md#research-review-gate)
 → `README.md` → architecture review → ADR(s) at **`Proposed`** → **`Accepted`** →
@@ -56,7 +56,7 @@ Full ADR process: [`adr/README.md`](../adr/README.md).
    set Status **`provisional`** in this index (replaces `researching`).
 4. **Optional domain doc** — owner picks `docs/<area>/<topic>/README.md`; distill from
    research; link both ways; register in [`docs/README.md`](../../README.md) and the area
-   index. Follow [`AGENTS.md`](../../../AGENTS.md) docs conventions (house shape, English,
+   index. Follow [`AGENTS.md`](repo:homelab/AGENTS.md) docs conventions (house shape, English,
    **planned** vs **deployed**).
 5. **Architecture review** — identify independent decisions; create ADR(s) under
    [`adr/`](../adr/) at **`Proposed`** (copy [`ADR-0000-template/`](../adr/ADR-0000-template/));
@@ -156,7 +156,7 @@ when someone starts research (owner OK → `research.md` → index `researching`
 | Candidate | Scope | Source |
 |-----------|-------|--------|
 | **RFC-0016** — async payment confirmation via Temporal *(reserved; absorbed into [RFC-0021](RFC-0021/) phase 6 — number retired, do not backfill)* | platform-wide | [RFC-0015](RFC-0015/) |
-| **Atlantis** PR-driven Terraform | infra | [`terraform/`](../../../terraform/) |
+| **Atlantis** PR-driven Terraform | infra | [`terraform/`](repo:homelab/terraform/) |
 | **Alert delivery** (Slack via OpenBAO + PagerDuty) | infra | `docs/observability/alerting/` |
 | ~~**Trace/log backend consolidation**~~ — **promoted to [RFC-0027](RFC-0027/)** (owner reserved the number 2026-08-23) | platform-wide | [RFC-0014](RFC-0014/), [RFC-0019](RFC-0019/) |
 | **Authorization (RBAC/ABAC)** — claim population + enforcement; claim population moves to Keycloak roles under [RFC-0022](RFC-0022/); the first enforcement (role gate + `protected` routes) ships with [RFC-0023](RFC-0023/); fine-grained roles remain here | platform-wide | [RFC-0009](RFC-0009/) O1 |

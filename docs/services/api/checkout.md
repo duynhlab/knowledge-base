@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Checkout manages a short-lived purchase session and validates the cart before handing it to Order."
 ---
 
@@ -11,17 +12,17 @@ order-service — which remains the only writer of orders.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`checkout.yaml`](../../../kubernetes/apps/services/checkout.yaml) |
-| **Runtime modes** | `api` + `migrate` + `worker` | Implemented | [Operations](#operations) · [Code map](#code-map) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`checkout.yaml`](repo:homelab/kubernetes/apps/services/checkout.yaml) |
+| **Runtime modes** | `api` + `migrate` + `worker` | Implemented | [Operations](#operations) · [Where it lives](#where-it-lives) |
 | **HTTP server** | private only · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/checkout/v1/private/` with customer-realm JWT policy | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/checkout/v1/private/` with customer-realm JWT policy | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | None; client only | None | — |
 | **gRPC clients** | cart, product, inventory, shipping, and order | Implemented | [gRPC API](#grpc-api) |
 | **Worker** | `checkout-worker` · queue `checkout` | Implemented | [Temporal participation](#temporal-participation) |
 | **Temporal** | Orchestrates `AbandonedCheckoutWorkflow` | Implemented | [Temporal participation](#temporal-participation) · [registry](../../workflows/registry.md#registry) |
 | **Events** | None | None | — |
 
-Known gaps: [contention and planned mTLS](#known-gaps).
+Limits: [contention and planned mTLS](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -31,17 +32,6 @@ Known gaps: [contention and planned mTLS](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | Customer subject, shipping address, and opaque payment-method token; PAN-shaped input is rejected |
 | **Design records** | [RFC-0015](../../decisions/rfc/RFC-0015/) · [RFC-0021](../../decisions/rfc/RFC-0021/) · [ADR-019](../../decisions/adr/ADR-019-session-expiry-model/) · [ADR-020](../../decisions/adr/ADR-020-checkout-revalidation-policy/) · [ADR-021](../../decisions/adr/ADR-021-cart-grpc-read-surface/) · [ADR-027](../../decisions/adr/ADR-027-inventory-sole-stock-authority/) · [ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Orchestrator |
-| **Workflow** | `AbandonedCheckoutWorkflow` — one per session, Signal-With-Start from every mutation |
-| **Worker** | `checkout-worker` · task queue `checkout` · namespace `mop` (local-stack + cluster) |
-| **Activities** | `ExpireIfDue` — in-process, touches only the checkout DB (no external participants) |
-| **Idempotency** | The DB `expires_at` deadline is the only authority (ADR-019); the activity expires a row iff `expires_at <= now()`, otherwise re-arms to the DB clock |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [Abandonment section below](#abandonment-p2-implemented--the-timer-is-a-wake-up-never-a-verdict) |
 
 ## Why it exists
 
@@ -90,6 +80,46 @@ flowchart LR
 checkout is a **client-only** service: nothing dials into it except the edge
 (no gRPC server, no internal HTTP surface). Every outbound east-west call is gRPC
 via `pkg/grpcx` — see [api.md § gRPC Runtime Model](../communication.md#grpc-runtime-model).
+
+## HTTP API
+
+All routes are `private` — the edge's `jwt-edge` SecurityPolicy is the coarse filter, in-service
+`pkg/authmw` is authoritative, and sessions are **owner-scoped** by the JWT
+`user_id`. The path uses a process-named segment like auth (literal
+`checkout` segment, resources nested; v3.0.1).
+
+| Method | Path | Purpose | Errors worth knowing |
+|--------|------|---------|----------------------|
+| `POST` | `/checkout/v1/private/checkout/sessions` | Snapshot cart + re-validate prices → session `open`. **201** created, **200** existing active session (idempotent) | `409 CONFLICT` empty cart; `409 ITEM_NOT_ORDERABLE` (flat — no session exists yet to requote) when inventory does not track a cart SKU, no `Retry-After` ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/)); `503` + `Retry-After: 2` when cart/product/inventory is unreachable (0.5.1) or checkout's own database is unavailable (0.6.1) |
+| `GET` | `/checkout/v1/private/checkout/sessions/:id` | Session + items + totals | `404` unknown **or someone else's** (anti-IDOR — indistinguishable); `410 SESSION_EXPIRED` past TTL; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+| `PUT` | `/checkout/v1/private/checkout/sessions/:id/address` | Store the shipping address → `address_set` (re-editable from any pre-confirm state) | `400` missing/oversized fields; `409 INVALID_TRANSITION` from terminal states; `503` + `Retry-After: 2` datastore unavailable (0.6.1, see below) |
+| `PUT` | `/checkout/v1/private/checkout/sessions/:id/shipping` | `{"shipping_method": "standard"}` → `shipping_set`. The fee comes from shipping's `GetQuote` (method × destination region) and a flat tax (seeded `tax_rules`, basis points on subtotal + fee) composes the total — all in minor units, recomputed in SQL | `400 VALIDATION_ERROR` unknown method/region; `409 INVALID_TRANSITION` before an address exists; `500 INTERNAL_ERROR` on shipping outage (only create and confirm map upstream failures to `503` + `Retry-After` — a known asymmetry); `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+| `PUT` | `/checkout/v1/private/checkout/sessions/:id/payment` | `{"payment_method_token": "tok_…"}` → `ready`. Opaque `tok_` references ONLY — PAN-shaped input is rejected **before** any persistence and never echoed (the order/payment rule) | `400 VALIDATION_ERROR` non-tok\_ input; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+| `POST` | `/checkout/v1/private/checkout/sessions/:id/confirm` | The idempotent order handoff (below). Header `Idempotency-Key` REQUIRED (≤120 chars). **201** with the completed session incl. `order_id`; replays return the cached 201 | `400 IDEMPOTENCY_KEY_REQUIRED`; `409 PRICE_CHANGED` / `409 STOCK_UNAVAILABLE` (session requoted → `shipping_set`, **key not consumed** — re-review and confirm again with the same key); `409 CONFLICT` another confirm in flight; `409 IDEMPOTENCY_CONFLICT` same key, different session; `503` + `Retry-After` on a product/inventory transient before the order attempt — the session drops back to `ready` and any key may retry (0.10.4; it stayed `confirming` and bound to the old key before, so a lost key saw `409 CONFLICT` until the TTL) — or on an order transient or checkout's own datastore unavailable (0.6.1) — retry with the SAME key; `409 ITEM_NOT_ORDERABLE` **with the requoted session attached** when inventory does not track a SKU — the session is dropped back to `shipping_set` first (key not consumed), because that condition is persistent until an operator receives stock and `confirming` has no exit ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/); see below) |
+| `POST` | `/checkout/v1/private/checkout/sessions/:id/promo` | `{"code"}` attaches a promo after a validated preview (see [Promo codes](#promo-codes-p4-implemented-apply-is-a-preview-confirm-is-the-ledger)) | `404 PROMO_INVALID` unknown code; `409 PROMO_EXPIRED` / `409 PROMO_EXHAUSTED` (a spent global cap or per-user limit — `409` here since 0.7.1, matching the confirm gate; it answered `500` before); `409 INVALID_TRANSITION` from a terminal state; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+| `DELETE` | `/checkout/v1/private/checkout/sessions/:id/promo` | Detach the promo | — |
+| `DELETE` | `/checkout/v1/private/checkout/sessions/:id` | Cancel (idempotent on cancelled AND on a session the timer just expired) | `409 INVALID_TRANSITION` on completed; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+
+Platform conventions apply: `snake_case` JSON, resources returned directly
+(no wrapper envelope), the `{"error","code"}` [error envelope](../communication.md#error-envelope),
+and dollars on the wire (minor units internally, like order).
+
+## gRPC API
+
+None — checkout runs **no gRPC server** (client only). Outbound calls, all
+via `pkg/grpcx` on `dns:///<service>.<ns>.svc.cluster.local:9090`:
+
+| Callee RPC | Used for | Saga | Contract owner |
+|------------|----------|------|----------------|
+| `cart.v1/GetCart` | Session snapshot (read-only, ADR-021) | — | [cart.md](./cart.md) |
+| `product.v1/BatchGetCurrentPrices` | Price re-validation (cache-bypass, ADR-020) — the price half of the split read | — | [product.md](./product.md) |
+| `inventory.v1/CheckAvailability` | Availability re-validation (RFC-0021 — inventory is the only availability authority) — fails closed at confirm (`503`), never maps to out-of-stock. `unknown_sku_ids` (a SKU with no balance row) is failed closed **and** requoted out of `confirming`: the condition is persistent, and a persistent condition parked in `confirming` has no exit — no FSM edge to `cancelled`, `lazyExpire` skips the state, and `FindActiveByUserID` keeps returning it. The SKU ids go to the log and the span, never the response body. An untracked SKU (`unknown_sku_ids`) answers `409 ITEM_NOT_ORDERABLE` — a persistent conflict for the operator to fix, distinct from `STOCK_UNAVAILABLE`'s wait-for-restock ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/)); transient upstream failure keeps the retryable `503` | — | [inventory.md](./inventory.md) |
+| `shipping.v1/GetQuote` | Shipping fee (method × region) | — | [shipping.md](./shipping.md) |
+| `order.v1/CreateOrder` | The confirm handoff (idempotent, ADR-018) | — | [order.md](./order.md) |
+
+The order-fulfillment saga starts inside order-service, never here — the
+`AbandonedCheckoutWorkflow` has no gRPC participants (in-process activities
+only).
 
 ## Data model
 
@@ -144,49 +174,20 @@ expired** (not even lazily): a confirm with an order handoff in flight must
 finish as `completed` or drop back to `shipping_set` — it is never yanked
 mid-flight.
 
-## HTTP API
+## Temporal participation
 
-All routes are `private` — the edge's `jwt-edge` SecurityPolicy is the coarse filter, in-service
-`pkg/authmw` is authoritative, and sessions are **owner-scoped** by the JWT
-`user_id`. The path uses a process-named segment like auth (literal
-`checkout` segment, resources nested; v3.0.1).
+| Field | Value |
+|-------|-------|
+| **Role** | Orchestrator |
+| **Workflow** | `AbandonedCheckoutWorkflow` — one per session, Signal-With-Start from every mutation |
+| **Worker** | `checkout-worker` · task queue `checkout` · namespace `mop` (local-stack + cluster) |
+| **Activities** | `ExpireIfDue` — in-process, touches only the checkout DB (no external participants) |
+| **Idempotency** | The DB `expires_at` deadline is the only authority (ADR-019); the activity expires a row iff `expires_at <= now()`, otherwise re-arms to the DB clock |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [Abandonment section below](#abandonment-p2-implemented-the-timer-is-a-wake-up-never-a-verdict) |
 
-| Method | Path | Purpose | Errors worth knowing |
-|--------|------|---------|----------------------|
-| `POST` | `/checkout/v1/private/checkout/sessions` | Snapshot cart + re-validate prices → session `open`. **201** created, **200** existing active session (idempotent) | `409 CONFLICT` empty cart; `409 ITEM_NOT_ORDERABLE` (flat — no session exists yet to requote) when inventory does not track a cart SKU, no `Retry-After` ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/)); `503` + `Retry-After: 2` when cart/product/inventory is unreachable (0.5.1) or checkout's own database is unavailable (0.6.1) |
-| `GET` | `/checkout/v1/private/checkout/sessions/:id` | Session + items + totals | `404` unknown **or someone else's** (anti-IDOR — indistinguishable); `410 SESSION_EXPIRED` past TTL; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
-| `PUT` | `/checkout/v1/private/checkout/sessions/:id/address` | Store the shipping address → `address_set` (re-editable from any pre-confirm state) | `400` missing/oversized fields; `409 INVALID_TRANSITION` from terminal states; `503` + `Retry-After: 2` datastore unavailable (0.6.1, see below) |
-| `PUT` | `/checkout/v1/private/checkout/sessions/:id/shipping` | `{"shipping_method": "standard"}` → `shipping_set`. The fee comes from shipping's `GetQuote` (method × destination region) and a flat tax (seeded `tax_rules`, basis points on subtotal + fee) composes the total — all in minor units, recomputed in SQL | `400 VALIDATION_ERROR` unknown method/region; `409 INVALID_TRANSITION` before an address exists; `500 INTERNAL_ERROR` on shipping outage (only create and confirm map upstream failures to `503` + `Retry-After` — a known asymmetry); `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
-| `PUT` | `/checkout/v1/private/checkout/sessions/:id/payment` | `{"payment_method_token": "tok_…"}` → `ready`. Opaque `tok_` references ONLY — PAN-shaped input is rejected **before** any persistence and never echoed (the order/payment rule) | `400 VALIDATION_ERROR` non-tok\_ input; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
-| `POST` | `/checkout/v1/private/checkout/sessions/:id/confirm` | The idempotent order handoff (below). Header `Idempotency-Key` REQUIRED (≤120 chars). **201** with the completed session incl. `order_id`; replays return the cached 201 | `400 IDEMPOTENCY_KEY_REQUIRED`; `409 PRICE_CHANGED` / `409 STOCK_UNAVAILABLE` (session requoted → `shipping_set`, **key not consumed** — re-review and confirm again with the same key); `409 CONFLICT` another confirm in flight; `409 IDEMPOTENCY_CONFLICT` same key, different session; `503` + `Retry-After` on a product/inventory transient before the order attempt — the session drops back to `ready` and any key may retry (0.10.4; it stayed `confirming` and bound to the old key before, so a lost key saw `409 CONFLICT` until the TTL) — or on an order transient or checkout's own datastore unavailable (0.6.1) — retry with the SAME key; `409 ITEM_NOT_ORDERABLE` **with the requoted session attached** when inventory does not track a SKU — the session is dropped back to `shipping_set` first (key not consumed), because that condition is persistent until an operator receives stock and `confirming` has no exit ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/); see below) |
-| `POST` | `/checkout/v1/private/checkout/sessions/:id/promo` | `{"code"}` attaches a promo after a validated preview (see [Promo codes](#promo-codes-p4-implemented--apply-is-a-preview-confirm-is-the-ledger)) | `404 PROMO_INVALID` unknown code; `409 PROMO_EXPIRED` / `409 PROMO_EXHAUSTED` (a spent global cap or per-user limit — `409` here since 0.7.1, matching the confirm gate; it answered `500` before); `409 INVALID_TRANSITION` from a terminal state; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
-| `DELETE` | `/checkout/v1/private/checkout/sessions/:id/promo` | Detach the promo | — |
-| `DELETE` | `/checkout/v1/private/checkout/sessions/:id` | Cancel (idempotent on cancelled AND on a session the timer just expired) | `409 INVALID_TRANSITION` on completed; `503` + `Retry-After: 2` datastore unavailable (0.6.1) |
+## Business rules
 
-Platform conventions apply: `snake_case` JSON, resources returned directly
-(no wrapper envelope), the `{"error","code"}` [error envelope](../communication.md#error-envelope),
-and dollars on the wire (minor units internally, like order).
-
-## gRPC API
-
-None — checkout runs **no gRPC server** (client only). Outbound calls, all
-via `pkg/grpcx` on `dns:///<service>.<ns>.svc.cluster.local:9090`:
-
-| Callee RPC | Used for | Saga | Contract owner |
-|------------|----------|------|----------------|
-| `cart.v1/GetCart` | Session snapshot (read-only, ADR-021) | — | [cart.md](./cart.md) |
-| `product.v1/BatchGetCurrentPrices` | Price re-validation (cache-bypass, ADR-020) — the price half of the split read | — | [product.md](./product.md) |
-| `inventory.v1/CheckAvailability` | Availability re-validation (RFC-0021 — inventory is the only availability authority) — fails closed at confirm (`503`), never maps to out-of-stock. `unknown_sku_ids` (a SKU with no balance row) is failed closed **and** requoted out of `confirming`: the condition is persistent, and a persistent condition parked in `confirming` has no exit — no FSM edge to `cancelled`, `lazyExpire` skips the state, and `FindActiveByUserID` keeps returning it. The SKU ids go to the log and the span, never the response body. An untracked SKU (`unknown_sku_ids`) answers `409 ITEM_NOT_ORDERABLE` — a persistent conflict for the operator to fix, distinct from `STOCK_UNAVAILABLE`'s wait-for-restock ([ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/)); transient upstream failure keeps the retryable `503` | — | [inventory.md](./inventory.md) |
-| `shipping.v1/GetQuote` | Shipping fee (method × region) | — | [shipping.md](./shipping.md) |
-| `order.v1/CreateOrder` | The confirm handoff (idempotent, ADR-018) | — | [order.md](./order.md) |
-
-The order-fulfillment saga starts inside order-service, never here — the
-`AbandonedCheckoutWorkflow` has no gRPC participants (in-process activities
-only).
-
-## Business rules & techniques
-
-### Totals (P3, implemented) — one composition rule, owned by SQL
+### Totals (P3, implemented): one composition rule, owned by SQL
 
 `total = subtotal + shipping_fee + tax − discount`, int64 minor units end to
 end (dollars only on the browser wire). The parts have owners: **product** is
@@ -200,7 +201,7 @@ components, so no client value can drift it. Changing the address
 tax reset and the funnel returns through `PUT …/shipping`; a confirm-time
 requote recomputes the tax on the fresh subtotal.
 
-### Promo codes (P4, implemented) — apply is a preview, confirm is the ledger
+### Promo codes (P4, implemented): apply is a preview, confirm is the ledger
 
 `POST …/sessions/:id/promo {"code"}` attaches a code after a validated
 preview (existence, expiry, remaining global/per-user capacity) and never
@@ -229,7 +230,7 @@ survives every rejection. Watch `checkout_promo_redeemed_total` vs
 incremented **only at the confirm gate**, so preview refusals at apply do not
 appear in it and the ratio reads healthier than reality.
 
-### The confirm flow (P2, implemented) — one order per key, no matter what dies
+### The confirm flow (P2, implemented): one order per key, no matter what dies
 
 Confirm is the only step that leaves checkout's own database: it hands the
 validated session to order-service over gRPC (`order.v1/CreateOrder`,
@@ -262,7 +263,7 @@ The SPA persists the key per session so retry is always possible; the runbook
 covers manual recovery — the marker tells ops whether an order attempt ever
 happened (`subject_id IS NULL` ⇒ safe to unbind).
 
-### Abandonment (P2, implemented) — the timer is a wake-up, never a verdict
+### Abandonment (P2, implemented): the timer is a wake-up, never a verdict
 
 `AbandonedCheckoutWorkflow` (one per session, Signal-With-Start from every
 mutation; task queue `checkout`) makes expiry *timely*; the DB deadline
@@ -306,7 +307,7 @@ race means zero rows affected → `409` "reload and retry" — one request never
 overwrites another's state. Racing session creates are settled by the partial
 unique index.
 
-## Callers & dependencies
+## Callers and dependencies
 
 **Inbound:** only the SPA via the edge (`/checkout/v1/private/`, `jwt-edge` SecurityPolicy). No
 service calls checkout — no gRPC server, no internal HTTP surface.
@@ -327,25 +328,6 @@ What checkout deliberately does NOT do (the boundary):
 - **No card data** — `PUT …/payment` (P2) accepts only `tok_…` references;
   the stored token is `json:"-"` and never serialized outward.
 
-## Known gaps
-
-- **Promo lock contention answers `500`, deliberately** (0.6.2): redemptions
-  of one code serialize on a row lock, and a queue longer than 2s surfaces as
-  SQLSTATE `55P03` — contention is a load/design signal that must stay
-  visible, not a retryable outage; classifying it as `503` would let a hot
-  promo code manufacture fake-failover pages.
-- **Error-mapping asymmetry** (accepted): a shipping-service outage during
-  `PUT …/shipping` still answers `500`; only session create and confirm map
-  *upstream* failures to `503` + `Retry-After`. Checkout's **own datastore**
-  being unavailable answers `503` + `Retry-After: 2` on every session
-  endpoint since 0.6.1 — safe to advertise as retryable because every write
-  is idempotency-keyed or a conditional update.
-- **Parked `confirming` session** (accepted trade-off): a crashed,
-  never-retried confirm blocks new sessions for that user until manual
-  recovery per the runbook.
-- **gRPC mTLS** on the east-west confirm path is **Planned** platform-wide
-  (RFC-0020 research); today NetworkPolicy is the fence.
-
 ## Operations
 
 - **Local-stack:** service `checkout` + `checkout-migrate` job + `checkout-worker`
@@ -353,7 +335,7 @@ What checkout deliberately does NOT do (the boundary):
   `tax_rules` and demo promo codes, sessions themselves have no seed; `HTTPRoute` `/checkout/v1/private/` (`jwt-edge` SecurityPolicy); no host port
   (platform convention — services are reached only through the edge). Audit:
   sections **A9-A10** in
-  [`local-stack/docs/e2e-audit.md`](../../../local-stack/docs/e2e-audit.md)
+  [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md)
   (session lifecycle, price-change detection, confirm + abandonment).
 - **Key env:** `DB_*`, `OIDC_ISSUER`/`OIDC_AUDIENCE`/`OIDC_JWKS_URL` (pkg v0.37.0), `CART_GRPC_ADDR`,
   `PRODUCT_GRPC_ADDR`, `INVENTORY_GRPC_ADDR`, `SHIPPING_GRPC_ADDR`, `ORDER_GRPC_ADDR`,
@@ -371,7 +353,7 @@ What checkout deliberately does NOT do (the boundary):
   each admit checkout→9090 — the full dial set of the confirm path). The netpol is a **release gate**: RFC-0015's east-west gRPC
   surface is unauthenticated by design and the fence is the policy.
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/checkout-service`](https://github.com/duynhlab/checkout-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -390,7 +372,26 @@ Paths in [`duynhlab/checkout-service`](https://github.com/duynhlab/checkout-serv
 | | `db/migrations/sql/` | Migrations (schema + seeds) |
 | | `pkg/proto/{cart,inventory,order,product,shipping}/v1/*.proto` | Protos consumed |
 
-## References
+## Limits
+
+- **Promo lock contention answers `500`, deliberately** (0.6.2): redemptions
+  of one code serialize on a row lock, and a queue longer than 2s surfaces as
+  SQLSTATE `55P03` — contention is a load/design signal that must stay
+  visible, not a retryable outage; classifying it as `503` would let a hot
+  promo code manufacture fake-failover pages.
+- **Error-mapping asymmetry** (accepted): a shipping-service outage during
+  `PUT …/shipping` still answers `500`; only session create and confirm map
+  *upstream* failures to `503` + `Retry-After`. Checkout's **own datastore**
+  being unavailable answers `503` + `Retry-After: 2` on every session
+  endpoint since 0.6.1 — safe to advertise as retryable because every write
+  is idempotency-keyed or a conditional update.
+- **Parked `confirming` session** (accepted trade-off): a crashed,
+  never-retried confirm blocks new sessions for that user until manual
+  recovery per the runbook.
+- **gRPC mTLS** on the east-west confirm path is **Planned** platform-wide
+  (RFC-0020 research); today NetworkPolicy is the fence.
+
+## Related
 
 - [RFC-0015](../../decisions/rfc/RFC-0015/) — full design record (alternatives, phases, exit criteria)
 - [ADR-020](../../decisions/adr/ADR-020-checkout-revalidation-policy/) · [ADR-021](../../decisions/adr/ADR-021-cart-grpc-read-surface/)
@@ -398,3 +399,9 @@ Paths in [`duynhlab/checkout-service`](https://github.com/duynhlab/checkout-serv
 - [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../README.md#service-contracts)
 - [cart.md](./cart.md) · [product.md](./product.md) · [shipping.md](./shipping.md) · [order.md](./order.md) — dependency contracts
 - [microservices.md](../catalog.md) — feature matrix
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

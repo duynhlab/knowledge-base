@@ -73,7 +73,7 @@ last_updated: "2026-08-21"
   — a step no manifest declares and no health check catches. Forget it and orders sit
   `pending` with every pod `Ready` and every gauge green.
 - **Design review.** `checkout-worker` is *not* versioned
-  ([`checkout-worker.yaml:45`](../../../../kubernetes/apps/checkout-worker.yaml)), so
+  ([`checkout-worker.yaml:45`](repo:homelab/kubernetes/apps/checkout-worker.yaml)), so
   every tag bump carries a hand-written proof that `internal/workflow/` did not change.
   That argument is correct today and unfalsifiable by CI — a reviewer either re-derives
   it or trusts it.
@@ -92,7 +92,7 @@ last_updated: "2026-08-21"
   already deployed?
 - Does the controller's **derived** build id survive the platform's own invariant that
   build id = image tag — an equality two assertions in
-  [`flux-validate.sh`](../../../../scripts/flux-validate.sh) currently enforce?
+  [`flux-validate.sh`](repo:homelab/scripts/flux-validate.sh) currently enforce?
 - Can KEDA scale a versioned worker on a **self-hosted** Temporal server, where the
   upstream HPA recipe (Temporal Cloud OpenMetrics + `prometheus-adapter`) has no
   equivalent, and what happens to a **draining** version if a scaler is allowed to take
@@ -403,7 +403,7 @@ section that decides whether adoption is a swap or a rebuild.
 | Aspect | Platform today (deployed) | Candidate |
 |---|---|---|
 | Build id source | The **image tag**, by construction. `kubernetes/apps/order-worker-2-4-0.yaml` (retired by ADR-054) carries `TEMPORAL_WORKER_BUILD_ID: "2.4.0"` next to `tag: "2.4.0"` | **Derived**: image prefix + a hash of the whole pod template. Any env, resource or probe edit mints a new version |
-| Enforcement *(retired by ADR-054)* | Two assertions in [`flux-validate.sh`](../../../../scripts/flux-validate.sh): build id must equal `image.tag`, and the **filename** must equal `order-worker-<tag with dots as dashes>.yaml` | None applicable — there is no second copy of the build id to disagree with. Both assertions become dead code |
+| Enforcement *(retired by ADR-054)* | Two assertions in [`flux-validate.sh`](repo:homelab/scripts/flux-validate.sh): build id must equal `image.tag`, and the **filename** must equal `order-worker-<tag with dots as dashes>.yaml` | None applicable — there is no second copy of the build id to disagree with. Both assertions become dead code |
 | Keeping the current model | — | `workerOptions.unsafeCustomBuildID` (≤ 63 chars) pins it back to the tag. Named "unsafe" because two different images under one id is exactly the non-determinism versioning prevents |
 | Server-side deployment name | Plain `order-fulfillment` (the env value the worker registers) | `<k8s-namespace>/<resource-name>` — e.g. `order/order-fulfillment`. **Not the same name**, so existing server-side version history does not carry over under it |
 | Registration | The worker registers itself from env at startup | The controller registers versions through the Temporal API |
@@ -537,7 +537,7 @@ service-repo refactor, and it is the piece that makes the target diagram honest.
 | Versioned today | **Yes** — deployment `order-fulfillment`, build `2.4.0`, `VersioningBehaviorPinned` registered in the SDK | **No** — the manifest states it *"is NOT under ADR-030 versioning"*; [`temporal.md`](../../../workflows/temporal.md) lists `AbandonedCheckoutWorkflow` as **not versioned** |
 | Env | `TEMPORAL_WORKER_DEPLOYMENT_NAME` + `TEMPORAL_WORKER_BUILD_ID` | Neither variable present |
 | How replay safety is established | The replay corpus: `testdata/gen3` recorded from the code the previous build ran, replayed green against the new one | **Prose in the manifest.** Four separate hand-written arguments (0.6.3, 0.8.0, 0.9.0, and the earlier 0.3.1→0.6.0 jump), each of the form *"`internal/workflow/` changed by ZERO lines"* |
-| Blocker to adoption | None in this repo — the change is which object declares the worker | **One argument in `cmd/main.go`.** `pkg/temporalx` already carries the whole mechanism and `checkout-service/go.mod` already pins `temporalx v0.36.1` — the service simply never asks for it: order passes `temporalx.MustVersioningFromEnv()` to `NewWorker` (`order-service/cmd/main.go:373`), checkout does not (`checkout-service/cmd/main.go:349`). `grep -r Versioning` over checkout-service returns **zero** hits. Service-repo work per [`AGENTS.md`](../../../../AGENTS.md) routing, but the diff is one line, not a feature |
+| Blocker to adoption | None in this repo — the change is which object declares the worker | **One argument in `cmd/main.go`.** `pkg/temporalx` already carries the whole mechanism and `checkout-service/go.mod` already pins `temporalx v0.36.1` — the service simply never asks for it: order passes `temporalx.MustVersioningFromEnv()` to `NewWorker` (`order-service/cmd/main.go:373`), checkout does not (`checkout-service/cmd/main.go:349`). `grep -r Versioning` over checkout-service returns **zero** hits. Service-repo work per [`AGENTS.md`](repo:homelab/AGENTS.md) routing, but the diff is one line, not a feature |
 | Default versioning behaviour once on | `VersioningBehaviorPinned`, registered explicitly by order-service | **Also `Pinned`** — `temporalx.normalizeVersioning` resolves an unset behaviour to `Pinned`, and `AbandonedCheckoutWorkflow` registers none of its own |
 | Drain window | Unbounded in principle — a fulfillment saga runs as long as it runs | **Bounded by the 30-minute abandonment timer**, so a retired checkout build empties in ~30 min. Cheaper to practise a rainbow rollout on than the order saga |
 | Knock-on in homelab | `validate_worker_build_id` globs `order-worker-*.yaml` and hard-codes the `order-worker-` filename prefix — it must generalise or be retired | Also picks up whatever the checkout equivalent is called |
@@ -681,7 +681,7 @@ Three sequencing facts shape any rollout:
 
 | # | Question | Proposed direction |
 |---|---|---|
-| 1 | ~~One ADR or two?~~ **Settled: two ADRs** (owner, 2026-08-21). | One ADR per decision, per [`AGENTS.md`](../../../../AGENTS.md): **ADR-054 — adopt the Temporal Worker Controller** and **ADR-055 — KEDA task-queue autoscaling for versioned workers**. They are independently rejectable in one direction only: the controller stands without KEDA, but KEDA without the controller has no per-version template to attach to (see [Alternatives](#alternatives) 4), so ADR-055 depends on ADR-054. Numbers are indicative until the RFC is written. |
+| 1 | ~~One ADR or two?~~ **Settled: two ADRs** (owner, 2026-08-21). | One ADR per decision, per [`AGENTS.md`](repo:homelab/AGENTS.md): **ADR-054 — adopt the Temporal Worker Controller** and **ADR-055 — KEDA task-queue autoscaling for versioned workers**. They are independently rejectable in one direction only: the controller stands without KEDA, but KEDA without the controller has no per-version template to attach to (see [Alternatives](#alternatives) 4), so ADR-055 depends on ADR-054. Numbers are indicative until the RFC is written. |
 | 2 | Build id: keep `unsafeCustomBuildID` = image tag, or accept the derived id? | Start with `unsafeCustomBuildID` — it preserves the tag↔build-id equality the whole repo reasons in, and makes the first cutover a like-for-like comparison. Revisit once the controller owns the lifecycle. |
 | 3 | The server-side deployment name changes to `<namespace>/<name>`. Is that a fresh deployment name on the server, and does anything depend on the old one? | Treat it as a **new** deployment name and cut over on an empty drain set, the way ADR-030's `1-13-2` deletion was justified. Needs verification against a live server. |
 | 4 | What replaces `validate_worker_build_id` once build id is not a filename? | Assert CR shape instead: `workerOptions.connectionRef`/`temporalNamespace` present, and — while direction 2 holds — `unsafeCustomBuildID` equal to the container image tag. |

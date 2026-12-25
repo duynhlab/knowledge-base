@@ -61,7 +61,7 @@ reclaimed, no matter how often it runs).
 | `eager freezing` | PostgreSQL 18 behavior: normal vacuums opportunistically freeze some all-visible pages so later aggressive vacuums scan less |
 | `failsafe` | Last-resort mode near wraparound: cost delay off, index cleanup skipped, all of shared buffers usable (`vacuum_failsafe_age`, default 1.6 B) |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -137,14 +137,14 @@ stateDiagram-v2
 - The diagram does not imply table files shrink: only the truncate step
   returns space, and only trailing empty pages qualify.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Trigger scale factor (upstream default 0.2) | `autovacuum_vacuum_scale_factor: "0.1"`, analyze `0.05` — visits at 10 % / 5 % dead instead of 20 % | [product-db GUC block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) (platform-db identical) | Repository fact |
+| Trigger scale factor (upstream default 0.2) | `autovacuum_vacuum_scale_factor: "0.1"`, analyze `0.05` — visits at 10 % / 5 % dead instead of 20 % | [product-db GUC block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) (platform-db identical) | Repository fact |
 | Cost-based pacing | `autovacuum_vacuum_cost_delay: "10ms"`, `cost_limit: "200"`, `autovacuum_max_workers: "3"` | Same GUC block | Repository fact |
-| Autovacuum visibility | `log_autovacuum_min_duration: "1000"` logs every run over 1 s; live runs exported from `pg_stat_progress_vacuum` per database | GUC block + [`pg_stat_progress_vacuum` custom query](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
-| Dead-tuple pressure as a ratio | `CNPGAutovacuumFallingBehind` fires when dead/(dead+live) > 0.2 with > 1000 dead for 30 m | [deep-signals alerts](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Autovacuum visibility | `log_autovacuum_min_duration: "1000"` logs every run over 1 s; live runs exported from `pg_stat_progress_vacuum` per database | GUC block + [`pg_stat_progress_vacuum` custom query](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Dead-tuple pressure as a ratio | `CNPGAutovacuumFallingBehind` fires when dead/(dead+live) > 0.2 with > 1000 dead for 30 m | [deep-signals alerts](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 | Wraparound headroom | `CNPGTransactionIDWraparoundWarning` at `age(datfrozenxid) > 1 B` (30 m), `...Critical` at `> 1.5 B` (10 m) | Same alerts file | Repository fact |
 | Standby snapshots hold back cleanup | `hot_standby_feedback: "on"` extends the horizon problem across the cluster | GUC block; mechanism in [Replication and slots](12-replication-and-slots.md) | Repository fact |
 | Eager freezing | PostgreSQL 18 default behavior; `vacuum_max_eager_freeze_failure_rate` not overridden (default 0.03) | Absent from the GUC block; live `pg_settings` reads `0.03`, source `default` (2026-10-01) | Live observation |
@@ -154,7 +154,7 @@ vacuums on write-heavy order/cart tables, paid for with pacing (10 ms delay)
 so foreground I/O is not starved. The alert pair then watches the two loss
 modes separately — ratio for *outrun*, age for *held back*.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads the freezing debt per table, the dead-tuple ledger, and any
 live vacuum. An empty progress view is the common healthy result and is
@@ -346,7 +346,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade encoded by the deployed 0.1/0.05 scale factors plus 10 ms cost
   delay.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [MVCC and snapshots](05-mvcc-and-snapshots.md) — where dead tuples come from
 - [Replication and slots](12-replication-and-slots.md) — feedback and slots as
@@ -356,7 +358,7 @@ Before continuing, explain these without rereading the chapter:
 - [Observability and troubleshooting](../observability-and-troubleshooting.md)
   — triage before mitigation
 
-## References
+### External references
 
 - [Routine vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html)
 - [Automatic vacuuming and freezing configuration](https://www.postgresql.org/docs/18/runtime-config-vacuum.html)

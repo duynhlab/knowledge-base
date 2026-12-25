@@ -20,7 +20,7 @@ dedicated source tails the proxy pods again for their **runtime lines only**.
 | **Sinks** | 3 × VictoriaLogs jsonline (`all`, `pg_plans`, `pg_parse_failures`) + `otel_clickhouse` (OTLP → collector `:4319` → ClickHouse `otel_logs`) + `prometheus_exporter` `:9090` |
 | **Resources** | requests `20m` / `32Mi`, limits `200m` / `256Mi` |
 | **Self-monitoring** | `podMonitor` → VMPodScrape → VMAgent; Grafana dashboard `21954` (provisioned) |
-| **Manifest** | [`kubernetes/infra/controllers/logging/vector/vector.yaml`](../../../kubernetes/infra/controllers/logging/vector/vector.yaml) |
+| **Manifest** | [`kubernetes/infra/controllers/logging/vector/vector.yaml`](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml) |
 
 ---
 
@@ -290,7 +290,7 @@ vector_buffer_size_events                                          # buffer dept
 ```
 
 The **Vector dashboard (Grafana.com ID `21954`) is provisioned by GitOps** —
-[`grafana-dashboard-vector.yaml`](../../../kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-vector.yaml),
+[`grafana-dashboard-vector.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-vector.yaml),
 folder *Platform / Infrastructure* — covering events/sec, error rates, buffer
 utilization, and throughput. Known gap since Vector 0.58: the board is the
 upstream revision, and its buffer-bytes panel still reads the removed

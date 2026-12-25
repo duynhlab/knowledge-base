@@ -197,7 +197,7 @@ The full procedure is in [Branching and release](branching-and-release.md).
   (strict); `main` **MUST NOT**, and a promotion **MUST** fail while `main`
   holds a hotfix not merged back into `dev`
   ([Rulesets](rulesets.md#why-main-is-loose-in-the-devmain-model)).
-- A release **MUST** pass the [local-stack E2E audit](../../local-stack/docs/e2e-audit.md)
+- A release **MUST** pass the [local-stack E2E audit](repo:homelab/local-stack/docs/e2e-audit.md)
   and the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the `dev` commits it
   promotes, and the promotion pull request **MUST** link the evidence.
 

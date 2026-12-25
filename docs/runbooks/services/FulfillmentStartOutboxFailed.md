@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: correctness
-manifest: "[`rfc0021-write-migration.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
+manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_fulfillment_start_outbox_failed`"
 applies_to: "All builds. `PARTICIPANT_UNSERVABLE` exists from order **1.13.0** (RFC-0021 P4)"
 ---

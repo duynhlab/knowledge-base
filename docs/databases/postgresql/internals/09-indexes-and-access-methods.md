@@ -54,7 +54,7 @@ index points at all of them until vacuum cleans up
 | `HOT update` | An UPDATE whose new tuple version stays on the same heap page and changes no indexed column, so no index entry is written |
 | `operator class` | The set of operators an index can serve for a column type; it decides indexability, not the column type alone |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -121,12 +121,12 @@ Non-B-tree methods, from the absorbed access-method table:
 | GiST / SP-GiST | Ranges, geometry, nearest-neighbour; partitionable spaces | Operator-class semantics vary; check the class, not the type |
 | BRIN | Very large, naturally ordered tables | Block-range summaries — page-level precision only |
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Index usage counters | `pg_stat_user_indexes` exported per database by the monitoring ConfigMap | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
-| Index scans priced vs heap correlation | `random_page_cost 1.1` makes index paths win earlier than upstream defaults | [`instance.yaml` planner block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Index usage counters | `pg_stat_user_indexes` exported per database by the monitoring ConfigMap | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Index scans priced vs heap correlation | `random_page_cost 1.1` makes index paths win earlier than upstream defaults | [`instance.yaml` planner block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 | Constraint indexes | Every service schema's PK/unique constraints are B-trees created by service-repo migrations against `-rw` | [application delivery](../../../platform/application-delivery.md); service repos own DDL | Repository fact |
 | Index build locking | `REINDEX` takes ACCESS EXCLUSIVE; `REINDEX CONCURRENTLY` avoids it at the cost of multiple passes | [Explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html) | Upstream invariant |
 | Skip scan | Available engine-wide on PG 18.1; no schema here is declared to depend on it | [Release 18](https://www.postgresql.org/docs/18/release-18.html) | Upstream invariant |
@@ -135,7 +135,7 @@ Index *design* is owned by service repositories; this platform observes index
 cost and usage, it does not prescribe schemas (repository fact — boundary
 stated in the [databases hub](../README.md)).
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads index size/usage for one application database and confirms the
 visibility-map dependency of index-only scans on a catalog query.
@@ -298,7 +298,9 @@ Before continuing, explain these without rereading the chapter:
       index is droppable.
 - [ ] When skip scan helps and when it quietly multiplies descents.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Storage, pages, and tuples](02-storage-pages-and-tuples.md) — heap pages,
   `ctid`, and fillfactor behind HOT
@@ -308,7 +310,7 @@ Before continuing, explain these without rereading the chapter:
 - [Schema and integrity](10-schema-and-integrity.md) — constraint-backed
   indexes
 
-## References
+### External references
 
 - [Indexes](https://www.postgresql.org/docs/18/indexes.html)
 - [Index types](https://www.postgresql.org/docs/18/indexes-types.html)
