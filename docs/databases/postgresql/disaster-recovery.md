@@ -406,7 +406,7 @@ Capture the following for every restore or DR drill:
   **partly closed**: two records exist —
   [DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#0102-evidence-record) (a
   planned `product-db` switchover) and
-  [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate)
+  [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate)
   (a `product-db` PITR restore, 2026-08-07, measured RTO 2 m 12 s). Still
   missing: a `platform-db` restore, a DR-promotion rehearsal, the cadence, and a
   cross-domain drill log.
@@ -475,7 +475,7 @@ spec:
 
 The migration **is production-accepted**: a plugin-backed on-demand backup and a
 PITR restore from it are both recorded in
-[DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate)
+[DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate)
 (2026-08-07). The retention hold that acceptance carried does not bind here — the
 Kind cluster and its RustFS bucket are rebuilt by every `make up`, and the bucket
 holds only plugin-era prefixes, so there is no surviving in-tree prefix to

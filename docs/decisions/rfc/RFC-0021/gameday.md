@@ -1,11 +1,9 @@
 ---
+type: annex
 summary: "The drill record checks whether the system recovered after five faults injected on Kind."
 status: as-executed
 status_note: first recorded gameday run; 4 claims held, 2 falsified, 1 partial
 owning_rfc: "[README.md](./README.md) § Rollout & rollback — phase 7 exit gate"
-sibling: "[cutover-rollback.md](./cutover-rollback.md) — the phase-0 rollback story"
-cluster: "Kind `homelab`, 4 nodes, every app Deployment at 1 replica, zero HPAs"
-window: "2026-08-06 09:59:53Z → 10:42:02Z (UTC throughout)"
 ---
 
 # RFC-0021: GameDay drill record
@@ -22,15 +20,21 @@ carried a template and no results, and
 [RFC-0007](../RFC-0007/) still said "no drill recorded yet". A drill with no
 recorded evidence did not happen, so this file is the evidence.
 
+Sibling: [cutover-rollback.md](./cutover-rollback.md) — the phase-0 rollback story.
+
+Cluster: Kind `homelab`, 4 nodes, every app Deployment at 1 replica, zero HPAs.
+
+Window: 2026-08-06 09:59:53Z → 10:42:02Z (UTC throughout).
+
 ## Verdicts
 
 | Drill | Fault | Claim tested | Verdict |
 |-------|-------|--------------|---------|
-| [G1](#g1--kill-inventory-mid-checkout) | inventory-service to 0 replicas, 12 min | fail closed, never oversell; `confirming` recovers via `ExpireDue` **only** with the Temporal worker up | **held** (both halves, including the negative) |
-| [G2](#g2--kill-order-worker-mid-saga) | order-worker force-killed | workflow resumes, order reaches terminal, no side effect twice | **held** |
-| [G4](#g4--provider-lost-response) | provider creates the charge and withholds the answer | doubt parks, resolution closes it under the **original** key, no second charge | **held** — but the fault was **not injectable** until G5's fix landed |
-| [G5](#g5--the-discrepancy-that-was-already-firing) | none — explain a live `PaymentReconciliationDiscrepancy` | "anything counted here is real drift" | **falsified** — false positive from an image-version skew |
-| [G3](#g3--cnpg-switchover-under-load) | `product-db` primary switchover under a live checkout funnel | RPO 0, **RTO < 30 s**, automatic; `-rw` endpoints updated **< 5 s** | RTO **held** (11.4 s measured); the `< 5 s` endpoint step **falsified** (12.6 s) |
+| [G1](#g1-kill-inventory-mid-checkout) | inventory-service to 0 replicas, 12 min | fail closed, never oversell; `confirming` recovers via `ExpireDue` **only** with the Temporal worker up | **held** (both halves, including the negative) |
+| [G2](#g2-kill-order-worker-mid-saga) | order-worker force-killed | workflow resumes, order reaches terminal, no side effect twice | **held** |
+| [G4](#g4-provider-lost-response) | provider creates the charge and withholds the answer | doubt parks, resolution closes it under the **original** key, no second charge | **held** — but the fault was **not injectable** until G5's fix landed |
+| [G5](#g5-the-discrepancy-that-was-already-firing) | none — explain a live `PaymentReconciliationDiscrepancy` | "anything counted here is real drift" | **falsified** — false positive from an image-version skew |
+| [G3](#g3-cnpg-switchover-under-load) | `product-db` primary switchover under a live checkout funnel | RPO 0, **RTO < 30 s**, automatic; `-rw` endpoints updated **< 5 s** | RTO **held** (11.4 s measured); the `< 5 s` endpoint step **falsified** (12.6 s) |
 
 Two documented commands did not exist as written, and both were found by trying
 them rather than by reading: see [Falsified claims](#falsified-claims).
@@ -70,7 +74,7 @@ are steered onto mockpay's magic suffixes by choosing the catalogue price:
 given `inventory_balances` rows by hand; without a balance row checkout fails
 closed at 503 and the drill measures the wrong thing.
 
-## G1 — kill inventory mid-checkout
+## G1: kill inventory mid-checkout
 
 **Claims.** Both from
 [`CheckoutAvailabilityErrors.md`](../../../runbooks/services/CheckoutAvailabilityErrors.md):
@@ -146,7 +150,7 @@ error checks in the window, because the denominator is `clamp_min(…, 1)`. One
 failing basket does not move this alert; a single-shopper drill would have
 concluded, wrongly, that the alert does not work.
 
-## G2 — kill order-worker mid-saga
+## G2: kill order-worker mid-saga
 
 **Claims.**
 
@@ -182,7 +186,7 @@ end to end (`AuthorizePayment` … `CapturePayment` all inside `10:16:59.62`–
 `10:17:00.34`), so the kill at 10:17:02.576 landed after the last activity. The
 intended "between activity commit and response" interleaving is **not reachable
 by hand** at this saga latency. The genuine version of that interleaving was
-reached in [G4](#g4--provider-lost-response) instead, where the provider holds
+reached in [G4](#g4-provider-lost-response) instead, where the provider holds
 the response open for 15 s.
 
 **Data state after resumption** (order 4):
@@ -196,7 +200,7 @@ exactly once. The deterministic command ids (`res:<order>:<wh>`,
 `cmt:<order>:<wh>`, unique on `inventory_movements.command_id`) and the
 per-order payment key are what make the replay harmless.
 
-## G4 — provider lost response
+## G4: provider lost response
 
 **Claim.**
 
@@ -209,7 +213,7 @@ do not know" is reproducible without killing anything.
 **The fault was not injectable when the drill started.** A `1313` confirm at
 10:16:59 was captured normally — no withhold, no doubt. The cause is the same
 image skew G5 turned out to be: the cluster's mockpay predates the phase-6
-ambiguity triggers. G4 only became runnable after the [G5](#g5--the-discrepancy-that-was-already-firing)
+ambiguity triggers. G4 only became runnable after the [G5](#g5-the-discrepancy-that-was-already-firing)
 fix. That ordering is itself the finding: **the fault-injection matrix in
 `docs/services/api/payments.md` was verified on local-stack, and nothing verified it in the
 cluster** — which is where the phase-7 gate is assessed.
@@ -243,7 +247,7 @@ worth a follow-up: `payment_provider_unknown_total{operation="authorize"}` and
 both read **2** against a single parked attempt row, so the counter is counting
 round-trips the attempt log does not distinguish.
 
-## G5 — the discrepancy that was already firing
+## G5: the discrepancy that was already firing
 
 **Claim.** From the alert this drill had to explain, firing since 09:11:15 with a
 real `payment_reconciliation_discrepancies_total{kind="missing_internal"} = 1`:
@@ -337,7 +341,7 @@ increment (`missing_internal` ~11:21, `missing_provider` ~11:41). **A counter-ba
 alert with a 1 h window cannot show recovery any faster than that**, which is
 worth knowing before someone reaches for a second fix during an incident.
 
-## G3 — CNPG switchover under load
+## G3: CNPG switchover under load
 
 **Claim.**
 
@@ -409,7 +413,7 @@ database — `product`, `order`, `checkout`, `cart`, `payment`, `inventory` — 
 this drill is not a product-service drill. An 11-second write outage there is an
 11-second write outage for the entire platform. The name understates it.
 
-### 010.2 evidence record
+### `010.2` evidence record
 
 Filed in the shape
 [`010.2`](../../../runbooks/postgresql/restore-and-failover-drills.md#evidence-log-template)

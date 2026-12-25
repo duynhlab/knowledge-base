@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The Kyverno index maps admission policy alerts to troubleshooting steps."
 ---
 

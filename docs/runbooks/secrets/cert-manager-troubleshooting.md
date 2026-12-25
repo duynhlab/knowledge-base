@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Diagnostic steps isolate reconciliation failures in certificates, issuers, DNS-01 orders and trust bundles."
 ---
 

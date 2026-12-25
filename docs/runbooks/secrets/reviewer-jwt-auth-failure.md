@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "The investigation connects delayed Kubernetes authentication failures in External Secrets Operator to the reviewer token."
 ---
 

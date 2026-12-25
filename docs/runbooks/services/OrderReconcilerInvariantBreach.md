@@ -42,7 +42,7 @@ increase(order_reconciler_repairs_total{action="breach"}[1h])
 max(order_reconciler_backlog)
 ```
 
-### SQL — the authoritative list
+### SQL: the authoritative list
 ```sql
 SELECT f.order_id, o.status, f.participant, f.reconcile_breach_code, o.updated_at, o.total
 FROM fulfillment_start_requests f JOIN orders o ON o.id = f.order_id

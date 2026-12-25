@@ -40,7 +40,7 @@ sum by (cnpg_io_cluster, pod) (increase(cnpg_pg_stat_ch_send_failures[10m]))
 max by (cnpg_io_cluster) (cnpg_pg_stat_ch_last_error_age_seconds)
 ```
 
-### kubectl / psql — the error text
+### kubectl / psql: the error text
 
 `pg_stat_ch_stats()` keeps the last error. Query it on any instance of the
 cluster, in the database that owns the extension objects (`product` on

@@ -27,7 +27,7 @@ moments, which is exactly when the ring fills. PostgreSQL is unaffected.
 
 Two different situations fill the ring; tell them apart first.
 
-### 1. ClickHouse is not draining (secondary symptom)
+### ClickHouse is not draining (secondary symptom)
 
 ```promql
 sum by (cnpg_io_cluster) (increase(cnpg_pg_stat_ch_send_failures[10m]))
@@ -40,7 +40,7 @@ consequence — go to
 [PgStatChNotExporting](PgStatChNotExporting.md). Do not resize the ring to
 mask an export problem.
 
-### 2. Sustained throughput above the ring (true overflow)
+### Sustained throughput above the ring (true overflow)
 
 ```promql
 # events/s captured vs the ring's 1-second budget (8192)

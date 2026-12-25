@@ -1,17 +1,17 @@
 ---
+type: runbook
 summary: "The investigation covers a critical availability alert for failed exports from the OpenTelemetry metrics pipeline."
+severity: critical
+category: availability
+source: "[Microservice rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+metrics: "`otelcol_exporter_send_failed_metric_points`"
+status: active
+status_note: "in repository configuration"
+validation: "Static rule/runbook comparison, 2026-10-23; no new firing test"
+dashboard: "Grafana → Collector self-telemetry; confirm the actual provisioned board title"
 ---
 
 # OtelMetricsPipelineExportFailures
-
-| Item | Value |
-|---|---|
-| **Severity / category** | critical / availability |
-| **Source** | [Microservice rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml) |
-| **Metrics** | `otelcol_exporter_send_failed_metric_points` |
-| **Status** | Active in repository configuration |
-| **Validation** | Static rule/runbook comparison, 2026-10-23; no new firing test |
-| **Dashboard** | Grafana → Collector self-telemetry; confirm the actual provisioned board title |
 
 ## Meaning
 

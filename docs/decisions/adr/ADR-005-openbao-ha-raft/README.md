@@ -59,5 +59,3 @@ KMS/Transit auto-unseal and TLS are the production target.
   Transit backend to replace Shamir auto-unseal.
 
 ---
-
-<!-- Append-only: supersede with a new ADR rather than rewriting this one. -->

@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Pooler procedures cover status checks, credential rotation, backend changes and known failures."
 ---
 

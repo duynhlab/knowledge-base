@@ -4,7 +4,7 @@ summary: "The proposed database model rotates fixed service logins and issues sh
 status: proposed
 decision_date: "2026-07-20"
 related_rfc: "[RFC-0008](../../rfc/RFC-0008/) · [RFC-0012](../../rfc/RFC-0012/)"
-related_adrs: "[ADR-013](../ADR-013-per-service-db-triplet/) · [ADR-014](../ADR-014-pooler-credentials-valuesfrom/) · [ADR-015](../ADR-015-pg-hba-connection-isolation/) · [ADR-024](../ADR-024-floci-kms-emulator-auto-unseal/) · [ADR-026](../ADR-026-platform-db-pgbouncer-pilot/)"
+related_adr: "[ADR-013](../ADR-013-per-service-db-triplet/) · [ADR-014](../ADR-014-pooler-credentials-valuesfrom/) · [ADR-015](../ADR-015-pg-hba-connection-isolation/) · [ADR-024](../ADR-024-floci-kms-emulator-auto-unseal/) · [ADR-026](../ADR-026-platform-db-pgbouncer-pilot/)"
 ---
 
 # ADR-025: PostgreSQL credential delivery & role model

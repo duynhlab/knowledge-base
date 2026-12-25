@@ -1,4 +1,5 @@
 ---
+type: annex
 summary: "Proposed after acceptance."
 ---
 
@@ -8,9 +9,9 @@ This is a dependency-ordered implementation plan, not evidence of a shipped
 cutover. Each task becomes eligible only after RFC-0031 and its resulting ADRs
 are accepted.
 
-## Phase 0 — contract approval
+## Phase 0: contract approval
 
-### Task 0.0: Decide the logging facade — **done 2026-09-17**
+### Task 0.0: Decide the logging facade (**done 2026-09-17**)
 
 The RFC proposed `pkg/logger/slogx`; the audit recommended keeping `logger/zapx`. The
 owner chose **slogx** at architecture review, so the slogx branch runs — Tasks 1.1,
@@ -26,7 +27,7 @@ phase are unchanged.
 **Verification:** ADR-070 is `Accepted` and names the facade; this plan carries no
 Zap branch.
 
-### Task 0.1: Approve the resulting decisions — **done 2026-09-17**
+### Task 0.1: Approve the resulting decisions (**done 2026-09-17**)
 
 **Acceptance criteria (met):**
 
@@ -59,7 +60,7 @@ counted by a metric are out. The freeze also corrects the gRPC status key to
 
 **Verification:** owner sign-off against the [normative target contract](./README.md#normative-target-contract).
 
-## Phase 1 — shared foundations
+## Phase 1: shared foundations
 
 **Execution order (owner OK 2026-09-18): 1.2 → 1.3 → 1.5 → 1.4 → 1.1**, not the
 dependency order written into the tasks below. Tasks 1.2 through 1.5 touch `obsx`,
@@ -277,7 +278,7 @@ scope tests in the shared helper, an error-status contract test with one expecte
 rejection and one unexpected failure, a baggage-denylist test, and the shared
 skip-list test.
 
-## Checkpoint — shared package
+## Checkpoint: shared package
 
 - Shared package tests pass.
 - No resource or propagation regression is accepted.
@@ -285,7 +286,7 @@ skip-list test.
 - Metrics are queryable in VictoriaMetrics with bounded series.
 - CPU and heap profiles are queryable in Pyroscope with the expected labels.
 
-## Phase 2 — transport and worker adapters
+## Phase 2: transport and worker adapters
 
 **Status — DONE 2026-09-23: pkg #102** — `httpmw/v0.2.0` (access record with the
 canonical keys, `Recovery`), `grpcx/v0.37.0` (the gRPC access record), `temporalx/v0.40.0`
@@ -317,12 +318,12 @@ canonical keys, `Recovery`), `grpcx/v0.37.0` (the gRPC access record), `temporal
 
 **Verification:** workflow replay test, activity retry/compensation test and worker shutdown test.
 
-## Checkpoint — shared boundaries
+## Checkpoint: shared boundaries
 
 - HTTP, gRPC and Temporal contracts are proven before any service-specific migration.
 - Existing idempotency, deadline and compensation behavior remains unchanged.
 
-## Phase 3 — service migration slices
+## Phase 3: service migration slices
 
 **Status — DONE 2026-09-24: one release train, not three.** All ten services, both
 workers and mockpay were cut over on branches reviewed in the three batches below, then
@@ -375,13 +376,13 @@ mockpay started its profiler only in `payment v2.4.1` (Task 4.2).
 
 **Verification:** browser checkout, duplicate confirm, price/stock rejection and abandonment tests.
 
-## Checkpoint — full fleet
+## Checkpoint: full fleet
 
 - No service, worker or mockpay production import uses Zap or otelzap.
 - No legacy access key remains in emitted fixtures; the `event` attribute is present on every named record.
 - Full service-repository test suites pass at their pinned package version.
 
-## Phase 4 — analytics and operations
+## Phase 4: analytics and operations
 
 ### Task 4.1: Migrate ClickHouse and Grafana consumers
 

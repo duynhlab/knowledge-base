@@ -1,18 +1,19 @@
 ---
+type: runbook
 summary: "Flame graphs help isolate expensive ClickHouse operations behind slow queries and memory failures."
 ---
 
 # Slow query or memory failure → flame graph
 
-| | |
+| Item | Detail |
 |---|---|
-| **Type** | Investigation workflow, not a per-alert runbook |
-| **Entry points** | A Grafana panel on the ClickHouse datasource that is slow or times out · a query failing with `MEMORY_LIMIT_EXCEEDED` (code 241) · [`ClickHouseInsertsFailing`](ClickHouseInsertsFailing.md) with code 241 · someone saying "dashboard chậm" |
-| **Signals used** | `system.query_log` (which query, how long, how much memory) · `system.trace_log` (where its threads spent CPU, time and memory) |
-| **Window** | 7 days for `trace_log` and 30 days for `query_log`, **per replica**: neither table is replicated |
-| **Output** | A folded-stack file and an SVG flame graph, made on your workstation; nothing is written to the cluster except one temporary file under `/tmp` in the pod |
-| **Concepts** | [Profiling ClickHouse](../../databases/clickhouse/profiling.md) explains what the profiler records and what the knobs cost |
-| **Verified** | Every command, Kind, 2026-10-29, ClickHouse 26.10.3.7 |
+| Type | Investigation workflow, not a per-alert runbook |
+| Entry points | A Grafana panel on the ClickHouse datasource that is slow or times out · a query failing with `MEMORY_LIMIT_EXCEEDED` (code 241) · [`ClickHouseInsertsFailing`](ClickHouseInsertsFailing.md) with code 241 · someone saying "dashboard chậm" |
+| Signals used | `system.query_log` (which query, how long, how much memory) · `system.trace_log` (where its threads spent CPU, time and memory) |
+| Window | 7 days for `trace_log` and 30 days for `query_log`, **per replica**: neither table is replicated |
+| Output | A folded-stack file and an SVG flame graph, made on your workstation; nothing is written to the cluster except one temporary file under `/tmp` in the pod |
+| Concepts | [Profiling ClickHouse](../../databases/clickhouse/profiling.md) explains what the profiler records and what the knobs cost |
+| Verified | Every command, Kind, 2026-10-29, ClickHouse 26.10.3.7 |
 
 ## What problem this solves
 
@@ -60,7 +61,7 @@ flowchart LR
   `system.*`. The one exception is step 3, which re-runs a `SELECT`. Never
   re-run an `INSERT`, `ALTER` or DDL statement to profile it.
 
-## 1. Find the query and the replica it ran on
+## Step 1: Find the query and the replica it ran on
 
 `query_log` is per replica, and the `clickhouse-clickhouse` Service sends each
 query to any of the three. Run this on each replica until you find the query
@@ -102,7 +103,7 @@ pg_stat_ch export, the PeerDB sink and analytics-service.
 `otel_logs` read 7 040 120 rows in 29 239 ms, while the next-slowest queries
 read fewer than 300.
 
-## 2. Check there are enough samples
+## Step 2: Check there are enough samples
 
 ```sql
 SELECT trace_type, count() AS samples, uniqExact(thread_id) AS threads
@@ -124,7 +125,7 @@ thread whether it works or waits, `CPU` only while it computes. For the query
 above: `Real` 5 753, `CPU` 1 664 over 19 threads, so the threads spent about
 70 % of their time waiting, mostly on reading from disk.
 
-## 3. Re-run a SELECT at 100 Hz (only if step 2 was thin)
+## Step 3: Re-run a SELECT at 100 Hz (only if step 2 was thin)
 
 Copy the query text from `query_log` (`SELECT query FROM system.query_log
 WHERE query_id = '<query_id>' LIMIT 1`), replace the Grafana macros with real
@@ -144,7 +145,7 @@ queryable, and use `flame-1` as the `query_id` below. Sampling at 100 Hz writes
 about 100 times the rows for this one query only. It is fine once; do not
 leave it in a profile.
 
-## 4. Export the folded stacks
+## Step 4: Export the folded stacks
 
 In the interactive client on that pod. The settings are per query, and nothing
 changes for other clients:
@@ -183,7 +184,7 @@ kubectl -n monitoring exec "$POD" -c clickhouse -- rm -f /tmp/flame.cpu.folded
 wc -l flame.cpu.folded      # one line per distinct stack: "frame;frame;frame <count>"
 ```
 
-## 5. Draw it
+## Step 5: Draw it
 
 ```bash
 ./FlameGraph/flamegraph.pl --title 'flame-1 CPU' flame.cpu.folded > flame-1-cpu.svg
@@ -195,7 +196,7 @@ wc -l flame.cpu.folded      # one line per distinct stack: "frame;frame;frame <c
 Open the SVG in a browser. Hovering a bar shows its full name and share, and
 clicking zooms into it.
 
-## 6. Read it and act
+## Step 6: Read it and act
 
 Read from the bottom up. The bottom is the thread entry point; each bar above
 is a function called by the one below it. **Width is the share of samples**,

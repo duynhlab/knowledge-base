@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The RFC index tracks substantial design proposals across infrastructure and application repositories."
 ---
 
@@ -148,7 +149,7 @@ for its own sake.
 | [RFC-0034](RFC-0034/) | Kubernetes labels and annotations standard | platform-wide | P2 | researching |
 | [RFC-0035](RFC-0035/research.md) | Application event bus on Apache Kafka ([diagrams](RFC-0035/diagrams/README.md)) | platform-wide | P2 | researching |
 
-## Backlog — candidate RFCs
+## Backlog: candidate RFCs
 
 Substantial themes gathered from across the repo. Each **reserves the next RFC number**
 when someone starts research (owner OK → `research.md` → index `researching`).

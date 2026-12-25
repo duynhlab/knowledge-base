@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Incident procedures cover revoking exposed tokens, static secrets and database credentials."
 ---
 

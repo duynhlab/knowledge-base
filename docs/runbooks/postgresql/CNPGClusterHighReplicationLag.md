@@ -3,11 +3,9 @@ type: runbook
 severity: warning
 category: database / replication
 source: "`prometheusrules/postgres/{cnpg,cnpg-platform-db}/cluster-high_replication_lag.yaml`"
-expression: "`max(cnpg_pg_replication_lag{...}) > 1` for 5 minutes"
 clusters: "`product-db`, `platform-db`"
 status: active
 status_note: deployed chart rule; known idle-standby false-positive risk
-preferred_evidence: Byte lag and WAL positions from the physical-replication-lag runbooks
 dashboard: "Databases → CloudNativePG cluster overview"
 ---
 
@@ -26,6 +24,10 @@ received and replayed every available WAL record.
 
 This alert therefore detects a time observation, not conclusive replication
 backlog. Confirm byte/LSN lag before treating it as an incident.
+
+Expression: `max(cnpg_pg_replication_lag{...}) > 1` for 5 minutes.
+
+Preferred evidence: Byte lag and WAL positions from the physical-replication-lag runbooks.
 
 ## Impact
 

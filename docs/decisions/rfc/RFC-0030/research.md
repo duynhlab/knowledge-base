@@ -64,31 +64,6 @@ Versioned sources and upstream documentation:
 - [PeerDB v0.37.5 snapshot lifecycle](https://github.com/PeerDB-io/peerdb/blob/v0.37.5/flow/workflows/snapshot_flow.go)
 
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What PeerDB changes](#what-peerdb-changes)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [Metric semantics](#metric-semantics)
-9. [Source contract](#source-contract)
-10. [Freshness contract](#freshness-contract)
-11. [vs platform as-built](#vs-platform-as-built)
-12. [Security and authorization](#security-and-authorization)
-13. [Failure model and operations](#failure-model-and-operations)
-14. [Schema evolution](#schema-evolution)
-15. [Reconciliation](#reconciliation)
-16. [Product and API boundary](#product-and-api-boundary)
-17. [Alternatives](#alternatives)
-18. [Remaining validation](#remaining-validation)
-19. [FAQ](#faq)
-20. [References](#references)
-21. [Context7 audit log](#context7-audit-log)
-22. [Research review gate](#research-review-gate)
-
 ## Problem statement
 
 Product and operations need repeatable 7–90-day answers for settled money,

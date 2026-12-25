@@ -45,7 +45,7 @@ missing piece. Concretely:
   is "not fully production-accepted" and existing RustFS prefixes must not be
   deleted.
 - **Open reliability commitments.** [`disaster-recovery.md`](../../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements)
-  and the [RFC backlog — Chaos / GameDay](../README.md#backlog--candidate-rfcs) still call
+  and the [RFC backlog — Chaos / GameDay](../README.md#backlog-candidate-rfcs) still call
   for PITR drill (end-to-end), DR runbooks codified and periodically tested, and game days
   (kill primary, network partition).
 
@@ -90,7 +90,7 @@ extended with Temporal):
 
 | Drill | Cadence | Cluster / target | Scenario | Pass criterion (vs [`010.1`](../../../databases/postgresql/reliability-targets.md)) |
 |-------|---------|------------------|----------|------------------------------|
-| **A — PITR restore-test** | Monthly | `product-db` (T0) | Restore base backup + WAL replay to a **throwaway** cluster, validate | ≤ 30 min to validated throwaway; **plugin-backed** (Barman acceptance gate). **First run 2026-08-07** — [`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate): restore **2 m 12 s**, PITR stopped exactly at the target, and it found two never-exercised defects (restore manifest, backup command). **Gate CLOSED** |
+| **A — PITR restore-test** | Monthly | `product-db` (T0) | Restore base backup + WAL replay to a **throwaway** cluster, validate | ≤ 30 min to validated throwaway; **plugin-backed** (Barman acceptance gate). **First run 2026-08-07** — [`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate): restore **2 m 12 s**, PITR stopped exactly at the target, and it found two never-exercised defects (restore manifest, backup command). **Gate CLOSED** |
 | **B — Planned switchover** | Monthly | `product-db` (T0) | HA failover + app reconnect via PgDog | ≤ 1 min cut-over. **First run 2026-08-06** — recorded as `DR-2026-08-B` in [010.2](../../../runbooks/postgresql/restore-and-failover-drills.md); measured **11.4 s** of app-visible write unavailability, RPO 0. Note `kubectl cnpg switchover` does **not** exist — the plugin has `promote` |
 | **C — DR promotion rehearsal** | Quarterly | `product-db-replica` (T0) | Whole-cluster-loss recovery (against a restored copy) | ≤ 30 min; RPO ≤ `archive_timeout` (5 min) |
 | **D — platform-db restore-test** | Quarterly | `platform-db` (T1) | Restore from `s3://pg-backups-cnpg/platform-db/` into a throwaway — same CNPG PITR flow as Drill A, different source `ObjectStore` + namespace ([010.2 § Drill D](../../../runbooks/postgresql/restore-and-failover-drills.md)) | ≤ 30 min to validated throwaway. *(The letter previously named a Zalando WAL-G restore of `auth-db`/`supporting-shared-db`; that scenario died with the RFC-0018 consolidation and the letter was re-used for the cluster that replaced them.)* |
@@ -125,7 +125,7 @@ standing evidence home:
 **Recommendation: (b) now, (c) later.** Scheduled-and-recorded drills are the
 cheapest path that produces the missing evidence and unblocks the Barman plugin.
 Automated chaos tooling is the natural follow-on once the manual scenarios have a
-known-good baseline — tracked in the [RFC backlog — Chaos / GameDay](../README.md#backlog--candidate-rfcs).
+known-good baseline — tracked in the [RFC backlog — Chaos / GameDay](../README.md#backlog-candidate-rfcs).
 
 ## Architecture & Diagrams
 
@@ -229,7 +229,7 @@ in the same namespace as their source and are torn down post-drill.
 - **Proof over signal.** `platform-db` has its own per-cluster PrometheusRules
   (`cnpg-platform-db/`), so Drill D is not the only health signal — it is the
   routine **proof of restorability**, which no alert can provide
-  ([`010.2` § Drill D](../../../runbooks/postgresql/restore-and-failover-drills.md#drill-d--restore-test-for-platform-db-quarterly)).
+  ([`010.2` § Drill D](../../../runbooks/postgresql/restore-and-failover-drills.md#drill-d-restore-test-for-platform-db-quarterly)).
 - **No new SLOs** are created here; the program *measures attainment* of the
   existing per-tier RTO/RPO targets and feeds the numbers back into
   [`010.1`](../../../databases/postgresql/reliability-targets.md).
@@ -273,7 +273,7 @@ the SLO. A run with no recorded evidence did not happen.
   exist: the program is written down (cadence, per-run role naming, evidence home,
   liveness rule — see [The program](#the-program)), and Drill **A**, the blocking
   Barman acceptance gate, has run with recorded evidence
-  ([`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate)).
+  ([`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate)).
   It paid for itself immediately: the restore manifest and the documented backup
   command had both never worked.
 
@@ -294,7 +294,7 @@ the SLO. A run with no recorded evidence did not happen.
 - 2026-08-07 — **Program written, Drill A run, RFC implemented.** The
   [program section](#the-program) records the cadence, the per-run role naming,
   the evidence home and the liveness rule; Drill **A** ran as
-  [`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate)
+  [`DR-2026-08-A`](../../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate)
   and **closed the Barman acceptance gate** — restore in 2 m 12 s, WAL replay
   stopping exactly at the requested instant. The drill's real value was the two
   defects it exposed on artifacts that had been committed but never exercised: a
@@ -320,5 +320,5 @@ the SLO. A run with no recorded evidence did not happen.
   kill-the-worker / mid-saga-compensation GameDay future work (Drill E).
 - [RFC-0005](../RFC-0005/) — `supporting-shared-db` HA; its failover drill is
   Drill D's deliverable.
-- [RFC backlog — Chaos / GameDay](../README.md#backlog--candidate-rfcs) — PITR drill, DR
+- [RFC backlog — Chaos / GameDay](../README.md#backlog-candidate-rfcs) — PITR drill, DR
   runbooks periodically tested, game days, and chaos engineering (the (c) follow-on).

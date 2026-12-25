@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The KEDA index links worker autoscaling alerts to diagnostic procedures."
 ---
 

@@ -1,8 +1,8 @@
 ---
+type: annex
 summary: "Rollback steps return stock operations to Product if the Inventory cutover fails."
 status: as-executed
 status_note: "every cutover in this RFC has run. The flag-flip commands are kept as the historical record — the flags themselves were deleted in phase 4"
-worker_section_is_historical: "§ [Worker version activation](#worker-version-activation-phase-3-before-the-write-cutover) describes a model **deleted** by [ADR-054](../../adr/ADR-054-temporal-worker-controller/). Do not follow it. See the banner in that section"
 owning_rfc: "[README.md](./README.md) § Rollout & rollback"
 ---
 
@@ -14,7 +14,9 @@ Written as the phase-0 seed for RUNBOOK-007; it became the **as-executed record*
 every cutover in this RFC, including the two gate decisions, three measured traps, and
 the evidence that closed the irreversible steps.
 
-## Phase 2 prep (backfill + structural shadow) — nothing to roll back
+§ [Worker version activation](#worker-version-activation-phase-3-before-the-write-cutover) describes a model **deleted** by [ADR-054](../../adr/ADR-054-temporal-worker-controller/). Do not follow it. See the banner in that section.
+
+## Phase 2 prep (backfill + structural shadow): nothing to roll back
 
 Phase 2 does **not** change the read authority. Checkout keeps reading
 availability from Product; Inventory is only *observed* via structural shadow
@@ -181,7 +183,7 @@ deliberate operator step, in this order:
 The next release repeats the cycle with a new `order-worker-<build>.yaml`: land
 inert → activate → drain → retire the previous file.
 
-## Write cutover (phase 3) — flag-stops-the-bleeding, then fix forward
+## Write cutover (phase 3): flag-stops-the-bleeding, then fix forward
 
 The saga's stock participant is `ORDER_STOCK_PARTICIPANT`
 (`product|inventory`). The flip happens inside a controlled window (pause
@@ -221,7 +223,7 @@ default.
 - **Verify:** zero `RESERVED`-stuck reservations for drained workflows
   (reconciler report), order confirm rate at baseline, no negative-ATP alert.
 
-### Read flip (after the write cutover) — reversible by flag, minutes
+### Read flip (after the write cutover): reversible by flag, minutes
 
 Only once Inventory is live-written and stable do we move checkout's *read*
 authority. The availability read source is `CHECKOUT_AVAILABILITY_SOURCE`
@@ -239,7 +241,7 @@ authority. The availability read source is `CHECKOUT_AVAILABILITY_SOURCE`
 - **Verify:** confirm success rate at baseline (CP-0 dashboard);
   `inventory_shadow_compare_total` keeps flowing while on `shadow`.
 
-## Contract removal (phase 4) — not reversible, gated so it never needs to be
+## Contract removal (phase 4): not reversible, gated so it never needs to be
 
 Dropping `stock_quantity`/`stock_reservations` and the stock RPCs has no
 rollback; the gates make it unnecessary, and each one is a MEASUREMENT, not an

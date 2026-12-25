@@ -681,7 +681,8 @@
       "overview": "backup-and-restore-methods-by-cluster"
     },
     "docs/runbooks/postgresql/maintenance-and-upgrades.md": {
-      "overview": "operator-and-database-upgrade-risks"
+      "overview": "operator-and-database-upgrade-risks",
+      "postgresql-major-release--reference-not-a-scheduled-rollout": "postgresql-major-release-reference-not-a-scheduled-rollout"
     },
     "docs/databases/postgresql/security-and-access.md": {
       "overview": "four-checks-for-database-access"
@@ -790,7 +791,8 @@
       "recovery": "mitigation"
     },
     "docs/runbooks/services/PaymentReconciliationDiscrepancy.md": {
-      "recovery": "mitigation"
+      "recovery": "mitigation",
+      "rule-out-the-window-first--missing_internal-is-usually-not-drift": "rule-out-the-window-first-missing_internal-is-usually-not-drift"
     },
     "docs/runbooks/services/PaymentReconciliationStale.md": {
       "recovery": "mitigation"
@@ -843,6 +845,135 @@
     },
     "docs/security/openbao.md": {
       "overview": "how-openbao-authenticates-clients"
+    },
+    "docs/decisions/rfc/README.md": {
+      "backlog--candidate-rfcs": "backlog-candidate-rfcs"
+    },
+    "docs/decisions/rfc/RFC-0014/tracking.md": {
+      "1-alerts--prometheusrulesmicroservicesalertsyaml-17-alerts-27-metric-refs": "alerts-prometheusrulesmicroservicesalertsyaml-17-alerts-27-metric-refs",
+      "2-recording-rules--recording-rulesyaml-15-rules-record-names-re-mint": "recording-rules-recording-rulesyaml-15-rules-record-names-re-mint",
+      "3-sloth-slis--helm-chartschartsmoptemplatessloyaml-3-slis-7-refs": "sloth-slis-helm-chartschartsmoptemplatessloyaml-3-slis-7-refs",
+      "4-dashboards--grafana-dashboardsdashboardmicroservices-dashboardjson-27-panels--2-template-vars-28-query-hits": "dashboards-grafana-dashboardsdashboardmicroservices-dashboardjson-27-panels--2-template-vars-28-query-hits",
+      "5-docs-sweep-p5---done--19-files-referencing-request_duration_seconds": "docs-sweep-p5-done-19-files-referencing-request_duration_seconds",
+      "6-scrape-objects-p3": "scrape-objects-p3"
+    },
+    "docs/decisions/rfc/RFC-0021/cutover-rollback.md": {
+      "phase-2-prep-backfill--structural-shadow--nothing-to-roll-back": "phase-2-prep-backfill--structural-shadow-nothing-to-roll-back",
+      "write-cutover-phase-3--flag-stops-the-bleeding-then-fix-forward": "write-cutover-phase-3-flag-stops-the-bleeding-then-fix-forward",
+      "read-flip-after-the-write-cutover--reversible-by-flag-minutes": "read-flip-after-the-write-cutover-reversible-by-flag-minutes",
+      "contract-removal-phase-4--not-reversible-gated-so-it-never-needs-to-be": "contract-removal-phase-4-not-reversible-gated-so-it-never-needs-to-be"
+    },
+    "docs/decisions/rfc/RFC-0021/gameday.md": {
+      "g1--kill-inventory-mid-checkout": "g1-kill-inventory-mid-checkout",
+      "g2--kill-order-worker-mid-saga": "g2-kill-order-worker-mid-saga",
+      "g4--provider-lost-response": "g4-provider-lost-response",
+      "g5--the-discrepancy-that-was-already-firing": "g5-the-discrepancy-that-was-already-firing",
+      "g3--cnpg-switchover-under-load": "g3-cnpg-switchover-under-load"
+    },
+    "docs/decisions/rfc/RFC-0031/delivery-plan.md": {
+      "phase-0--contract-approval": "phase-0-contract-approval",
+      "task-00-decide-the-logging-facade--done-2026-09-17": "task-00-decide-the-logging-facade-done-2026-09-17",
+      "task-01-approve-the-resulting-decisions--done-2026-09-17": "task-01-approve-the-resulting-decisions-done-2026-09-17",
+      "phase-1--shared-foundations": "phase-1-shared-foundations",
+      "checkpoint--shared-package": "checkpoint-shared-package",
+      "phase-2--transport-and-worker-adapters": "phase-2-transport-and-worker-adapters",
+      "checkpoint--shared-boundaries": "checkpoint-shared-boundaries",
+      "phase-3--service-migration-slices": "phase-3-service-migration-slices",
+      "checkpoint--full-fleet": "checkpoint-full-fleet",
+      "phase-4--analytics-and-operations": "phase-4-analytics-and-operations"
+    },
+    "docs/runbooks/clickhouse/slow-query-flame-graph.md": {
+      "1-find-the-query-and-the-replica-it-ran-on": "step-1-find-the-query-and-the-replica-it-ran-on",
+      "2-check-there-are-enough-samples": "step-2-check-there-are-enough-samples",
+      "3-re-run-a-select-at-100-hz-only-if-step-2-was-thin": "step-3-re-run-a-select-at-100-hz-only-if-step-2-was-thin",
+      "4-export-the-folded-stacks": "step-4-export-the-folded-stacks",
+      "5-draw-it": "step-5-draw-it",
+      "6-read-it-and-act": "step-6-read-it-and-act"
+    },
+    "docs/runbooks/envoy-gateway/Edge5xxRatio.md": {
+      "logs--the-field-that-decides-it": "logs-the-field-that-decides-it"
+    },
+    "docs/runbooks/observability/telemetry-kind-verification.md": {
+      "1-establish-the-candidate-and-machine": "establish-the-candidate-and-machine",
+      "2-bring-up-and-prove-delivery": "bring-up-and-prove-delivery",
+      "3-run-the-baseline-and-inspect-all-signals": "run-the-baseline-and-inspect-all-signals",
+      "4-verify-audit-findings-separately": "verify-audit-findings-separately",
+      "5-restore-and-return-evidence": "restore-and-return-evidence"
+    },
+    "docs/runbooks/postgresql/PgStatChDroppingEvents.md": {
+      "1-clickhouse-is-not-draining-secondary-symptom": "clickhouse-is-not-draining-secondary-symptom",
+      "2-sustained-throughput-above-the-ring-true-overflow": "sustained-throughput-above-the-ring-true-overflow"
+    },
+    "docs/runbooks/postgresql/PgStatChExportFailing.md": {
+      "kubectl--psql--the-error-text": "kubectl--psql-the-error-text"
+    },
+    "docs/runbooks/postgresql/PgStatChNotExporting.md": {
+      "kubectl--is-the-worker-alive": "kubectl-is-the-worker-alive",
+      "kubectl--can-it-reach-clickhouse": "kubectl-can-it-reach-clickhouse"
+    },
+    "docs/runbooks/postgresql/emergency-recovery.md": {
+      "0-triage-first-5-minutes": "triage-first-5-minutes",
+      "scenario-1--primary-podnode-down-cluster-intact": "scenario-1-primary-podnode-down-cluster-intact",
+      "scenario-2--whole-product-db-cluster-lost-dr-replica-healthy": "scenario-2-whole-product-db-cluster-lost-dr-replica-healthy",
+      "scenario-3--bad-data--corruption-drop-bad-migration": "scenario-3-bad-data--corruption-drop-bad-migration",
+      "scenario-4--total-loss-primary--dr-replica-gone": "scenario-4-total-loss-primary--dr-replica-gone",
+      "scenario-5--rustfs--object-store-lost": "scenario-5-rustfs--object-store-lost",
+      "after-recovery--capture-evidence": "after-recovery-capture-evidence"
+    },
+    "docs/runbooks/postgresql/plan-regression-investigation.md": {
+      "1-metrics--which-queryid-and-when-did-it-turn-victoriametrics": "step-1-metrics-which-queryid-and-when-did-it-turn-victoriametrics",
+      "2-logs--the-time-machine-victorialogs": "step-2-logs-the-time-machine-victorialogs",
+      "3-statistics--did-the-planner-have-current-numbers": "step-3-statistics-did-the-planner-have-current-numbers",
+      "4-optional--tie-it-back-to-the-user-facing-symptom": "step-4-optional-tie-it-back-to-the-user-facing-symptom"
+    },
+    "docs/runbooks/postgresql/restore-and-failover-drills.md": {
+      "drill-a--restore-test-monthly": "drill-a-restore-test-monthly",
+      "drill-b--planned-switchover-monthly": "drill-b-planned-switchover-monthly",
+      "drill-c--dr-promotion-rehearsal-quarterly": "drill-c-dr-promotion-rehearsal-quarterly",
+      "drill-d--restore-test-for-platform-db-quarterly": "drill-d-restore-test-for-platform-db-quarterly",
+      "dr-2026-08-a--drill-a-product-db-pitr-the-barman-acceptance-gate": "dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate"
+    },
+    "docs/runbooks/secrets/add-eso-secret.md": {
+      "1-add-to-openbao-bootstrap-script": "add-to-openbao-bootstrap-script",
+      "2-create-externalsecret-namespace-specific": "create-externalsecret-namespace-specific",
+      "3-or-use-clusterexternalsecret-shared-across-namespaces": "or-use-clusterexternalsecret-shared-across-namespaces",
+      "4-deploy": "deploy",
+      "5-verify": "verify"
+    },
+    "docs/runbooks/secrets/add-secret-live-cluster.md": {
+      "variant--no-bao-cli-on-the-host-headless-oidc": "variant-no-bao-cli-on-the-host-headless-oidc",
+      "fallback--recovery-key-ceremony-issuer-down": "fallback-recovery-key-ceremony-issuer-down"
+    },
+    "docs/runbooks/secrets/add-service-dynamic-credentials.md": {
+      "1-let-vault_rotator-administer-the-role": "let-vault_rotator-administer-the-role",
+      "2-add-the-static-role-to-the-engine-config-job": "add-the-static-role-to-the-engine-config-job",
+      "3-grant-eso-read-on-the-static-creds-path": "grant-eso-read-on-the-static-creds-path",
+      "4-point-both-externalsecrets-at-the-engine": "point-both-externalsecrets-at-the-engine",
+      "5-mount-the-file-in-the-pod": "mount-the-file-in-the-pod",
+      "6-deploy-and-verify": "deploy-and-verify"
+    },
+    "docs/runbooks/secrets/openbao-initial-setup.md": {
+      "step-6--seed-bootstrap-only-cloudflare-token-operator": "step-6-seed-bootstrap-only-cloudflare-token-operator"
+    },
+    "docs/runbooks/secrets/rotate-static-secret.md": {
+      "1-update-in-openbao": "update-in-openbao",
+      "2-force-eso-refresh": "force-eso-refresh",
+      "3-restart-affected-pods": "restart-affected-pods"
+    },
+    "docs/runbooks/services/FulfillmentStartOutboxFailed.md": {
+      "sql--the-worklist": "sql-the-worklist",
+      "1-participant_unservable": "participant_unservable",
+      "2-requeue--only-for-a-transient-code-recent-and-payment_method_cleared--false": "requeue-only-for-a-transient-code-recent-and-payment_method_cleared--false",
+      "3-fail-the-order": "fail-the-order"
+    },
+    "docs/runbooks/services/MicroserviceNoSuccessfulRequests.md": {
+      "meaning-after-2026-08-24--this-one-is-not-benign": "meaning-after-2026-08-24-this-one-is-not-benign"
+    },
+    "docs/runbooks/services/MicroserviceNoTraffic.md": {
+      "expected-on-a-rebuilt-cluster--read-this-first": "expected-on-a-rebuilt-cluster-read-this-first"
+    },
+    "docs/runbooks/services/OrderReconcilerInvariantBreach.md": {
+      "sql--the-authoritative-list": "sql-the-authoritative-list"
     }
   }
 }

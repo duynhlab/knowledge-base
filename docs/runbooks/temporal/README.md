@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "Temporal investigations cover alerts from server components and workers."
 ---
 

@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Authenticated Raft snapshots support OpenBao recovery tests and backups before risky changes."
 ---
 

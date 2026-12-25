@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Service onboarding gives OpenBao responsibility for rotating the runtime database password."
 ---
 
@@ -18,7 +19,7 @@ ten runtimes: four on `platform-db` and six on `product-db`, rotated every
 The service image must read `DB_PASSWORD_FILE` (pkg/dbx `WithPasswordFile`);
 every service from the 2026-10-18 release does.
 
-## 1. Let vault_rotator administer the role
+## Let vault_rotator administer the role
 
 `kubernetes/infra/configs/databases/clusters/<cluster>/`:
 
@@ -33,7 +34,7 @@ every service from the 2026-10-18 release does.
   (`('vault_rotator', '<svc>_runtime', true, false, false)`) and one `absent(...)`
   line in `observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml`.
 
-## 2. Add the static role to the engine-config Job
+## Add the static role to the engine-config Job
 
 The cluster's `openbao-db-config.yaml`: add `<svc>-runtime` to `allowed_roles`
 and `<svc>` to the static-role loop. The connection already reaches PostgreSQL
@@ -42,7 +43,7 @@ needed. A new cluster needs its own Job and ServiceAccount in its namespace,
 plus that namespace in the bootstrap's `db-configurator` auth role
 (`bound_service_account_namespaces`).
 
-## 3. Grant ESO read on the static-creds path
+## Grant ESO read on the static-creds path
 
 `kubernetes/infra/configs/secrets/openbao-bootstrap/configmap.yaml`, policy
 `eso-read`:
@@ -61,7 +62,7 @@ Apply the updated policy by hand with an `infra-team` OIDC token
 [generate-root ceremony](./add-secret-live-cluster.md) is the issuer-down
 fallback.
 
-## 4. Point both ExternalSecrets at the engine
+## Point both ExternalSecrets at the engine
 
 `services/<svc>.yaml` (the cluster's namespace) and
 `secrets/<cluster>-<svc>-runtime-secret-<svc>-ns.yaml` (service ns):
@@ -70,14 +71,14 @@ fallback.
 `cnpg.io/reload` label. In the same file, delete the runtime `DatabaseRole`'s
 `passwordSecret`.
 
-## 5. Mount the file in the pod
+## Mount the file in the pod
 
 `kubernetes/apps/services/<svc>.yaml`: `db_password_file: "/etc/db/secret/password"`.
 The domain template mounts the runtime Secret as a directory, sets
 `DB_PASSWORD_FILE` and stops setting `DB_PASSWORD` on the service container
 (the `migrate` init container keeps its migrator password).
 
-## 6. Deploy and verify
+## Deploy and verify
 
 ```bash
 make validate

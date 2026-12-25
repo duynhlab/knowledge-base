@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Rotation steps cover static KV v2 values such as RustFS backup credentials and service API keys."
 ---
 
@@ -14,7 +15,7 @@ keys, or other values that are still not dynamic.
 
 ## Generic rotation flow
 
-### 1. Update in OpenBAO
+### Update in OpenBAO
 
 > ⚠️ The `root_token` in `openbao-init-keys` is an **inert copy** — the real
 > root is revoked at the end of bootstrap (RFC-0008), so it cannot write.
@@ -22,7 +23,7 @@ keys, or other values that are still not dynamic.
 > [Add or write a KV secret on a live cluster](./add-secret-live-cluster.md),
 > then run the `bao kv put` from its step 4.
 
-### 2. Force ESO refresh
+### Force ESO refresh
 
 ESO syncs on `refreshInterval: 1h` by default. Force an immediate reconcile:
 
@@ -37,7 +38,7 @@ in each target namespace, or annotate the ClusterSecretStore:
 kubectl annotate clustersecretstore openbao force-sync=$(date +%s) --overwrite
 ```
 
-### 3. Restart affected pods
+### Restart affected pods
 
 ```bash
 kubectl rollout restart deployment/<name> -n <namespace>

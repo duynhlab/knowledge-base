@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Writing a live KV secret requires authenticated access after bootstrap revokes the initial root token."
 ---
 
@@ -15,11 +16,11 @@ Since [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/) the normal
 write path is a **staff OIDC login**: the `infra-team` policy is `path "*"`
 with `sudo`, so it writes KV.
 
-| | |
+| Item | Detail |
 |---|---|
-| **Needs** | membership in the Keycloak `infra-team` group (staff realm) |
-| **Leaves behind** | an OIDC token that expires with its TTL (revoke-self for hygiene) |
-| **Fresh clusters** | Do NOT need this — `make up` runs bootstrap with a live root and seeds every `bao kv put` in the script |
+| Needs | membership in the Keycloak `infra-team` group (staff realm) |
+| Leaves behind | an OIDC token that expires with its TTL (revoke-self for hygiene) |
+| Fresh clusters | Do NOT need this — `make up` runs bootstrap with a live root and seeds every `bao kv put` in the script |
 
 ## Procedure
 
@@ -40,7 +41,7 @@ Then force the ExternalSecret to pick it up:
 kubectl annotate externalsecret <name> -n <ns> force-sync="$(date +%s)" --overwrite
 ```
 
-## Variant — no `bao` CLI on the host (headless OIDC)
+## Variant: no `bao` CLI on the host (headless OIDC)
 
 The OIDC login can be replayed with curl alone (the `keycloak-token.sh`
 technique), exercised 2026-08-27 to seed `flux_web_client_secret`:
@@ -66,7 +67,7 @@ Two traps, both measured:
 - The recovery-key ceremony below still answers **403** (re-confirmed
   2026-08-27) — do not plan on it.
 
-## Fallback — recovery-key ceremony (issuer down)
+## Fallback: recovery-key ceremony (issuer down)
 
 If Keycloak or the edge is down, the designed break-glass is minting a
 temporary root from the **recovery key** (`openbao-init-keys`, field

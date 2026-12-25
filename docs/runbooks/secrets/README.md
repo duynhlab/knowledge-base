@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "Operations procedures cover OpenBao, External Secrets Operator and their Flux dependencies."
 ---
 

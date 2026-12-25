@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "The Linux Kind checklist tests application telemetry findings from the October static audit on a running cluster."
 ---
 
@@ -18,7 +19,7 @@ commands or the Compose release prerequisite.
 | Safety | Run baseline before fault injection; use synthetic data only; collect evidence before teardown |
 | Status | Procedure reviewed statically on 2026-10-23; this document records no new runtime pass |
 
-## 1. Establish the candidate and machine
+## Establish the candidate and machine
 
 - [ ] Transfer/check out the agreed homelab revision including these docs. Record
   dirty state; a local report in another machine's worktree is not automatically
@@ -47,7 +48,7 @@ make validate 2>&1 | tee "$EVIDENCE_DIR/validate.log"
 does not cover every validation/browser tool; K0 is still required. Never enable
 shell tracing around tokens, credentials or bootstrap secrets.
 
-## 2. Bring up and prove delivery
+## Bring up and prove delivery
 
 - [ ] Run `make up` following K1. Flux bootstrap goes through OpenTofu.
 - [ ] Check all intended Kustomizations, HelmReleases, workloads and dependencies
@@ -79,7 +80,7 @@ kubectl get pods -A -o json | jq '[.items[] | {
 CrashLoop/OOM or missing Ready condition. F06 must be evaluated against these
 actual images, not the service repository's latest main.
 
-## 3. Run the baseline and inspect all signals
+## Run the baseline and inspect all signals
 
 After K1–K4 prerequisites and seed, run the suite in its existing order (saga
 before smoke produces the telemetry smoke expects):
@@ -110,7 +111,7 @@ Kind gate. If the Compose prerequisite was not run on the same candidate,
 report a diagnostic Kind run, not release eligibility. Intentional test errors
 may fire real alerts: record their causal test/window and recovery.
 
-## 4. Verify audit findings separately
+## Verify audit findings separately
 
 The following rows add focused evidence. Use the existing service API contracts
 for routes and auth; do not invent endpoints. Fault scenarios run only on the
@@ -137,7 +138,7 @@ F10 is CI policy evidence and F11 is Compose configuration; Kind cannot close
 those findings. Mark tests without an executable fixture **NOT RUN** with the
 missing prerequisite. A reproducible known defect is **REPRODUCED**, not PASS.
 
-## 5. Restore and return evidence
+## Restore and return evidence
 
 - [ ] Restore every temporary fault and confirm Flux convergence, traffic and
   telemetry recovery before taking the final snapshot.

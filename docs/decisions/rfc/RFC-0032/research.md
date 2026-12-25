@@ -23,27 +23,6 @@ last_updated: "2026-09-22"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What a Kind baseline upgrade actually is](#what-a-kind-baseline-upgrade-actually-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Feature survey: 1.35 and 1.36](#feature-survey-135-and-136)
-7. [Glossary](#glossary)
-8. [Worked examples](#worked-examples)
-9. [vs platform as-built](#vs-platform-as-built)
-10. [Integration paths](#integration-paths)
-11. [Alternatives](#alternatives)
-12. [Open questions](#open-questions)
-13. [FAQ](#faq)
-14. [References](#references)
-15. [Context7 audit log](#context7-audit-log)
-16. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

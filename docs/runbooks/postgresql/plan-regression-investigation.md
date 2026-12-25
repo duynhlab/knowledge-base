@@ -1,19 +1,18 @@
 ---
+type: runbook
 summary: "The investigation examines whether a changed PostgreSQL query plan explains a performance regression."
 ---
 
 # Plan regression investigation
 
-<!-- Not a per-alert runbook: an investigation workflow. Entry points below. -->
-
-| | |
+| Item | Detail |
 |---|---|
-| **Type** | Investigation workflow (cross-signal), not a per-alert runbook |
-| **Entry points** | A microservice latency/SLO-burn alert whose slow span is a DB call · [`CNPGAutovacuumFallingBehind`](CNPGAutovacuumFallingBehind.md) · a human saying "API chậm" |
-| **Signals used** | `cnpg_pg_stat_statements_*` (VictoriaMetrics, per-`queryid`) · the auto_explain plans stream (VictoriaLogs) · `pg_stat_user_tables` (live) · per-execution events in ClickHouse `pg_stat_ch.events_raw` (same `query_id`; [query-telemetry.md](../../databases/postgresql/monitoring/query-telemetry.md)) |
-| **Window** | 7 days for the plans stream (Vector path only, no ClickHouse copy) · 90 days for the pg_stat_ch events, which also hold the executions **under** the 1 s auto_explain threshold — the onset of a flip is visible there as p95/`shared_blks_read` moving before any plan is logged |
-| **Sources** | [`vector.yaml` PG pipeline](../../observability/logging/vector.md#postgresql-pipeline) · `auto_explain.*` in [`platform-db`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) / [`product-db`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) `instance.yaml` |
-| **Applies to** | `platform-db` (ns `platform`), `product-db` (ns `product`) — the clusters that preload `auto_explain` |
+| Type | Investigation workflow (cross-signal), not a per-alert runbook |
+| Entry points | A microservice latency/SLO-burn alert whose slow span is a DB call · [`CNPGAutovacuumFallingBehind`](CNPGAutovacuumFallingBehind.md) · a human saying "API chậm" |
+| Signals used | `cnpg_pg_stat_statements_*` (VictoriaMetrics, per-`queryid`) · the auto_explain plans stream (VictoriaLogs) · `pg_stat_user_tables` (live) · per-execution events in ClickHouse `pg_stat_ch.events_raw` (same `query_id`; [query-telemetry.md](../../databases/postgresql/monitoring/query-telemetry.md)) |
+| Window | 7 days for the plans stream (Vector path only, no ClickHouse copy) · 90 days for the pg_stat_ch events, which also hold the executions **under** the 1 s auto_explain threshold — the onset of a flip is visible there as p95/`shared_blks_read` moving before any plan is logged |
+| Sources | [`vector.yaml` PG pipeline](../../observability/logging/vector.md#postgresql-pipeline) · `auto_explain.*` in [`platform-db`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) / [`product-db`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) `instance.yaml` |
+| Applies to | `platform-db` (ns `platform`), `product-db` (ns `product`) — the clusters that preload `auto_explain` |
 
 ## What problem this solves
 
@@ -67,7 +66,7 @@ flowchart LR
 Cheapest first. Every query below was executed on this cluster (2026-08-25,
 [PR #912](https://github.com/duynhlab/homelab/pull/912)).
 
-### 1. Metrics — which queryid, and when did it turn (VictoriaMetrics)
+### Step 1, metrics: which queryid, and when did it turn (VictoriaMetrics)
 
 Both `_time_milliseconds` and `_calls` are counters — always `rate()` them
 ([PromQL guide](../../observability/metrics/promql-guide.md)). Mean-per-call is the signal;
@@ -92,7 +91,7 @@ time** off the chart. The series carry `queryid`, `datname`,
 `cnpg_io_cluster`, and the (truncated) `query` text — you leave this step with
 a queryid, a database, and a time.
 
-### 2. Logs — the time machine (VictoriaLogs)
+### Step 2, logs: the time machine (VictoriaLogs)
 
 Pivot on the queryid. In Grafana → Explore → VictoriaLogs:
 
@@ -120,7 +119,7 @@ No records for a queryid the metrics say is slow? Either it is slow-but-under-1s
 broken — check the failure stream first:
 [`vector.md § troubleshooting`](../../observability/logging/vector.md#postgresql-plans-not-appearing).
 
-### 3. Statistics — did the planner have current numbers?
+### Step 3, statistics: did the planner have current numbers?
 
 Authoritative check (live, per database):
 
@@ -142,7 +141,7 @@ is the truth:
 _stream:{namespace=~"platform|product"} "automatic analyze" _time:7d
 ```
 
-### 4. Optional — tie it back to the user-facing symptom
+### Step 4, optional: tie it back to the user-facing symptom
 
 From a slow request's trace (VictoriaTraces), the DB span's time window should
 overlap the plan records from step 2; `trace_id:<id>` in VictoriaLogs pulls

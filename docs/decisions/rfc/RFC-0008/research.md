@@ -11,9 +11,9 @@ last_updated: "2026-07-19"
 
 # RFC-0008 research: Production secrets hardening & local/prod parity
 
-<!-- Backfilled to align RFC-0008 with the research-first flow (RFC-0019 onward). The
-     README.md already exists (provisional); this file is the plain-language deep dive +
-     audit trail behind it, spine-focused on the unseal/auto-unseal thread. -->
+Backfilled to align RFC-0008 with the research-first flow (RFC-0019 onward). The
+README.md already exists (provisional); this file is the plain-language deep dive +
+audit trail behind it, spine-focused on the unseal/auto-unseal thread.
 
 > **Plain-language research.** Written like a careful blog post; jargon gets an
 > **"In plain terms"** note. Facts verified against manifests + Context7 + a local PoC.
@@ -21,26 +21,6 @@ last_updated: "2026-07-19"
 > **Spine:** the **unseal / auto-unseal** thread (the audit's top finding). The other
 > seven hardening items are covered as breadth around it. Decisions stay in
 > [`README.md`](./README.md).
-
----
-
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What secrets hardening is](#what-secrets-hardening-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Alternatives](#alternatives)
-11. [Open questions](#open-questions)
-12. [FAQ](#faq)
-13. [References](#references)
-14. [Context7 audit log](#context7-audit-log)
-15. [Research review gate](#research-review-gate)
 
 ---
 

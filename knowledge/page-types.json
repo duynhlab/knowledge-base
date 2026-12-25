@@ -325,6 +325,7 @@
         "decisions"
       ],
       "lead": false,
+      "normative": true,
       "keys": [
         "scope",
         "decision_date",
@@ -347,6 +348,7 @@
         "decisions"
       ],
       "lead": false,
+      "normative": true,
       "keys": [
         "scope",
         "created",
@@ -366,6 +368,17 @@
         "created",
         "last_updated",
         "rfc"
+      ],
+      "sections": null
+    },
+    "annex": {
+      "question": "What did the work of this RFC record beside the proposal?",
+      "shelves": [
+        "decisions"
+      ],
+      "lead": false,
+      "keys": [
+        "owning_rfc"
       ],
       "sections": null
     },

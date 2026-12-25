@@ -53,7 +53,7 @@ sum by (result) (rate(order_fulfillment_start_dispatch_total[1h]))
 sum by (participant, source) (rate(order_fulfillment_start_participant_total{result="refused"}[1h]))
 ```
 
-### SQL — the worklist
+### SQL: the worklist
 ```sql
 SELECT f.order_id, f.attempts, f.last_error_code, f.payment_method_cleared,
        f.participant, o.status, o.total, o.version, f.created_at
@@ -73,7 +73,7 @@ whose saga is still running — it will go on to capture.
 ## Mitigation
 Per row, choose one — do not blanket-requeue.
 
-### 1. `PARTICIPANT_UNSERVABLE`
+### `PARTICIPANT_UNSERVABLE`
 No execution exists (the dispatcher verified that before failing the row), so
 nothing was authorized and no stock is held. Two options:
 
@@ -83,7 +83,7 @@ nothing was authorized and no stock is held. Two options:
   polling the task queue until such orders drain (order 1.12.x is the last build
   that can). Then requeue the row. Choose this only if the order must complete.
 
-### 2. Requeue — only for a transient code, recent, and `payment_method_cleared = false`
+### Requeue: only for a transient code, recent, and `payment_method_cleared = false`
 ```sql
 UPDATE fulfillment_start_requests
 SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL
@@ -92,7 +92,7 @@ WHERE order_id = <id> AND status = 'FAILED' AND payment_method_cleared = false;
 With `payment_method_cleared = true` the dispatcher refuses the row again; that
 guard is intentional, so do not clear the flag to work around it.
 
-### 3. Fail the order
+### Fail the order
 There is no operator API for this — `CancelOrder` rejects a `pending` order — so it
 is raw SQL, and since RFC-0021 P5 the order is an aggregate with a version and an
 append-only history. A bare `UPDATE orders SET status='failed'` skips all of it and

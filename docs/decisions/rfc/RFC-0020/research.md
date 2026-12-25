@@ -11,8 +11,6 @@ last_updated: "2026-10-01 (PgDog upstream row corrected)"
 
 # RFC-0020 research: Internal TLS everywhere on the `homelab-ca` root
 
-<!-- Copy this file when reserving RFC-NNNN. Do NOT copy README.md until the research review gate passes. -->
-
 > **Plain-language research.** Write like a careful blog post, not an RFC. After jargon,
 > add **"In plain terms"** blockquotes. Facts must still be verified (Context7 + manifests).
 >
@@ -20,26 +18,6 @@ last_updated: "2026-10-01 (PgDog upstream row corrected)"
 > (`homelab-ca`) and it protects exactly one thing — the public edge. Everything *inside*
 > the cluster still talks in plaintext or trusts a shared password. This research asks: what
 > does it take to drive that one root down every internal tier, and is it worth it before cloud?
-
----
-
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What internal-TLS-on-one-root is](#what-internal-tls-on-one-root-is)
-4. [Core components](#core-components)
-5. [Core mechanism](#core-mechanism)
-6. [Glossary](#glossary)
-7. [Worked examples](#worked-examples)
-8. [vs platform as-built](#vs-platform-as-built)
-9. [Integration paths](#integration-paths)
-10. [Alternatives](#alternatives)
-11. [Open questions](#open-questions)
-12. [FAQ](#faq)
-13. [References](#references)
-14. [Context7 audit log](#context7-audit-log)
-15. [Research review gate](#research-review-gate)
 
 ---
 
@@ -329,8 +307,6 @@ T3 (cert-auth) is the endpoint where a service could stop using a password entir
 
 ## References
 
-<!-- Official product docs only. Synthesize in-house — no embedded third-party tutorials. -->
-
 - cert-manager — issuers, `Certificate`, trust-manager `Bundle`.
 - CloudNativePG — TLS/SSL connections, `Cluster.spec.certificates`, client-certificate
   authentication, `cnpg` plugin certificate issuance.
@@ -346,8 +322,6 @@ T3 (cert-auth) is the endpoint where a service could stop using a password entir
 ---
 
 ## Context7 audit log
-
-<!-- Record Context7 (or official doc) queries and corrections applied in this file. -->
 
 | Claim / section | Source checked | Result |
 |-----------------|----------------|--------|

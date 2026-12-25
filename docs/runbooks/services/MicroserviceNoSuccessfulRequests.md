@@ -12,7 +12,7 @@ For 10 minutes, the service has had traffic but zero 2xx responses in each rolli
 ## Impact
 See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
 
-## Meaning after 2026-08-24 — this one is not benign
+## Meaning after 2026-08-24: this one is not benign
 If this fires, **requests are arriving and none of them are succeeding.** It no
 longer fires on an idle cluster, so there is nothing to disambiguate before
 acting.

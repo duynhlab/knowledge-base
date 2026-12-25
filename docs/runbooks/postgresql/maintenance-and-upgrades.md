@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "CloudNativePG upgrades proceed one layer at a time with application recovery checks between changes."
 ---
 
@@ -8,11 +9,11 @@ Change one database lifecycle layer at a time and verify application recovery be
 
 | Item | Boundary |
 |---|---|
-| **Use for** | Planned restart, scaling, storage expansion, node maintenance and version changes |
-| **Targets** | `platform-db` / `platform`, `product-db` / `product`; DR evaluated separately |
-| **Change owner** | Git → Flux → CNPG; do not edit generated Pods or Services |
-| **Evidence level** | Procedure reviewed against manifests and CNPG 1.30; not a newly executed maintenance drill |
-| **Incident instead?** | Use [emergency recovery](./emergency-recovery.md) |
+| Use for | Planned restart, scaling, storage expansion, node maintenance and version changes |
+| Targets | `platform-db` / `platform`, `product-db` / `product`; DR evaluated separately |
+| Change owner | Git → Flux → CNPG; do not edit generated Pods or Services |
+| Evidence level | Procedure reviewed against manifests and CNPG 1.30; not a newly executed maintenance drill |
+| Incident instead? | Use [emergency recovery](./emergency-recovery.md) |
 
 ## Operator and database upgrade risks
 
@@ -71,7 +72,7 @@ force a switchover just to clear a status condition.
 |---|---|---|
 | PostgreSQL parameter | Edit `Cluster.spec.postgresql.parameters`; determine reload versus restart from `pg_settings.context` and `pending_restart` | Unexpected restart, errors or latency: stop further changes; revert the parameter in Git and re-check whether a restart is needed |
 | Planned rolling restart | Use the installed plugin's `kubectl cnpg restart <cluster> -n <namespace>` after preflight | A replica fails to become ready: inspect events, disk and logs before continuing; do not delete more pods |
-| Planned switchover | Follow [Drill B](./restore-and-failover-drills.md#drill-b--planned-switchover-monthly), selecting a healthy caught-up candidate | No healthy candidate or unsettled timeline: stop; validate writes and reconnection after promotion |
+| Planned switchover | Follow [Drill B](./restore-and-failover-drills.md#drill-b-planned-switchover-monthly), selecting a healthy caught-up candidate | No healthy candidate or unsettled timeline: stop; validate writes and reconnection after promotion |
 | Scale instances | Change `spec.instances` in Git; budget a full data copy for each added replica | Replica fails to catch up or source becomes saturated: stop further scaling; assess operator state before another change |
 | Expand storage | Verify the actual StorageClass has `allowVolumeExpansion` and its provisioner supports the required expansion; increase `spec.storage.size` in Git | No support, PVC resize error or filesystem not expanded: stop; use a separately planned migration to supported storage |
 | Node maintenance | Check volume node affinity and PDBs; move the primary through the switchover runbook when appropriate; drain one approved node at a time | Drain is blocked or replacement cannot mount storage: stop and resolve placement; do not bypass PDBs or delete PVCs |
@@ -112,7 +113,7 @@ verify each stage, then the archive-fed DR cluster. Check pending restarts,
 client recovery and backup health. Reverting an image is a separate reviewed
 operation whose safety depends on the release notes, not an automatic rollback.
 
-### PostgreSQL major release — reference, not a scheduled rollout
+### PostgreSQL major release: reference, not a scheduled rollout
 
 CNPG 1.30 supports offline in-place `pg_upgrade`, logical dump/restore, and
 logical-replication migration. No method is selected for this homelab's next

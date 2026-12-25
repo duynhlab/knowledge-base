@@ -1,4 +1,5 @@
 ---
+type: runbook
 summary: "Bootstrap and recovery checks for product-db-replica point to the main disaster recovery plan."
 ---
 
@@ -72,7 +73,7 @@ Expected:
 - `product-db-replica` reaches healthy state with one ready pod (the designated
   primary; the cluster runs a single instance since 2026-09-29).
 
-## Common Failure Points
+## Common failure points
 
 | Symptom | Check |
 |---------|-------|

@@ -18,31 +18,6 @@ last_updated: "2026-09-28"
 
 ---
 
-## Table of contents
-
-1. [Problem statement](#problem-statement)
-2. [Reading path](#reading-path)
-3. [What an autonomous engineering organization is](#what-an-autonomous-engineering-organization-is)
-4. [Source triage: claim, evidence, and lesson](#source-triage-claim-evidence-and-lesson)
-5. [Core components](#core-components)
-6. [Documentation knowledge plane](#documentation-knowledge-plane)
-7. [Core mechanism](#core-mechanism)
-8. [Glossary](#glossary)
-9. [Worked examples](#worked-examples)
-10. [vs platform as-built](#vs-platform-as-built)
-11. [Integration paths](#integration-paths)
-12. [Trust, security, and failure model](#trust-security-and-failure-model)
-13. [Evaluation and economics](#evaluation-and-economics)
-14. [Alternatives](#alternatives)
-15. [Candidate rollout](#candidate-rollout)
-16. [Open questions](#open-questions)
-17. [FAQ](#faq)
-18. [References](#references)
-19. [Context7 audit log](#context7-audit-log)
-20. [Research review gate](#research-review-gate)
-
----
-
 ## Problem statement
 
 ### Real-world trigger

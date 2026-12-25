@@ -5,6 +5,8 @@ status: accepted
 decision_date: "2026-07-28"
 related_rfc: "[RFC-0021](../../rfc/RFC-0021/)"
 related_research: "[RFC-0021 research.md](../../rfc/RFC-0021/research.md)"
+adoption: complete
+adoption_note: "the re-platform onto the official chart is done and Worker Versioning has been live since 2026-07-30. The **rollout mechanism** is partly superseded by [ADR-054](../ADR-054-temporal-worker-controller/) (2026-08-21): the build id is now derived by the Worker Controller and appears nowhere in git, so the manifest-pinned build id this ADR described no longer exists. The versioning decision stands; the vehicle changed"
 ---
 
 # ADR-030: Adopt Temporal Worker Versioning; re-platform onto the official Temporal chart
@@ -13,10 +15,6 @@ Version the order saga with **Temporal Worker Versioning** (Worker Deployment
 Versions), and replace the alexandrevilain temporal-operator with the **official
 `temporalio/helm-charts`** release so the cluster can run the server version
 Worker Versioning requires.
-
-| Attribute | Value |
-|-----------|-------|
-| **Adoption** | **Complete** — the re-platform onto the official chart is done and Worker Versioning has been live since 2026-07-30. The **rollout mechanism** is partly superseded by [ADR-054](../ADR-054-temporal-worker-controller/) (2026-08-21): the build id is now derived by the Worker Controller and appears nowhere in git, so the manifest-pinned build id this ADR described no longer exists. The versioning decision stands; the vehicle changed |
 
 > This record predates the `Adoption` field, and until 2026-08-25 the only place
 > that state was written down was the ADR index — which made the index the sole

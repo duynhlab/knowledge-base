@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The application index maps Go service alerts derived from OTLP request signals to diagnostic steps."
 ---
 

@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The proposals index separates RFCs for design changes from records of architectural decisions."
 ---
 
@@ -79,7 +80,7 @@ flowchart LR
   instead.
 - A **small** standalone decision can skip RFC and go straight to an ADR.
 - Bug fixes, cleanups, and dependency bumps need no RFC. Substantial unnumbered themes →
-  [RFC backlog](rfc/README.md#backlog--candidate-rfcs).
+  [RFC backlog](rfc/README.md#backlog-candidate-rfcs).
 
 > **Historical note — RFC status:** legacy index rows may still say **`implementable`**
 > — that status is equivalent to **`Accepted`** (design approved, ready to build).

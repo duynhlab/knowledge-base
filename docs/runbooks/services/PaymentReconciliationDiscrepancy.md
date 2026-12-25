@@ -53,7 +53,7 @@ Cross-check `missing_internal` against `payment_attempts`: a charge the
 provider has and we do not is the classic lost-authorize-response, and it may
 already be represented as a parked payment with no reference.
 
-### Rule out the window first — `missing_internal` is usually not drift
+### Rule out the window first: `missing_internal` is usually not drift
 
 A pass compares a **window-bounded** internal set against whatever the provider
 returns for the same bounds ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/)).
@@ -83,7 +83,7 @@ reporting the same charge, the books match and the window is the bug. The tell i
 `transactions_scanned`: it should **shrink** as the window narrows. A count that
 stays flat while the internal set narrows means the provider is not honouring the
 bounds. Found this way by
-[GameDay drill G5](../../decisions/rfc/RFC-0021/gameday.md#g5--the-discrepancy-that-was-already-firing),
+[GameDay drill G5](../../decisions/rfc/RFC-0021/gameday.md#g5-the-discrepancy-that-was-already-firing),
 where a mockpay image pinned five minor versions behind payment discarded `from`
 and `to` and manufactured a permanent critical alert.
 
