@@ -123,7 +123,7 @@ sequenceDiagram
 
 | Task | Start here |
 |---|---|
-| Bring up Kind, publish OCI artifacts or check reconciliation | [Setup commands](../platform/setup.md#command-reference) for `make up`, `make flux-push`, `make flux-sync` and `make flux-status` |
+| Bring up Kind, publish OCI artifacts or check reconciliation | [Setup commands](../platform/setup.md#make-targets) for `make up`, `make flux-push`, `make flux-sync` and `make flux-status` |
 | Check Flux dependencies and ClickHouse health checks | [Delivery order and gates](diagrams/README.md#delivery-order) |
 
 ## Quick Start: Accessing the Stack

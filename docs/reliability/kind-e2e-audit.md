@@ -1,5 +1,7 @@
 ---
+type: audit
 summary: "The cluster audit checks what Flux delivers to a freshly created Kind cluster."
+verified: ""
 ---
 
 # Kind E2E audit
@@ -9,15 +11,19 @@ promise, on a Kind cluster built from zero. Twin of
 [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — the
 Compose gate — and deliberately **not** a repeat of it.
 
-| Attribute | Value |
-|-----------|-------|
-| **Applies to** | The Kind cluster `homelab`, brought up from this repository |
-| **Complements** | [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md). That gate proves the application contract; this one proves delivery, admission, the real edge, and cluster-only telemetry |
-| **Execution** | By hand, in `bash`, on a cluster recreated from scratch. macOS + podman and Linux + Docker are both supported — see [K0](#k0--the-machine) |
-| **Estimated** | 90–120 minutes, most of it waiting on reconciliation |
-| **Evidence** | The block in [K6.1](#k6--evidence-and-teardown), pasted into the pull request or release record |
-| **Pass decision** | `ELIGIBLE` only when every row that is not marked *optional* passes |
-| **Failure decision** | `BLOCKED` — a Kind failure blocks the homelab pull request even when the Compose candidate passed |
+**Applies to:** The Kind cluster `homelab`, brought up from this repository
+
+**Complements:** [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md). That gate proves the application contract; this one proves delivery, admission, the real edge, and cluster-only telemetry
+
+**Execution:** By hand, in `bash`, on a cluster recreated from scratch. macOS + podman and Linux + Docker are both supported — see [K0](#k0-the-machine)
+
+**Estimated:** 90–120 minutes, most of it waiting on reconciliation
+
+**Evidence:** The block in [K6.1](#k6-evidence-and-teardown), pasted into the pull request or release record
+
+**Pass decision:** `ELIGIBLE` only when every row that is not marked *optional* passes
+
+**Failure decision:** `BLOCKED` — a Kind failure blocks the homelab pull request even when the Compose candidate passed
 
 ## What this audit is for
 
@@ -31,12 +37,12 @@ What only a cluster can prove is everything Compose has no equivalent for:
 2. **The images running are the images pinned** — Compose builds from a working
    copy and never touches a tag. It also never touches an image *platform*, which
    is how the fleet's amd64-only manifest lists survived every green Compose run
-   ([2026-08-20](#2026-08-20--the-arm64-bring-up)).
+   ([2026-08-20](#2026-08-20-the-arm64-bring-up)).
 3. **Admission, secrets and network policy** exist at all.
 4. **The real edge** — TLS, Host-header routing, HTTP→HTTPS.
 5. **Controller-minted credentials** — the Grafana MCP server consumes a token
    the Grafana Operator writes, which has no Compose analogue at all
-   ([K3.6](#k3--admission-secrets-isolation)). 💤 Off since 2026-08-21; the row
+   ([K3.6](#k3-admission-secrets-isolation)). 💤 Off since 2026-08-21; the row
    records its last verified pass.
 6. **Kubernetes resource attributes** — `k8s.pod.name`, `k8s.namespace.name` and
    the `GrafanaDashboard` reconcile path only exist here.
@@ -115,7 +121,7 @@ the tag exists; running it earlier audits the previous release.
 
 ---
 
-## K0 — The machine
+## K0: The machine
 
 - [ ] **K0.1** A container runtime answers, and `kind` will use it.
   `scripts/kind-up.sh` and `scripts/kind-down.sh` call `docker inspect|run|network
@@ -124,7 +130,7 @@ the tag exists; running it earlier audits the previous release.
 
   On **macOS + podman** the full sequence, including two load-bearing kernel
   settings and the disk-headroom check, is
-  [`setup.md` § Prerequisites](../platform/setup.md#prerequisites). Read it
+  [`setup.md` § Before you start](../platform/setup.md#before-you-start). Read it
   rather than transcribing it; the short version is:
 
   ```bash
@@ -172,7 +178,7 @@ the tag exists; running it earlier audits the previous release.
   registry, `raw.githubusercontent.com` and `grafana.com`. Every image pulls
   anonymously — there is no `imagePullSecret` anywhere in `kubernetes/`. The last
   two are not incidental: 15 of the 33 `GrafanaDashboard` CRs fetch their JSON by
-  `url:` at reconcile time ([K5.7](#k5--the-four-signals)).
+  `url:` at reconcile time ([K5.7](#k5-the-four-signals)).
   **FAIL:** a proxy that intercepts TLS, or an airgap.
 
 - [ ] **K0.6** Every hostname the edge serves resolves. Do not check a frozen
@@ -268,7 +274,7 @@ the tag exists; running it earlier audits the previous release.
 
 ---
 
-## K1 — Bring-up
+## K1: Bring-up
 
 - [ ] **K1.1** `make validate` passes on the checked-out revision, before any
   cluster exists. It needs no cluster.
@@ -396,13 +402,13 @@ the tag exists; running it earlier audits the previous release.
   > nothing is stranded. `order-worker` gets its identity from the Worker
   > Controller (`TEMPORAL_DEPLOYMENT_NAME` + `TEMPORAL_WORKER_BUILD_ID`, injected
   > per version), so it prints `worker versioning on` with a build id — see
-  > [K1.7](#k1--bring-up). The line would be alarming from `order-worker`; from
+  > [K1.7](#k1-bring-up). The line would be alarming from `order-worker`; from
   > `checkout-worker` it is the designed state.
 
   **This row unblocks the rows the 2026-08-17 run could not run at all**:
-  [K4.6](#k4--the-real-edge-and-identity), [K4.7](#k4--the-real-edge-and-identity),
-  [K5.1](#k5--the-four-signals), [K5.3](#k5--the-four-signals) and
-  [K5.7](#k5--the-four-signals) all need real rows in real tables.
+  [K4.6](#k4-the-real-edge-and-identity), [K4.7](#k4-the-real-edge-and-identity),
+  [K5.1](#k5-the-four-signals), [K5.3](#k5-the-four-signals) and
+  [K5.7](#k5-the-four-signals) all need real rows in real tables.
 
 - [ ] **K1.7** **Confirm the worker version needs no human.** This row used to be
   *"activate the worker deployment version"*: a fresh cluster was **born** in the
@@ -457,7 +463,7 @@ the tag exists; running it earlier audits the previous release.
 
 ---
 
-## K2 — GitOps delivered what the manifests promise
+## K2: GitOps delivered what the manifests promise
 
 This is the largest gap in the repo today: **no command anywhere diffs the
 running images against the committed pins.** That is this group's whole job.
@@ -528,7 +534,7 @@ cannot be derived from a single file — they get their own row (K2.3).
     `make validate` covers the equality; assert here that it still ran:
     `./scripts/flux-validate.sh 2>&1 | tail -1   # want "INFO - All validations passed"`
     This freeze is also why the tag is amd64-only — see
-    [K0.8](#k0--the-machine).
+    [K0.8](#k0-the-machine).
   **FAIL:** a skew other than a deliberate, recorded one.
 
 - [ ] **K2.4** `auth` is absent — **10** services, not 11. auth-service was
@@ -561,7 +567,7 @@ cannot be derived from a single file — they get their own row (K2.3).
 
 ---
 
-## K3 — Admission, secrets, isolation
+## K3: Admission, secrets, isolation
 
 - [ ] **K3.1** Kyverno: the violation set matches the **registered exceptions**.
   Note the assertion carefully — only `disallow-default-namespace` is `Enforce`;
@@ -580,7 +586,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   as inert on 2026-08-19. Policy results are now named per check
   (`disallow-capabilities`, …) rather than `pss-baseline`.
   Also note `pss-restricted-apps` is **disabled since 2026-08-17**; the Kind audit
-  that disabled it is [recorded below](#2026-08-17--the-first-run).
+  that disabled it is [recorded below](#2026-08-17-the-first-run).
   **FAIL:** any failing resource (no exception is registered).
   Catalog: [`docs/security/policy-exceptions.md`](../security/policy-exceptions.md).
 
@@ -598,7 +604,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   **FAIL:** a sealed pod, or an ExternalSecret not synced.
   > Do **not** try to fix a missing secret by re-running the Job — it revoked its
   > own root token and a re-run seeds nothing while exiting 0. Use the
-  > break-glass procedure in [`docs/security/openbao.md`](../security/openbao.md).
+  > break-glass procedure in [the OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks).
 
 - [ ] **K3.4** Database isolation holds. `scripts/db-isolation-sweep.sh` is the
   role×database `pg_hba` matrix ADR-015 promised would run "at each bring-up", and
@@ -712,7 +718,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   > `victoria-metrics-mcp` 0.3.0, `flux-operator-mcp` 0.58.1),
   > `GrafanaServiceAccount/grafana-mcp` present, and the token's first five
   > characters were `glsa_`.
-  Reachability through the edge is [K4.9](#k4--the-real-edge-and-identity), also
+  Reachability through the edge is [K4.9](#k4-the-real-edge-and-identity), also
   not runnable while this is off.
   Reference: [`mcp-servers.md`](../platform/mcp-servers.md).
 
@@ -815,7 +821,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   standby holding a NON-synced copy is the post-switchover state of #1377: run
   the guarded drop in the [CDC hub](../databases/postgresql/cdc/README.md#operations).
 
-## K4 — The real edge and identity
+## K4: The real edge and identity
 
 > **Run these rows with one command.** `make e2e-smoke GATE=kind` asserts
 > **K4.1–K4.5, K4.5s and K4.8** and prints a PASS/FAIL table per row — paste that
@@ -843,7 +849,7 @@ that way. Translation table:
 | Pyroscope `:4040` | `https://pyroscope.duynh.me` |
 | vmalert `:8880` | `https://vmalert.duynh.me` — **service port is 8080** |
 | Temporal UI | `https://temporal.duynh.me` |
-| — | ~~`https://vm-mcp.duynh.me`, `vl-mcp`, `flux-mcp`, `grafana-mcp`~~ — 💤 MCP off since 2026-08-21, routes commented out ([K4.9](#k4--the-real-edge-and-identity)) |
+| — | ~~`https://vm-mcp.duynh.me`, `vl-mcp`, `flux-mcp`, `grafana-mcp`~~ — 💤 MCP off since 2026-08-21, routes commented out ([K4.9](#k4-the-real-edge-and-identity)) |
 | — | `karma`, `slo`, `source`, `ui`, `openbao` (platform UIs). `jaeger` and `tempo` were removed with their backends ([RFC-0027](../decisions/rfc/RFC-0027/README.md)) |
 | vmagent `:8429` | **no route** → `kubectl port-forward -n monitoring svc/vmagent-victoria-metrics 8429:8429` |
 | ClickHouse `:8123` | **no route, by design** → `kubectl port-forward -n monitoring svc/clickhouse-clickhouse 8123:8123` |
@@ -958,7 +964,7 @@ breaks a command copied from the Compose audit:
   sudo security add-trusted-cert -d -r trustRoot \
     -k /Library/Keychains/System.keychain /tmp/homelab-ca.crt   # prompts for a password
   ```
-  Remove it at teardown, next to [K6.3](#k6--evidence-and-teardown):
+  Remove it at teardown, next to [K6.3](#k6-evidence-and-teardown):
   ```bash
   sudo security delete-certificate -c homelab-ca -t /Library/Keychains/System.keychain
   ```
@@ -1028,7 +1034,7 @@ breaks a command copied from the Compose audit:
   > make a subset stricter. Raising the ceiling means changing the number.
 
 - [ ] **K4.9** **💤 Not runnable since 2026-08-21 — MCP is off** (see
-  [K3.6](#k3--admission-secrets-isolation); the HTTPRoutes are commented out too,
+  [K3.6](#k3-admission-secrets-isolation); the HTTPRoutes are commented out too,
   so these hostnames have no route at all). All four MCP servers answer **through
   their gateway hostname**.
   ```bash
@@ -1061,7 +1067,7 @@ breaks a command copied from the Compose audit:
   [Diagnostics](#diagnostics).
   **Want:** `Status COMPLETED`, and the versioning block showing `Behavior Pinned`
   with `DeploymentName` **`order/order-fulfillment`** and a `BuildId` equal to the
-  `CURRENT` that [K1.7](#k1--bring-up) read. That build id is the controller's derived
+  `CURRENT` that [K1.7](#k1-bring-up) read. That build id is the controller's derived
   value — not the image tag, and written down nowhere in git.
   **FAIL, and what each shape means:**
   - Order stuck `pending`, workflow `Running` with no progress → the old K1.7 failure
@@ -1152,7 +1158,7 @@ breaks a command copied from the Compose audit:
   **FAIL:** a figure shown while the API answers 503, or a rendered page for
   the role-less account.
 
-## K5 — The four signals
+## K5: The four signals
 
 > **K5.2, K5.6 and K5.8 are asserted by `make e2e-smoke GATE=kind`** together
 > with the K4 rows. The suite drives its own traffic first and waits for the
@@ -1421,7 +1427,7 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
      `ClickHouseProfileEvents_*` series, so both halves of the board populate.
      Assert both families are non-zero rather than trusting either count; the
      alert expressions on either family are covered in
-     [K5.10](#k5--the-four-signals).
+     [K5.10](#k5-the-four-signals).
 
 - [ ] **K5.8 Alert rules loaded, none firing wrongly.** Group the firing set by
   `severity` — the name alone cannot tell you which of two Sloth variants fired:
@@ -1514,7 +1520,7 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
 
   These are **not optional**: a rule whose expression names a series that does not
   exist loads cleanly, never fires, and is indistinguishable from a healthy alert
-  in [K5.8](#k5--the-four-signals). That is precisely the failure this gate exists
+  in [K5.8](#k5-the-four-signals). That is precisely the failure this gate exists
   to catch, and it is why the marker convention was invented rather than the
   expressions being guessed.
   **FAIL:** a marker left unanswered after a successful bring-up. Answer it in a
@@ -1546,7 +1552,7 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   whose series collide (same `k8s_pod_name`), or a trace whose client span is
   missing.
 
-## K6 — Evidence and teardown
+## K6: Evidence and teardown
 
 - [ ] **K6.1** Fill this in and paste it into the pull request or release record.
 
@@ -1714,7 +1720,7 @@ Measured on 2026-09-29 (`endpoints/v1`, Kubernetes 1.35.8):
 
 ## Kind audit history
 
-### 2026-10-23/24 — the CDC half on a cold bring-up (RFC-0030 phases 1–7)
+### 2026-10-23/24: the CDC half on a cold bring-up (RFC-0030 phases 1-7)
 
 Rows K3.13 and K3.14 were written from this run; the rest of the audit was not
 repeated. Two cold `make down && make up` runs from main: the first, on
@@ -1730,9 +1736,9 @@ manual step.
 | analytics-service | Ready (its `/ready` reads a serving view) |
 | Drills (CDC hub) | G7.1–G7.8 PASS on the warm cluster before it |
 
-Evidence: [#1378](https://github.com/duynhlab/homelab/pull/1378#issuecomment-6369732869).
+Evidence: homelab pull request 1378, comment 6369732869.
 
-### 2026-10-23 — analytics dark launch, edge route and Admin page (RFC-0030 phases 8–9)
+### 2026-10-23: analytics dark launch, edge route and Admin page (RFC-0030 phases 8-9)
 
 Cluster: kind `homelab`, Kubernetes 1.35.8, fresh
 Host: Linux + Docker (`/var/lib/docker` on ZFS), arch amd64
@@ -1789,7 +1795,7 @@ stays planned.
 **Decision: BLOCKED** for the analytics-service tag (G8.5); the route, the
 Admin page and the fixture-backed dark launch are ELIGIBLE on their rows.
 
-### 2026-10-16 — RFC-0029 fleet gate: every service on the three-role split
+### 2026-10-16: RFC-0029 fleet gate: every service on the three-role split
 
 Cluster: kind `homelab`, Kubernetes 1.35.8, Kind CLI v0.33.0, fresh
 Host: Linux + Docker (`/var/lib/docker` on ZFS), arch amd64
@@ -1821,7 +1827,7 @@ Findings:
    no field upstream), 10 of Keycloak's 13.4k rows (JDBC sets the name after
    connect) and PgBouncer's `auth_query` session. Tracked in #1283.
 
-### 2026-10-15 — user, shipping and notification move to the platform (ADR-088, RFC-0029 D2)
+### 2026-10-15: user, shipping and notification move to the platform (ADR-088, RFC-0029 D2)
 
 Cluster: kind `homelab`, Kubernetes 1.35.8, Kind CLI v0.33.0, fresh
 Host: Linux + Docker (`/var/lib/docker` on ZFS), arch amd64
@@ -1848,7 +1854,7 @@ Findings:
    runs in `pgroles-system`, so the short Service name looked in the wrong
    namespace. The policies now use `platform-db-rw.platform.svc`.
 
-### 2026-10-15 — review's authorization moves to the platform (ADR-088, RFC-0029 D1)
+### 2026-10-15: review's authorization moves to the platform (ADR-088, RFC-0029 D1)
 
 Cluster: kind `homelab`, Kubernetes 1.35.8, Kind CLI v0.33.0, recreated twice
 for this run (the first bring-up found finding 1)
@@ -1880,7 +1886,7 @@ Findings:
    where it wanted 3; every series was `0`. `smoke.js` now collapses instances
    first.
 
-### 2026-09-29 — the Kubernetes 1.35.8 baseline (RFC-0032 Phase 1)
+### 2026-09-29: the Kubernetes 1.35.8 baseline (RFC-0032 Phase 1)
 
 Cluster: kind `homelab`, 4 nodes,
 `kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0`
@@ -1926,7 +1932,7 @@ so no compose gate applies · no prior cluster
 
 **Decision: ELIGIBLE** for the 1.35.8 baseline.
 
-### 2026-09-25 — train #2 and the RFC-0031 final gate
+### 2026-09-25: train #2 and the RFC-0031 final gate
 
 Cluster: kind `homelab`, 4 nodes, `kindest/node:v1.34.3`, recreated for this run
 (the previous cluster was deleted to fit the compose gate's build)
@@ -1963,7 +1969,7 @@ candidates (#1095) · tags pinned on `main` · no prior cluster
 
 **Decision: ELIGIBLE**
 
-### 2026-09-24 — the slogx fleet release (RFC-0031 Phase 3)
+### 2026-09-24: the slogx fleet release (RFC-0031 Phase 3)
 
 Cluster: kind `homelab`, 4 nodes, `kindest/node:v1.34.3`
 Host: Linux + Docker, arch amd64
@@ -2002,7 +2008,7 @@ on the same candidates · tags pinned in this branch · no prior cluster
 
 **Decision: ELIGIBLE**
 
-### 2026-09-24 — checkout 0.10.4 (confirm lock)
+### 2026-09-24: checkout 0.10.4 (confirm lock)
 
 Cluster: kind `homelab`, 4 nodes, `kindest/node:v1.34.3`
 Host: Linux + Docker, arch amd64
@@ -2042,7 +2048,7 @@ candidates · tags pinned in this branch · no prior cluster (`make up` created 
 
 Kept so the next audit inherits the findings instead of rediscovering them.
 
-### 2026-09-23 — the obsx v0.44.0 fleet release
+### 2026-09-23: the obsx v0.44.0 fleet release
 
 Cluster: kind `homelab`, 4 nodes, `kindest/node:v1.34.3`
 Host: Linux + Docker 29.1.3, arch amd64
@@ -2150,7 +2156,7 @@ Rows not run — outstanding, not passed:
 
 ---
 
-### 2026-08-17 — the first run
+### 2026-08-17: the first run
 
 The first time the Envoy/Keycloak layer ever reconciled on Kind.
 **BLOCKED at first run, ELIGIBLE after six fixes**, each re-proved on a cluster
@@ -2170,14 +2176,14 @@ ExternalSecrets unsynced.
 | #796 | ADR-038 pins split out of the audit branch |
 
 Plus ten documentation-drift items. The settled question is
-[K5.4](#k5--the-four-signals): **there is no telemetry identity collision on the
+[K5.4](#k5-the-four-signals): **there is no telemetry identity collision on the
 cluster.**
 
 **Rows it could not run:** K4.6, K4.7, K5.1, K5.3, K5.7 and part of K5.5 — all
-for want of seeded data and a browser. [K1.6](#k1--bring-up) and the
+for want of seeded data and a browser. [K1.6](#k1-bring-up) and the
 agent-browser skill close that gap; those rows are first-class above.
 
-### 2026-08-25 — the first complete pass
+### 2026-08-25: the first complete pass
 
 **ELIGIBLE.** The first run in which every K-row was actually executed. A cluster
 built from zero on macOS + podman reported **23/23 Kustomizations Ready**, 101
@@ -2195,8 +2201,8 @@ A/B/C audit ran first on the same pinned tags, as the preconditions require.
    System store only. Three Chrome flag workarounds were measured and all fail:
    `--ignore-certificate-errors`, `--ignore-certificate-errors-spki-list` (leaf
    *and* CA SPKI), and a dedicated `--profile`. The working step is now in
-   [K4.6](#k4--the-real-edge-and-identity) and in
-   [`cert-manager.md`](../networking/cert-manager.md).
+   [K4.6](#k4-the-real-edge-and-identity) and in
+   [`cert-manager-setup.md`](../networking/cert-manager-setup.md#verify).
 2. **The ADR-045 rate-limit row.** `make e2e-ratelimit GATE=kind` drove under and
    over the ceiling and returned 429 with draft-03 `X-RateLimit-*` headers. That
    ADR's own 2026-08-22 amendment admits the row "was never exercised" — it is a
@@ -2218,10 +2224,10 @@ A/B/C audit ran first on the same pinned tags, as the preconditions require.
 | 4 | **`AGENTS.md`'s Kustomization count was stale** — it said a cluster reports 24. With `mcp-local` commented out since 2026-08-21 it reports **23**. Corrected, with a note to count at run time. |
 | 5 | **K4.6/K4.7's keychain blocker** (above) was undocumented in both this runbook and `cert-manager.md`. Documented, including the three workarounds that do not work. |
 
-**One row deliberately not run:** [K6.3](#k6--evidence-and-teardown) `make down`.
+**One row deliberately not run:** [K6.3](#k6-evidence-and-teardown) `make down`.
 The owner kept the cluster up to explore it. Nothing else was skipped.
 
-### 2026-08-20 — the arm64 bring-up
+### 2026-08-20: the arm64 bring-up
 
 The first bring-up on macOS + podman on Apple silicon, and the run that found the
 largest defect the Compose gate is structurally unable to see.
@@ -2230,7 +2236,7 @@ largest defect the Compose gate is structurally unable to see.
 Kind cluster **not one first-party pod could start**. Compose builds from a
 working copy for the host's own architecture and never consults a published
 manifest list, so every Compose run had been green throughout — which is why
-[K0.7](#k0--the-machine) now exists as a preflight row rather than something the
+[K0.7](#k0-the-machine) now exists as a preflight row rather than something the
 auditor discovers at K1.
 
 **Fixed at the root, and verified — not inferred.** `duynhlab/gha-workflows`
@@ -2248,10 +2254,10 @@ the GHCR manifest API and confirmed to be a real index carrying **both**
 
 `inventory` took a **minor**, not a patch, because its `main` carried four
 unreleased commits. `mockpay` → 2.3.1 and `checkout-worker` → 0.9.1 followed by
-their pair rules ([K2.3](#k2--gitops-delivered-what-the-manifests-promise)).
+their pair rules ([K2.3](#k2-gitops-delivered-what-the-manifests-promise)).
 homelab **#837** re-pinned all of it (`make validate` green;
 `validate_worker_build_id` still reports builds `[1.13.2]` consistent), and
-homelab **#836** added `scripts/kind-seed.sh` ([K1.6](#k1--bring-up)).
+homelab **#836** added `scripts/kind-seed.sh` ([K1.6](#k1-bring-up)).
 
 **One residual gap at the time** — `order-service:1.13.2` — plus two honest CI
 gaps. *(The first was closed on 2026-08-21: the worker moved to build `2.4.0`,
@@ -2260,7 +2266,7 @@ re-reading, not the status.)*
 
 1. **`order-service:1.13.2` has no arm64 leg and cannot get one in place.** The
    frozen Worker Versioning build id is enforced by `validate_worker_build_id`
-   ([K2.3](#k2--gitops-delivered-what-the-manifests-promise)): force-pushing the
+   ([K2.3](#k2-gitops-delivered-what-the-manifests-promise)): force-pushing the
    tag would change the code behind a determinism-frozen build id, and a new tag
    is a full worker version cutover (replay corpus + activation + drain), not a
    pin bump. On an arm64 cluster the order saga therefore has **no poller**. Two
@@ -2268,7 +2274,7 @@ re-reading, not the status.)*
    existing tag while preserving the amd64 digest, or **cut a new build id** under
    RFC-0021's activation procedure. The second was taken on 2026-08-21 — the
    worker is `2.4.0` and carries both platforms — which is why
-   [K0.8](#k0--the-machine) now asserts arm64 coverage instead of excusing its
+   [K0.8](#k0-the-machine) now asserts arm64 coverage instead of excusing its
    absence.
 2. **The pre-push Trivy gate builds single-platform** — `load: true` cannot take a
    multi-platform build result — so the **arm64 layers ship unscanned**. A
@@ -2287,19 +2293,21 @@ anyone noticed. Fixed in inventory-service **#57** — which unblocked publishin
 but is *not* why that tag took a minor: the behaviour changes in the four already
 merged commits are. The lesson for this runbook:
 a Kind bring-up surfaces a *publishing* failure in a service repo as a pull
-error here, so read [K2.2](#k2--gitops-delivered-what-the-manifests-promise)'s
+error here, so read [K2.2](#k2-gitops-delivered-what-the-manifests-promise)'s
 failures as possibly-upstream before assuming a pin is wrong.
 
 Also from this run: the two podman sysctls now in
-[`setup.md` § Prerequisites](../platform/setup.md#prerequisites), both found by hitting them
-([K0.1](#k0--the-machine)).
+[`setup.md` § Before you start](../platform/setup.md#before-you-start), both found by hitting them
+([K0.1](#k0-the-machine)).
 
 ---
 
 ## References
 
 - [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) — the twin gate
-- [Setup guide](../platform/setup.md) — bring-up commands, podman prerequisites, seed data, the full Flux graph
+- [Setup guide](../platform/setup.md) — bring-up commands, podman prerequisites
+- [Seed data](../platform/seed-data.md) — demo users and seeded rows
+- [Flux waves](../platform/flux-waves.md) — the full Flux graph
 - [Platform hub](../platform/README.md) — deployed vs planned, doc map
 - [Application delivery](../platform/application-delivery.md) — ResourceSets, image pins, domain labels
 - [Envoy Gateway](../networking/envoy-gateway.md) — the edge resource model and failure modes
@@ -2308,4 +2316,4 @@ Also from this run: the two podman sysctls now in
 - [ClickHouse](../databases/clickhouse/README.md) — the engine board, and the tuning deferred to this gate
 - [Policy catalog](../security/policy-catalog.md) · [Policy exceptions](../security/policy-exceptions.md)
 - [Network policies](../networking/network-policies.md) — what the isolation sweeps assert
-- [OpenBAO](../security/openbao.md) — break-glass when a secret is missing
+- [OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks) — break-glass when a secret is missing

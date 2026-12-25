@@ -1,36 +1,33 @@
 ---
 type: how-to
 summary: "Platform work is organized through GitHub issues and a private project."
-audience: "Platform owner, contributors, and agents"
-prerequisites: "Repository access; Projects access for board updates"
-environment: "GitHub organization `duynhlab`; no cluster mutation"
-changes_state: "Issues, relationships, labels, and Project fields"
-evidence_context: "Project and issue inventory inspected 2026-11-01; see linked trackers for current work"
-this_page_owns: "Work intake, selection, progress, and completion"
-not_this_page: "[Design approval](../decisions/README.md), [release gates](repo:homelab/AGENTS.md#build-test-deploy), or PR text (the duynhlab plugin's `git-pr` skill)"
+verified: ""
 ---
 
 # Track platform work
 
-<!-- Private Project requires organization access; verified through authenticated gh. -->
-<!-- markdown-link-check-disable-next-line -->
 Use [Platform work](https://github.com/orgs/duynhlab/projects/1) to find the next task,
-remaining verification, and deferred work across duynhlab.
+remaining verification, and deferred work across duynhlab. This page is for the
+platform owner, contributors and agents. It owns work intake, selection,
+progress and completion, and it leaves out
+[design approval](../decisions/README.md), release gates (see
+[Where it lives](#where-it-lives)) and PR text, which belongs to the duynhlab
+plugin's `git-pr` skill.
 
-## Choose the source of truth
+## Before you start
 
-| Question | Source |
-|---|---|
-| What design is proposed or accepted? | RFC / ADR decision status |
-| What remains to deliver or verify? | Issue and native sub-issues |
-| What should start next, or is waiting? | Project Status and priority labels |
-| What changed and which checks passed? | PR and gate evidence |
-| Which decision obligations are adopted? | ADR Adoption and linked completion evidence |
+- You have repository access. Board updates also need Projects access.
+- The Project is private and requires organization access. This was verified
+  through authenticated `gh`.
+- The work happens in the GitHub organization `duynhlab`. Nothing here mutates
+  a cluster.
+- The task changes issues, relationships, labels and Project fields.
+- The Project and issue inventory was inspected on 2026-11-01. See the linked
+  trackers for current work.
 
-An accepted design is not a scheduling commitment. A merged PR is not proof of a
-runtime gate. Historical audit reports remain evidence snapshots, not live queues.
+## Steps
 
-## Capture and triage
+### Capture and triage
 
 1. Search open and closed issues, PRs, and the owning RFC/ADR before creating work.
 2. Reuse an existing issue when the desired outcome is the same. Link a regression
@@ -46,51 +43,7 @@ runtime gate. Historical audit reports remain evidence snapshots, not live queue
 Small self-contained PRs can stand alone. A follow-up that survives the current PR
 needs an issue. Do not create an issue solely to satisfy a PR template.
 
-### Name issues
-
-Use one bracketed prefix and an English title when creating or renaming issues:
-
-| Work | Title | GitHub issue type |
-|------|-------|-------------------|
-| Failure | `[Bug] <component and symptom>` | `Bug` |
-| Implementation, operations or audit | `[Task] <action and outcome>` | `Task` |
-| Documentation or research | `[Docs] <action and subject>` | `Task` |
-| Independent accepted ADR implementation tracker | `[ADR-NNN] <decision title>` | `adr` |
-| RFC implementation index | `[RFC-NNNN] <tracking purpose>` | `Task` |
-
-Use the matching [issue form](repo:homelab/.github/ISSUE_TEMPLATE/); its title is a default,
-not an enforcement rule. Replace the ADR number placeholder. An RFC index uses
-`Task` and links its ADR trackers; it does not replace them or approve a design.
-ADR documentation obligations remain native `Task` sub-issues with the `[Docs]`
-prefix and the task form's acceptance and verification sections.
-
-The prefix helps readers scan titles; the native type supports filtering.
-Labels describe affected areas and other attributes. Preserve automation-owned
-labels. Native issue types classify work; `area/*` labels identify domains and one
-`priority/*` label ranks triaged work. Existing legacy labels remain compatible;
-new usage follows the [label policy](#labels).
-Track dependencies with native parent, sub-issue and blocked-by relationships
-rather than status flags in titles.
-
-### Group work by outcome
-
-Use a parent issue labelled `epic` for a bounded initiative and native sub-issues
-for independently verifiable tasks. Prefer two levels. Use an existing ADR tracker
-when it already owns that outcome; retain its `adr` type.
-
-Several ADRs can share an initiative. Each task links the decisions it implements.
-Use a dedicated ADR tracker only when that decision has independent delivery
-obligations. A small task does not need an empty parent or one issue per checkbox.
-
-Keep platform-wide audit acceptance in homelab. Put application implementation
-in its owning repository and link its issue/PR to the platform acceptance task.
-Reuse an existing cross-repository issue instead of copying it.
-
-Use native blocked-by relationships for issue dependencies. For hardware, external
-upstream work, or an owner decision, name the blocker and the event that resumes
-work. A link alone does not establish a native relationship.
-
-## Select and move work
+### Select and move work
 
 | Status | Entry condition | Next action |
 |---|---|---|
@@ -105,10 +58,10 @@ work. A link alone does not establish a native relationship.
 | Done | Issue closed with a recorded disposition | Read closure reason and evidence |
 
 Keep at most two leaf tasks across Analysis and In progress per accountable owner.
-Parent initiatives summarize child progress and do not consume this limit. Owner instructions can
-explicitly select a different work limit.
+Parent initiatives summarize child progress and do not consume this limit. Owner
+instructions can explicitly select a different work limit.
 
-Use Analysis for active investigation; Needs triage only establishes scope and
+Use Analysis for active investigation. Needs triage only establishes scope and
 evidence quality. Skip stages that do not apply to the task. A hardware-selection
 task can move from Analysis to Review and close after the owner selects a qualified
 option. Purchasing and commissioning remain separate outcomes.
@@ -119,13 +72,85 @@ work, and `low` for optional improvements. Priority is not duplicated in a Proje
 field. Proposed designs can have high priority while remaining Waiting.
 
 Milestones identify a real release in the owning repository. Leave a milestone
-unset until that release is selected; use the organization Project across repos.
+unset until that release is selected. Use the organization Project across repos.
 
-### Labels
+### Complete and resume work
 
-The catalog is [`.github/labels.yaml`](repo:homelab/.github/labels.yaml). Label sync retains
-automation-owned labels. Change a label used by tooling only after checking its
-consumers.
+Before closing an issue, link the implementation and verify every acceptance
+criterion. If code landed but the runtime gate did not run, use Verification and
+name the exact gate. Use `Part of` in the PR until it completes the issue.
+
+Close abandoned work as not planned with a reason and, when applicable, a successor
+or revisit trigger. Done means closed. It does not change an ADR to Complete.
+Update ADR Adoption only when that decision's obligations have evidence. Update
+RFC implementation status when its accepted scope has been delivered.
+
+Before ending an agent session, record progress, evidence, remaining work, and the
+next action on the existing issue. Update Project Status. Do not copy the live
+list of open sub-issues into RFC/ADR prose. Link the tracker instead.
+
+## Choose the source of truth
+
+| Question | Source |
+|---|---|
+| What design is proposed or accepted? | RFC / ADR decision status |
+| What remains to deliver or verify? | Issue and native sub-issues |
+| What should start next, or is waiting? | Project Status and priority labels |
+| What changed and which checks passed? | PR and gate evidence |
+| Which decision obligations are adopted? | ADR Adoption and linked completion evidence |
+
+An accepted design is not a scheduling commitment. A merged PR is not proof of a
+runtime gate. Historical audit reports remain evidence snapshots, not live queues.
+
+## Name issues
+
+Use one bracketed prefix and an English title when creating or renaming issues:
+
+| Work | Title | GitHub issue type |
+|------|-------|-------------------|
+| Failure | `[Bug] <component and symptom>` | `Bug` |
+| Implementation, operations or audit | `[Task] <action and outcome>` | `Task` |
+| Documentation or research | `[Docs] <action and subject>` | `Task` |
+| Independent accepted ADR implementation tracker | `[ADR-NNN] <decision title>` | `adr` |
+| RFC implementation index | `[RFC-NNNN] <tracking purpose>` | `Task` |
+
+Use the matching issue form. Its title is a default, not an enforcement rule.
+Replace the ADR number placeholder. An RFC index uses `Task` and links its ADR
+trackers. It does not replace them or approve a design. ADR documentation
+obligations remain native `Task` sub-issues with the `[Docs]` prefix and the
+task form's acceptance and verification sections.
+
+The prefix helps readers scan titles. The native type supports filtering.
+Labels describe affected areas and other attributes. Preserve automation-owned
+labels. Native issue types classify work, `area/*` labels identify domains and one
+`priority/*` label ranks triaged work. Existing legacy labels remain compatible.
+New usage follows the [label policy](#labels).
+Track dependencies with native parent, sub-issue and blocked-by relationships,
+not with status flags in titles.
+
+## Group work by outcome
+
+Use a parent issue labelled `epic` for a bounded initiative and native sub-issues
+for independently verifiable tasks. Prefer two levels. Use an existing ADR tracker
+when it already owns that outcome, and retain its `adr` type.
+
+Several ADRs can share an initiative. Each task links the decisions it implements.
+Use a dedicated ADR tracker only when that decision has independent delivery
+obligations. A small task does not need an empty parent or one issue per checkbox.
+
+Keep platform-wide audit acceptance in homelab. Put application implementation
+in its owning repository and link its issue/PR to the platform acceptance task.
+Reuse an existing cross-repository issue instead of copying it.
+
+Use native blocked-by relationships for issue dependencies. For hardware, external
+upstream work, or an owner decision, name the blocker and the event that resumes
+work. A link alone does not establish a native relationship.
+
+## Labels
+
+The label catalog is one file: see [Where it lives](#where-it-lives). Label sync
+retains automation-owned labels. Change a label used by tooling only after
+checking its consumers.
 
 | Dimension | Use |
 |---|---|
@@ -139,12 +164,12 @@ consumers.
 
 Use `area/observability` for signal work and `documentation` for documentation work.
 Legacy `area/monitoring`, `area/docs`, `umbrella-issue`, `bug`, and `task` labels remain
-available for existing consumers; avoid adding redundant aliases to new issues.
+available for existing consumers. Avoid adding redundant aliases to new issues.
 `area/rfc` and `area/adr` identify design artifacts, not the implementation domain.
 
 Project Status owns execution state. Do not maintain separate `triage`, `groomed`,
-or `in-progress` labels. Existing PR `hold` labels remain valid release controls;
-for issue scheduling, use Waiting with the blocker written beside its next action.
+or `in-progress` labels. Existing PR `hold` labels remain valid release controls.
+For issue scheduling, use Waiting with the blocker written beside its next action.
 
 ## Use the views
 
@@ -163,22 +188,17 @@ for issue scheduling, use Waiting with the blocker written beside its next actio
 The Project retains its default private visibility. Repository issues keep their
 own visibility. Adding a public issue does not publish the Project.
 
-## Complete and resume work
+## Where it lives
 
-Before closing an issue, link the implementation and verify every acceptance
-criterion. If code landed but the runtime gate did not run, use Verification and
-name the exact gate. Use `Part of` in the PR until it completes the issue.
+| Object | File |
+|---|---|
+| Issue forms | [`.github/ISSUE_TEMPLATE/`](repo:homelab/.github/ISSUE_TEMPLATE/) |
+| Label catalog | [`.github/labels.yaml`](repo:homelab/.github/labels.yaml) |
+| Release gates | [`AGENTS.md`](repo:homelab/AGENTS.md#build-test-deploy) |
 
-Close abandoned work as not planned with a reason and, when applicable, a successor
-or revisit trigger. Done means closed; it does not change an ADR to Complete.
-Update ADR Adoption only when that decision's obligations have evidence. Update
-RFC implementation status when its accepted scope has been delivered.
+## Verify
 
-Before ending an agent session, record progress, evidence, remaining work, and the
-next action on the existing issue. Update Project Status. Do not copy the live
-list of open sub-issues into RFC/ADR prose; link the tracker instead.
-
-## Review the queue
+### Review the queue
 
 Review Inbox, Waiting, Verification, and unassigned selected work weekly. Check
 that new issues were added to the Project and that every deferred commitment has
@@ -186,19 +206,20 @@ an issue or an explicit revisit trigger. Reconcile historical audit holds with
 actual PR state before creating new work.
 
 Built-in Project automation adds sub-issues and reflects closed issues. PR linking
-and merging do not complete an issue. There is no inactivity auto-close. Issue forms select `duynhlab/1` for authors with Project write access. CLI-created
-issues must explicitly select the Project; check membership after creation.
+and merging do not complete an issue. There is no inactivity auto-close. Issue
+forms select `duynhlab/1` for authors with Project write access. CLI-created
+issues must explicitly select the Project. Check membership after creation.
 External contributors without Project write access need maintainer triage. No
 repository auto-add job is configured.
 
 Compare proposal index entries with opening record metadata before pushing
 metadata changes. Historical ADRs without an Adoption field retain the index as
-their source. Resolve differences against completion evidence; metadata alignment
+their source. Resolve differences against completion evidence. Metadata alignment
 does not certify runtime adoption.
 
-## If something goes wrong
+## Troubleshooting
 
-| Symptom | Action |
+| Symptom | Fix |
 |---|---|
 | A task is absent from every view | Check Project membership and Work items; set Status after confirming the issue |
 | A merged PR left a task open | Read its acceptance criteria; preserve Verification when runtime evidence is missing |
@@ -206,7 +227,13 @@ does not certify runtime adoption.
 | A waiting task has no next action | Name the blocker and observable resume trigger before leaving it Waiting |
 | An old audit still lists merged PRs | Preserve the audit date; replace its live queue with links to current work items |
 
-## References
+## Related
+
+### On this site
+
+- [Decisions](../decisions/README.md): design approval, which this page leaves out.
+
+### External references
 
 - [GitHub Projects](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects)
 - [Native sub-issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues)

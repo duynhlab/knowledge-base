@@ -141,7 +141,7 @@ Tests are exempt from the production import boundary. Current source imports
 were inspected in the [2026-10-23 audit](../audits/2026-10-23-telemetry-implementation.md).
 Historical 2026-09-24 release verification recorded all ten binaries without
 zap/otelzap/zerolog/clog; that is past binary evidence, not an attestation of a
-new build. Removed logger module tags remain historical references in [pkg.md](../../services/pkg.md).
+new build. Removed logger module tags remain historical references in [pkg.md](../../services/pkg-releases.md#which-logger-each-tag-line-belongs-to).
 Product's go-redis instrumentation is a vendor adapter outside the literal
 shared-only description: `redisotel` hooks for cache spans and
 `redisotel-native` for cache metrics. Review its ownership and emitted

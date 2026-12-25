@@ -47,7 +47,7 @@ slice owned:
 - the KMS link.
 
 The deployed state they start from is drawn in
-[`docs/networking/cert-manager.md` § 12](../../../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today).
+[`docs/networking/cert-manager.md` § 12](../../../networking/tls-hops.md#tls-topology).
 
 ## Motivation
 
@@ -275,7 +275,7 @@ falls back to its current direct-TLS connection string.
 - Slice 5: connect without client cert → rejected at pooler; `hostssl … cert` verified.
 - Slice 6: `grpcurl` with/without client cert; e2e audit (checkout flow crosses 4 gRPC hops).
 - Slices 7–14 (proposed): each re-runs the § 12.2 checks in
-  [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md#122-what-to-check-on-a-live-cluster)
+  [`docs/networking/cert-manager.md`](../../../networking/tls-hops.md#what-to-check-on-a-live-cluster)
   for its hop. That means `openssl s_client` against the new listener (Keycloak `:8443`,
   RustFS `:9000`, Valkey `:6379`, the registry), `pg_stat_ssl` for Slice 9, and a
   wrong-CA negative test. Slice 13 also needs a tampered OCI artifact to fail `verify`.
@@ -301,4 +301,4 @@ falls back to its current direct-TLS connection string.
 - [./research.md](./research.md) — plain-language research and Context7 audit trail
 - [RFC-0002](../RFC-0002/) (superseded — gRPC mTLS absorbed as Slice 6) · [RFC-0006](../RFC-0006/) (mesh-later) · [RFC-0008](../RFC-0008/) (credentials — complements)
 - [ADR-005](../../adr/ADR-005-openbao-ha-raft/) (OpenBAO TLS target) · [ADR-015](../../adr/ADR-015-pg-hba-connection-isolation/) (`pg_hba` isolation) · [ADR-025](../../adr/ADR-025-pgdog-passthrough-dynamic-db-creds/) (credential ladder)
-- [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md) — deployed PKI chain; [§ 12](../../../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — TLS topology as deployed (the amendment's starting point)
+- [`docs/networking/cert-manager.md`](../../../networking/cert-manager.md) — deployed PKI chain; [§ 12](../../../networking/tls-hops.md#tls-topology) — TLS topology as deployed (the amendment's starting point)

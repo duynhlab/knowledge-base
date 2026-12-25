@@ -162,7 +162,8 @@ test('Checkpoint survives, exact paragraph can be accepted locally and novel cla
   const finding = fs
     .readFileSync(target, 'utf8')
     .split(/\r?\n\r?\n/)
-    .find((block) => /^[A-Z]/.test(block))
+    // A finding holds 450 characters, and one below appends to it.
+    .find((block) => /^[A-Z]/.test(block) && block.length < 400)
     .replace(/\s+/g, ' ')
     .trim()
   const excerpt = {

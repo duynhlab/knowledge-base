@@ -20,9 +20,9 @@ const cases = [
   ['work tracking labels', 'platform/work-tracking'],
   ['backup restore cnpg', 'runbooks/postgresql/backup-restore'],
   ['release gate', 'ci-cd/branching-and-release'],
-  ['add service ResourceSetInputProvider', 'platform/application-delivery'],
-  ['add a service', 'platform/application-delivery'],
-  ['wave order', 'platform/setup'],
+  ['add service ResourceSetInputProvider', 'platform/add-a-service'],
+  ['add a service', 'platform/add-a-service'],
+  ['wave order', 'platform/flux-waves'],
   ['edge exposure', 'services/communication'],
 ]
 for (const [query, path] of cases) {

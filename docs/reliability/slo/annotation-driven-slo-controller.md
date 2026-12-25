@@ -1,12 +1,16 @@
 ---
+type: explanation
 summary: "The design explores whether a controller could generate service objectives from Kubernetes annotations."
+verified: ""
 ---
 
 # Annotation-driven SLO controller
 
-> **Status**: Research/design document. Not implemented. Documented for future use when the platform scales beyond ~50 services or requires multi-team SLO ownership.
+This page is a research and design document for a proposed controller that would generate SLOs from annotations on Deployments. It is not implemented, and nothing in it is deployed on the platform. It is documented for future use when the platform scales beyond ~50 services or requires multi-team SLO ownership. How SLOs are generated today is in the [SLO system overview](./README.md).
 
-## When to Use This Approach
+## Why it exists
+
+### When to use this approach
 
 Use an annotation-driven controller instead of Helm chart integration when:
 
@@ -16,7 +20,9 @@ Use an annotation-driven controller instead of Helm chart integration when:
 - Per-environment overrides are needed without Helm values (e.g., production vs staging)
 - Service count exceeds ~50 and centralized chart management becomes a bottleneck
 
-## Architecture
+## How it works
+
+### Architecture
 
 ```mermaid
 flowchart LR
@@ -53,7 +59,7 @@ In this proposed path, the controller would watch Deployments with
 generates `PrometheusRule` resources, VM Operator converts them to `VMRule`,
 and VMAlert evaluates them against VMSingle.
 
-## Annotation Design
+## Annotation design
 
 ```yaml
 apiVersion: apps/v1
@@ -82,7 +88,7 @@ metadata:
     slo.platform/app-label: "auth"
 ```
 
-### Annotation Reference
+### Annotation reference
 
 | Annotation | Required | Default | Description |
 |---|---|---|---|
@@ -95,15 +101,15 @@ metadata:
 | `slo.platform/metric-name` | No | `http_server_request_duration_seconds` | Base metric name |
 | `slo.platform/app-label` | No | pod's `app.kubernetes.io/name` label | Value of the `app` selector on the SLI. **There is no `job` label to key on**: the services push OTLP, so vmagent maps `service_name`→`app` and `k8s_namespace_name`→`namespace` and never synthesises a scrape `job`. An earlier draft of this table specified `slo.platform/job-label: microservices`, which would produce SLIs that select nothing |
 
-## Implementation Outline
+## Implementation outline
 
-### Tech Stack
+### Tech stack
 
 - **Language**: Go
 - **Framework**: kubebuilder v4 + controller-runtime v0.19+
-- **CRD**: No new CRD needed -- generates existing `PrometheusServiceLevel`
+- **CRD**: No new CRD needed: it generates existing `PrometheusServiceLevel`
 
-### Controller Logic
+### Controller logic
 
 ```go
 func (r *SLOReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -163,7 +169,7 @@ func (r *SLOReconciler) buildPrometheusServiceLevel(
 }
 ```
 
-### RBAC Requirements
+### RBAC requirements
 
 ```go
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch
@@ -219,11 +225,11 @@ spec:
               cpu: "50m"
 ```
 
-## Real-World References
+## Real-world references
 
 ### Coroot
 
-[Coroot](https://docs.coroot.com/inspections/slo/) uses the same annotation pattern for SLO auto-discovery:
+Coroot uses the same annotation pattern for SLO auto-discovery:
 
 ```yaml
 annotations:
@@ -244,7 +250,11 @@ annotations:
 
 Datadog uses service auto-discovery via container labels/annotations to automatically create SLOs when services are detected.
 
-## Comparison: Helm Chart vs Annotation Controller
+## On this platform
+
+The controller is not implemented, so there is no object or file to list. The platform generates SLOs with the Helm chart, the "current" column of the comparison.
+
+### Comparison: Helm chart vs annotation controller
 
 | Aspect | Helm Chart (current) | Annotation Controller |
 |---|---|---|
@@ -257,7 +267,7 @@ Datadog uses service auto-discovery via container labels/annotations to automati
 | **Decoupling** | SLO tied to deployment lifecycle | SLO can change without re-deploy |
 | **Scale sweet spot** | 1-50 services, single shared chart | 50+ services, multiple charts, multi-team |
 
-## Migration Path (Helm to Annotation)
+### Migration path (Helm to annotation)
 
 When the time comes to migrate:
 
@@ -271,3 +281,13 @@ The migration is safe because:
 - Both approaches generate the same `PrometheusServiceLevel` CRDs
 - Sloth Operator processes them identically
 - Controller uses server-side apply for idempotent updates
+
+## Related
+
+### On this site
+
+- [SLO system overview](./README.md)
+
+### External references
+
+- [Coroot SLO inspections](https://docs.coroot.com/inspections/slo/)

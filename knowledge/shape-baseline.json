@@ -1,28 +1,4 @@
 {
-  "docs/ci-cd/README.md": {
-    "normative": 1,
-    "type": 1
-  },
-  "docs/ci-cd/branching-and-release.md": {
-    "key": 6,
-    "section": 6
-  },
-  "docs/ci-cd/pipeline.md": {
-    "key": 5,
-    "section": 3
-  },
-  "docs/ci-cd/rulesets.md": {
-    "key": 6,
-    "section": 1
-  },
-  "docs/ci-cd/standard.md": {
-    "key": 5,
-    "section": 2
-  },
-  "docs/ci-cd/testing-and-quality.md": {
-    "key": 6,
-    "section": 3
-  },
   "docs/databases/README.md": {
     "type": 1
   },
@@ -182,16 +158,6 @@
     "normative": 1,
     "type": 1
   },
-  "docs/networking/README.md": {
-    "type": 1
-  },
-  "docs/networking/cert-manager.md": {
-    "heading": 22,
-    "type": 1
-  },
-  "docs/networking/envoy-gateway.md": {
-    "type": 1
-  },
   "docs/observability/README.md": {
     "heading": 2,
     "type": 1
@@ -349,122 +315,6 @@
   },
   "docs/observability/tracing/victoriatraces.md": {
     "heading": 1,
-    "type": 1
-  },
-  "docs/platform/README.md": {
-    "type": 1
-  },
-  "docs/platform/application-delivery.md": {
-    "heading": 33,
-    "type": 1
-  },
-  "docs/platform/mcp-servers.md": {
-    "heading": 5,
-    "type": 1
-  },
-  "docs/platform/setup.md": {
-    "heading": 11,
-    "type": 1
-  },
-  "docs/platform/work-tracking.md": {
-    "html": 2,
-    "key": 7,
-    "section": 3
-  },
-  "docs/reliability/README.md": {
-    "type": 1
-  },
-  "docs/reliability/kind-e2e-audit.md": {
-    "heading": 20,
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/reliability/slo/README.md": {
-    "type": 1
-  },
-  "docs/reliability/slo/annotation-driven-slo-controller.md": {
-    "heading": 3,
-    "type": 1
-  },
-  "docs/reliability/slo/error-budget-policy.md": {
-    "heading": 3,
-    "type": 1
-  },
-  "docs/reliability/slo/fundamentals.md": {
-    "heading": 15,
-    "type": 1
-  },
-  "docs/reliability/slo/getting-started.md": {
-    "type": 1
-  },
-  "docs/security/README.md": {
-    "type": 1
-  },
-  "docs/security/keycloak.md": {
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/security/kyverno.md": {
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/security/openbao.md": {
-    "callout": 3,
-    "heading": 44,
-    "type": 1
-  },
-  "docs/security/policy-exceptions.md": {
-    "normative": 1,
-    "type": 1
-  },
-  "docs/security/secrets.md": {
-    "type": 1
-  },
-  "docs/services/README.md": {
-    "heading": 3,
-    "type": 1
-  },
-  "docs/services/catalog.md": {
-    "type": 1
-  },
-  "docs/services/communication.md": {
-    "heading": 6,
-    "type": 1
-  },
-  "docs/services/frontend/README.md": {
-    "heading": 1,
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/services/frontend/admin-portal/README.md": {
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/services/graceful-shutdown.md": {
-    "heading": 2,
-    "metatable": 1,
-    "type": 1
-  },
-  "docs/services/identity.md": {
-    "type": 1
-  },
-  "docs/services/pkg.md": {
-    "type": 1
-  },
-  "docs/workflows/README.md": {
-    "type": 1
-  },
-  "docs/workflows/registry.md": {
-    "html": 3,
-    "type": 1
-  },
-  "docs/workflows/temporal.md": {
-    "heading": 10,
-    "type": 1
-  },
-  "docs/workflows/worker-autoscaling.md": {
-    "heading": 7,
-    "metatable": 1,
     "type": 1
   }
 }

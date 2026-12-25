@@ -1,12 +1,14 @@
 ---
+type: hub
 summary: "The contract index connects shared communication rules to each service API and the Backoffice application."
+verified: ""
 ---
 
 # API contracts
 
 The platform contracts cover shared communication rules and have been checked against 12 API service repositories and the Backoffice repository.
 
-## Recommended Learning Path
+## Recommended learning path
 
 | Step | Read | What it answers |
 |------|------|-----------------|
@@ -30,7 +32,7 @@ The platform contracts cover shared communication rules and have been checked ag
 | 4 | [Application contract](../observability/instrumentation/README.md) and its pillars | Review the exact requirements |
 | 5 | [Kind verification](../runbooks/observability/telemetry-kind-verification.md) | Collect runtime evidence after the Compose prerequisite |
 
-## Service Contracts
+## Service contracts
 
 Per-service **At a glance** tables hold deployment detail; this rollup is the platform-wide view.
 
@@ -84,7 +86,7 @@ not its availability. Record them under the service's **Known gaps** section.
 | [analytics API](./api/analytics.md) | ✓ | ✓ | Implemented — staff-only read model over the PeerDB CDC mirrors on Kind (a fixture in local-stack); `v0.1.0` released (funnel known limit accepted, analytics-service#4) | [![CI](https://github.com/duynhlab/analytics-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/analytics-service/actions) |
 | gRPC mTLS east-west | — | — | Planned | — |
 
-## Architecture and Workflow Guides
+## Architecture and workflow guides
 
 | Document | Covers | Current status |
 |----------|--------|----------------|
@@ -108,14 +110,19 @@ not its availability. Record them under the service's **Known gaps** section.
 | Profiling client (`obsx.SetupProfiling`, env) | [profiling.md](../observability/instrumentation/profiling.md) |
 | Cache-Aside pattern, keys, stampede lock, env, invalidation boundaries | [caching.md](../databases/valkey/application-caching.md) |
 | Graceful-shutdown contract: readiness drain, `SHUTDOWN_TIMEOUT`, cleanup order | [graceful-shutdown.md](./graceful-shutdown.md) |
+| How the storefront and the staff portal are built, exposed and configured | [frontend/README.md](./frontend/README.md) |
+| The staff application: hostname, realm, trust boundary | [admin-portal/README.md](./frontend/admin-portal/README.md) |
+| Diagrams of browser requests through the gateway to the services | [diagrams/README.md](./diagrams/README.md) |
 | One service's routes, RPCs, payloads, and business constraints | That service's file (At a glance **Deployment** row for local/cluster) |
 | Which `pkg` modules exist, how they are tagged, the import layering | [pkg.md](./pkg.md) |
+| Tags of the pkg modules: newest tag, logger era, what each release carried | [pkg-releases.md](./pkg-releases.md) |
+| Statements on these pages that are still in doubt | [open-questions.md](./open-questions.md) |
 | Which `pkg` modules a service imports and at which version | That service's own `go.mod` — never a document |
 | Design rationale and alternatives | RFC or ADR |
 | Deployed gateway, network, database, or observability backends/ops | The matching platform area under `docs/observability/` |
 | Repository URLs, images, and CI badges | [docs/README.md § Repositories](../README.md#repositories) |
 
-## Related Areas
+## Related areas
 
 | Topic | Document |
 |-------|----------|
@@ -127,7 +134,7 @@ not its availability. Record them under the service's **Known gaps** section.
 | Local environment | [local-stack README](repo:homelab/local-stack/README.md) |
 | Repository index (images + CI) | [docs/README.md § Repositories](../README.md#repositories) |
 
-## Document Ownership
+## Document ownership
 
 Three layers — not three copies of the same fact:
 
@@ -188,7 +195,7 @@ path. Service **Identity** tables use **Attribute | Value**; normative design
 links belong in the **Design records** value. Cross-cutting guides may use a
 different quick-facts shape when per-attribute provenance is useful.
 
-## Updating This Area
+## Updating this area
 
 | Change | Required documentation |
 |--------|------------------------|

@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "How traffic reaches and moves inside the platform: the Envoy Gateway edge, NetworkPolicy between workloads, TLS certificates and name resolution."
+verified: ""
 ---
 
 # Networking
@@ -16,3 +18,7 @@ at a time. cert-manager issues the certificates both paths present.
 | Read about internal DNS on GKE | [GKE internal DNS](gke-internal-dns.md) |
 | See the mesh, policy and TLS diagrams | [Networking diagrams](diagrams/README.md) |
 | Handle an edge alert | [Envoy Gateway runbooks](../runbooks/envoy-gateway/) |
+| Verify a route or policy change | [Edge operations](envoy-gateway-operations.md) |
+| Configure certificate issuance and trust | [Certificate setup](cert-manager-setup.md) |
+| Look up TLS on a connection | [TLS hop inventory](tls-hops.md) |
+| See which statements are still in doubt | [Open questions](open-questions.md) |

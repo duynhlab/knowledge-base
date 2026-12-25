@@ -1,44 +1,33 @@
 ---
-summary: "The service catalog maps features to owners and identifies gaps where services work together."
+type: reference
+summary: "Look up which component owns each feature or fact, where composite features draw their boundaries, and which gaps span services."
+verified: ""
 ---
 
 # Microservices catalog
 
-The platform-wide map of feature ownership, composition boundaries, and current
-cross-service gaps.
+This page is the platform-wide map of feature and data authority, composite-feature boundaries, and current cross-service gaps. It is a living ownership reference for the deployed platform, for anyone who asks which component owns a feature or a fact. It leaves out shared protocol rules, route payloads, deployment wiring and exact call edges, which are in the [shared API guide](./communication.md), the [service contracts](./README.md#service-contracts) and the [workflow registry](../workflows/registry.md).
 
-| Attribute | Value | RFC / ADR |
-|-----------|-------|-----------|
-| **Status** | Living ownership reference for the deployed platform | — |
-| **Covers** | Feature and data authority, composite-feature boundaries, and known-gap rollup | — |
-| **Does not cover** | Shared protocol rules, route payloads, deployment wiring, or exact call edges | — |
-| **Related** | [Shared API guide](./communication.md) · [service contracts](./README.md#service-contracts) · [workflow registry](../workflows/registry.md) | — |
-| **Area hub** | [docs/services/README.md](./README.md) | — |
-| **Design records** | None | — |
+## Conventions
 
-This catalog is authoritative for the question **“which component owns this
-feature or fact?”** A serving service owns its contract even when another
-service or browser composes the result. Service-repository README API tables are
-implementation hints; when they disagree with `docs/services/`, this documentation
-wins and the mismatch is drift to fix.
+This catalog is authoritative for one question: which component owns this feature or fact? A serving service owns its contract even when another service or a browser composes the result. The API tables in a service repository's README are implementation hints. When they disagree with `docs/services/`, this documentation wins and the mismatch is drift to fix.
+
+The area hub is the [API contracts index](./README.md). No design record covers this page.
+
+`Condition` in the [known gaps](#known-gaps-and-ongoing-work) table describes risk or lifecycle. It is deliberately not the capability availability vocabulary that the At-a-glance tables of the services use.
 
 ## Document boundary
 
 | Question | Canonical owner |
 |----------|-----------------|
-| Shared URL, audience, auth, errors, gRPC, topology, call graph, and user journeys | [api.md](./communication.md) |
+| Shared URL, audience, auth, errors, gRPC, topology, call graph, and user journeys | [Shared API guide](./communication.md) |
 | One service's routes, RPCs, payloads, runtime modes, deployment, and detailed gaps | Its [service contract](./README.md#service-contracts) |
 | Feature and data authority across the platform | [Feature ownership](#feature-ownership) below |
-| Temporal workflow owner, task queue, participants, and lifecycle | [workflows.md](../workflows/registry.md) and [temporal.md](../workflows/temporal.md) |
-| Deployment and CI status across services | [README.md § Service contracts](./README.md#service-contracts) |
+| Temporal workflow owner, task queue, participants, and lifecycle | [Workflow registry](../workflows/registry.md) and [Temporal workflows](../workflows/temporal.md) |
+| Deployment and CI status across services | [Service contracts](./README.md#service-contracts) in the hub |
 | Current cross-service risk themes | [Known gaps and ongoing work](#known-gaps-and-ongoing-work) below |
 
-The current runtime inventory is the hub rollup, verified by
-[`local-stack/compose.yaml`](repo:homelab/local-stack/compose.yaml) and the
-[`kubernetes/apps/`](repo:homelab/kubernetes/apps/) manifests. It includes eleven Go
-microservices, the Storefront and Backoffice application services, two Temporal
-workers, Keycloak, and the MockPay provider stub. The former auth-service is
-archived and owns nothing.
+The current runtime inventory is the hub rollup. The local-stack Compose file and the application manifests verify it ([Where it lives](#where-it-lives)). It includes eleven Go microservices, the Storefront and Backoffice application services, two Temporal workers, Keycloak, and the MockPay provider stub. The former auth-service is archived and owns nothing.
 
 ## Feature ownership
 
@@ -71,20 +60,15 @@ Composition changes the response shape, not the underlying authority.
 | Fulfillment and cancellation | order | inventory, shipping, payment, notification, and cart | Order owns workflow state; every participant owns and idempotently applies its side effect | [workflow registry](../workflows/registry.md) |
 | Backoffice operations | Backoffice browser | seven serving services | The browser calls `/protected/` contracts directly; no BFF or shared admin database exists | [admin consumer index](./api/admin.md) |
 
-Exact synchronous edges and transports live only in
-[api.md § Current East-West Call Graph](./communication.md#current-east-west-call-graph).
-Exact durable workflow steps live only in the
-[workflow registry](../workflows/registry.md).
+Exact synchronous edges and transports live only in the [current east-west call graph](./communication.md#current-east-west-call-graph). Exact durable workflow steps live only in the [workflow registry](../workflows/registry.md).
 
 ## Known gaps and ongoing work
 
-This is a navigation rollup, not a second copy of each service's analysis.
-`Condition` describes risk or lifecycle; it is deliberately not the capability
-availability vocabulary used by service At-a-glance tables.
+This table is a navigation rollup, not a second copy of each service's analysis.
 
 | Theme | Owner | Condition | Detail |
 |-------|-------|-----------|--------|
-| East-west workload authentication and encryption | platform | Planned; NetworkPolicy is the current fence | [api.md § Security](./communication.md#security) |
+| East-west workload authentication and encryption | platform | Planned; NetworkPolicy is the current fence | [Security](./communication.md#security) in the shared API guide |
 | Profile field reachability, timestamp maintenance, and first-write race | user | Current limitations | [user known gaps](./api/user.md#limits) |
 | First stock balance for an untracked catalog SKU | inventory | Manual operator bootstrap; detected and fail-closed | [inventory known gaps](./api/inventory.md#limits) |
 | Promo contention, asymmetric upstream errors, and parked confirm recovery | checkout | Accepted operational trade-offs | [checkout known gaps](./api/checkout.md#limits) |
@@ -94,14 +78,20 @@ availability vocabulary used by service At-a-glance tables.
 | Direct DB connection, reconciliation limits, and single-replica constraint | payment | Migration and scaling constraints | [payment known gaps](./api/payments.md#limits) |
 | Bounded review feed and write-once reviews | review | Accepted design limits | [review known gaps](./api/review.md#limits) |
 | Plaintext ClickHouse hop and the 90-day funnel over the 500 ms bar | analytics | Accepted known limit (funnel); TLS planned (ADR-069 T1) | [analytics verification and rollout](./api/analytics.md#verification-and-rollout) |
-| Backoffice availability and static-delivery hardening | Backoffice | Current platform gaps | [Backoffice known gaps](frontend/admin-portal/README.md#known-gaps) |
+| Backoffice availability and static-delivery hardening | Backoffice | Current platform gaps | [Backoffice known gaps](frontend/admin-portal/README.md#limits) |
 
-Resolved migrations and retired surfaces stay in their RFCs, ADRs, and archived
-contracts; they are not ongoing-work rows here.
+Resolved migrations and retired surfaces stay in their RFCs, ADRs, and archived contracts. They are not ongoing-work rows here.
 
-## References
+## Where it lives
 
-- [API documentation index](./README.md)
-- [Shared API and service communication guide](./communication.md)
-- [Workflow registry](../workflows/registry.md)
-- [Repository index](../README.md#repositories)
+| Object | File |
+|---|---|
+| Local-stack Compose file | [`local-stack/compose.yaml`](repo:homelab/local-stack/compose.yaml) |
+| Application manifests | [`kubernetes/apps/`](repo:homelab/kubernetes/apps/) |
+
+## Related
+
+- [API contracts](./README.md): the hub of this folder and the service contract index.
+- [Shared API guide](./communication.md): the shared HTTP and gRPC rules, the call graph and the user journeys.
+- [Workflow registry](../workflows/registry.md): the owner, task queue and participants of each Temporal workflow.
+- [Repository index](../README.md#repositories): the repositories of the platform.

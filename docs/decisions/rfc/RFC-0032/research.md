@@ -112,7 +112,7 @@ Three consequences follow, and all three are what make this larger than a pin:
 **Mechanism — what actually happens when the baseline version changes.** This
 diagram answers one question: which steps a version change forces, and where the
 evidence for it has to come from. The Flux dependency chain itself is owned by
-[`docs/platform/setup.md`](../../../platform/setup.md) and is collapsed to a
+[`docs/platform/setup.md`](../../../platform/flux-waves.md) and is collapsed to a
 single node here.
 
 ```mermaid

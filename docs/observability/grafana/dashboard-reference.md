@@ -101,7 +101,7 @@ queries are unchanged.
 
 ## Verify the rendered dashboard
 
-Follow [Kind K5](../../reliability/kind-e2e-audit.md#k5--the-four-signals) and the
+Follow [Kind K5](../../reliability/kind-e2e-audit.md#k5-the-four-signals) and the
 [Linux telemetry checklist](../../runbooks/observability/telemetry-kind-verification.md).
 Verify GrafanaManifest synchronization **and** execute panel queries against
 known traffic. A synchronized object proves delivery, not query correctness.

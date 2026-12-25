@@ -1,39 +1,24 @@
 ---
+type: explanation
 summary: "Go HTTP services drain requests and release resources when Kubernetes or Compose asks them to stop."
+verified: ""
 ---
 
 # Graceful shutdown
 
-The cross-service shutdown contract: how every Go HTTP service drains,
-cleans up, and exits when Kubernetes (or compose) says stop. A sibling of
-[observability.md](../observability/instrumentation/README.md)'s instrumentation policy — the code
-lives in the service repos; this page owns the shared behavior.
+Graceful shutdown is the cross-service contract for how every Go HTTP service drains, cleans up and exits when Kubernetes or Compose tells it to stop. The code lives in the service repositories and this page owns the shared behavior, as the [instrumentation policy](../observability/instrumentation/README.md) does for telemetry. It is for anyone who writes or reviews the `main` of a service, and it leaves out the Temporal workers, which follow a worker-specific lifecycle ([Limits](#limits)).
 
-| Attribute | Value |
-|-----------|-------|
-| **Applies to** | The 10 Go HTTP services (workers follow a Temporal-specific lifecycle — a recorded gap below) |
-| **Contract env vars** | `READINESS_DRAIN_DELAY` (default 5s) · `SHUTDOWN_TIMEOUT` (default 10s) |
-| **Pod budget** | `terminationGracePeriodSeconds` — 30s, the `duynh` chart default (`duynhlab/helm-charts`); homelab pins none per-service |
-| **Ordering** | fail `/ready` → drain delay → HTTP server → gRPC server → DB → `process.stopped` → OTel SDK flush |
+## Why it exists
 
----
+Graceful shutdown ensures data integrity, prevents request loss and keeps the user experience seamless during deployments and scaling operations. All microservices implement one consistent shutdown pattern with modern Go idioms. It gives the platform three things:
 
-## How services drain in-flight requests
+- No request loss during rolling updates.
+- Predictable resource cleanup (HTTP server, then database, then tracer).
+- Zero-downtime deployments in Kubernetes.
 
-Graceful shutdown ensures data integrity, prevents request loss, and maintains a seamless user experience during deployments and scaling operations. All microservices implement a consistent shutdown pattern using modern Go idioms.
+## How it works
 
-**Why Graceful Shutdown Matters:**
-- Avoid request loss during rolling updates
-- Predictable resource cleanup (HTTP server → Database → Tracer)
-- Zero-downtime deployments in Kubernetes
-
----
-
-## Architecture
-
-### System Components
-
-The graceful shutdown enhancement follows an **in-process orchestration pattern** where signal handling, shutdown coordination, and resource cleanup all occur within each microservice's main process.
+The contract applies to the 10 Go HTTP services. It follows an **in-process orchestration pattern**: signal handling, shutdown coordination and resource cleanup all happen inside the main process of each microservice.
 
 ```mermaid
 flowchart TB
@@ -55,55 +40,40 @@ flowchart TB
     K8s["Kubernetes SIGTERM"] -->|Sends signal| SignalHandler
 ```
 
-### Architecture Decisions
+The full order is: fail `/ready`, drain delay, HTTP server, gRPC server, DB, `process.stopped`, OTel SDK flush.
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| **Signal Handling** | `signal.NotifyContext` (context-based) | Modern Go pattern, testable, integrates with context ecosystem |
-| **Shutdown Timeout** | Configurable via `SHUTDOWN_TIMEOUT` env var | Allows per-service tuning, default 10s maintains current behavior |
-| **Readiness Drain** | `/ready` + `READINESS_DRAIN_DELAY` | Fail readiness first, wait for propagation, then shutdown HTTP server |
-| **Cleanup Sequence** | Explicit sequential (HTTP → DB → Tracer) | Predictable order, easier to debug, follows industry best practices |
-| **K8s Grace Period** | `terminationGracePeriodSeconds: 30` | Provides buffer (10s shutdown + 20s buffer) to prevent SIGKILL |
-| **Error Handling** | Log errors, continue cleanup | Non-blocking approach ensures all resources get cleanup attempt |
-| **Backward Compatibility** | Same external behavior | No breaking changes, only internal implementation improvement |
+### Readiness drain
 
----
-
-## Readiness drain (VictoriaMetrics pattern)
-
-We follow the [VictoriaMetrics approach](https://victoriametrics.com/blog/go-graceful-shutdown/) to avoid new traffic during shutdown: **fail readiness first**, wait for propagation, then shut down the HTTP server.
-
-### Readiness vs liveness
+The services follow the VictoriaMetrics approach to avoid new traffic during shutdown: **fail readiness first**, wait for propagation, then shut down the HTTP server. The article is the primary reference and is linked under [External references](#external-references).
 
 | Probe | Endpoint | When it fails | Purpose |
 |-------|----------|----------------|---------|
-| **Liveness** | `GET /health` | Never (always 200) | Tells Kubernetes the process is alive; restarts only on crash |
-| **Readiness** | `GET /ready` | Returns 503 when `isShuttingDown` is true | Tells Kubernetes to stop sending new traffic; removed from Service endpoints |
+| **Liveness** | `GET /health` | Never (always 200) | Tells Kubernetes the process is alive. Kubernetes restarts the pod only on a crash. |
+| **Readiness** | `GET /ready` | Returns 503 when `isShuttingDown` is true | Tells Kubernetes to stop sending new traffic. The pod is removed from the Service endpoints. |
 
-Kubernetes uses readiness to remove the pod from EndpointSlices. Once we return 503 from `/ready`, we give load balancers and kube-proxy time to stop routing new requests to this pod.
+Kubernetes uses readiness to remove the pod from EndpointSlices. Once `/ready` returns 503, load balancers and kube-proxy get time to stop routing new requests to this pod.
 
-### Drain delay rationale
+### Drain delay
 
-After SIGTERM we:
+After SIGTERM the service does three things:
 
-1. Set `isShuttingDown = true` so `/ready` returns 503.
-2. **Sleep for `READINESS_DRAIN_DELAY`** (default 5s) so the readiness change propagates (EndpointSlices update, LB refresh).
-3. Then call `srv.Shutdown(ctx)` to wait for in-flight requests.
+1. It sets `isShuttingDown = true` so `/ready` returns 503.
+2. It **sleeps for `READINESS_DRAIN_DELAY`** (default 5s) so the readiness change propagates (EndpointSlices update, LB refresh).
+3. It calls `srv.Shutdown(ctx)` to wait for in-flight requests.
 
-Without the drain delay, the pod can still receive new requests between “readiness failed” and “server actually stopping,” which can lead to connection errors or retries.
+Without the drain delay, the pod can still receive new requests between "readiness failed" and "server actually stopping". That can lead to connection errors or retries.
 
-### Interaction with terminationGracePeriodSeconds
+### Cleanup order
 
-Keep the sum within the pod grace period:
+The cleanup sequence is **critical**:
 
-- `READINESS_DRAIN_DELAY` + `SHUTDOWN_TIMEOUT` + buffer ≤ `terminationGracePeriodSeconds`
-- Example: 5s + 10s + 15s = 30s → no SIGKILL under normal shutdown
+1. **HTTP server.** Stop accepting new connections first. This prevents new work.
+2. **gRPC server.** `GracefulStop()` on services that serve internal gRPC.
+3. **Database.** Close connections after the servers stop, so there are no new queries.
+4. **`process.stopped`.** The lifecycle event (`outcome`: `graceful` | `error`) is written while the OTLP log provider can still export it. See the [event catalog](../observability/instrumentation/logs.md#event-catalog).
+5. **OTel SDK.** Flush spans, metrics and logs last, which captures the shutdown events. Any record written after this reaches stdout only.
 
----
-
-## Shutdown Flow
-
-### Internal Shutdown Sequence
+### Internal shutdown sequence
 
 ```mermaid
 sequenceDiagram
@@ -135,7 +105,7 @@ sequenceDiagram
     Orchestrator->>K8s: Process exits (code 0)
 ```
 
-### Kubernetes Termination Flow
+### Kubernetes termination flow
 
 ```mermaid
 sequenceDiagram
@@ -173,11 +143,9 @@ sequenceDiagram
     end
 ```
 
----
+### Kubernetes termination lifecycle
 
-## Kubernetes Termination Lifecycle
-
-### State Diagram
+The state diagram shows the same termination as pod states.
 
 ```mermaid
 stateDiagram-v2
@@ -216,29 +184,43 @@ gantt
     SIGKILL (if timeout) :00:00:30, 1s
 ```
 
-**Key Points:**
-- Endpoint removal is **not instantaneous**: the pod is marked Terminating and EndpointSlice consumers (kube-proxy, the gateway) converge asynchronously — this propagation window is exactly why the readiness-drain delay exists (§ above)
-- Our graceful shutdown implementation handles the SIGTERM → GracefulShutdown → Cleanup flow
-- If shutdown exceeds `terminationGracePeriodSeconds` (30s), Kubernetes sends SIGKILL
-- Our configurable shutdown timeout (default 10s) ensures we complete well within the grace period
+What to read from the timeline:
 
----
+- Endpoint removal is **not instantaneous**. The pod is marked Terminating, and the EndpointSlice consumers (kube-proxy, the gateway) converge asynchronously. This propagation window is why the [drain delay](#drain-delay) exists.
+- The graceful shutdown implementation handles the flow from SIGTERM through GracefulShutdown to Cleanup.
+- If shutdown exceeds `terminationGracePeriodSeconds` (30s), Kubernetes sends SIGKILL.
+- The configurable shutdown timeout (default 10s) ensures that shutdown completes well within the grace period.
+
+### Architecture decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| **Signal handling** | `signal.NotifyContext` (context-based) | Modern Go pattern, testable, integrates with the context ecosystem |
+| **Shutdown timeout** | Configurable through the `SHUTDOWN_TIMEOUT` env var | Allows per-service tuning. The default of 10s maintains current behavior |
+| **Readiness drain** | `/ready` + `READINESS_DRAIN_DELAY` | Fail readiness first, wait for propagation, then shut down the HTTP server |
+| **Cleanup sequence** | Explicit sequential (HTTP, then DB, then Tracer) | Predictable order, easier to debug, follows industry best practices |
+| **K8s grace period** | `terminationGracePeriodSeconds: 30` | Provides a buffer (10s shutdown + 20s buffer) to prevent SIGKILL |
+| **Error handling** | Log errors, continue cleanup | Non-blocking approach ensures every resource gets a cleanup attempt |
+| **Backward compatibility** | Same external behavior | No breaking changes, only an internal implementation improvement |
 
 ## Configuration
 
-### Environment Variables
+### Environment variables
 
 | Variable | Default | Max | Description |
 |----------|---------|-----|-------------|
-| `SHUTDOWN_TIMEOUT` | `10s` | `60s` | Go duration string for shutdown timeout |
+| `SHUTDOWN_TIMEOUT` | `10s` | `60s` | Go duration string for the shutdown timeout |
 | `READINESS_DRAIN_DELAY` | `5s` | `30s` | Delay after readiness flips to 503, before HTTP shutdown |
 
-**Example values:**
-- `10s` - Default, suitable for most services
-- `30s` - For services with long-running requests
-- `5s` - For lightweight services
+Example values:
 
-### Kubernetes Configuration
+| Value | Use |
+|-------|-----|
+| `10s` | Default, suitable for most services |
+| `30s` | For services with long-running requests |
+| `5s` | For lightweight services |
+
+### Kubernetes configuration
 
 ```yaml
 # In Helm values or deployment manifest
@@ -253,32 +235,22 @@ spec:
           value: "5s"
 ```
 
-**Rule:** Keep `READINESS_DRAIN_DELAY + SHUTDOWN_TIMEOUT + buffer <= terminationGracePeriodSeconds`.
+### Interaction with terminationGracePeriodSeconds
 
-### Current Configuration
+Keep the sum within the pod grace period:
 
-The contract values are **uniform defaults, not per-service pins**:
-`READINESS_DRAIN_DELAY=5s` and `SHUTDOWN_TIMEOUT=10s` are the services' own
-defaults, and `terminationGracePeriodSeconds` is the `duynh` chart default (30s) in
-`duynhlab/helm-charts` — **no homelab manifest overrides any of the three**
-(the order worker is the one exception to the *provenance*, not the value: since
-ADR-054 it is a raw pod template rather than a chart render, so its budget is the
-Kubernetes 30s default. Same number as the `duynh` chart's explicit 30s —
-different source)
-(nothing in `kubernetes/apps/` or `local-stack/compose.yaml` sets them; a
-service that needs different numbers owns that override in its repo/chart
-values). The budget rule above is what a reviewer checks, not a table.
+- `READINESS_DRAIN_DELAY` + `SHUTDOWN_TIMEOUT` + buffer ≤ `terminationGracePeriodSeconds`
+- Example: 5s + 10s + 15s = 30s, so there is no SIGKILL under normal shutdown.
 
-**Recorded gaps:** the **Temporal workers** (`checkout-worker`,
-`order-worker`) follow a worker-specific lifecycle (task-slot draining,
-not HTTP draining) that this contract does not yet describe; `mockpay`, the
-SPA, and the back-office portal are likewise out of scope here.
+The rule, as one expression: keep `READINESS_DRAIN_DELAY + SHUTDOWN_TIMEOUT + buffer <= terminationGracePeriodSeconds`.
 
----
+### Current configuration
 
-## Implementation
+The contract values are **uniform defaults, not per-service pins**. `READINESS_DRAIN_DELAY=5s` and `SHUTDOWN_TIMEOUT=10s` are the services' own defaults. The pod budget, `terminationGracePeriodSeconds`, is the `duynh` chart default (30s) in `duynhlab/helm-charts`. **No platform manifest overrides any of the three**, and the Compose stack sets none of them. A service that needs different numbers owns that override in its repository or chart values. The budget rule above is what a reviewer checks, not a table.
 
-### Code Pattern
+The order worker is the one exception to the *provenance*, not to the value. Since ADR-054 it is a raw pod template rather than a chart render, so its budget is the Kubernetes 30s default. That is the same number as the explicit 30s of the `duynh` chart, from a different source.
+
+## Code pattern
 
 All services follow this pattern in each service repository (`<service>-service/cmd/main.go`):
 
@@ -365,33 +337,21 @@ if tp != nil {
 logger.Info(ctx, "Graceful shutdown complete") // stdout only: the OTLP provider is already shut down
 ```
 
-### Cleanup Order
-
-The cleanup sequence is **critical**:
-
-1. **HTTP Server** - Stop accepting new connections first (prevents new work)
-2. **gRPC Server** - `GracefulStop()` on services that serve internal gRPC
-3. **Database** - Close connections after the servers stop (no new queries)
-4. **`process.stopped`** - The lifecycle event (`outcome`: `graceful` | `error`) is written while the OTLP log provider can still export it — see [logs.md § Event catalog](../observability/instrumentation/logs.md#event-catalog)
-5. **OTel SDK** - Flush spans, metrics and logs last (captures shutdown events); any record written after this reaches stdout only
-
----
-
-## Common Failure Modes
+## Common failure modes
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
 | **SIGKILL during shutdown** | `terminationGracePeriodSeconds` too small | Increase to `shutdown_timeout + 20s` |
-| **Long-running requests timeout** | `SHUTDOWN_TIMEOUT` too short | Increase timeout or optimize request handling |
-| **Leaked database connections** | DB not closed in shutdown sequence | Ensure explicit `pool.Close()` in shutdown |
+| **Long-running requests time out** | `SHUTDOWN_TIMEOUT` too short | Increase the timeout or optimize request handling |
+| **Leaked database connections** | DB not closed in the shutdown sequence | Ensure an explicit `pool.Close()` in shutdown |
 | **Missing trace spans** | Tracer not flushed | Call `tp.Shutdown()` before exit |
-| **Requests during shutdown** | EndpointSlice update delay | Add `preStop` hook with small sleep |
-
----
+| **Requests during shutdown** | EndpointSlice update delay | Add a `preStop` hook with a small sleep |
 
 ## Verification
 
-### Manual Testing
+### Manual testing
+
+A developer runs one service locally and stops it with SIGTERM. The `kill` command sends SIGTERM to the local process that matches `cmd/main.go`.
 
 ```bash
 # 1. Run the service locally (any service repo)
@@ -410,7 +370,9 @@ kill -SIGTERM $(pgrep -f "cmd/main.go")
 # {"level":"info","msg":"Graceful shutdown complete"}
 ```
 
-### Kubernetes Testing
+### Kubernetes testing
+
+An operator restarts one Deployment and watches its pods terminate. The `kubectl rollout restart` command replaces every pod of the `user` Deployment in the `user` namespace, so run it on a cluster where that restart is acceptable.
 
 ```bash
 # Watch pod termination
@@ -423,20 +385,35 @@ kubectl rollout restart deployment user -n user
 kubectl describe pod <pod-name> -n user | grep -i kill
 ```
 
----
+## On this platform
 
-## References
+| Object | File |
+|--------|------|
+| Shutdown code of each service | `<service>-service/cmd/main.go` in each service repository |
+| `terminationGracePeriodSeconds` default (30s) | The `duynh` chart in `duynhlab/helm-charts` |
+| Service manifests, where nothing sets the three values | [`kubernetes/apps/`](repo:homelab/kubernetes/apps/) |
+| Compose stack, where nothing sets the three values | [`local-stack/compose.yaml`](repo:homelab/local-stack/compose.yaml) |
 
-- [Graceful Shutdown in Go (VictoriaMetrics)](https://victoriametrics.com/blog/go-graceful-shutdown/) – readiness drain and propagation delay pattern (primary reference)
-- [Go signal.NotifyContext Documentation](https://pkg.go.dev/os/signal#NotifyContext)
-- [Kubernetes Pod Lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)
-- [Kubernetes EndpointSlices Documentation](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)
-- [Gin Framework Graceful Shutdown](https://github.com/gin-gonic/gin#graceful-shutdown)
+## Limits
 
----
+| Item | Limit |
+|------|-------|
+| Temporal workers (`checkout-worker`, `order-worker`) | Not described by this contract yet. They follow a worker-specific lifecycle: task-slot draining, not HTTP draining. |
+| `mockpay`, the SPA and the back-office portal | Out of scope of this contract. |
 
-## Related Documentation
+## Related
 
-- [API Reference](./communication.md) - Service endpoints and architecture
-- [Application logging](../observability/instrumentation/logs.md) - JSON log format and levels
-- [Tracing Architecture](../observability/tracing/architecture.md) - OpenTelemetry integration
+### On this site
+
+- [Service communication](./communication.md): service endpoints and architecture.
+- [Application logging](../observability/instrumentation/logs.md): JSON log format and levels.
+- [Tracing architecture](../observability/tracing/architecture.md): OpenTelemetry integration.
+- [Instrumentation policy](../observability/instrumentation/README.md): the sibling contract for telemetry.
+
+### External references
+
+- [Graceful Shutdown in Go (VictoriaMetrics)](https://victoriametrics.com/blog/go-graceful-shutdown/): the readiness drain and propagation delay pattern (primary reference).
+- [Go signal.NotifyContext documentation](https://pkg.go.dev/os/signal#NotifyContext)
+- [Kubernetes Pod lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/)
+- [Kubernetes EndpointSlices documentation](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/)
+- [Gin framework graceful shutdown](https://github.com/gin-gonic/gin#graceful-shutdown)

@@ -140,7 +140,7 @@ exist under ADR-030.
   versioning decision, which stands; its *rollout mechanism* is superseded
 - [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml)
   — the one file a fix edits
-- [Releasing the order worker](../../platform/application-delivery.md#releasing-the-order-worker)
+- [Releasing the order worker](../../platform/roll-out-a-service-image.md#release-the-order-worker)
 - [RFC-0021 cutover rollback](../../decisions/rfc/RFC-0021/cutover-rollback.md)
   — **historical**: describes the per-build manifest and activation Job that no
   longer exist. Do not follow it during an incident.

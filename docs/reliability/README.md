@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "Reliability covers the service level objectives, the load tests and the end-to-end audit that gate a release."
+verified: ""
 ---
 
 # Reliability and testing
@@ -17,3 +19,7 @@ audit that qualifies a release.
 | Run the k6 checks and read a failure | [Run the k6 checks](k6-run.md) |
 | Qualify a release on Kind | [Kind E2E audit](kind-e2e-audit.md) |
 | Understand burn-rate alerts | [SLO burn-rate alerts](../observability/alerting/slo-burn-rate-alerts.md) |
+| Look up service targets and SLI queries | [Service SLO reference](slo/service-slos.md) |
+| Understand how the SLO rules are generated | [SLOs](slo/README.md) |
+| Read the design of an annotation-driven controller | [Annotation-driven SLO controller](slo/annotation-driven-slo-controller.md) |
+| See which statements are still in doubt | [Open questions](open-questions.md) |

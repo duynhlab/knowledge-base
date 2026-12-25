@@ -68,7 +68,7 @@ kubectl -n inventory logs -f job/inventory-backfill-<id>   # inspect the report
 >   `kubernetes/apps/order-worker.yaml`.
 >
 > Current procedure:
-> [`application-delivery.md` § Releasing the order worker](../../../platform/application-delivery.md#releasing-the-order-worker).
+> [`application-delivery.md` § Releasing the order worker](../../../platform/roll-out-a-service-image.md#release-the-order-worker).
 > Incident diagnosis:
 > [`OrderSagaNotCompleting`](../../../runbooks/services/OrderSagaNotCompleting.md).
 
