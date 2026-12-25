@@ -17,7 +17,7 @@ alert name; the schedule-to-start warning/critical pair shares one file.
 | Quick facts | |
 |---|---|
 | Alert rules | [`configs/temporal/prometheusrule.yaml`](repo:homelab/kubernetes/infra/configs/temporal/prometheusrule.yaml) — outside `prometheusrules/`, which is why the catalog's count command misses this group |
-| Alert catalog | [§8 Temporal / Pyroscope / Watchdog](../../observability/alerting/alert-catalog.md#8-temporal--pyroscope--watchdog) |
+| Alert catalog | [Temporal / Pyroscope / Watchdog](../../observability/alerting/alert-catalog.md#temporal--pyroscope--watchdog) |
 | Scaler | [`apps/order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml), [`apps/checkout-abandon-scaler.yaml`](repo:homelab/kubernetes/apps/checkout-abandon-scaler.yaml) — one `ScaledObject` per running worker version ([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscaling/)) |
 | Template | [`_TEMPLATE.md`](../../_templates/runbook.md) |
 

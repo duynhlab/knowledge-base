@@ -1,35 +1,18 @@
 ---
+type: reference
 summary: "Grafana variable settings and regular expressions control dashboard filtering."
+verified: ""
 ---
 
 # Grafana dashboard variables and regex patterns
 
-## Quick Summary
+This page lists the Grafana dashboard variables, their configuration, and the regex patterns that filter and transform variable values. It describes dashboard version 1.0. The datasource that `$DS_PROMETHEUS` selects is described in [Grafana metrics datasource](datasources.md).
 
-**Objectives:**
-- Understand Grafana dashboard variables and their configuration
-- Learn regex patterns for filtering and transforming variable values
-- Configure dynamic filtering for multi-service dashboards
+## Dashboard variables overview
 
-**Learning Outcomes:**
-- Dashboard variable types (datasource, query, custom)
-- Regex patterns for variable transformation
-- Multi-select and include-all options
-- Label value extraction from Prometheus metrics
+This dashboard uses **4 dynamic variables** to filter and customize the metrics display.
 
-**Keywords:**
-Grafana Variables, Dashboard Variables, Regex Patterns, Label Values, Multi-select, Filtering, Dynamic Dashboards
-
-**Technologies:**
-- Grafana (dashboard variables)
-- PromQL (label extraction)
-- Regular Expressions
-
-## 📊 Dashboard Variables Overview
-
-This dashboard uses **4 dynamic variables** to filter and customize the metrics display:
-
-### 1️⃣ **$DS_PROMETHEUS** (Datasource)
+### $DS_PROMETHEUS (datasource)
 
 Legacy variable **name**; it selects the **VictoriaMetrics** Grafana datasource (`victoriametrics-metrics-datasource`), not a `type: prometheus` datasource.
 
@@ -40,7 +23,8 @@ Purpose: Select VictoriaMetrics datasource (same VMSingle backend)
 Default: VictoriaMetrics
 ```
 
-### 2️⃣ **$app** (Application Filter)
+### $app (application filter)
+
 ```yaml
 Type: query
 Query: label_values(go_goroutine_count{namespace=~"$namespace"}, app)
@@ -63,10 +47,10 @@ Options:
   - (auto-discover new apps)
 ```
 
-**Label Source (OTLP push):**
-> **Note**: The `app` label comes from the OTLP resource attribute `service_name`, which VMAgent relabels to `app` on ingest. The app services push metrics via OTLP (no `/metrics` scrape, no ServiceMonitor relabel_configs). The variable is keyed off `go_goroutine_count` because that series is always present per app, whereas the request metric only appears once traffic flows.
+**Label source (OTLP push):** The `app` label comes from the OTLP resource attribute `service_name`, which VMAgent relabels to `app` on ingest. The app services push metrics via OTLP (no `/metrics` scrape, no ServiceMonitor relabel_configs). The variable is keyed off `go_goroutine_count` because that series is always present per app, whereas the request metric only appears once traffic flows.
 
 **Usage in queries:**
+
 ```promql
 # Example: RPS
 sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace"}[$rate]))
@@ -76,9 +60,8 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$na
 # Multi-select: app=~"auth|user", namespace=~"auth|user"
 ```
 
----
+### $namespace (namespace filter)
 
-### 3️⃣ **$namespace** (Namespace Filter)
 ```yaml
 Type: query
 Query: label_values(go_goroutine_count, namespace)
@@ -96,10 +79,10 @@ Options:
   - (any user namespaces, excluding system ones)
 ```
 
-**Label Source (OTLP push):**
-> **Note**: The `namespace` label comes from the OTLP resource attribute `k8s_namespace_name`, which VMAgent relabels to `namespace` on ingest — not from ServiceMonitor relabel_configs (the app services push OTLP, they are not scraped).
+**Label source (OTLP push):** The `namespace` label comes from the OTLP resource attribute `k8s_namespace_name`, which VMAgent relabels to `namespace` on ingest, not from ServiceMonitor relabel_configs (the app services push OTLP, they are not scraped).
 
-**Regex Breakdown:**
+**Regex breakdown:**
+
 ```regex
 /^(?!kube-|default$).*/
 
@@ -113,20 +96,21 @@ Options:
 ```
 
 **Excluded namespaces:**
+
 - `kube-system`
 - `kube-public`
 - `kube-node-lease`
 - `default`
 
 **Usage in queries:**
+
 ```promql
 # Example: Pod restarts
 sum(kube_pod_container_status_restarts_total{namespace=~"$namespace"})
 ```
 
----
+### $rate (rate interval)
 
-### 4️⃣ **$rate** (Rate Interval)
 ```yaml
 Type: custom
 Values: 1m, 2m, 3m, 5m, 10m, 30m, 1h, 2h, 4h, 8h, 16h, 1d, 2d, 3d, 5d, 7d
@@ -135,6 +119,7 @@ Default: 5m
 ```
 
 **Usage in queries:**
+
 ```promql
 # Example: Request rate
 sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
@@ -143,11 +128,10 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
 # Actual query: rate(...[5m])
 ```
 
----
+## Common regex patterns
 
-## 🎯 Common Regex Patterns
+### Exclude patterns (negative lookahead)
 
-### **1. Exclude Patterns (Negative Lookahead)**
 ```regex
 # Exclude prefixes
 /^(?!kube-|system-).*/
@@ -162,7 +146,8 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
 /^(?!default$|kube-system$).*/
 ```
 
-### **2. Include Patterns**
+### Include patterns
+
 ```regex
 # Only production
 /.*-prod$/
@@ -177,7 +162,8 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
 /.*Running.*/
 ```
 
-### **3. Extract Patterns**
+### Extract patterns
+
 ```regex
 # Extract version from "app-v2"
 /.*-(v\d+)$/
@@ -189,7 +175,8 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
 /.*-(us|eu|asia)-.*/
 ```
 
-### **4. Complex Combinations**
+### Complex combinations
+
 ```regex
 # Production apps, not test, in specific regions
 /^.*-service.*-(us|eu)(?!.*-test).*/
@@ -201,27 +188,17 @@ sum(rate(http_server_request_duration_seconds_count{app=~"$app"}[$rate]))
 /^[a-z]+-[a-z]+-[a-z]{2}$/
 ```
 
----
+## Best practices
 
-## 📝 Best Practices
+### Do
 
-### ✅ DO:
-1. **Use variables** instead of hardcoding names
-2. **Add regex filters** to exclude system namespaces
-3. **Enable "Include All"** for aggregate views
-4. **Document regex patterns** (like this file!)
-5. **Use multi-select** for namespace and app filters when needed
+**Use variables** instead of hardcoding names. **Add regex filters** to exclude system namespaces. **Enable "Include All"** for aggregate views. **Document regex patterns** (like this file!). **Use multi-select** for namespace and app filters when needed.
 
-### ❌ DON'T:
-1. Hardcode namespace names in queries
-2. Show system namespaces to end users
-3. Use overly complex regex (keep it readable)
-4. Forget to set default values
-5. Forget that $app cascades from $namespace selection
+### Don't
 
----
+Do not hardcode namespace names in queries. Do not show system namespaces to end users. Do not use overly complex regex (keep it readable). Do not forget to set default values. Do not forget that `$app` cascades from `$namespace` selection.
 
-## 🔄 Variable Dependencies
+## Variable dependencies
 
 Variables have dependencies (cascading filters):
 
@@ -235,76 +212,87 @@ $app (filters by namespace - cascades from $namespace)
 $rate (independent)
 ```
 
-**Example Flow:**
+**Example flow:**
+
 1. Select namespace: `auth`, `user`, `product`, etc. (service-specific) or `monitoring` (for monitoring components)
 2. App dropdown refreshes → shows: `auth`, `user`, `product`, etc. (filtered by selected namespace)
 3. Select app(s): `auth` (can select multiple apps)
 4. Queries update automatically with selected namespace and app filters
 
----
-
-## 🛠️ Troubleshooting
+## Troubleshooting
 
 ### Variable shows no options
+
 **Problem:** Dropdown is empty
-**Solution:** 
+
+**Solution:**
+
 - Check VictoriaMetrics (VMSingle) is running
 - Verify the variable's keying metric exists: `go_goroutine_count` (always present per app; the request metric only appears once traffic flows)
 - Check namespace filter isn't too restrictive
 - Verify namespace variable is set correctly (affects app variable)
 
 ### Regex not working
+
 **Problem:** Namespaces still showing when they shouldn't
+
 **Solution:**
+
 - Test regex at https://regex101.com
 - Ensure format: `/pattern/` (with slashes)
 - Check Grafana version (regex syntax varies)
 
 ### Multi-select not working
+
 **Problem:** Can't select multiple namespaces/apps
+
 **Solution:**
+
 - Check `"multi": true` in variable config
 - Verify queries use `=~` not `=`
 - Ensure `includeAll: true` is set for proper "All" option
 
----
+## Quick copy-paste patterns
 
-## 📚 References
+### Exclude system namespaces
 
-- [Grafana Variables Docs](https://grafana.com/docs/grafana/latest/variables/)
-- [Prometheus Query Basics](https://prometheus.io/docs/prometheus/latest/querying/basics/)
-- [Regex Quick Reference](https://regex101.com)
-
----
-
-## 🚀 Quick Copy-Paste Patterns
-
-### Exclude system namespaces:
 ```regex
 /^(?!kube-|default$).*/
 ```
 
-### Exclude monitoring namespaces (if needed):
+### Exclude monitoring namespaces (if needed)
+
 ```regex
 /^(?!.*monitoring|.*prometheus).*/
 ```
 
-### Only service apps (if using -service suffix):
+### Only service apps (if using -service suffix)
+
 ```regex
 /^.*-service.*/
 ```
 
-### Production only:
+### Production only
+
 ```regex
 /.*-prod$/
 ```
 
-### Version 2+:
+### Version 2+
+
 ```regex
 /.*(v[2-9]|v\d{2,})$/
 ```
 
----
+## Related
 
-**Dashboard Version:** 1.0
-**Author:** DevOps Team
+### On this site
+
+- [Grafana metrics datasource](datasources.md): the datasource that `$DS_PROMETHEUS` selects
+- [Grafana overview](README.md)
+
+### External references
+
+- [Grafana Variables Docs](https://grafana.com/docs/grafana/latest/variables/)
+- [Prometheus Query Basics](https://prometheus.io/docs/prometheus/latest/querying/basics/)
+- [Regex Quick Reference](https://regex101.com)

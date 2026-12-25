@@ -248,7 +248,7 @@ Consumers that exist today:
   dashboards read the rules, not raw stats, so a stat rename is a one-file fix.
 - **Alerts:** 16 in
   `prometheusrules/envoy-gateway/alerts.yaml`, catalogued in
-  [alert-catalog.md § 2](../observability/alerting/alert-catalog.md): `EdgeDown`,
+  [alert-catalog.md § Envoy Gateway edge](../observability/alerting/alert-catalog.md#envoy-gateway-edge): `EdgeDown`,
   `Edge5xxRatioHigh`/`Critical`, `EdgeLatencyP95High`/`Critical`,
   `EdgeNoTraffic`, `Edge429RatioHigh`, `EdgeUpstreamUnhealthy`,
   `EdgeUpstreamNoHealthyEndpoints`, `EdgeUpstreamTimeoutRatioHigh`,
@@ -507,7 +507,7 @@ serving first. Full graph: [Flux waves](../platform/flux-waves.md#waves).
 - [Keycloak (platform)](../security/keycloak.md), the JWKS endpoint every JWT policy depends on
 - [cert-manager](cert-manager.md), how `platform-edge-tls` is issued and trusted
 - [kind-e2e-audit.md](../reliability/kind-e2e-audit.md), the cluster twin of the compose gate
-- [Alert catalog § 2](../observability/alerting/alert-catalog.md) · [edge runbooks](../runbooks/envoy-gateway/README.md)
+- [Alert catalog § Envoy Gateway edge](../observability/alerting/alert-catalog.md#envoy-gateway-edge) · [edge runbooks](../runbooks/envoy-gateway/README.md)
 - Design records: [RFC-0024](../decisions/rfc/RFC-0024/) · [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) (the edge) · [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/) (staff realm) · [ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/) (access-log transport)
 
 ### External references

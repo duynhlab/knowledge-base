@@ -1,56 +1,34 @@
 ---
-summary: "The logging index covers how to use platform logs to investigate service failures."
+type: explanation
+summary: "How the platform's logs travel: application logs over OTLP, infrastructure logs through Vector, and edge access logs to ClickHouse only."
+verified: ""
 ---
 
 # Logging
 
-Go services send logs over OTLP, Vector tails infrastructure logs, and edge access logs go only to ClickHouse.
+Go services send logs over OTLP, Vector tails infrastructure logs, and edge access logs go only to ClickHouse. This page explains the log paths, the stores behind them and why VictoriaLogs was chosen. The [documentation map](#documentation-map) says which page owns each task.
 
-## Documentation map
+## How it works
 
-| Task | Page |
-|---|---|
-| Filter streams or build a query with pipes | [LogsQL recipes](logsql-guide.md) |
-| Check VLSingle ingestion, retention or scaling | [VictoriaLogs](victorialogs.md) |
-| Diagnose missing infrastructure logs, PostgreSQL plans or pgaudit events | [Vector transforms and self-monitoring](vector.md) |
-| Configure service logging and trace IDs | [Application logging](../instrumentation/logs.md) |
-| Follow the OTLP pipeline | [Collector](../opentelemetry/collector.md) |
-| Query 90 days of logs in SQL | [ClickHouse](../../databases/clickhouse/README.md), [fundamentals](../../databases/clickhouse/fundamentals.md) and [schema](../../databases/clickhouse/schema-and-queries.md) |
-| Distinguish access logs from runtime lines | [Edge logs](#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
-
-## Log delivery facts
-
-| | |
-|---|---|
-| **App-log path** | otelzap tee → OTLP (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs + ClickHouse (fleet-wide since RFC-0014 P4) |
-| **Infra-log path** | Vector — one cluster-wide **DaemonSet** (`kube-system`) — DBs, PG `auto_explain`, frontend, system pods, **edge runtime lines** (ADR-061) → [`vector.md`](vector.md) |
-| **Edge access log** | OTLP sink → Collector → **ClickHouse only** (90d, JOINs `otel_traces`) — filtered out of the VictoriaLogs leg ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
-| **Storage** | VictoriaLogs **VLSingle** `:9428` (`monitoring`, VM Operator CRD) — 7-day retention, 20Gi PVC → [`victorialogs.md`](victorialogs.md) |
-| **Query** | LogsQL → [`logsql-guide.md`](logsql-guide.md) |
-| **Visualization** | Grafana — `victorialogs` datasource (`victoriametrics-logs-datasource`) |
-| **Correlation** | `trace_id` field ↔ VictoriaTraces, both directions in Grafana — see [`victorialogs.md`](victorialogs.md#grafana-datasource--trace-correlation) |
-| **App logging** | Service onboarding, `zapx`, otelzap tee, JSON fields, levels and trace-id wiring → [`../../api/logs.md`](../instrumentation/logs.md) |
-| Second store | Both paths write to ClickHouse `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)). Vector has used the Collector's `otlp/vector` receiver since 2026-09-29 |
-
-## Application and infrastructure log paths
+### Application and infrastructure log paths
 
 The platform has **two log paths**, and the OTLP one lands in **two stores**:
 
 - **App path (OTLP).** The 10 Go services + both workers emit structured JSON
-  with `zapx`, and their zap core is **tee'd** — one branch to stdout (for
+  with `zapx`, and their zap core is **tee'd**: one branch to stdout (for
   `kubectl logs`), one through an **otelzap** bridge → OTLP log exporter
   (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs. The Collector's
   VictoriaLogs exporter sets `VL-Stream-Fields: service.name`, so each service
   gets its own stream and **`trace_id` is a first-class queryable field**. This is
   the fleet-wide path since RFC-0014 P4.
-- **Infra path (Vector).** Everything **not** OTel-instrumented — databases
+- **Infra path (Vector).** Everything **not** OTel-instrumented is tailed by a single
+  **Vector** DaemonSet and shipped over the jsonline endpoint. That covers databases
   (CloudNativePG, incl. parsed **`auto_explain`** query plans),
-  the frontend, and system pods — is tailed by a single **Vector** DaemonSet and
-  shipped over the jsonline endpoint. Vector explicitly **excludes the app pods
+  the frontend, and system pods. Vector explicitly **excludes the app pods
   and the Envoy pods** (all of them carry `platform.duynhlab.dev/otlp-logs=true`),
   so the two paths never double-ingest. One deliberate carve-out (ADR-061): a
   dedicated Vector source tails the proxy pods again for their **runtime lines
-  only** — access-log JSON is filtered out because it travels the OTLP road.
+  only**. Access-log JSON is filtered out because it travels the OTLP road.
 
 VictoriaLogs is the **ops** log backend (Loki was removed). It is **not** the only log
 store: ClickHouse `otel_logs` keeps 90 days for SQL while VictoriaLogs keeps 7 for LogsQL.
@@ -62,7 +40,7 @@ Application logs preserve `trace_id`, so they join directly to distributed trace
 logs normally correlate by namespace, pod, and time unless their source also
 emits a trace ID.
 
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart LR
@@ -103,11 +81,11 @@ flowchart LR
     class GRAF platform;
 ```
 
-**Two paths, no double-ingest — and the edge routed by class.** App logs travel over OTLP; Vector
+**Two paths, no double-ingest, and the edge routed by class.** App logs travel over OTLP; Vector
 handles the workloads OTel can't instrument. Vector runs three pipelines
-of its own — the *infra* pipeline (label + ship), the *PostgreSQL* pipeline
+of its own: the *infra* pipeline (label + ship), the *PostgreSQL* pipeline
 (extract `auto_explain` execution plans into their own stream), and the
-*edge-runtime* carve-out (ADR-061) — and
+*edge-runtime* carve-out (ADR-061).
 VictoriaLogs itself is the operator-managed `VLSingle` CRD (no Helm-chart
 collector is deployed), so Vector remains the single agent for that path. App pods are excluded from Vector by label
 (`platform.duynhlab.dev/otlp-logs=true`), which is the double-ingest guard.
@@ -122,13 +100,13 @@ The edge is the one workload whose logs are **routed by class**
 
 | Edge log class | Store | Path | Why |
 |---|---|---|---|
-| **Access log** (request records, TraceId) | **ClickHouse only** — 90d | `EnvoyProxy.spec.telemetry.accessLog` OTLP sink → collector `:4317`; `filter/drop_edge_logs` removes it from the VictoriaLogs pipeline | attributes-only records (no `_msg` → LogsQL free-text blind) whose every real question is SQL: status distributions, latency percentiles, `JOIN otel_traces ON TraceId` |
-| **Runtime log** (Envoy process: startup, config rejects, upstream warnings) | **VictoriaLogs** — 7d | dedicated Vector source scoped to the proxy pods, keeping only non-JSON lines → [`vector.md`](vector.md#pipeline) | the ops signal; before ADR-061 it was collected **nowhere** (the pod-level label exclusion silenced it) |
+| **Access log** (request records, TraceId) | **ClickHouse only**, 90d | `EnvoyProxy.spec.telemetry.accessLog` OTLP sink → collector `:4317`; `filter/drop_edge_logs` removes it from the VictoriaLogs pipeline | attributes-only records (no `_msg` → LogsQL free-text blind) whose every real question is SQL: status distributions, latency percentiles, `JOIN otel_traces ON TraceId` |
+| **Runtime log** (Envoy process: startup, config rejects, upstream warnings) | **VictoriaLogs**, 7d | dedicated Vector source scoped to the proxy pods, keeping only non-JSON lines → [`vector.md`](vector.md#pipeline) | the ops signal; before ADR-061 it was collected **nowhere** (the pod-level label exclusion silenced it) |
 | **stdout** (`File` sink) | no store | `kubectl logs` | the fallback that survives the collector being the broken thing |
 
 Three mechanics keep the split honest:
 
-- **One `settings[]` entry, one format, one filter, two sinks** — the `File`
+- **One `settings[]` entry, one format, one filter, two sinks**: the `File`
   and `OpenTelemetry` sinks share the JSON format and the CEL filter, so
   stdout and OTLP always describe the same request set.
 - **Successful probe traffic is dropped at the source.** The CEL `matches`
@@ -136,7 +114,7 @@ Three mechanics keep the split honest:
   both sinks; a *failing* probe still logs (measured: a 404 on `/health` landed).
 - **The label guard stays.** Proxy pods carry
   `platform.duynhlab.dev/otlp-logs=true`, so Vector's main source never tails
-  them — the runtime carve-out is a second source whose filter keeps only
+  them. The runtime carve-out is a second source whose filter keeps only
   lines not starting with `{` (access logs are our declared JSON format;
   runtime lines start `[ts][level][component]`). `spec.logging.level.default:
   warn` is pinned so the now-collected runtime stream stays sparse.
@@ -159,59 +137,24 @@ _stream:{pod_name=~"envoy-envoy-gateway.*"} _time:1h
 Access-log field names remain a parse contract (15 fields: `time`, `client`,
 `method`, `uri`, `status`, `response_flags`, `bytes`, `duration`,
 `upstream_time`, `upstream`, `upstream_cluster`, `route_name`, `host`,
-`request_id`, `user_agent`). Config:
-[`kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml).
-
-## Why VictoriaLogs (and why not Loki / ELK)
-
-The platform standardised on VictoriaLogs and **removed Loki** (CHANGELOG
-`v0.83.0` architectural switch, `v0.94.0` dead-manifest cleanup): one **ops** backend
-instead of two, native trace correlation, and `auto_explain` plan analysis out of the box.
-The ClickHouse tier added later by [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)
-is a deliberate second store for long-retention SQL (`GROUP BY`, correlation over
-90 days), **not** a second LogsQL engine and not a replacement for find/triage —
-[schema-and-queries](../../databases/clickhouse/schema-and-queries.md).
-
-| | **VictoriaLogs** (chosen) | Loki | ELK / OpenSearch |
-|---|---|---|---|
-| Query language | LogsQL (full-text **and** structured) | LogQL | Lucene / KQL |
-| Index model | Columnar + bounded **streams** | Label index + chunks | Inverted index |
-| High-cardinality fields | Tolerant — put them in the message, not the stream | **Fragile** — high-cardinality labels degrade it | Tolerant but RAM/disk-heavy |
-| Resource footprint | Very low (single small binary) | Low–moderate | High (JVM, shards) |
-| Trace correlation | Native (`trace_id` ↔ VictoriaTraces) | Native | Plugin/manual |
-| Ops cost | Minimal | Moderate | High |
-
-### Strengths / weaknesses
-
-**Strengths** — tiny resource footprint; tolerant of high-cardinality fields
-(`trace_id`, `query_id` live in the message, never as stream labels); LogsQL does
-both full-text and structured filtering; single-binary simplicity; native Grafana
-plugin and trace correlation; Elasticsearch-compatible ingest endpoint.
-
-**Weaknesses (honest)** — **VLSingle is single-node**: no replication/HA, so it is
-homelab-grade as deployed; LogsQL is less widely known than LogQL/KQL; the
-community/ecosystem is smaller than Loki's or Elastic's; the 7d / 20Gi window is
-small and **PVC fill is the practical limit** — and the guard for it,
-`KubePersistentVolumeFillingUp`, is **inactive on Kind** (the local-path CSI
-reports no kubelet VolumeStats — [alert catalog](../alerting/alert-catalog.md)),
-so on this cluster that limit is effectively unwatched.
+`request_id`, `user_agent`).
 
 ## Scaling to 1000+ microservices
 
 What this design does well at scale, and the upgrade path:
 
 - **Collection scales with the cluster.** Both paths scale horizontally: Vector is
-  a DaemonSet — one agent per node — so infra-log ingest grows as you add nodes,
+  a DaemonSet (one agent per node), so infra-log ingest grows as you add nodes,
   and the app-log OTLP path scales with Collector replicas. Neither has a single
   central aggregator that becomes a bottleneck.
 - **Cardinality stays bounded by design.** Stream fields are deliberately
   low-cardinality (`namespace`, `service`, `pod_name`, `container_name`).
   High-cardinality values (`trace_id`, `user_id`, `query_id`) stay in the log
-  body, so the index does not explode — this is exactly the failure mode that
+  body, so the index does not explode. This is exactly the failure mode that
   forces label discipline on Loki. The rule at 1000+ services: **never promote a
   high-cardinality field to a stream field.**
 - **Volume control at the edge.** Drop or sample noisy/debug lines before they
-  ship — in Vector transforms on the infra path (see
+  ship: in Vector transforms on the infra path (see
   [`vector.md § Sinks`](vector.md#sinks)), or at the source like the edge's
   probe-traffic CEL filter above.
 - **Backpressure is handled.** Vector's buffers (`when_full: drop_newest`)
@@ -221,18 +164,18 @@ What this design does well at scale, and the upgrade path:
   *ingest-rate × retention* (VictoriaLogs compresses well). Use tiered retention
   if needed.
 - **Horizontal scale-out when one node isn't enough.** Migrate **VLSingle →
-  VictoriaLogs cluster** (`vlinsert` / `vlstorage` / `vlselect`) — same LogsQL,
+  VictoriaLogs cluster** (`vlinsert` / `vlstorage` / `vlselect`): same LogsQL,
   same ingest contract, no app changes
   ([details](victorialogs.md#scaling-vlsingle--victorialogs-cluster)).
 
-> This homelab runs 10 services + 2 workers + infra today; the above is the scale-up path, not
-> something stress-tested here. The 1000+ framing follows the same large-scale
-> references (Uber M3, Grab/Shopee) the platform's alerting strategy draws on.
+**Note:** The platform runs 10 services + 2 workers + infra today; the above is the scale-up path, not
+something stress-tested here. The 1000+ framing follows the same large-scale
+references (Uber M3, Grab/Shopee) the platform's alerting strategy draws on.
 
 ## Querying & correlation
 
 Query in **Grafana → Explore → VictoriaLogs** (or the LogsQL HTTP API). The two
-ingest paths create **different stream fields** — full guide with runnable
+ingest paths create **different stream fields**. Full guide with runnable
 recipes: [**LogsQL guide**](logsql-guide.md). The shape:
 
 ```logsql
@@ -270,14 +213,99 @@ Deeper verification lives in [`victorialogs.md § Verification`](victorialogs.md
 pipeline troubleshooting (missing logs, PG plans, Vector memory) in
 [`vector.md § Troubleshooting`](vector.md#troubleshooting); the
 blank-Grafana-panel case in
-[`victorialogs.md § Troubleshooting`](victorialogs.md#troubleshooting--logs-ingested-but-blank-in-grafana).
+[`victorialogs.md § Troubleshooting`](victorialogs.md#troubleshooting-logs-ingested-but-blank-in-grafana).
 
-## References
+## On this platform
+
+### Log delivery facts
+
+| Item | Value |
+|---|---|
+| **App-log path** | otelzap tee → OTLP (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs + ClickHouse (fleet-wide since RFC-0014 P4) |
+| **Infra-log path** | Vector: one cluster-wide **DaemonSet** (`kube-system`) for DBs, PG `auto_explain`, frontend, system pods, **edge runtime lines** (ADR-061) → [`vector.md`](vector.md) |
+| **Edge access log** | OTLP sink → Collector → **ClickHouse only** (90d, JOINs `otel_traces`), filtered out of the VictoriaLogs leg ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
+| **Storage** | VictoriaLogs **VLSingle** `:9428` (`monitoring`, VM Operator CRD), 7-day retention, 20Gi PVC → [`victorialogs.md`](victorialogs.md) |
+| **Query** | LogsQL → [`logsql-guide.md`](logsql-guide.md) |
+| **Visualization** | Grafana: `victorialogs` datasource (`victoriametrics-logs-datasource`) |
+| **Correlation** | `trace_id` field ↔ VictoriaTraces, both directions in Grafana. See [`victorialogs.md`](victorialogs.md#grafana-datasource--trace-correlation) |
+| **App logging** | Service onboarding, `zapx`, otelzap tee, JSON fields, levels and trace-id wiring → [Application logging](../instrumentation/logs.md) |
+| **Second store** | Both paths write to ClickHouse `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)). Vector has used the Collector's `otlp/vector` receiver since 2026-09-29 |
+
+### Files
+
+| Object | File |
+|---|---|
+| Edge access-log config (`EnvoyProxy`) | [`kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| VictoriaLogs retention | 7 days |
+| VictoriaLogs PVC | 20Gi |
+| ClickHouse `otel_logs` retention | 90 days |
+| Replication and HA | None: VLSingle is single-node |
+| PVC fill guard `KubePersistentVolumeFillingUp` | Inactive on Kind |
+
+## Alternatives
+
+### Why VictoriaLogs (and why not Loki / ELK)
+
+The platform standardised on VictoriaLogs and **removed Loki** (CHANGELOG
+`v0.83.0` architectural switch, `v0.94.0` dead-manifest cleanup): one **ops** backend
+instead of two, native trace correlation, and `auto_explain` plan analysis out of the box.
+The ClickHouse tier added later by [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)
+is a deliberate second store for long-retention SQL (`GROUP BY`, correlation over
+90 days), **not** a second LogsQL engine and not a replacement for find/triage
+([schema-and-queries](../../databases/clickhouse/schema-and-queries.md)).
+
+| Criterion | **VictoriaLogs** (chosen) | Loki | ELK / OpenSearch |
+|---|---|---|---|
+| Query language | LogsQL (full-text **and** structured) | LogQL | Lucene / KQL |
+| Index model | Columnar + bounded **streams** | Label index + chunks | Inverted index |
+| High-cardinality fields | Tolerant: put them in the message, not the stream | **Fragile**: high-cardinality labels degrade it | Tolerant but RAM/disk-heavy |
+| Resource footprint | Very low (single small binary) | Low–moderate | High (JVM, shards) |
+| Trace correlation | Native (`trace_id` ↔ VictoriaTraces) | Native | Plugin/manual |
+| Ops cost | Minimal | Moderate | High |
+
+#### Strengths / weaknesses
+
+**Strengths:** tiny resource footprint; tolerant of high-cardinality fields
+(`trace_id`, `query_id` live in the message, never as stream labels); LogsQL does
+both full-text and structured filtering; single-binary simplicity; native Grafana
+plugin and trace correlation; Elasticsearch-compatible ingest endpoint.
+
+**Weaknesses (honest):** **VLSingle is single-node**: no replication/HA, so it is
+homelab-grade as deployed; LogsQL is less widely known than LogQL/KQL; the
+community/ecosystem is smaller than Loki's or Elastic's; the 7d / 20Gi window is
+small and **PVC fill is the practical limit**. The guard for it,
+`KubePersistentVolumeFillingUp`, is **inactive on Kind** (the local-path CSI
+reports no kubelet VolumeStats: [alert catalog](../alerting/alert-catalog.md)),
+so on this cluster that limit is effectively unwatched.
+
+## Related
+
+### Documentation map
+
+| Task | Page |
+|---|---|
+| Filter streams or build a query with pipes | [LogsQL recipes](logsql-guide.md) |
+| Check VLSingle ingestion, retention or scaling | [VictoriaLogs](victorialogs.md) |
+| Diagnose missing infrastructure logs, PostgreSQL plans or pgaudit events | [Vector transforms and self-monitoring](vector.md) |
+| Configure service logging and trace IDs | [Application logging](../instrumentation/logs.md) |
+| Follow the OTLP pipeline | [Collector](../opentelemetry/collector.md) |
+| Query 90 days of logs in SQL | [ClickHouse](../../databases/clickhouse/README.md), [fundamentals](../../databases/clickhouse/fundamentals.md) and [schema](../../databases/clickhouse/schema-and-queries.md) |
+| Distinguish access logs from runtime lines | [Edge logs](#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
+
+### On this site
 
 - [VictoriaLogs store](victorialogs.md) · [Vector pipeline](vector.md) · [LogsQL guide](logsql-guide.md)
-- [Application logging (app contract)](../instrumentation/logs.md) — includes the [OTel LogRecord data model](../instrumentation/logs.md#otel-log-data-model) every exported record follows (SeverityNumber, Body, Resource, trace correlation)
-- [OpenTelemetry Collector](../opentelemetry/collector.md) — the logs pipeline this hub's OTLP path runs through (VictoriaLogs + ClickHouse fan-out)
+- [Application logging (app contract)](../instrumentation/logs.md), which includes the [OTel LogRecord data model](../instrumentation/logs.md#otel-log-data-model) every exported record follows (SeverityNumber, Body, Resource, trace correlation)
+- [OpenTelemetry Collector](../opentelemetry/collector.md): the logs pipeline this page's OTLP path runs through (VictoriaLogs + ClickHouse fan-out)
 - [ClickHouse](../../databases/clickhouse/README.md) · [fundamentals](../../databases/clickhouse/fundamentals.md) · [schema and queries](../../databases/clickhouse/schema-and-queries.md)
 - [Observability overview](../README.md) · [Grafana datasources](../grafana/datasources.md)
-- [External API auth (planned)](../metrics/victoriametrics.md#vmauth--vmauth-planned) — VMAuth in the VictoriaMetrics stack doc
+- [External API auth (planned)](../metrics/victoriametrics.md#vmauth--vmauth-planned): VMAuth in the VictoriaMetrics stack doc
+
+### External references
+
 - [VictoriaLogs docs](https://docs.victoriametrics.com/victorialogs/) · [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/) · [Vector docs](https://vector.dev/docs/)

@@ -265,5 +265,5 @@ contain credentials.
 - [ClickHouse platform hub](README.md)
 - [Parts, merges, partitions, and TTL](parts-merges-and-ttl.md)
 - [ClickHouse runbooks](../../runbooks/clickhouse/README.md)
-- [Alert catalog](../../observability/alerting/alert-catalog.md#8b-clickhouse-otel-olap-engine)
+- [Alert catalog](../../observability/alerting/alert-catalog.md#clickhouse-otel-olap-engine)
 - [Kind end-to-end audit](../../reliability/kind-e2e-audit.md)

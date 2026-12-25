@@ -1,30 +1,28 @@
 ---
+type: reference
 summary: "The evaluation compares dashboard and notification tools for viewing and receiving alerts."
+verified: ""
 ---
 
 # Alert dashboard tools compared
 
-Deep-dive comparison of alert dashboard and receiver tools evaluated for this project. This document serves as a reference for future re-evaluation when requirements change.
+This page is a deep-dive comparison of the alert dashboard and receiver tools evaluated for the platform. It serves as a reference for future re-evaluation when requirements change. The decision date is March 2026 and the chosen tool is Karma.
 
-**Decision date:** March 2026
-**Chosen tool:** Karma
-**Stack context:** VictoriaMetrics (VMAlert + VMAlertmanager), local Kind cluster, GitOps via Flux
+## Tools evaluated
 
----
+Stack context: VictoriaMetrics (VMAlert + VMAlertmanager), local Kind cluster, GitOps via Flux.
 
-## Tools Evaluated
-
-| Tool | Type | Language | License | Latest Version | Active? |
+| Tool | Type | Language | License | Latest version | Active? |
 |------|------|----------|---------|----------------|---------|
-| [Karma](https://github.com/prymitive/karma) | Alertmanager API dashboard | Go + TypeScript | Apache-2.0 | v0.131 (Mar 2026) | Very active |
-| [Alerta](https://github.com/alerta/alerta) | Full alert aggregation platform | Python | Apache-2.0 | v9.0.4 (Sep 2024) | Slowing |
-| [UAR](https://github.com/jamesread/uncomplicated-alert-receiver) | Webhook receiver + UI | Go | AGPL-3.0 | v1.2.0 | Small project |
-| [Siren](https://github.com/shamubernetes/siren) | Lightweight AM dashboard | TypeScript (Bun) | GPL-3.0 | v1.4.26 (Mar 2026) | Active, new |
-| Grafana built-in | Alerting tab (already deployed) | -- | AGPL-2.0 | -- | N/A |
+| Karma | Alertmanager API dashboard | Go + TypeScript | Apache-2.0 | v0.131 (Mar 2026) | Very active |
+| Alerta | Full alert aggregation platform | Python | Apache-2.0 | v9.0.4 (Sep 2024) | Slowing |
+| UAR | Webhook receiver + UI | Go | AGPL-3.0 | v1.2.0 | Small project |
+| Siren | Lightweight AM dashboard | TypeScript (Bun) | GPL-3.0 | v1.4.26 (Mar 2026) | Active, new |
+| Grafana built-in | Alerting tab (already deployed) | n/a | AGPL-2.0 | n/a | N/A |
 
----
+The repository and documentation of each tool are in [External references](#external-references).
 
-## Feature Matrix
+## Feature matrix
 
 | Feature | Karma | Alerta | UAR | Siren | Grafana |
 |---------|-------|--------|-----|-------|---------|
@@ -42,14 +40,10 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 | Mobile responsive | Partial | Yes | No | Yes | Yes |
 | Production adoption | Widespread | Niche | Minimal | None yet | Widespread |
 
----
+## Detailed assessments
 
-## Detailed Assessments
+### Karma (selected)
 
-### Karma (Selected)
-
-- **Website:** https://karma-dashboard.io/
-- **Repo:** https://github.com/prymitive/karma
 - **Helm:** `helm repo add wiremind https://wiremind.github.io/wiremind-helm-charts`
 
 **Architecture:** Stateless Go binary that polls Alertmanager API endpoints. No database, no persistent storage. Renders a real-time dashboard showing all firing/silenced/inhibited alerts with grouping and filtering.
@@ -65,17 +59,14 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 **Key weaknesses:**
 
-- Wiremind Helm chart lags behind upstream (app v0.83 vs latest v0.131); deploy via raw manifest or pin image tag (this platform pins `ghcr.io/prymitive/karma:v0.131` via raw manifest)
+- Wiremind Helm chart lags behind upstream (app v0.83 vs latest v0.131); deploy via raw manifest or pin image tag (the platform pins `ghcr.io/prymitive/karma:v0.131` via raw manifest)
 - Read-only for alert data (cannot acknowledge or assign alerts to team members)
 
 **Production relevance:** High. Karma is what most SRE teams use alongside Alertmanager. Learning it translates directly to production work.
 
 ### Alerta
 
-- **Website:** https://alerta.io/
-- **Repo:** https://github.com/alerta/alerta
 - **Helm:** `helm repo add alerta-web https://hayk96.github.io/alerta-web`
-- **Docs:** https://docs.alerta.io/
 
 **Architecture:** Full-stack platform with its own API server, web console, and database (PostgreSQL or MongoDB). Receives alerts via webhooks from multiple sources (Prometheus, Nagios, Zabbix, CloudWatch, custom). Provides its own deduplication, correlation, and escalation logic independent of Alertmanager.
 
@@ -89,9 +80,9 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 **Key weaknesses:**
 
-- Requires its own database (PostgreSQL or MongoDB) -- adds operational complexity
+- Requires its own database (PostgreSQL or MongoDB), which adds operational complexity
 - Last release Sep 2024 (v9.0.4), development activity has slowed significantly
-- Overkill for single-source environments (this project only has VictoriaMetrics)
+- Overkill for single-source environments (the platform only has VictoriaMetrics)
 - Requires adding a webhook receiver to VMAlertmanager config
 - Heavier deployment footprint (app + DB + config)
 
@@ -99,8 +90,8 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 ### UAR (Uncomplicated Alert Receiver)
 
-- **Website:** https://jamesread.github.io/uncomplicated-alert-receiver/
-- **Repo:** https://github.com/jamesread/uncomplicated-alert-receiver
+UAR is short for Uncomplicated Alert Receiver.
+
 - **Image:** `ghcr.io/jamesread/uncomplicated-alert-receiver:1.2.0`
 
 **Architecture:** Single Go binary that acts as a webhook receiver. Alertmanager sends POST requests to `/alerts`. UAR renders alerts in a minimal web UI with auto-refresh, designed for TV/heads-up displays.
@@ -125,7 +116,6 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 ### Siren
 
-- **Repo:** https://github.com/shamubernetes/siren
 - **Image:** Container available on GHCR
 
 **Architecture:** Lightweight TypeScript (Bun) application that polls Alertmanager API. Renders a modern, responsive dashboard with severity filtering and alert grouping.
@@ -149,7 +139,7 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 **Production relevance:** Low currently. Could grow into a Karma alternative, but too early to adopt for production.
 
-### Grafana Built-in (Already Deployed)
+### Grafana built-in (already deployed)
 
 **Architecture:** Already running in the cluster. VMSingle proxies `/api/v1/rules` and `/api/v1/alerts` to VMAlert via `vmalert.proxyURL`. Alerts appear as data-source-managed (read-only) rules in the Grafana Alerting tab.
 
@@ -168,18 +158,16 @@ Deep-dive comparison of alert dashboard and receiver tools evaluated for this pr
 
 **Production relevance:** High as a complementary tool for drill-down, but not as a primary alert dashboard.
 
----
-
-## Decision Rationale
+## Decision rationale
 
 **Why Karma over alternatives:**
 
-1. **Zero AM config change** -- Karma reads VMAlertmanager API directly. No need to add webhook receivers. UAR and Alerta both require modifying VMAlertmanager `configRawYaml`.
-2. **Silence management** -- Creating and expiring silences from the dashboard is essential in production (planned maintenance, known issues). Only Karma and Grafana offer this. UAR and Siren do not.
-3. **Production skill transfer** -- Karma is the de facto standard Alertmanager dashboard in SRE teams. Learning it on a homelab translates directly to production work.
-4. **Lightweight** -- Single stateless container, no database, single env var. Same complexity as UAR/Siren but with significantly more features.
-5. **Multi-instance ready** -- When moving to production with HA Alertmanager (multiple replicas), Karma aggregates them automatically. This is a skill and architecture that scales.
-6. **Active maintenance** -- v0.131 (Mar 2026), frequent releases, healthy community.
+1. **Zero AM config change.** Karma reads VMAlertmanager API directly. No need to add webhook receivers. UAR and Alerta both require modifying VMAlertmanager `configRawYaml`.
+2. **Silence management.** Creating and expiring silences from the dashboard is essential in production (planned maintenance, known issues). Only Karma and Grafana offer this. UAR and Siren do not.
+3. **Production skill transfer.** Karma is the de facto standard Alertmanager dashboard in SRE teams. Learning it on a homelab translates directly to production work.
+4. **Lightweight.** Single stateless container, no database, single env var. Same complexity as UAR/Siren but with significantly more features.
+5. **Multi-instance ready.** When moving to production with HA Alertmanager (multiple replicas), Karma aggregates them automatically. This is a skill and architecture that scales.
+6. **Active maintenance.** v0.131 (Mar 2026), frequent releases, healthy community.
 
 **Karma + Grafana complementary setup:**
 
@@ -208,9 +196,7 @@ flowchart LR
 
 Karma is the "quick glance + operate" tool. Grafana is the "investigate + correlate" tool. They serve different purposes and complement each other.
 
----
-
-## When to Reconsider
+## When to reconsider
 
 Re-evaluate this decision if any of the following conditions change:
 
@@ -218,18 +204,22 @@ Re-evaluate this decision if any of the following conditions change:
 |---------|----------|--------|
 | Multi-source monitoring (add Nagios, CloudWatch, Datadog) | **Alerta** | Alerta excels at aggregating alerts from heterogeneous monitoring systems |
 | Need TV/NOC display with auto-refresh indicator | **UAR** or **Siren** | Purpose-built for heads-up display use cases |
-| Team collaboration (assign alerts, add comments, acknowledge) | **Notificator** ([repo](https://github.com/SoulKyu/notificator)) | Real-time team collaboration features that Karma lacks |
+| Team collaboration (assign alerts, add comments, acknowledge) | **Notificator** | Real-time team collaboration features that Karma lacks |
 | Siren matures (1000+ stars, silence support, production adoption) | **Siren** | Modern UI, lighter weight; currently too new |
 | VMAlertmanager adds native UI | **Built-in** | Eliminate external dependency entirely |
 
----
+## Related
 
-## References
+### On this site
+
+- [Alerting strategy](README.md): where Karma sits in the alerting pipeline.
+
+### External references
 
 | Tool | Repository | Documentation | Helm Chart |
 |------|-----------|---------------|------------|
 | Karma | [prymitive/karma](https://github.com/prymitive/karma) | [karma-dashboard.io](https://karma-dashboard.io/) | [wiremind/karma](https://artifacthub.io/packages/helm/wiremind/karma) |
-| Alerta | [alerta/alerta](https://github.com/alerta/alerta) | [docs.alerta.io](https://docs.alerta.io/) | [alerta-web](https://hayk96.github.io/alerta-web/) |
+| Alerta | [alerta/alerta](https://github.com/alerta/alerta) | [docs.alerta.io](https://docs.alerta.io/), [alerta.io](https://alerta.io/) | [alerta-web](https://hayk96.github.io/alerta-web/) |
 | UAR | [jamesread/uncomplicated-alert-receiver](https://github.com/jamesread/uncomplicated-alert-receiver) | [Docs](https://jamesread.github.io/uncomplicated-alert-receiver/) | N/A |
 | Siren | [shamubernetes/siren](https://github.com/shamubernetes/siren) | README | N/A |
 | Notificator | [SoulKyu/notificator](https://github.com/SoulKyu/notificator) | README | N/A |

@@ -44,7 +44,7 @@ queries below.)
 | Per-db scope | platform: user, notification, shipping, review · product: product, cart, order |
 | Live queries | **12** (see reference below) |
 | Metric prefix | `cnpg_`: the exporter prepends it to every series (`cnpg_pg_stat_statements_calls`) |
-| Related alerts | [`alert-catalog.md` §4/§4b](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg) |
+| Related alerts | [`alert-catalog.md` § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
 | Runbooks | [`../../runbooks/postgresql/README.md`](../../../runbooks/postgresql/README.md) |
 
 ## Custom query reference
@@ -351,7 +351,7 @@ kubectl get cluster -n platform platform-db -o jsonpath='{.spec.monitoring.custo
 
 - [README.md](README.md): learning path and hub
 - [`builtin-metrics.md`](builtin-metrics.md): CNPG built-in exporter + collector metrics
-- [`alert-catalog.md`](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg): PostgreSQL alerts (chart set + deep-signal set)
+- [`alert-catalog.md`](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg): PostgreSQL alerts (chart set + deep-signal set)
 - [`../../runbooks/postgresql/README.md`](../../../runbooks/postgresql/README.md): per-alert runbooks
 - [`docs/databases/postgresql/architecture.md`](../architecture.md): database integration
 - [`promql-guide.md`](../../../observability/metrics/promql-guide.md): PromQL functions and examples

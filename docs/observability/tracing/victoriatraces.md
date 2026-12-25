@@ -1,26 +1,26 @@
 ---
+type: explanation
 summary: "VictoriaTraces stores spans from the OpenTelemetry Collector for looking up individual requests."
+verified: ""
 ---
 
 # VictoriaTraces
 
 **VictoriaTraces** is the platform's **fast trace path**: the store you open when
 you are following one request. The OTel Collector fans the same OTLP traces to
-**two** sinks — VictoriaTraces (7d) and ClickHouse `otel_traces` (90d) — see
-[tracing/README.md](./README.md). It delivers the **VM-operator consolidation**
+**two** sinks, VictoriaTraces (7d) and ClickHouse `otel_traces` (90d): see
+[tracing/README.md](./README.md). The decision context is in [Tracing backends compared](./backends-comparison.md).
+
+## Why it exists
+
+VictoriaTraces delivers the **VM-operator consolidation**
 story: tracing managed by the *same* VictoriaMetrics Operator (and *same* storage
 engine) as metrics (`VMSingle`) and logs (`VLSingle`), with **no object-storage
 dependency**.
 
-> **It started as a pilot.** Tempo was the primary store and Jaeger the secondary
-> UI until [RFC-0027](../../decisions/rfc/RFC-0027/README.md) retired both
-> ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/),
-> [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). VictoriaTraces is
-> still **`v0.x` (pre-GA)** — that risk was accepted rather than eliminated, and
-> the cost we accepted is TraceQL: see
-> [backends-comparison § Trade-offs](./backends-comparison.md#trade-offs-we-accepted).
+## How it works
 
-## How it fits
+### How it fits
 
 ```mermaid
 flowchart LR
@@ -41,41 +41,15 @@ flowchart LR
   class G platform;
 ```
 
-VictoriaTraces stores traces in the **VictoriaLogs engine** (traces-as-logs) — so the tightest
+VictoriaTraces stores traces in the **VictoriaLogs engine** (traces-as-logs), so the tightest
 correlation is **log↔trace** via the same LogsQL your `VLSingle` already uses. A single port
 **`:10428`** serves everything: OTLP-HTTP ingest, the Jaeger query API, LogsQL, and `/metrics`.
 
-## Deployment — `VTSingle` (operator-managed)
-
-CR: [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml)
-— a drop-in `operator.victoriametrics.com/v1` CRD, same ops model as `VMSingle`/`VLSingle`:
-
-| Field | Value |
-|-------|-------|
-| `image` | `victoriametrics/victoria-traces:v0.11.0` (pinned — 0.x, fast-moving) |
-| operator | chart `0.68.1` / app `v0.75.0` (matching CRDs rendered by the same chart) |
-| `retentionPeriod` | `7d` (matches VMSingle/VLSingle) |
-| `storage` | 10Gi PVC (VictoriaLogs engine — **no object storage**) |
-| `useStrictSecurity` | `true` (non-root, hardened) |
-| metrics | operator auto-creates a `VMServiceScrape` (no manual ServiceMonitor) |
-
-The operator creates a Service for the CR (VM-operator convention **`vtsingle-victoria-traces`** in
-`monitoring`, port `10428`) — **verify the exact name at apply**:
-
-```bash
-kubectl get svc -n monitoring | grep victoria-traces
-```
-
-The standalone `victoria-metrics-operator-crds` chart is an alternative CRD
-ownership model. This platform does not install it because the operator chart
-already renders and upgrades matching CRDs; installing both would give two
-Helm releases ownership of the same cluster-scoped resources.
-
-## Ingestion (OTLP-HTTP)
+### Ingestion (OTLP-HTTP)
 
 The OTel Collector exports to VictoriaTraces over **OTLP-HTTP** (its gRPC `:4317` is TLS-by-default,
 so HTTP is simpler). In
-[`otel-collector.yaml`](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml):
+the collector configuration:
 
 ```yaml
 exporters:
@@ -86,25 +60,25 @@ exporters:
 # pipelines.traces.exporters: [otlp_http/victoriatraces, clickhouse, span_metrics]
 ```
 
-## Querying
+### Querying
 
-- **Grafana** — a **Jaeger-type** datasource (uid `victoriatraces`, there is no native VT datasource)
+- **Grafana**: a **Jaeger-type** datasource (uid `victoriatraces`, there is no native VT datasource)
   pointed at the Jaeger query API: `http://vtsingle-victoria-traces.monitoring.svc.cluster.local:10428/select/jaeger`.
   `tracesToLogsV2`/`tracesToMetrics` are wired to VictoriaLogs/VictoriaMetrics like the other backends.
-- **Tempo-compatible API** — `/select/tempo` exposes partial TraceQL search
+- **Tempo-compatible API**: `/select/tempo` exposes partial TraceQL search
   (coverage last assessed on v0.9.4; the 0.10/0.11 releases announce no change here)
   and is marked **experimental** upstream. This platform's datasource does **not**
-  use it — the Jaeger API is the query path. TraceQL metrics and pipelines have no
+  use it: the Jaeger API is the query path. TraceQL metrics and pipelines have no
   equivalent here at all; that question goes to ClickHouse as SQL.
-- **Service graph** — `/select/jaeger/api/dependencies`, gated on
+- **Service graph**: `/select/jaeger/api/dependencies`, gated on
   `-servicegraph.enableTask=true` in the CR. The task runs on a 1-minute interval
   with a 1-minute lookbehind and is **not retroactive**: before it was enabled the
   endpoint answered `200` with an empty list, which reads exactly like "no
   dependencies" ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
-- **UI / API** — exposed at `victoriatraces.duynh.me` (the `victoriatraces` HTTPRoute → `:10428`).
+- **UI / API**: exposed at `victoriatraces.duynh.me` (the `victoriatraces` HTTPRoute → `:10428`).
   Since v0.12.0 the built-in UI is **VTUI**, a trace explorer; the earlier
   log-style UI is gone, and raw spans are read through LogsQL below.
-- **LogsQL** (advanced, traces-as-logs) — `POST /select/logsql/query`, e.g.:
+- **LogsQL** (advanced, traces-as-logs): `POST /select/logsql/query`, e.g.:
 
   ```bash
   curl -X POST "http://localhost:10428/select/logsql/query" \
@@ -116,15 +90,15 @@ exporters:
   the same offset the Jaeger API always had), so a span written a moment ago is
   missing unless the query sets `disable_latency_offset=true`. Live tailing is
   exempt. The maintenance endpoints (`/internal/force_merge`, `force_flush`,
-  `/delete/run_task`, …) accept `POST` only; nothing in this repository calls them.
+  `/delete/run_task`, …) accept `POST` only; nothing in the platform repository calls them.
 
-  *(LogsQL field names map from OTLP attributes; verify the exact field syntax against your own
-  trace data — the Jaeger datasource is the primary query path in Grafana.)*
+  LogsQL field names map from OTLP attributes; verify the exact field syntax against your own
+  trace data. The Jaeger datasource is the primary query path in Grafana.
 
 ## Try it locally (docker-compose)
 
-The [`local-stack`](repo:homelab/local-stack/README.md) wires the same path on a laptop — no cluster
-needed: the 10 services and 2 workers emit OTLP-HTTP to an **OTel Collector**,
+The `local-stack` wires the same path on a laptop, with no cluster
+needed. The 10 services and 2 workers emit OTLP-HTTP to an **OTel Collector**,
 which re-exports to a single-node **VictoriaTraces** container and to **ClickHouse**, and you audit traces in a bundled **Grafana**.
 
 ```bash
@@ -137,11 +111,64 @@ The collector is mandatory because the services' standard OTLP-HTTP SDK posts to
 which can't be retargeted at VictoriaTraces' `/insert/opentelemetry/v1/traces` ingest path directly.
 Quick ingest check: `curl 'http://localhost:10428/select/jaeger/api/services'`.
 
-## Status
+## On this platform
+
+| Object | File |
+|---|---|
+| The `VTSingle` CR | [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml) |
+| OpenTelemetry Collector, with the `otlp_http/victoriatraces` exporter | [`kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml`](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) |
+| Grafana `victoriatraces` datasource | [`kubernetes/infra/configs/observability/grafana/datasource-victoriatraces.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriatraces.yaml) |
+| The `local-stack` guide | [`local-stack/README.md`](repo:homelab/local-stack/README.md) |
+
+### Deployment: `VTSingle` (operator-managed)
+
+The CR is a drop-in `operator.victoriametrics.com/v1` CRD, same ops model as `VMSingle`/`VLSingle`:
+
+| Field | Value |
+|-------|-------|
+| `image` | `victoriametrics/victoria-traces:v0.11.0` (pinned: 0.x, fast-moving) |
+| operator | chart `0.68.1` / app `v0.75.0` (matching CRDs rendered by the same chart) |
+| `retentionPeriod` | `7d` (matches VMSingle/VLSingle) |
+| `storage` | 10Gi PVC (VictoriaLogs engine, **no object storage**) |
+| `useStrictSecurity` | `true` (non-root, hardened) |
+| metrics | operator auto-creates a `VMServiceScrape` (no manual ServiceMonitor) |
+
+The operator creates a Service for the CR (VM-operator convention **`vtsingle-victoria-traces`** in
+`monitoring`, port `10428`). **Verify the exact name at apply**:
+
+```bash
+kubectl get svc -n monitoring | grep victoria-traces
+```
+
+The standalone `victoria-metrics-operator-crds` chart is an alternative CRD
+ownership model. This platform does not install it because the operator chart
+already renders and upgrades matching CRDs; installing both would give two
+Helm releases ownership of the same cluster-scoped resources.
+
+### Status
 
 **Primary trace store.** The collector's `otlp_http/victoriatraces` exporter and the
 Grafana `victoriatraces` datasource are both deployed config (`otel-collector.yaml`,
-`datasource-victoriatraces.yaml`), and the service graph is enabled in the CR —
+`datasource-victoriatraces.yaml`), and the service graph is enabled in the CR,
 measured at 12 edges including database dependencies on the Kind cluster. The
 long-retention copy of the same spans lives in ClickHouse `otel_traces` (90d).
 See [backends-comparison.md](./backends-comparison.md) for the decision context.
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Release maturity | VictoriaTraces is still **`v0.x` (pre-GA)**. That risk was accepted rather than eliminated, and the cost we accepted is TraceQL: see [backends-comparison § Trade-offs](./backends-comparison.md#trade-offs-we-accepted). |
+
+## Alternatives
+
+**VictoriaTraces started as a pilot.** Tempo was the primary store and Jaeger the secondary
+UI until [RFC-0027](../../decisions/rfc/RFC-0027/README.md) retired both
+([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/),
+[ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
+
+## Related
+
+- [Distributed tracing](./README.md): the platform view of tracing.
+- [Tracing backends compared](./backends-comparison.md): the decision context.
+- [Distributed tracing architecture](./architecture.md): how spans reach both stores.

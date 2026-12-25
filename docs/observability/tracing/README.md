@@ -1,76 +1,72 @@
 ---
+type: explanation
 summary: "Trace data follows requests across service boundaries to help locate failures and delays."
+verified: ""
 ---
 
 # Distributed tracing
 
-## Quick Summary
+Distributed tracing tracks requests as they flow through multiple microservices to understand performance bottlenecks, debug errors, and visualize service dependencies. This guide keeps the **platform view**: backends, Grafana queries, and on-call troubleshooting. For service authors, sampling env vars, span helpers, propagation rules, and production do/don't guidance are canonical in [**Application tracing**](../instrumentation/tracing.md).
 
-**What is Distributed Tracing?**
-Track requests as they flow through multiple microservices to understand performance bottlenecks, debug errors, and visualize service dependencies.
+## Why it exists
 
-**Key Capabilities:**
-- ✅ Track request journeys across all 10 microservices
-- ✅ Identify slow services and bottlenecks
-- ✅ Debug cross-service errors with full context
-- ✅ Correlate traces with logs (via trace_id)
-- ✅ Head sampling decided at the edge (50% cluster baseline, 100% local), configurable
+Key capabilities:
 
-**Technologies:**
-- **OpenTelemetry**: Industry-standard tracing instrumentation
-- **VictoriaTraces**: the fast trace path (`v0.11.0`, VM-operator-managed, VictoriaLogs engine) — PVC-backed, **7-day** retention, queried through the Jaeger API and, experimentally, TraceQL; see [victoriatraces.md](victoriatraces.md)
-- **ClickHouse**: `otel_traces`, **90-day** SQL tier with a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)); see [clickhouse](../../databases/clickhouse/README.md), [schema-and-queries](../../databases/clickhouse/schema-and-queries.md), [materialized-views](../../databases/clickhouse/materialized-views.md)
-- **W3C Trace Context**: Standard for trace propagation between services
-- **Retired**: Tempo and Jaeger were removed under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/), [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). Their manifests stay in the tree as `*.yaml.bak`, and the two decision records hold what running them taught
-- **Span metrics**: RED series are derived by the collector's `span_metrics` **connector**, not by a trace backend ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) — so they no longer depend on which store survives
+- Track request journeys across all 10 microservices
+- Identify slow services and bottlenecks
+- Debug cross-service errors with full context
+- Correlate traces with logs (via trace_id)
+- Head sampling decided at the edge (50% cluster baseline, 100% local), configurable
 
----
+### Real-world use cases
 
-## Why Distributed Tracing?
+#### Debugging cross-service issues
 
-### Real-World Use Cases
-
-#### 1. **Debugging Cross-Service Issues** 🔍
 **Problem**: User reports "checkout is slow" but the request crosses several services and workers.
 
 **Without tracing**: Check logs from every service and worker manually, then guess which hop is slow.
 
-**With Tracing**: 
+**With Tracing**:
+
 - See the entire request flow: `Edge → Order → Shipping / Notification`
 - Identify bottleneck: **Shipping service took 2000ms** (everything else < 100ms)
 - Jump to Shipping logs using `trace_id` to see exact error
 
-#### 2. **Performance Optimization** ⚡
+#### Performance optimization
+
 **Scenario**: Dashboard shows `/api/v1/orders` P95 latency = 800ms (SLO target: 500ms).
 
 **With Tracing**:
+
 - Find slowest spans: Database query (600ms), External API call (150ms)
 - Add database index → latency drops to 300ms
 - Verify improvement with trace comparison
 
-#### 3. **Error Budget Investigation** 🚨
+#### Error budget investigation
+
 **Alert**: `order` service SLO burn rate critical (1.5% error rate, budget: 1%).
 
 **With Tracing**:
+
 - Filter traces with `http.status_code=500`
 - See error pattern: `Order → Shipping → TIMEOUT`
 - Root cause: Shipping service timeout (30s → need circuit breaker)
 
-#### 4. **Service Dependency Mapping** 🗺️
+#### Service dependency mapping
+
 **Question**: "If I update `shipping` service, which services will be affected?"
 
 **With Tracing (Service Graph)**:
+
 - Visualize dependencies: `Order → Shipping`, `Order → Notification`, `Product → Review` (gRPC east-west)
 - Plan deployment order: update `Shipping` before `Order`
 - Monitor impact with trace sampling
 
-The deployed surface is the **Service Graph** board — topology from the
+The deployed surface is the **Service Graph** board: topology from the
 VictoriaTraces dependency API, per-edge failure and latency from a ClickHouse
 self-join. See [service-graph.md](service-graph.md).
 
----
-
-## How It Works
+## How it works
 
 ### Architecture
 
@@ -104,31 +100,33 @@ flowchart LR
     class F platform;
 ```
 
-### Trace Flow
+### Trace flow
 
-1. **Request arrives** at the **edge** (Envoy Gateway), which creates the **root span** with `trace_id` and propagates the W3C `traceparent` — native tracing (`EnvoyProxy.spec.telemetry.tracing`), no plugin required
+1. **Request arrives** at the **edge** (Envoy Gateway), which creates the **root span** with `trace_id` and propagates the W3C `traceparent`: native tracing (`EnvoyProxy.spec.telemetry.tracing`), no plugin required
 2. **W3C Trace Context** header (`traceparent`) propagated to the services and downstream
-3. Each service creates **child spans** for its operations (the edge propagates a W3C `traceparent` natively on every proxied request — see [edge→service linkage](architecture.md#edge--service-linkage))
-4. **Head sampling at the edge** — the root decides by ratio (`samplingRate: 50` in the cluster CR, **planned** — overridden everywhere it runs; `100` in local-stack and on Kind); each service wraps its ratio in `ParentBased` (`ParentBased(TraceIDRatioBased(rate))`), so downstream hops honour the root's `sampled` flag and traces stay whole — a service's own ratio only applies when it is itself the root (see the [sampling note](architecture.md#edge--service-linkage))
+3. Each service creates **child spans** for its operations (the edge propagates a W3C `traceparent` natively on every proxied request: see [edge→service linkage](architecture.md#edge--service-linkage))
+4. **Head sampling at the edge**: the root decides by ratio (`samplingRate: 50` in the cluster CR, **planned**: overridden everywhere it runs; `100` in local-stack and on Kind). Each service wraps its ratio in `ParentBased` (`ParentBased(TraceIDRatioBased(rate))`), so downstream hops honour the root's `sampled` flag and traces stay whole. A service's own ratio only applies when it is itself the root (see the [sampling note](architecture.md#edge--service-linkage))
 5. Spans exported via OTLP HTTP (batch export every 5s) to the **OTel Collector**, which fans out to **two** sinks: **VictoriaTraces** (7d) and **ClickHouse** `otel_traces` (90d)
 6. **Grafana** queries VictoriaTraces through the **Jaeger datasource type**, and ClickHouse with SQL
 
-> **Two sinks, two windows.** Read the collector's `service.pipelines` for the
-> authoritative list — it is the only place the real answer lives.
->
-> | Sink | Store | Retention | Role |
-> |---|---|---|---|
-> | **VictoriaTraces** `v0.11.0` | PVC 10Gi | 7d | The fast path: open one trace mid-investigation. Queried via the Jaeger API (`/select/jaeger`), and via TraceQL at `/select/tempo` — the latter is upstream-**experimental**, see [victoriatraces.md](victoriatraces.md) |
-> | **ClickHouse** | `otel_traces` | **90d** | Long-retention SQL and a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/), [clickhouse](../../databases/clickhouse/README.md)) |
->
-> It used to be five. Tempo ran twice and Jaeger kept traces in a memory ring, and three of
-> the five answered the same question over the same window — so [RFC-0027](../../decisions/rfc/RFC-0027/README.md)
-> retired both. The service map that Tempo's generator used to feed now comes from
-> VictoriaTraces' own dependency endpoint; what the duplication taught is in
-> [ADR-059](../../decisions/adr/ADR-059-retire-tempo/). See [architecture.md](architecture.md) and the
-> [backend comparison](backends-comparison.md).
+### Two sinks, two windows
 
-### Automatic Features
+Read the collector's `service.pipelines` for the
+authoritative list: it is the only place the real answer lives.
+
+| Sink | Store | Retention | Role |
+|---|---|---|---|
+| **VictoriaTraces** `v0.11.0` | PVC 10Gi | 7d | The fast path: open one trace mid-investigation. Queried via the Jaeger API (`/select/jaeger`), and via TraceQL at `/select/tempo`. The latter is upstream-**experimental**, see [victoriatraces.md](victoriatraces.md) |
+| **ClickHouse** | `otel_traces` | **90d** | Long-retention SQL and a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/), [clickhouse](../../databases/clickhouse/README.md)) |
+
+It used to be five. Tempo ran twice and Jaeger kept traces in a memory ring, and three of
+the five answered the same question over the same window, so [RFC-0027](../../decisions/rfc/RFC-0027/README.md)
+retired both. The service map that Tempo's generator used to feed now comes from
+VictoriaTraces' own dependency endpoint; what the duplication taught is in
+[ADR-059](../../decisions/adr/ADR-059-retire-tempo/). See [architecture.md](architecture.md) and the
+[backend comparison](backends-comparison.md).
+
+### Automatic features
 
 | Feature | What It Does | Benefit |
 |---------|--------------|---------|
@@ -138,30 +136,26 @@ flowchart LR
 | **Graceful Shutdown** | Flush pending spans on SIGTERM | Zero data loss during rollouts |
 | **Error Recording** | Automatically mark error spans | Easy error filtering in Grafana |
 
-### Accessing Traces
+### Accessing traces
 
 **Grafana Explore:**
+
 ```bash
 kubectl port-forward -n monitoring svc/grafana-service 3000:3000
 # Open http://localhost:3000 → Explore → VictoriaTraces datasource (type: jaeger)
 ```
 
 **Search Options:**
+
 - By service: `{resource.service.name="auth"}`
 - By trace ID: `trace_id` from logs
 - By status: `{status=error}`
 - By duration: `{duration > 500ms}`
 
----
-
 ## Configuration, usage, and best practices
 
-> **Service authors:** sampling env vars, span helpers, propagation rules, and
-> production do/don't guidance are canonical in
-> [**Application tracing**](../instrumentation/tracing.md). This guide keeps the
-> **platform view** — backends, Grafana queries, and on-call troubleshooting.
-
 See [**Application tracing**](../instrumentation/tracing.md) for:
+
 - ResourceSet / env configuration (`OTEL_SAMPLE_RATE`, `TRACING_ENABLED`, …)
 - Usage patterns (when to trace, helper functions)
 - Best practices (sampling, error recording, log correlation)
@@ -171,19 +165,23 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 ### Problem: No traces appearing in Grafana
 
 **Possible Causes:**
+
 1. **Sampling too low** → Temporarily increase to 100% for debugging:
+
    ```bash
    kubectl set env deployment/auth OTEL_SAMPLE_RATE=1.0 -n auth
    ```
 
 2. **Trace store not running**:
+
    ```bash
    kubectl get pods -n monitoring -l app.kubernetes.io/name=vtsingle
    kubectl logs -n monitoring -l app.kubernetes.io/name=vtsingle
    ```
 
-3. **Service not sending traces** — check the collector received them at all, since it is
+3. **Service not sending traces**. Check the collector received them at all, since it is
    the single fan-out point:
+
    ```bash
    kubectl logs -n monitoring -l app.kubernetes.io/name=opentelemetry-collector | grep -i error
    kubectl logs -n checkout -l app.kubernetes.io/name=checkout | grep -i trace
@@ -194,15 +192,18 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 **Expected:** `trace_count ≈ request_count * sample_rate`
 
 **Check:**
+
 1. **Verify sampling rate**:
+
    ```bash
    kubectl get deployment auth -n auth -o yaml | grep OTEL_SAMPLE_RATE
    ```
 
 2. **Check request filtering** (health checks automatically skipped)
 
-3. **Monitor span ingestion** — read it at the collector rather than at a store, so the
+3. **Monitor span ingestion**. Read it at the collector rather than at a store, so the
    query survives a backend change:
+
    ```promql
    rate(otelcol_receiver_accepted_spans[5m])
    rate(otelcol_exporter_sent_spans[5m])
@@ -211,6 +212,7 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 ### Problem: High memory usage
 
 **Solutions:**
+
 1. **Reduce sampling**: `OTEL_SAMPLE_RATE=0.05` (5%)
 2. **Verify no tracing in loops**: `grep -r "StartSpan.*for.*range" ~/Working/duynhlab/*-service`
 3. **Check batch timeout** (default 5s is optimal)
@@ -220,16 +222,18 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 **Solution:** Graceful shutdown is already configured (automatic span flushing). If still missing:
 
 1. **Check shutdown logs**:
+
    ```bash
    kubectl logs -n auth <pod> | grep -i shutdown
    ```
 
 2. **Increase shutdown timeout** (if needed):
+
    ```go
    shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
    ```
 
-### Debugging Commands
+### Debugging commands
 
 ```bash
 # View traces in Grafana
@@ -246,11 +250,9 @@ kubectl logs -n checkout -l app.kubernetes.io/name=checkout | jq '.trace_id'
 kubectl describe deployment auth -n auth | grep -A 5 "Environment"
 ```
 
----
-
 ## Reference
 
-### Key Concepts
+### Key concepts
 
 | Term | Definition |
 |------|------------|
@@ -261,9 +263,10 @@ kubectl describe deployment auth -n auth | grep -A 5 "Environment"
 | **W3C Trace Context** | Standard header format: `traceparent: 00-<trace-id>-<span-id>-<flags>` |
 | **Sampling** | Percentage of requests to trace, decided at the edge (50% = 1 in 2 requests in the cluster baseline; 100% on Kind) |
 
-### Semantic Conventions (OpenTelemetry)
+### Semantic conventions (OpenTelemetry)
 
 **HTTP Attributes:**
+
 ```go
 attribute.String("http.method", "POST")
 attribute.String("http.route", "/api/v1/orders")
@@ -271,13 +274,14 @@ attribute.Int("http.status_code", 200)
 ```
 
 **Database Attributes:**
+
 ```go
 attribute.String("db.system", "postgresql")
 attribute.String("db.operation", "SELECT")
 attribute.String("db.table", "users")
 ```
 
-### Performance Characteristics
+### Performance characteristics
 
 | Metric | Value | Notes |
 |--------|-------|-------|
@@ -287,10 +291,31 @@ attribute.String("db.table", "users")
 | Trace volume reduction | 50% | vs 100% sampling, at the 50% edge baseline |
 | Request filtering reduction | 30-40% | Health/metrics skipped |
 
-### External Resources
+## On this platform
+
+Technologies:
+
+- **OpenTelemetry**: Industry-standard tracing instrumentation
+- **VictoriaTraces**: the fast trace path (`v0.11.0`, VM-operator-managed, VictoriaLogs engine). PVC-backed, **7-day** retention, queried through the Jaeger API and, experimentally, TraceQL; see [victoriatraces.md](victoriatraces.md)
+- **ClickHouse**: `otel_traces`, **90-day** SQL tier with a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)); see [clickhouse](../../databases/clickhouse/README.md), [schema-and-queries](../../databases/clickhouse/schema-and-queries.md), [materialized-views](../../databases/clickhouse/materialized-views.md)
+- **W3C Trace Context**: Standard for trace propagation between services
+- **Retired**: Tempo and Jaeger were removed under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/), [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). Their manifests stay in the tree as `*.yaml.bak`, and the two decision records hold what running them taught
+- **Span metrics**: RED series are derived by the collector's `span_metrics` **connector**, not by a trace backend ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)), so they no longer depend on which store survives
+
+The files that define these objects are listed in [Distributed tracing architecture](architecture.md#on-this-platform) and [VictoriaTraces](victoriatraces.md#on-this-platform).
+
+## Related
+
+### On this site
+
+- [Distributed tracing architecture](architecture.md): the two-sink fan-out, the collector and the SDK-based instrumentation.
+- [VictoriaTraces](victoriatraces.md): the fast trace path.
+- [Tracing backends compared](backends-comparison.md): the comparison behind the storage choice.
+- [Service graph](service-graph.md): the Service Graph board and its two sources.
+- [Application tracing](../instrumentation/tracing.md): sampling env vars, span helpers and propagation rules for service authors.
+
+### External references
 
 - [OpenTelemetry Go SDK](https://opentelemetry.io/docs/instrumentation/go/)
 - [W3C Trace Context Spec](https://www.w3.org/TR/trace-context/)
 - [OpenTelemetry Semantic Conventions](https://opentelemetry.io/docs/specs/semconv/)
-
----

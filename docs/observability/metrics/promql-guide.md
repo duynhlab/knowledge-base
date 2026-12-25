@@ -1,25 +1,20 @@
 ---
-summary: "Counters, rate(), increase(), and Time Intervals."
+type: explanation
+summary: "The PromQL guide explains how to query counters with rate() and increase(), and how the dashboard time range and rate interval change the result."
+verified: ""
 ---
 
-# PromQL Guide
+# PromQL guide
 
-How to query counter metrics correctly in this platform: why raw counters
+How to query counter metrics correctly on the platform: why raw counters
 mislead, when to use `rate()` vs `increase()`, and how Grafana's **Time Range**
 and **Rate Interval** (`$rate`) interact. PromQL runs in Grafana against the
 **VictoriaMetrics** datasource; the backend is **VMSingle** (Prometheus-compatible
 API on `:8428`).
 
-| | |
-|---|---|
-| **Datasource** | VictoriaMetrics (VMSingle `:8428`) — PromQL/MetricsQL |
-| **Core functions** | `rate()`, `increase()` — both auto-handle counter resets |
-| **Dashboard knobs** | Time Range (`$__range`) vs Rate Interval (`$rate`) |
-| **Golden rule** | Never query a raw counter in a panel |
+## How it works
 
----
-
-## Counter basics
+### Counter basics
 
 A **counter** is a Prometheus metric type that only ever increases (monotonic).
 It resets to `0` on process restart, pod restart, or crash/redeploy:
@@ -34,14 +29,14 @@ xychart-beta
 
 | Time | Counter | Event |
 |------|--------:|-------|
-| 10:00 | 5,000 | — |
+| 10:00 | 5,000 | n/a |
 | 10:05 | 5,500 | +500 requests |
 | 10:10 | 6,000 | +500 requests |
 | 10:15 | 0 | pod restart |
 | 10:20 | 300 | +300 requests (from 0) |
 | 10:25 | 600 | +300 requests |
 
-## The problem: querying a raw counter
+### The problem: querying a raw counter
 
 ```promql
 http_server_request_duration_seconds_count{app="auth"}
@@ -53,12 +48,12 @@ panel "loses" history:
 - Data appears to vanish on restart (drop to 0).
 - The graph is discontinuous.
 - It ignores the dashboard time selector.
-- It is an instant value — it reflects neither rate nor trend.
+- It is an instant value: it reflects neither rate nor trend.
 
 The fix is to wrap counters in `rate()` or `increase()`, which detect resets and
 extrapolate across them.
 
-## Solution 1 — `rate()`
+### Solution 1: `rate()`
 
 `rate()` computes the **average per-second rate of increase** over a window and
 automatically handles counter resets.
@@ -71,7 +66,7 @@ rate(counter[window]) = (value_end - value_start) / window_seconds
 rate(http_server_request_duration_seconds_count{app="auth"}[5m])
 ```
 
-How resets are handled — a negative delta is treated as a reset and ignored,
+How resets are handled: a negative delta is treated as a reset and ignored,
 leaving a single small dip that recovers:
 
 ```mermaid
@@ -84,7 +79,7 @@ xychart-beta
 
 | Time | Counter | `rate()` |
 |------|--------:|----------|
-| 10:00 | 5,000 | — |
+| 10:00 | 5,000 | n/a |
 | 10:05 | 5,500 | (5,500 − 5,000) / 300s = 1.67 req/s |
 | 10:10 | 6,000 | (6,000 − 5,500) / 300s = 1.67 req/s |
 | 10:15 | 0 | 0 (negative delta ignored) |
@@ -96,7 +91,7 @@ restart, returns an easy-to-read per-second value, and extrapolates the first/la
 points of the window. Use it for RPS, error rate, CPU rate, and network
 throughput.
 
-## Solution 2 — `increase()`
+### Solution 2: `increase()`
 
 `increase()` computes the **total increase** over a window (it is `rate()`
 multiplied by the window length) and also handles resets.
@@ -119,7 +114,7 @@ xychart-beta
 
 | Time | Counter | `increase()` |
 |------|--------:|--------------|
-| 10:00 | 5,000 | — |
+| 10:00 | 5,000 | n/a |
 | 10:05 | 5,500 | 500 |
 | 10:10 | 6,000 | 500 |
 | 10:15 | 0 | 0 (reset ignored) |
@@ -131,15 +126,15 @@ rather than a per-second value, and pairs with `$__range` to total over the whol
 dashboard window. Use it for total requests/errors over a period, stat panels,
 distribution pie charts, and SLO totals.
 
-## Detailed comparison
+### Detailed comparison
 
 | | Raw counter | `rate()` | `increase()` |
 |---|---|---|---|
 | **Shows** | Instant value (6,000) | Per-second rate (5.2 req/s) | Total in window (15,432) |
 | **Unit** | Count | req/s | Count |
-| **Pod restart** | ❌ jumps to 0 | ✅ one small dip | ✅ totalled across resets |
-| **Time range** | ❌ ignores selector | uses `[window]` | ✅ respects `$__range` |
-| **Prometheus history** | ❌ unused | ✅ full | ✅ full |
+| **Pod restart** | No: jumps to 0 | Yes: one small dip | Yes: totalled across resets |
+| **Time range** | No: ignores selector | uses `[window]` | Yes: respects `$__range` |
+| **Prometheus history** | No: unused | Yes: full | Yes: full |
 | **Use case** | Debug snapshots | RPS, throughput | Dashboard totals, SLO |
 
 Example queries:
@@ -150,14 +145,14 @@ sum(rate(http_server_request_duration_seconds_count{app="auth"}[5m]))           
 sum(increase(http_server_request_duration_seconds_count{app="auth"}[$__range]))   # total in range
 ```
 
-## Time Range vs Rate Interval
+### Time Range vs Rate Interval
 
 Two independent Grafana concepts control how data is displayed:
 
-1. **Time Range** — *how far back* the dashboard shows data.
-2. **Rate Interval** (`$rate`) — *the granularity* of rate calculations.
+1. **Time Range**: *how far back* the dashboard shows data.
+2. **Rate Interval** (`$rate`): *the granularity* of rate calculations.
 
-### Time Range
+#### Time Range
 
 The window the dashboard displays, set from the dropdown at the top-right
 ("Last 5 minutes", "Last 6 hours", "Custom", …). It affects the `$__range`
@@ -171,7 +166,7 @@ variable, `increase()` results, and the time-series X-axis.
 | Last 24 hours | Daily review |
 | Last 7 days | Long-term trends |
 
-### Rate Interval (`$rate`)
+#### Rate Interval (`$rate`)
 
 The window used to compute **rate** in PromQL, set from the `$rate` dashboard
 variable. It affects `rate()` results and the smoothness of time-series graphs.
@@ -183,9 +178,25 @@ variable. It affects `rate()` results and the smoothness of time-series graphs.
 | 30m | Smooth, removes noise |
 | 1h | Long-term trend |
 
+### Counter-reset detection (how it works)
+
+Prometheus/VictoriaMetrics scrape continuously and compare consecutive samples:
+
+| Sample | Value | Delta | Result |
+|--------|------:|------:|---|
+| t1 | 5,000 | n/a | n/a |
+| t2 | 5,500 | +500 | ok |
+| t3 | 6,000 | +500 | ok |
+| t4 | 0 | −6,000 | **reset detected** |
+| t5 | 300 | +300 | ok |
+
+On a negative delta the engine assumes a reset, skips that step, and continues
+from the new value. It also extrapolates the first/last points of the window,
+assuming the counter started at 0 when there is no prior data.
+
 ## Worked examples
 
-**"Total Request" — does NOT change with `$rate`** (depends only on Time Range):
+**"Total Request": does NOT change with `$rate`** (depends only on Time Range):
 
 ```promql
 sum(increase(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace"}[$__range]))
@@ -197,7 +208,7 @@ $rate = 30m → 21,600 requests
 $rate = 5m  → 21,600 requests (unchanged)
 ```
 
-**"Total RPS" — changes with `$rate`** (depends on the rate window):
+**"Total RPS": changes with `$rate`** (depends on the rate window):
 
 ```promql
 sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace"}[$rate]))
@@ -209,7 +220,7 @@ $rate = 30m → RPS = 60 (30-minute average)
 $rate = 5m  → RPS = 65 (5-minute average, more sensitive)
 ```
 
-**"Success Rate %" — both numerator and denominator use `$rate`** for
+**"Success Rate %": both numerator and denominator use `$rate`** for
 consistency:
 
 ```promql
@@ -222,22 +233,22 @@ consistency:
 
 | Panel | Function | Uses Time Range? | Uses `$rate`? | Changes with `$rate`? |
 |-------|----------|:---:|:---:|:---:|
-| Total Request | `increase($__range)` | ✅ | ❌ | ❌ |
-| Total RPS | `rate($rate)` | ❌ | ✅ | ✅ |
-| Success Rate % | `rate($rate)` | ❌ | ✅ | ✅ |
-| Error Rate % | `rate($rate)` | ❌ | ✅ | ✅ |
-| Response Time P95 | `rate($rate)` | ❌ | ✅ | ✅ |
-| Memory / CPU usage | `rate($rate)` | ❌ | ✅ | ✅ |
+| Total Request | `increase($__range)` | Yes | No | No |
+| Total RPS | `rate($rate)` | No | Yes | Yes |
+| Success Rate % | `rate($rate)` | No | Yes | Yes |
+| Error Rate % | `rate($rate)` | No | Yes | Yes |
+| Response Time P95 | `rate($rate)` | No | Yes | Yes |
+| Memory / CPU usage | `rate($rate)` | No | Yes | Yes |
 
 ## Best practices
 
-**Raw counter** — avoid in panels; use only for instant debug, testing, or when
+**Raw counter**: avoid in panels; use only for instant debug, testing, or when
 restarts are impossible.
 
-**`rate()`** — RPS, error-rate, and any "per second" panel; window `[5m]` or the
+**`rate()`**: RPS, error-rate, and any "per second" panel; window `[5m]` or the
 `[$rate]` variable.
 
-**`increase()`** — totals in stat panels, distribution charts, SLO totals;
+**`increase()`**: totals in stat panels, distribution charts, SLO totals;
 window `[$__range]`.
 
 **Rule of thumb:** keep Rate Interval ≈ 1/10–1/20 of the Time Range.
@@ -249,22 +260,6 @@ window `[$__range]`.
 | Last 6 hours | 30m | Normal monitoring |
 | Last 24 hours | 1h | Daily trends |
 | Last 7 days | 6h | Weekly patterns |
-
-## Counter-reset detection (how it works)
-
-Prometheus/VictoriaMetrics scrape continuously and compare consecutive samples:
-
-| Sample | Value | Delta | |
-|--------|------:|------:|---|
-| t1 | 5,000 | — | |
-| t2 | 5,500 | +500 | ok |
-| t3 | 6,000 | +500 | ok |
-| t4 | 0 | −6,000 | **reset detected** |
-| t5 | 300 | +300 | ok |
-
-On a negative delta the engine assumes a reset, skips that step, and continues
-from the new value. It also extrapolates the first/last points of the window,
-assuming the counter started at 0 when there is no prior data.
 
 ## Scenarios
 
@@ -314,11 +309,30 @@ more sensitive.
 3. `rate()` → rates (req/s); `increase()` → totals (count).
 4. `increase([$__range])` is best for dashboard stat panels.
 5. Counter resets are handled automatically.
-6. Time Range and Rate Interval are independent — choose them together.
+6. Time Range and Rate Interval are independent. Choose them together.
 
-## References
+## On this platform
 
-- [rate()](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate) · [increase()](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase) · [Counter type](https://prometheus.io/docs/concepts/metric_types/#counter)
-- [Prometheus instrumentation](https://prometheus.io/docs/practices/instrumentation/) · [Naming conventions](https://prometheus.io/docs/practices/naming/)
-- [Grafana time-range controls](https://grafana.com/docs/grafana/latest/dashboards/time-range-controls/) · [Dashboard variables](https://grafana.com/docs/grafana/latest/dashboards/variables/)
-- [Application metrics (RED)](metrics-apps.md) · [Metrics hub](README.md)
+| Item | Value |
+|---|---|
+| Datasource | VictoriaMetrics (VMSingle `:8428`), PromQL/MetricsQL |
+| Core functions | `rate()`, `increase()`: both auto-handle counter resets |
+| Dashboard knobs | Time Range (`$__range`) vs Rate Interval (`$rate`) |
+| Golden rule | Never query a raw counter in a panel |
+
+## Related
+
+### On this site
+
+- [Application metrics (RED)](metrics-apps.md)
+- [Metrics hub](README.md)
+
+### External references
+
+- [rate()](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate)
+- [increase()](https://prometheus.io/docs/prometheus/latest/querying/functions/#increase)
+- [Counter type](https://prometheus.io/docs/concepts/metric_types/#counter)
+- [Prometheus instrumentation](https://prometheus.io/docs/practices/instrumentation/)
+- [Naming conventions](https://prometheus.io/docs/practices/naming/)
+- [Grafana time-range controls](https://grafana.com/docs/grafana/latest/dashboards/time-range-controls/)
+- [Dashboard variables](https://grafana.com/docs/grafana/latest/dashboards/variables/)

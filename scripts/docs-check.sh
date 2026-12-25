@@ -24,8 +24,7 @@
 #            keeps the non-empty `verified` value it had there (a new page, or
 #            one the merge base does not hold, is skipped)
 # Page shape, for pages under docs/ (scripts/docs-shapecheck.py, which reads
-# the types in knowledge/page-types.json and tolerates the counts in
-# knowledge/shape-baseline.json):
+# the types in knowledge/page-types.json):
 #   type       no `type`, an unknown type, or a type on the wrong shelf
 #   key        a frontmatter key that the page's type does not declare
 #   section    an H2 the type does not allow there, a required one missing,
@@ -39,7 +38,6 @@
 #   normative  MUST, SHOULD or MAY on a type without `normative: true`, or on
 #              a page that has not opted in where its type allows it
 #   outlink    a relative link that leaves docs/ (write repo:<name>/<path>)
-#   baseline   a page has fewer findings than the baseline records
 # CHANGELOG.md is skipped: released sections are append-only history whose
 # links pointed at files that existed at release time. Template files
 # (docs/_templates/, *_template*.md) are checked, but their {placeholder}

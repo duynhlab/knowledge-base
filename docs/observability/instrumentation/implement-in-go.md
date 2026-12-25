@@ -1,5 +1,7 @@
 ---
-summary: "A Go service can wire shared telemetry, instrument a business operation and verify the resulting signals."
+type: how-to
+summary: "Wire the shared telemetry into a Go service, instrument a business operation and verify the resulting signals."
+verified: ""
 ---
 
 # Implement telemetry in a Go service
@@ -15,9 +17,9 @@ if providers, resources or propagation are new to you.
 | Bootstrap and stop | One provider lifecycle per API or worker process | [Shared contract](README.md), [shutdown](../../services/graceful-shutdown.md) |
 | Instrument boundaries | HTTP/gRPC/DB children retain the caller context | [Tracing](tracing.md) |
 | Explain business behavior | Safe errors, one decision log, meaningful counters | [Logs](logs.md), [metrics](metrics.md), [tracing](tracing.md) |
-| Verify delivery | Versioned evidence from tests and the actual environment | [Release gate](repo:homelab/local-stack/docs/e2e-audit.md), [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md) |
+| Verify delivery | Versioned evidence from tests and the actual environment | Release gate (see [Where it lives](#where-it-lives)), [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md) |
 
-## Before editing
+## Before you start
 
 Read the service's canonical API contract and its repository instructions. Check
 its `go.mod`, the consumed shared-module tags, and the intended image pin. A fix
@@ -28,9 +30,11 @@ records current gaps; using a shared helper alone does not establish compliance.
 The excerpts below use the API surface inspected in `obsx v0.48.0`,
 `logger/slogx v0.4.0` and `httpmw v0.4.0` on 2026-10-23. This is example
 verification provenance, not a moving fleet version table. Dependency policy
-remains in [the shared contract](README.md#cross-signal-telemetry-standard-rfc-0031--normative).
+remains in [the shared contract](README.md#cross-signal-telemetry-standard-rfc-0031).
 
-## 1. Bootstrap each process once
+## Steps
+
+### Bootstrap each process once
 
 Use `slogx` for the process logger and `obsx.SetupObservability` for providers.
 The following is a **bootstrap excerpt**, not a complete `main`: `ctx` is the
@@ -59,7 +63,7 @@ Check the middleware and context first. For Temporal processes, use the
 at this same bootstrap point. Application readiness does not depend on an
 available telemetry backend.
 
-## 2. Install boundary instrumentation
+### Install boundary instrumentation
 
 | Boundary | Wiring | What you still own |
 |---|---|---|
@@ -89,7 +93,7 @@ the external-provider allowlist. Review that boundary explicitly (F04).
 Asynchronous callbacks need a bounded lifetime and an intentional parent or
 span link; replacing the context with `Background()` discards causality.
 
-## 3. Instrument the business decision
+### Instrument the business decision
 
 Create an INTERNAL span only for meaningful work. Retain the returned context
 and pass it to repositories and clients. This **logic excerpt** assumes the
@@ -109,7 +113,7 @@ defer span.End()
 | Unexpected failure | `obsx.RecordError` with a safe classified error | Decision boundary owns the application error log | Count the documented failure or attempt, not an invented success |
 | Retry/replay | Preserve context; do not create misleading duplicate operations | Avoid adapter + caller duplicate error records | Define attempt versus completion; replay must not increment workflow counters |
 
-**Privacy prerequisite:** `obsx.RecordError` currently bounds text but does not
+**Note:** Privacy prerequisite: `obsx.RecordError` currently bounds text but does not
 sanitize it. Do not pass a raw provider response, SQL/driver text, URL containing
 credentials or arbitrary wrapped error into it. Use a reviewed safe error class
 at the adapter boundary and test the exported event/status values (F02).
@@ -122,7 +126,7 @@ A successful business mutation followed by an idempotency-store failure must
 not make a retry count the same completion twice (F03). An SDK counter is not a
 transactionally durable accounting ledger.
 
-## 4. Drain, log the stop, then shut down telemetry
+### Drain, log the stop, then shut down telemetry
 
 Follow [the ordered shutdown contract](../../services/graceful-shutdown.md): stop accepting
 work, drain servers/workers, close dependencies, emit the process-stop record,
@@ -147,7 +151,15 @@ Budget the entire termination sequence against pod grace time. A deadline
 argument does not prove every profiler, pool or synchronous stop honors it.
 After shutdown, do not expect the error log's OTLP copy to be delivered.
 
-## 5. Prove behavior, then delivery
+## Where it lives
+
+| Object | File |
+|---|---|
+| Release gate | [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) |
+
+## Verify
+
+### Prove behavior, then delivery
 
 | Test | Required evidence |
 |---|---|
@@ -165,3 +177,11 @@ exact merged SHAs, then verify the pinned images on Kind. A synthetic unit
 reproducer, a green import policy, or a populated Grafana panel alone is not a
 release qualification. Record expected signals that are absent as failures or
 explicitly untested, never as an empty successful query.
+
+## Related
+
+- [Application observability](README.md): the contract that owns the requirements.
+- [OTel fundamentals](../opentelemetry/fundamentals.md): providers, resources and propagation.
+- [Graceful shutdown](../../services/graceful-shutdown.md): the ordered shutdown contract.
+- [Implementation audit](../audits/2026-10-23-telemetry-implementation.md): the findings the `F` numbers name.
+- [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md): the checklist for the pinned images on Kind.

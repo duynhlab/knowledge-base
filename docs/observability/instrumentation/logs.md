@@ -1,57 +1,12 @@
 ---
-summary: "Go services and workers use the slogx facade to emit structured JSON events."
+type: reference
+summary: "Look up the log envelope, severity levels, event names and field policies for Go services and workers."
+verified: ""
 ---
 
 # Application logging
 
-Structured logging contract for every Go service and worker in the platform service catalog — the `logger/slogx` facade, JSON shape, levels, and OTLP export of the same redacted record.
-
-| Attribute | Value | RFC / ADR |
-|-----------|-------|-----------|
-| **Logger** | `github.com/duynhlab/pkg/logger/slogx` v0.3.0 (fleet-wide since 2026-09-24, RFC-0031 Phase 3; v0.3.0 train 2026-09-25) | [ADR-070](../../decisions/adr/ADR-070-logging-facade-and-event-catalog/) |
-| **Format** | One redacted record → JSON envelope on stdout + OTLP logs when `OTEL_LOGS_ENABLED=true` | [ADR-071](../../decisions/adr/ADR-071-telemetry-event-data-contract/) |
-| **Correlation** | `trace_id` / `span_id` from the span in the `ctx` passed to each call | — |
-| **Platform pipeline** | [Logging (platform)](../logging/README.md) — dual-path ingest (OTLP + Vector) into **two** stores: VictoriaLogs (7d, LogsQL) and ClickHouse `otel_logs` (90d, SQL) | — |
-| **Cross-cutting** | [Application observability](./README.md) — middleware order, env, `obsx` | — |
-| **Design record** | — | [RFC-0014](../../decisions/rfc/RFC-0014/) · **[RFC-0031](../../decisions/rfc/RFC-0031/) (Implemented 2026-09-25)** → [ADR-070](../../decisions/adr/ADR-070-logging-facade-and-event-catalog/) (slog facade, event catalog) · [ADR-071](../../decisions/adr/ADR-071-telemetry-event-data-contract/) (access/event schema, privacy) |
-
----
-
-## Shared logging through slogx
-
-Every service and worker logs through the shared **`logger/slogx`** facade — a
-context-first API over the standard library's `slog`. Each call builds **one**
-record, redacts it **once**, and renders it to two sinks: the JSON envelope on
-stdout and an OTLP log record (see [OpenTelemetry integration](#opentelemetry-integration)).
-
-**Current status (RFC-0031 Phase 3, 2026-09-24):** all ten services, `order-worker`,
-`checkout-worker` and `mockpay` pin `logger/slogx` v0.2.0, and no release image links
-`go.uber.org/zap`, otelzap, `zerolog` or `clog`. `zapx`, `zerolog` and `clog` are
-retired from `duynhlab/pkg` (their tags still resolve). The OTLP branch goes through the
-global logger provider `obsx` installs to the OpenTelemetry Collector, which exports to
-**two** stores: **VictoriaLogs** (7-day ops retention, LogsQL) and **ClickHouse**
-`otel_logs` (90-day SQL, [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)).
-Stdout is still emitted for `kubectl logs`.
-
-Scope and shared bootstrap rules: [Application observability](./README.md).
-
-> **What changed for stored queries at the cutover.** The six envelope keys —
-> `timestamp`, `level`, `message`, `caller`, `trace_id`, `span_id` — are reserved. The
-> first five are what `zapx` emitted, so queries on them survived untouched; `span_id`
-> on stdout is new (the zap era wrote only `trace_id` there).
-> The error field changed: `zap.Error(err)` wrote one string field `error`;
-> `slogx.Err(err)` writes two flat fields, `error.type` (the Go type, the
-> low-cardinality label the span also carries) and `exception.message` (the text, redacted
-> and bounded; `error.message` until slogx v0.3.0, when the deprecated upstream key was
-> retired). A panel, alert or saved LogsQL filter matching `error` as a string must
-> use `exception.message`, or better `error.type`. The access record moved from
-> `method`/`path`/`status`/`duration`/`client_ip`/`user_agent` to the semconv keys in
-> [§ Access-log policy](#access-log-policy). Two levels joined the four: `trace`
-> (severity 1) and `fatal` (21); on OTLP the severity *number* is the field to filter,
-> because the bridge writes severity text with the standard library's spelling, which
-> has no name for those two.
-
----
+This is the structured logging contract for every Go service and worker in the platform service catalog: the JSON shape, the levels, the event names and the field policies. The [logging pipeline](logging-pipeline.md) covers the `logger/slogx` facade and the OTLP export of the same redacted record.
 
 ## Pod log verification
 
@@ -69,72 +24,14 @@ Canonical access-log line (middleware-owned summary, as emitted by `httpmw.Loggi
 {"timestamp":"2026-09-24T02:12:04.455Z","level":"info","caller":"httpmw@v0.2.0/logging.go:144","message":"HTTP request","http.request.method":"GET","http.route":"/order/v1/private/orders","http.response.status_code":200,"trace_id":"94c290a2e22a985f6f9fa2337e476443","span_id":"5b8efff798038103"}
 ```
 
-The record carries no raw path, query, client address, User-Agent or duration — the
+The record carries no raw path, query, client address, User-Agent or duration: the
 span and the RED histogram measure latency. See [Access-log policy](#access-log-policy)
 for the full key set.
-
-The same redacted record is exported over OTLP by the facade's second sink, and the
-collector's `logs` pipeline writes it to **both** VictoriaLogs and ClickHouse. The two
-are retention tiers, not a mistake: 7 days of LogsQL for ops, 90 days of SQL for
-questions that cross days.
-
----
-
-## The `slogx` logger
-
-All services build the logger from the shared facade (`github.com/duynhlab/pkg/logger/slogx`):
-
-- **JSON envelope** on stdout: `timestamp` (ISO8601, UTC, millisecond), `level`
-  (lowercase: `trace|debug|info|warn|error|fatal`), `caller` (`<dir>/<file>.go:<line>`),
-  `message`, then the record's attributes, then `trace_id` / `span_id` when the `ctx`
-  carries a valid span.
-- Level parsed from `LOG_LEVEL` (`debug|info|warn|error`; `trace` is accepted for local
-  investigation); anything else means `info`.
-- Every emission takes a `context.Context` (`Info(ctx, msg, attrs…)`); correlation
-  comes from that `ctx`, never from bound fields.
-- `slogx.FromContext` / `slogx.WithContext` carry a logger through code that receives
-  only a context; `slogx.SetDefault` installs the configured logger as the fallback.
-- `Logger.Slog()` hands the same handler chain (redaction, level gate, both sinks) to
-  shared middleware and SDK bridges that need a `*slog.Logger`.
-- `Logger.Fatal` is for bootstrap failures only: it writes the record, calls the
-  configured `Flush`, and exits with status 1.
-
-**Service wiring** (as built in the service `cmd/main.go` files; inventory mounts
-`Logging` and `Recovery` but not `Tracing`, and only services that serve gRPC call
-`grpcx.NewServer` — not user or checkout):
-
-```go
-logger := slogx.New(slogx.Config{Level: cfg.Logging.Level})
-slogx.SetDefault(logger)
-
-obs, err := obsx.SetupObservability(ctx, obsx.ConfigFromEnv())
-if err != nil {
-    logger.Warn(ctx, "Failed to initialize OpenTelemetry", slogx.Err(err))
-} else {
-    // The OTLP sink reads the global logger provider obsx installed; the
-    // rebuild only wires Flush, so a Fatal record is exported before exit.
-    logger = slogx.New(slogx.Config{Level: cfg.Logging.Level, Flush: obs.ForceFlush})
-    slogx.SetDefault(logger)
-}
-
-r := gin.New() // not gin.Default: its logger and recovery bypass the facade
-r.Use(httpmw.Tracing(serviceName))
-r.Use(httpmw.Logging(logger.Slog()))
-r.Use(httpmw.Recovery(logger.Slog()))
-
-grpcSrv, _ := grpcx.NewServer(logger.Slog())
-// order and checkout: temporalx.Dial(..., temporalx.WithLogger(logger.Slog()))
-```
-
-Business code logs through `slogx.FromContext(ctx)` or an injected `*slogx.Logger`,
-always passing the request `ctx`.
-
----
 
 ## OTel log data model
 
 Every exported record is an OpenTelemetry **LogRecord**. This is the platform
-contract for what a log record *is* — the JSON on stdout is a rendering of it,
+contract for what a log record *is*: the JSON on stdout is a rendering of it,
 and the OTLP export carries it natively.
 
 | Field | What it means | Why it matters |
@@ -172,21 +69,19 @@ without parsing language-specific label strings:
 | `Timestamp` | record time (stdout `timestamp`) |
 | `ObservedTimestamp` | OTel log SDK when the record is emitted |
 | `TraceId`, `SpanId`, `TraceFlags` | the span in the `ctx` passed to the call, read by the bridge (stdout gets `trace_id` / `span_id` from the same span) |
-| `SeverityText`, `SeverityNumber` | slog level via the OTel slog bridge — filter on the number; the text reads `DEBUG-4` / `ERROR+4` for trace and fatal |
+| `SeverityText`, `SeverityNumber` | slog level via the OTel slog bridge: filter on the number; the text reads `DEBUG-4` / `ERROR+4` for trace and fatal |
 | `Body` | record `message` |
-| `Resource` | `pkg/obsx` resource (`service.name`, namespace, pod — from `OTEL_SERVICE_NAME` + Downward API; `service.version` from `OTEL_RESOURCE_ATTRIBUTES` — the image tag on every API service and mockpay, the controller-derived build id on the two versioned workers, read from the `temporal.io/build-id` pod label, ADR-054) |
-| `InstrumentationScope` | always `github.com/duynhlab/pkg/logger/slogx` — the facade's package path, never the service name |
+| `Resource` | `pkg/obsx` resource (`service.name`, namespace and pod from `OTEL_SERVICE_NAME` + Downward API; `service.version` from `OTEL_RESOURCE_ATTRIBUTES`). `service.version` is the image tag on every API service and mockpay, and the controller-derived build id on the two versioned workers, read from the `temporal.io/build-id` pod label (ADR-054) |
+| `InstrumentationScope` | always `github.com/duynhlab/pkg/logger/slogx`: the facade's package path, never the service name |
 | `Attributes` | every redacted `slog.Attr` on the record; the source location rides as `code.*` attributes (stdout shortens it to `caller`) |
 
 Every field in this mapping is wired by shared code (`pkg/obsx`, `slogx`,
-middleware) — a service author only writes `logger.Info(ctx, message, attrs…)` and
+middleware). A service author only writes `logger.Info(ctx, message, attrs…)` and
 the full LogRecord shape falls out.
-
----
 
 ## Log level standards
 
-Platform severity taxonomy — use when choosing which `slogx` method to call or
+Platform severity taxonomy: use when choosing which `slogx` method to call or
 interpreting exported JSON `level` values:
 
 | Level Name | Value | Description |
@@ -201,8 +96,8 @@ interpreting exported JSON `level` values:
 
 ### Library level mapping (`slogx`)
 
-The fleet runs **`slogx`** (RFC-0031 Phase 3, 2026-09-24) — see
-[Migration history](#migration-history). The earlier `zapx`, `zerolog` and `clog`
+The fleet runs **`slogx`** (RFC-0031 Phase 3, 2026-09-24). See
+[Migration history](logging-pipeline.md#migration-history). The earlier `zapx`, `zerolog` and `clog`
 adapters were removed from `duynhlab/pkg` the same day.
 
 | User Standard | `slogx` (`slog.Level`) |
@@ -215,7 +110,7 @@ adapters were removed from `duynhlab/pkg` the same day.
 | debug (0) | `slog.LevelDebug` (-4) |
 | trace (-1) | `slogx.LevelTrace` (-8) |
 
-`fatal` is a **logger method** (`logger.Fatal`) for process bootstrap failures —
+`fatal` is a **logger method** (`logger.Fatal`) for process bootstrap failures. It is
 not a valid `LOG_LEVEL` value. `trace` is accepted by the facade for local
 investigation; service config validation admits only the four runtime values below.
 
@@ -241,8 +136,6 @@ What operators and config validation actually accept:
 - One level gate: it sits above both sinks, so debug records suppressed on stdout are not exported over OTLP either.
 
 Legacy adapters (`zerolog`, `clog`) accepted the same four `LOG_LEVEL` strings before P4; only the JSON field shapes differed (`msg` vs `message`, Unix vs ISO8601 time).
-
----
 
 ## Record fields
 
@@ -272,11 +165,9 @@ Legacy adapters (`zerolog`, `clog`) accepted the same four `LOG_LEVEL` strings b
 
 Infra ingest headers (`VL-Msg-Field`, Vector streams) are documented in [VictoriaLogs (platform)](../logging/victorialogs.md#per-sender-ingest-contract).
 
----
-
 ## Event and field naming
 
-- **Message** is stable and concise — not a dump of dynamic IDs.
+- **Message** is stable and concise, not a dump of dynamic IDs.
 - A pinned semantic-convention key is used whenever one exists; a platform key is
   lowercase and dot-separated (`order.id`, `checkout.session.id`), matching the
   convention's own shape.
@@ -298,18 +189,18 @@ log.Error(ctx, "compensation failed", slogx.Err(err),
 
 ## Event catalog
 
-> **Frozen by RFC-0031 Task 0.2; emitted since 2026-09-24.** This is the registered
-> list a service may emit through `slogx.Event`. Owner sign-off is the merge of the
-> change that introduced this section. Observed live on Kind in ClickHouse
-> `otel_logs` (`LogAttributes['event']`) during the 2026-09-24 audit:
-> `process.started` (all 13 identities — 10 services, `order-worker`,
-> `checkout-worker`, `mockpay`; untraced by design), `order.created`,
-> `temporal.workflow.started`, `order.confirmed`, `order.manual_review.entered`,
-> `order.compensation.completed`, `payment.authorization.completed`,
-> `payment.capture.completed`, `payment.refund.completed` and
-> `checkout.session.confirmed` — every request-scoped one carrying a trace id. The
-> compose release gate observed 15 names. Catalog names outside the Kind list above
-> were not observed in that audit.
+**Frozen by RFC-0031 Task 0.2; emitted since 2026-09-24.** This is the registered
+list a service may emit through `slogx.Event`. Owner sign-off is the merge of the
+change that introduced this section. Observed live on Kind in ClickHouse
+`otel_logs` (`LogAttributes['event']`) during the 2026-09-24 audit:
+`process.started` (all 13 identities: 10 services, `order-worker`,
+`checkout-worker`, `mockpay`; untraced by design), `order.created`,
+`temporal.workflow.started`, `order.confirmed`, `order.manual_review.entered`,
+`order.compensation.completed`, `payment.authorization.completed`,
+`payment.capture.completed`, `payment.refund.completed` and
+`checkout.session.confirmed`, with every request-scoped one carrying a trace id. The
+compose release gate observed 15 names. Catalog names outside the Kind list above
+were not observed in that audit.
 
 An event is emitted only after the decision it names is stored, and only by the caller
 that stored it.
@@ -358,8 +249,8 @@ emitted by the client that starts the run or by the activity or dispatcher that
 observes its end. `temporalx.WithLogger` installs the client interceptor that writes
 `temporal.workflow.started`.
 
-Domain events that are *decided* in workflow code — `order.failed`,
-`order.compensation.completed`, the saga's `order.retry.exhausted` — go through
+Domain events that are *decided* in workflow code (`order.failed`,
+`order.compensation.completed`, the saga's `order.retry.exhausted`) go through
 `temporalx.WorkflowEvent`, which writes via that replay-aware logger, so a replayed
 history writes nothing. An activity's `error.type` comes from the Temporal
 `ApplicationError.Type()`. Everywhere else a service uses the facade's `Event`.
@@ -384,7 +275,7 @@ event name. Its severity is set by outcome, not by the caller:
 Severity answers *who should look*; `error.type` answers *did the server fail*, and
 follows the span: HTTP sets it to the status code for a 5xx, gRPC sets it to the code
 for the six codes the pinned instrumentation marks the server span Error for. The two
-axes differ on purpose — a `DEADLINE_EXCEEDED` is a Warn and still an error.
+axes differ on purpose: a `DEADLINE_EXCEEDED` is a Warn and still an error.
 
 ### Field classification
 
@@ -395,9 +286,9 @@ in the change that first emits them.
 | Class | Fields | Where allowed |
 |---|---|---|
 | Allow | service identity (`service.*`, `deployment.environment.name`); `http.request.method`, `http.route`, `http.response.status_code`; `rpc.system.name`, `rpc.method`, `rpc.response.status_code`; `error.type`; `event`; the bounded enums in the catalog (`outcome`, `reason`, `operation`, `compensation.step`, `discrepancy.class`, `component`); `temporal.workflow.type`, `temporal.task_queue`, `temporal.run_status` | logs, traces, metrics labels where bounded |
-| Allow — correlation only | `order.id`, `payment.id`, `refund.id`, `checkout.session.id`, `inventory.reservation.ref`, `reconciliation.run_id`, `order.epoch`, `attempts`, Temporal workflow and run ids; `product.id`, `review.id`, `shipment.id`, `notification.id`, `payment.provider_id`, `webhook.event_id` (catalog, provider and delivery ids the Phase 3 cutover writes on diagnostic records — none identifies a person) | logs and traces only; never metric labels, resource attributes, event names or profile labels |
+| Allow (correlation only) | `order.id`, `payment.id`, `refund.id`, `checkout.session.id`, `inventory.reservation.ref`, `reconciliation.run_id`, `order.epoch`, `attempts`, Temporal workflow and run ids; `product.id`, `review.id`, `shipment.id`, `notification.id`, `payment.provider_id`, `webhook.event_id` (catalog, provider and delivery ids the Phase 3 cutover writes on diagnostic records; none identifies a person) | logs and traces only; never metric labels, resource attributes, event names or profile labels |
 | Review | `user.id`, email, phone, postal address, person names, monetary amounts, provider response text, any free-text a user typed | nowhere until reviewed |
-| Deny | authorization, cookies, passwords, tokens, secrets, API and private keys, card numbers and CVV, connection strings and DSNs, idempotency keys, client address, peer address, User-Agent, headers, request and response bodies, payloads, a raw error string | never — the facade replaces them |
+| Deny | authorization, cookies, passwords, tokens, secrets, API and private keys, card numbers and CVV, connection strings and DSNs, idempotency keys, client address, peer address, User-Agent, headers, request and response bodies, payloads, a raw error string | never: the facade replaces them |
 
 ### Schema owners
 
@@ -409,29 +300,27 @@ in the change that first emits them.
 | Named events | the owning service, per row above | this section |
 | ClickHouse query schema | platform observability | [ClickHouse schema and queries](../../databases/clickhouse/schema-and-queries.md) |
 
----
-
 ## Access-log policy
 
 HTTP and gRPC middleware own **one request/RPC summary record** per call.
 Handlers must not also write generic `logger.Info("HTTP request", …)` unless
 they are logging a separate domain event.
 
-**Access-log field schema (as built — `pkg/httpmw` v0.2.0, `pkg/grpcx` v0.37.0):**
+**Access-log field schema (as built: `pkg/httpmw` v0.2.0, `pkg/grpcx` v0.37.0):**
 
 | Field | Notes |
 |-------|-------|
 | `message` | `HTTP request` / `gRPC request` |
-| `http.request.method` | HTTP verb — the nine standard methods, anything else `_OTHER` |
+| `http.request.method` | HTTP verb: the nine standard methods, anything else `_OTHER` |
 | `http.route` | Matched route template, never the raw path; omitted when no route matched |
 | `http.response.status_code` | Final status |
 | `rpc.system.name`, `rpc.method` | gRPC access logs (`rpc.method` is `package.Service/Method`) |
-| `rpc.response.status_code` | gRPC status by its spec name (`NOT_FOUND`, `CANCELLED`) — the value the span carries |
+| `rpc.response.status_code` | gRPC status by its spec name (`NOT_FOUND`, `CANCELLED`): the value the span carries |
 | `error.type` | HTTP: the status code as a string for a 5xx, `panic` when `httpmw.Recovery` caught one; gRPC: the code for the six codes the server span marks Error |
 | `trace_id`, `span_id` | When span context exists (from the request `ctx`) |
 
 The record carries **no** raw path or query, client address, User-Agent, peer
-address or duration — they leak identifiers or personal data per the
+address or duration: they leak identifiers or personal data per the
 [data policy](./README.md#cross-signal-data-and-privacy-policy), and the span
 and the RED histogram already measure duration. See [tracing.md](./tracing.md) for
 the span attributes and
@@ -439,7 +328,7 @@ the span attributes and
 for probe filtering.
 
 Level policy: HTTP logs `error` for status ≥ 500, `warn` for 400–499, else
-`info` — a rejected request is not a broken service. gRPC follows
+`info`. A rejected request is not a broken service. gRPC follows
 the **status-code class** (pkg ≥ v0.31.0, verbatim from go-grpc-middleware's
 `DefaultServerCodeToLevel`): caller-attributable outcomes at `info`
 (`OK`, `NotFound`, `Canceled`, `AlreadyExists`, `InvalidArgument`,
@@ -456,13 +345,11 @@ access logs on either transport; keep failed probes and readiness state
 transitions. gRPC enforces this in the `pkg/grpcx` access interceptor
 (`grpc.health.v1.Health` + reflection skipped); on HTTP, `httpmw.Logging` reads
 the same `httpmw.DefaultSkipRoutes` map as `httpmw.Tracing`, so the two skip
-lists cannot drift apart. Only a **successful** probe is skipped — a failing one
+lists cannot drift apart. Only a **successful** probe is skipped: a failing one
 is always logged. HTTP matching is **exact** against the Gin route pattern
 (`c.FullPath()`), so a probe aimed at a path the service never registered
 matches no route and is logged like any other 404. Signal matrix:
 [Application observability § Health filtering](./README.md#health-readiness-and-reflection-filtering).
-
----
 
 ## Error logging ownership
 
@@ -476,11 +363,9 @@ Full rules: [Application observability § Error ownership](./README.md#error-own
 `slogx.Err(err)` is the one error shape: `error.type` carries the concrete Go type of
 the deepest cause that is not a standard-library wrapper, and `exception.message` the
 redacted, bounded text (the upstream conventions deprecated `error.message`, so the
-registry live-check would have flagged every error record). The label is only as useful as the errors behind it — every
+registry live-check would have flagged every error record). The label is only as useful as the errors behind it: every
 `errors.New` sentinel reports `errors.errorString`, so a domain whose failures should
 be distinguishable on a dashboard declares error types.
-
----
 
 ## Data safety
 
@@ -492,17 +377,6 @@ User-Agent values are omitted or redacted by default.
 Business identifiers may be logged when operationally necessary; they are
 high-cardinality and may be pseudonymous data. See the
 [cross-signal data policy](./README.md#cross-signal-data-and-privacy-policy).
-
----
-
-## OpenTelemetry integration
-
-- **One record, two sinks:** the facade's handler chain is redaction → one level gate → {JSON stdout, OTel slog bridge}. The bridge reads the global logger provider `pkg/obsx` installs, whose batching processor ships records over OTLP (`otlploghttp`) to the OpenTelemetry Collector. No service constructs a provider or exporter.
-- **`OTEL_LOGS_ENABLED`** gates the exporter (enabled fleet-wide since RFC-0014 P4). With it off the global provider is a no-op and the OTLP sink is skipped. See [Application observability](./README.md#environment-variables).
-- **Flush:** services pass `obs.ForceFlush` as `slogx.Config.Flush`, so a `Fatal` record is exported before exit, and write `process.stopped` before the OTel SDK shutdown — see [Graceful shutdown](../../services/graceful-shutdown.md).
-- App pods carry `platform.duynhlab.dev/otlp-logs=true` and are **excluded** from Vector — the double-ingest guard. Full pipeline: [Logging (platform)](../logging/README.md).
-
----
 
 ## Examples
 
@@ -522,36 +396,9 @@ logger.ProcessStarted(ctx, slogx.ComponentAPI) // process.started
 
 Do not log collector or Pyroscope endpoints when they could contain embedded credentials.
 
----
+## Related
 
-## Migration history
-
-RFC-0031 Phase 3 (2026-09-24) moved every service and worker from `zapx` to
-`logger/slogx` in one release train and removed `zapx`, `zerolog` and `clog` from
-`duynhlab/pkg`; stdout envelope keys were kept, the error and access-record fields
-changed (see [Shared logging through slogx](#shared-logging-through-slogx)).
-
-Pre-P4 library migrations (RFC-0014 P4 converged the fleet on `zapx`, historical):
-
-| Service | Logger | Was |
-|---------|--------|-----|
-| **auth** | zapx | zerolog |
-| **cart** | zapx | clog |
-| **product** | zapx | zap (reference impl) |
-| **order** | zapx | zap |
-| **review** | zapx | zap |
-| **notification** | zapx | zap |
-| **shipping** | zapx | zap |
-| **user** | zapx | zap |
-| **payment** | zapx | zap |
-| **checkout** | zapx | zap |
-
-Before RFC-0014 P4, three loggers coexisted (zap, clog, zerolog). The otelzap tee needed one uniform zap core. Converging removes field-shape divergence (`msg` vs `message`, Unix vs ISO8601 time).
-
----
-
-## References
-
+- [Logging pipeline](logging-pipeline.md): the `slogx` facade, service wiring, OTLP export and migration history
 - [Application observability](./README.md)
 - [Logging (platform)](../logging/README.md)
 - [RFC-0014: observability standardization](../../decisions/rfc/RFC-0014/)

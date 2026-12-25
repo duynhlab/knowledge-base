@@ -1,42 +1,19 @@
 ---
+type: explanation
 summary: "The metrics index connects application and infrastructure time series to monitoring and diagnosis."
+verified: ""
 ---
 
 # Metrics
 
-PromQL and MetricsQL queries show how service and infrastructure metrics change over time.
+PromQL and MetricsQL queries show how service and infrastructure metrics change over time. This page explains the layers the platform measures, how the series reach storage, and what is covered. To go straight to a task, use the page list in [Related](#related).
 
-## Documentation map
+## How it works
 
-| Task | Page |
-|---|---|
-| Investigate application and east-west gRPC traffic using RED | [Application metrics](metrics-apps.md) |
-| Find an emitted time series or business metric | [Metrics catalog](metrics-catalog.md) |
-| Check infrastructure utilization, saturation and errors | [Infrastructure metrics](metrics-infra.md) |
-| Inspect CNPG scrapes, cluster inventory and custom queries | [PostgreSQL](../../databases/postgresql/monitoring/README.md) and [custom metrics](../../databases/postgresql/monitoring/custom-metrics.md) |
-| Choose a range for counters, `rate()` or `increase()` | [PromQL](promql-guide.md) for `$rate` and `$__range` |
-| Compare explicit and exponential buckets or delta and cumulative data | [Histograms and temporality](histograms.md) |
-| Operate the VM Operator stack and its two sets of CRDs | [VictoriaMetrics](victoriametrics.md) |
-| Plan in-flight aggregation with two tiers of vmagent | [Streaming aggregation](streaming-aggregation.md) (RFC-0013) |
-| Follow a symptom to a trace or profile | [Observability](../README.md) |
+### Three layers of metrics coverage
 
-## Metrics stack
-
-| | |
-|---|---|
-| **Collectors** | OTel Collector — receives **OTLP push** from 10 services + 2 workers; VMAgent — scrapes **infra exporters'** `/metrics` every `15s` |
-| **Storage** | VMSingle `:8428` — single-binary TSDB + Prometheus-compatible PromQL/MetricsQL API |
-| **CRDs** | `prometheus-operator-crds` (definitions only) → auto-converted to VM CRDs by the VM Operator |
-| **Rules / alerts** | VMAlert (recording + alerting) → VMAlertmanager; SLO burn-rate via Sloth |
-| **Visualization** | Grafana (VictoriaMetrics datasource) |
-| **Correlation** | Shared `trace_id` field pivots metrics↔logs↔traces (VictoriaLogs + VictoriaTraces traces↔logs); VictoriaMetrics does **not** support exemplars (RFC-0014 D-14) |
-
----
-
-## Three layers of metrics coverage
-
-This platform monitors three layers — **applications**, **cluster
-infrastructure**, and **databases** — with one collection pipeline and one query
+The platform monitors three layers (**applications**, **cluster
+infrastructure**, and **databases**) with one collection pipeline and one query
 language. To decide *what* to measure on each layer it applies three
 industry-standard methodologies, each answering a different question:
 
@@ -47,10 +24,10 @@ industry-standard methodologies, each answering a different question:
 | **Golden Signals** | Superset | Latency, Traffic, Errors, **Saturation** | Full-stack (RED + saturation) | Google SRE |
 
 **How they combine here:** the 10 Go microservices are request-driven, so they use
-**RED** — all three signals come from a single `http_server_request_duration_seconds`
+**RED**: all three signals come from a single `http_server_request_duration_seconds`
 histogram. (The scrape-era `requests_in_flight` saturation gauge has **no OTel
-equivalent** — otelgin v0.69 doesn't emit `http.server.active_requests` — so the
-4th Golden Signal for apps is now inferred from container working-set and GC
+equivalent**: otelgin v0.69 doesn't emit `http.server.active_requests`. The
+4th Golden Signal for apps is therefore now inferred from container working-set and GC
 pacing rather than an in-flight counter.) Infrastructure (pods, nodes, databases,
 cache) is resource-driven, so it uses **USE**. The Four Golden Signals are the
 umbrella that both roll up into.
@@ -58,7 +35,7 @@ umbrella that both roll up into.
 **SLOs** sit on top of the metrics. Service Level Objectives (e.g. "99% of
 requests < 500ms", "99.9% availability") are defined per service and compiled by
 the **Sloth** operator into multi-window burn-rate recording + alerting rules
-that run in VMAlert — so an alert fires on *error-budget burn*, not on a raw
+that run in VMAlert, so an alert fires on *error-budget burn*, not on a raw
 threshold. See [SLO docs](../../reliability/slo/README.md).
 
 ```mermaid
@@ -80,36 +57,19 @@ flowchart LR
     class G,SLO platform;
 ```
 
-## Monitoring stack & why
+### Architecture
 
-The platform runs **VictoriaMetrics** (VMAgent + VMSingle), **not** a Prometheus
-server or `kube-prometheus-stack`. The reasons:
+Two ingest paths feed one store:
 
-- **Lower footprint** — VMSingle uses far less RAM/disk than Prometheus for the
-  same series count, which matters on a Kind homelab and keeps prod cheap.
-- **Drop-in compatibility** — VMSingle speaks the Prometheus remote-write and
-  PromQL APIs, so Grafana, dashboards, and queries are unchanged; MetricsQL adds
-  conveniences on top. (VictoriaMetrics does **not** support exemplars — an
-  accepted trade-off of the OTLP cutover, RFC-0014 D-14; correlation is via the
-  shared `trace_id` field instead.)
-- **One operator, familiar CRDs** — the VM Operator consumes the *same*
-  `ServiceMonitor` / `PodMonitor` / `PrometheusRule` CRDs the ecosystem already
-  emits (Valkey charts, Sloth, etc.), auto-converting them to native VM scrape
-  objects. That is why `prometheus-operator-crds` is installed for the CRD
-  definitions even though no Prometheus server runs.
+- The **10 Go services + 2 workers push OTLP**
+  (SDK → OTel Collector → VMAgent's OTLP ingest → VMSingle). There is **no
+  `/metrics` scrape** for them.
+- **Infra exporters** (kube-state-metrics, cAdvisor,
+  postgres/Valkey exporters) are still **scraped** by VMAgent via
+  `ServiceMonitor`/`PodMonitor` objects (converted to VM scrape CRDs) every 15s.
 
-Full architecture, the dual-CRD model, and component deep-dive:
-[**VictoriaMetrics Operator Stack**](victoriametrics.md).
-
-## Architecture
-
-Two ingest paths feed one store. The **10 Go services + 2 workers push OTLP**
-(SDK → OTel Collector → VMAgent's OTLP ingest → VMSingle) — there is **no
-`/metrics` scrape** for them. **Infra exporters** (kube-state-metrics, cAdvisor,
-postgres/Valkey exporters) are still **scraped** by VMAgent via
-`ServiceMonitor`/`PodMonitor` objects (converted to VM scrape CRDs) every 15s.
 App series get their `app`/`namespace` labels from OTLP resource attributes plus
-VMAgent relabeling (`service_name→app`, `k8s_namespace_name→namespace`) — not
+VMAgent relabeling (`service_name→app`, `k8s_namespace_name→namespace`), not
 from scrape target labels, and with **no `job` label** on the push path. Grafana
 queries VMSingle; VMAlert evaluates rules and routes firing alerts to
 VMAlertmanager.
@@ -148,14 +108,14 @@ flowchart LR
 ```
 
 Two cross-cutting conventions make this scale to any number of services without
-manual wiring — detailed in [metrics-apps.md](metrics-apps.md):
+manual wiring. They are detailed in [Application metrics (RED)](metrics-apps.md):
 
-- **Resource-attribute labels** — app series carry semconv metric attributes
+- **Resource-attribute labels**: app series carry semconv metric attributes
   (`http_request_method`, `http_route`, `http_response_status_code`); their
   `app`/`namespace` come from OTLP resource attributes via VMAgent relabel
   (`service_name→app`, `k8s_namespace_name→namespace`). The push path has **no
   `job` label**.
-- **Zero-wiring onboarding** — a service scales in automatically the moment its
+- **Zero-wiring onboarding**: a service scales in automatically the moment its
   SDK starts exporting OTLP; there is no per-service ServiceMonitor to add.
   (Infra exporters are still discovered via a `ServiceMonitor`/`PodMonitor`
   scrape selector.)
@@ -167,32 +127,36 @@ runbooks:
 
 | Layer | What it covers | Methodology | Reference |
 |-------|----------------|-------------|-----------|
-| **Applications** | HTTP RED (`http_server_request_duration_seconds`), request/response body size, Go runtime, **gRPC east-west RED**, `trace_id` correlation, instrumentation | RED + Golden | [**metrics-apps.md**](metrics-apps.md) |
-| **Catalog (lookup)** | Every emitted series: auto families + all **34 business instruments** per service, with label values + semantics | — | [**metrics-catalog.md**](metrics-catalog.md) |
-| **Infrastructure** | `up`, container restarts, pod/node/API-server resources, network | USE + Golden | [**metrics-infra.md**](metrics-infra.md) |
-| **Databases** | PostgreSQL (all CloudNativePG), custom queries, PgDog pooler, Valkey | USE | [**postgresql/README.md**](../../databases/postgresql/monitoring/README.md) |
+| **Applications** | HTTP RED (`http_server_request_duration_seconds`), request/response body size, Go runtime, **gRPC east-west RED**, `trace_id` correlation, instrumentation | RED + Golden | [Application metrics (RED)](metrics-apps.md) |
+| **Catalog (lookup)** | Every emitted series: auto families + all **34 business instruments** per service, with label values + semantics | n/a | [Application metrics catalog](metrics-catalog.md) |
+| **Infrastructure** | `up`, container restarts, pod/node/API-server resources, network | USE + Golden | [Infrastructure metrics (USE)](metrics-infra.md) |
+| **Databases** | PostgreSQL (all CloudNativePG), custom queries, PgDog pooler, Valkey | USE | [PostgreSQL metrics and monitoring](../../databases/postgresql/monitoring/README.md) |
 
 ### Methodology coverage matrix
 
-Status of each methodology across the platform (✅ implemented, ❌ scoped out):
+Status of each methodology across the platform:
 
 | Signal | Scope | Status | Implementation |
 |--------|-------|:------:|----------------|
-| **RED** (Rate/Errors/Duration) | 10 microservices | ✅ | `http_server_request_duration_seconds` → recording rules + 16 alerts + Apdex |
-| **Latency** | API server | ✅ | `KubeAPIServerHighLatency` (P99 > 1s) |
-| **Traffic** | Microservices | ✅ | RPS recording rule + per-endpoint breakdown |
-| **Errors** | Infra / API server / PostgreSQL / Valkey | ✅ | OOMKill, CrashLoop, 5xx rate, ~25 PG alerts, Valkey down/rejected |
-| **Saturation** | Microservices / pods / nodes / API server / PG / Valkey | ✅ | CPU throttle, memory pressure, connections, evictions (app-level `requests_in_flight` retired — no OTel equivalent; apps saturate via container working-set + GC pacing) |
-| **USE** | Pod CPU/mem, node, PVC, network, PostgreSQL, Valkey, workloads | ✅ | See [metrics-infra.md](metrics-infra.md) + [databases](../../databases/postgresql/monitoring/README.md) |
-| **SLO** | Microservices + Keycloak | ✅ | 68 Sloth-generated burn-rate rules (34 SLOs × page + ticket) |
-| etcd / kubelet / ingress / node_exporter | Cluster | ❌ | Scoped out for Kind — see [metrics-infra.md](metrics-infra.md#not-covered-scoped-out-for-kind) |
+| **RED** (Rate/Errors/Duration) | 10 microservices | Implemented | `http_server_request_duration_seconds` → recording rules + 16 alerts + Apdex |
+| **Latency** | API server | Implemented | `KubeAPIServerHighLatency` (P99 > 1s) |
+| **Traffic** | Microservices | Implemented | RPS recording rule + per-endpoint breakdown |
+| **Errors** | Infra / API server / PostgreSQL / Valkey | Implemented | OOMKill, CrashLoop, 5xx rate, ~25 PG alerts, Valkey down/rejected |
+| **Saturation** | Microservices / pods / nodes / API server / PG / Valkey | Implemented | CPU throttle, memory pressure, connections, evictions (app-level `requests_in_flight` retired: no OTel equivalent; apps saturate via container working-set + GC pacing) |
+| **USE** | Pod CPU/mem, node, PVC, network, PostgreSQL, Valkey, workloads | Implemented | See [Infrastructure metrics (USE)](metrics-infra.md) + [databases](../../databases/postgresql/monitoring/README.md) |
+| **SLO** | Microservices + Keycloak | Implemented | 68 Sloth-generated burn-rate rules (34 SLOs × page + ticket) |
+| etcd / kubelet / ingress / node_exporter | Cluster | Scoped out | Scoped out for Kind. See [Infrastructure metrics (USE)](metrics-infra.md#not-covered-scoped-out-for-kind) |
 
-> Every deployed alert and recording rule — exact manifest files, counts, and
-> production impact — is catalogued authoritatively in the
-> [Alert Catalog](../alerting/alert-catalog.md); each layer doc links its relevant
-> domain.
+**Note:** Every deployed alert and recording rule (exact manifest files, counts, and
+production impact) is catalogued authoritatively in the
+[Alert Catalog](../alerting/alert-catalog.md); each layer doc links its relevant
+domain.
 
 ## Operations quick-start
+
+The two port-forwards open the VMSingle and VMAgent web pages. The last command
+makes Flux fetch its source again and reconcile the `monitoring-local`
+Kustomization.
 
 ```bash
 # Query VMSingle directly (VMUI)
@@ -219,12 +183,67 @@ sum(rate(http_server_request_duration_seconds_count{app!="", http_response_statu
 histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{app!=""}[5m])))
 ```
 
-## References
+## On this platform
 
-- [VictoriaMetrics Operator Stack](victoriametrics.md) — architecture, dual CRDs, components
-- [Application metrics (RED)](metrics-apps.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics hub](../../databases/postgresql/monitoring/README.md)
-- [PromQL Guide](promql-guide.md) — counters, `rate()`/`increase()`, `$rate` vs `$__range`
-- [Streaming Aggregation](streaming-aggregation.md) — cardinality math + at-scale playbook (RFC-0013)
-- [SLO Documentation](../../reliability/slo/README.md) — SLI mappings, Sloth integration
-- [Grafana Dashboard Guide](../grafana/dashboard-reference.md) · [Datasource Strategy](../grafana/datasources.md)
-- [VictoriaMetrics docs](https://docs.victoriametrics.com/) · [prometheus-operator CRDs](https://prometheus-operator.dev/)
+### Metrics stack
+
+| Item | Value |
+|---|---|
+| Collectors | OTel Collector receives **OTLP push** from 10 services + 2 workers; VMAgent scrapes **infra exporters'** `/metrics` every `15s` |
+| Storage | VMSingle `:8428`: single-binary TSDB + Prometheus-compatible PromQL/MetricsQL API |
+| CRDs | `prometheus-operator-crds` (definitions only) → auto-converted to VM CRDs by the VM Operator |
+| Rules / alerts | VMAlert (recording + alerting) → VMAlertmanager; SLO burn-rate via Sloth |
+| Visualization | Grafana (VictoriaMetrics datasource) |
+| Correlation | Shared `trace_id` field pivots metrics↔logs↔traces (VictoriaLogs + VictoriaTraces traces↔logs) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Exemplars | VictoriaMetrics does **not** support exemplars. This is an accepted trade-off of the OTLP cutover (RFC-0014 D-14); correlation is via the shared `trace_id` field instead. |
+| etcd / kubelet / ingress / node_exporter | Scoped out for Kind |
+
+## Alternatives
+
+### Monitoring stack & why
+
+The platform runs **VictoriaMetrics** (VMAgent + VMSingle), **not** a Prometheus
+server or `kube-prometheus-stack`. The reasons:
+
+- **Lower footprint**: VMSingle uses far less RAM/disk than Prometheus for the
+  same series count, which matters on a Kind homelab and keeps prod cheap.
+- **Drop-in compatibility**: VMSingle speaks the Prometheus remote-write and
+  PromQL APIs, so Grafana, dashboards, and queries are unchanged; MetricsQL adds
+  conveniences on top. The exception is exemplars, covered in [Limits](#limits).
+- **One operator, familiar CRDs**: the VM Operator consumes the *same*
+  `ServiceMonitor` / `PodMonitor` / `PrometheusRule` CRDs the ecosystem already
+  emits (Valkey charts, Sloth, etc.), auto-converting them to native VM scrape
+  objects. That is why `prometheus-operator-crds` is installed for the CRD
+  definitions even though no Prometheus server runs.
+
+Full architecture, the dual-CRD model, and component deep-dive:
+[VictoriaMetrics Operator Stack](victoriametrics.md).
+
+## Related
+
+### On this site
+
+| Task | Page |
+|---|---|
+| Investigate application and east-west gRPC traffic using RED | [Application metrics](metrics-apps.md) |
+| Find an emitted time series or business metric | [Metrics catalog](metrics-catalog.md) |
+| Check infrastructure utilization, saturation and errors | [Infrastructure metrics](metrics-infra.md) |
+| Inspect CNPG scrapes, cluster inventory and custom queries | [PostgreSQL](../../databases/postgresql/monitoring/README.md) and [custom metrics](../../databases/postgresql/monitoring/custom-metrics.md) |
+| Choose a range for counters, `rate()` or `increase()` | [PromQL](promql-guide.md) for `$rate` and `$__range` |
+| Compare explicit and exponential buckets or delta and cumulative data | [Histograms and temporality](histograms.md) |
+| Operate the VM Operator stack and its two sets of CRDs | [VictoriaMetrics](victoriametrics.md) |
+| Check the VM Operator stack, open its UIs and fix known errors | [Check the VictoriaMetrics operator stack](victoriametrics-checks.md) |
+| Plan in-flight aggregation with two tiers of vmagent | [Streaming aggregation](streaming-aggregation.md) (RFC-0013): cardinality math + at-scale playbook |
+| Follow a symptom to a trace or profile | [Observability](../README.md) |
+| Read SLI mappings and the Sloth integration | [SLO Documentation](../../reliability/slo/README.md) |
+| Read about the dashboards and the datasources | [Grafana Dashboard Guide](../grafana/dashboard-reference.md) and [Datasource Strategy](../grafana/datasources.md) |
+
+### External references
+
+- [VictoriaMetrics docs](https://docs.victoriametrics.com/)
+- [prometheus-operator CRDs](https://prometheus-operator.dev/)

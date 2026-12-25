@@ -22,7 +22,7 @@ kube-state-metrics itself dies, this alert goes blind — that is what
 `KubeStateMetricsAbsent` pages for.
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Diagnosis
 ### Possible causes

@@ -99,5 +99,5 @@ must query.
 
 - [README.md](README.md#scrape-architecture--rule-layout): scrape architecture & rule layout
 - [custom-metrics.md](custom-metrics.md): the custom-query counterpart
-- [alert-catalog.md](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg): §4 / §4b PostgreSQL alerts
+- [alert-catalog.md](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg): the PostgreSQL alerts
 - Runbooks: [postgresql/](../../../runbooks/postgresql/)

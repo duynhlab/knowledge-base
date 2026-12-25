@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "The observability index connects service and infrastructure telemetry to dashboards, alerts and investigation procedures."
+verified: ""
 ---
 
 # Observability
@@ -16,8 +18,9 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 | Find dashboards, variables and data sources | [Grafana](grafana/README.md) and the [dashboard reference](grafana/dashboard-reference.md) |
 | Query logs and traces beyond seven days | [ClickHouse](../databases/clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
 | Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and Linux qualification. The dashboard remains a candidate |
+| Open the flame graph behind a slow span, choose a profile type for a symptom, or find out why profiles are missing | [Investigate profiles](profiling/investigate-profiles.md) |
 
-## The Four Pillars
+## The four pillars
 
 | Pillar | Tool | Question It Answers | Platform docs | App contract |
 |--------|------|---------------------|---------------|--------------|
@@ -34,6 +37,8 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 | Trace ingest, fan-out and retention | [Signal paths](diagrams/README.md#signal-flow-and-retention), [fan-out diagram](diagrams/README.md#collector-fan-out-and-direct-paths) and [Collector pipelines](opentelemetry/collector.md) |
 | Follow one request through web, logic and core | [Service architecture and APM](instrumentation/README.md#3-layer-service-architecture--apm-integration) |
 | Instrument and test a Go service | [Implementation guide](instrumentation/implement-in-go.md) and [application contract](instrumentation/README.md) |
+| Follow a log record from a Go service through `logger/slogx` to stdout and OTLP | [Logging pipeline](instrumentation/logging-pipeline.md) |
+| Follow application metrics over OTLP to VictoriaMetrics | [Metrics pipeline](instrumentation/metrics-pipeline.md) |
 | Compare Compose and Kind | [Local stack parity matrix](repo:homelab/local-stack/docs/observability.md) for vmagent, vmalert, ClickHouse engine health, Temporal scrape and file-provisioned dashboard twins |
 
 ## Verify telemetry
@@ -41,11 +46,13 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 | Task | Evidence |
 |---|---|
 | Verify Linux delivery | [Kind telemetry checklist](../runbooks/observability/telemetry-kind-verification.md) and [K0–K6 gate](../reliability/kind-e2e-audit.md) |
+| Check the VictoriaMetrics operator, CRDs, scrape targets and alerting rules | [VictoriaMetrics operator stack checks](metrics/victoriametrics-checks.md) |
 | Review cross-signal conformance | [2026-09-16 standards audit](audits/2026-09-16-telemetry-standards.md) including ClickHouse consumers |
 | Check Go paths, reproductions, pins and pipeline gaps | [2026-10-23 implementation audit](audits/2026-10-23-telemetry-implementation.md) |
 | Find documentation gaps | [2026-10-23 documentation review](audits/2026-10-23-telemetry-documentation.md) |
+| See which statements are still in doubt | [Open questions](open-questions.md) |
 
-## Component Inventory
+## Component inventory
 
 The monitoring stack also uses `prometheus-operator-crds`, Grafana Operator and metrics-server.
 
@@ -91,7 +98,7 @@ cluster-scoped CRDs would make upgrades ambiguous.
 | Pyroscope | monitoring | `pyroscope` | 4040 | Continuous profiling |
 | Sloth | monitoring | operator | -- | SLO-to-PrometheusRule generator |
 
-## Correlation: Connecting the Pillars
+## Correlation: connecting the pillars
 
 The investigation flow from alert to root cause:
 
@@ -126,7 +133,7 @@ sequenceDiagram
 | Bring up Kind, publish OCI artifacts or check reconciliation | [Setup commands](../platform/setup.md#make-targets) for `make up`, `make flux-push`, `make flux-sync` and `make flux-status` |
 | Check Flux dependencies and ClickHouse health checks | [Delivery order and gates](diagrams/README.md#delivery-order) |
 
-## Quick Start: Accessing the Stack
+## Quick start: accessing the stack
 
 ```bash
 # Grafana (dashboards, alerts, explore)

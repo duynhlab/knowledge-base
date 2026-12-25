@@ -10,7 +10,7 @@ manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/m
 Zero requests for 10 minutes, but the service had traffic in the prior hour.
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Expected on a rebuilt cluster: read this first
 This alert is **correct and self-resolving** after any bounded burst of traffic

@@ -340,7 +340,7 @@ Both environments use the following signals unless a row specifies otherwise.
   `docs/runbooks/keycloak/`: `KeycloakDown`,
   `KeycloakRestartLoop`, `KeycloakLoginFailureRatioHigh`,
   `KeycloakTokenLatencyHigh`, `KeycloakDbPoolExhausted`. Catalogued in
-  [alert-catalog.md § 2b](../observability/alerting/alert-catalog.md).
+  [alert-catalog.md § Keycloak identity](../observability/alerting/alert-catalog.md#keycloak-identity).
 - **SLOs**: `login-availability` at 99.9 % (login events carrying a non-empty
   `error` label: Keycloak 26.x emits no `login_error` event, so the ratio is
   built from the error label) and `auth-latency` at 95 % under 250 ms.

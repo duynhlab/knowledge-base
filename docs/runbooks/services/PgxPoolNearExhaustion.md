@@ -10,7 +10,7 @@ manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/m
 `pgxpool_acquired_connections` has stayed ≥80% of `pgxpool_max_connections` for 5 minutes (`min_over_time` — sustained, not a spike).
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Diagnosis
 ### Possible causes

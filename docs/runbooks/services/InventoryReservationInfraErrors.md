@@ -80,4 +80,4 @@ RFC-0021 P4 contraction, so a failing reservation write fails orders outright.
 - [`InventoryReserveUnknownSKU`](InventoryReserveUnknownSKU.md) — the data-gap sibling
 - [`InventoryGrpcErrorRatio`](InventoryGrpcErrorRatio.md) — the RPC-level view of the same failures
 - [`docs/services/api/inventory.md`](../../services/api/inventory.md) — reservation contract and outcomes
-- [Alert catalog § 9](../../observability/alerting/alert-catalog.md) — RFC-0021 order-side stock
+- [Alert catalog § RFC-0021 order-side stock](../../observability/alerting/alert-catalog.md#rfc-0021-order-side-stock)

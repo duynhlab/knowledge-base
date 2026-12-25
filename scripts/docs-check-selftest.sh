@@ -53,7 +53,7 @@ expect "verified stale pass" 0 "$(stale old rechecked; stale old cleared; stale 
 
 # Page shape: a clean page of each guide type passes (one of them a reference
 # page that opts in to normative words), each rule fires on its own fixture,
-# and the baseline tolerates, shrinks and refuses to grow.
+# and a constructed baseline tolerates and shrinks.
 shape="$root/shape"
 shapecheck() { python3 -I scripts/docs-shapecheck.py --root "$shape" "$@" || true; }
 expect "shape pass" 0 "$(shapecheck "$shape"/docs/*/pass-*.md)"
@@ -72,10 +72,6 @@ expect "shape normative per page" 3 "$(shapecheck "$shape"/docs/guide/fail-norma
 expect "shape outlink" 2 "$(shapecheck "$shape/docs/guide/fail-outlink.md")"
 expect "shape baseline tolerates" 0 "$(shapecheck --baseline "$shape/baseline-equal.json" "$shape/docs/guide/fail-callout.md")"
 expect "shape baseline shrinks" 1 "$(shapecheck --baseline "$shape/baseline-stale.json" "$shape/docs/guide/fail-callout.md")"
-shape_tmp=$(mktemp -d)
-expect "shape baseline growth refused" 1 "$(shapecheck --update-baseline --baseline "$shape_tmp/new.json" "$shape/docs/guide/fail-callout.md")"
-expect "shape baseline not written" 0 "$(ls "$shape_tmp")"
-rm -rf "$shape_tmp"
 
 [ "$bad" -eq 0 ] && echo "docs-check-selftest: $groups group(s) passed"
 exit "$bad"

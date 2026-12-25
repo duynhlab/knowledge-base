@@ -13,7 +13,7 @@ Per-alert investigation guides for OTLP-based RED/Golden Signal alerts on the
 | Alert rules | [`prometheusrules/microservices/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml) |
 | Recording rules | [`prometheusrules/microservices/recording-rules.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/recording-rules.yaml) |
 | Metrics reference | [`metrics-apps.md`](../../observability/metrics/metrics-apps.md) |
-| Alert catalog | [§1 Microservices](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics) |
+| Alert catalog | [Microservices (RED metrics)](../../observability/alerting/alert-catalog.md#microservices-red-metrics) |
 | Recording rules | [`prometheusrules/microservices/recording-rules.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/recording-rules.yaml) |
 | Alerting strategy | [2-layer architecture](../../observability/alerting/README.md) (threshold + SLO burn-rate) |
 
@@ -46,7 +46,7 @@ Per-alert investigation guides for OTLP-based RED/Golden Signal alerts on the
 ### RFC-0021 stock migration (write path)
 
 Rules: [`prometheusrules/microservices/rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml) ·
-catalog: [§9 RFC-0021 overhaul](../../observability/alerting/alert-catalog.md#9-rfc-0021-order-side-stock)
+catalog: [RFC-0021 order-side stock](../../observability/alerting/alert-catalog.md#rfc-0021-order-side-stock)
 
 These cover a failure class the RED alerts above cannot see: an order and its stock
 can disagree while every service reports perfectly healthy.
@@ -85,7 +85,7 @@ reservation outcomes and gRPC surface directly.
 ### RFC-0021 phase 5 (order aggregate)
 
 Rules: [`prometheusrules/microservices/rfc0021-phase5.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml) ·
-catalog: [§9 RFC-0021 overhaul](../../observability/alerting/alert-catalog.md#9-rfc-0021-order-side-stock)
+catalog: [RFC-0021 order-side stock](../../observability/alerting/alert-catalog.md#rfc-0021-order-side-stock)
 
 Two order states mean **somebody is owed work**, and neither is visible to a RED
 alert: the order is not erroring, it is waiting.
@@ -105,7 +105,7 @@ true.
 ### RFC-0021 phase 6 (payment doubt)
 
 Rules: [`prometheusrules/microservices/rfc0021-phase6.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml) ·
-catalog: [§9b RFC-0021 phase 6](../../observability/alerting/alert-catalog.md#9b-rfc-0021-phase-6-payment-doubt)
+catalog: [RFC-0021 phase 6 (payment doubt)](../../observability/alerting/alert-catalog.md#rfc-0021-phase-6-payment-doubt)
 
 Payment can now record that it does **not know** what the provider did. These
 alerts are what make that state safe rather than a place payments disappear

@@ -16,7 +16,7 @@ runbooks for the platform database layer.
 | Per-db scope | platform: user, notification, shipping, review · product: product, cart, order |
 | **Not in per-db queries** | platform: temporal, temporal_visibility · product: payment, checkout |
 | Query events | one per execution, in ClickHouse `pg_stat_ch` via the pg_stat_ch extension — [query-telemetry.md](query-telemetry.md) |
-| Alerts | 64 rules in `prometheusrules/postgres/` — [alert catalog §4/§4b](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg) |
+| Alerts | 64 rules in `prometheusrules/postgres/` — [alert catalog § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
 | Runbooks | [postgresql/](../../../runbooks/postgresql/README.md) (one file per alert) |
 | Dashboards | pg-query-performance, pg-maintenance, pg-io-waits, CloudNativePG Cluster Overview, postgresql-query-telemetry |
 
@@ -78,7 +78,7 @@ backup nobody watches. Expect `cnpg_io_cluster` values `platform-db`,
 **Alert rules** — chart-generated per cluster under
 `prometheusrules/postgres/{cnpg,cnpg-platform-db}/`, plus `backup-alerts.yaml` and hand-authored
 `deep-signals-alerts.yaml`. Full catalog:
-[alert-catalog §4/§4b](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg).
+[alert-catalog § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg).
 
 **Audit / query-plan logging** — `pgaudit` (`log: "ddl, write"`) and `auto_explain` write to CNPG
 pod logs, tailed by the Vector DaemonSet into VictoriaLogs (no separate exporter):

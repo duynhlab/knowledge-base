@@ -4,6 +4,10 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The pages of `docs/observability/` follow the page standard. 4 pages are split out of them: `instrumentation/logging-pipeline`, `instrumentation/metrics-pipeline`, `metrics/victoriametrics-checks` and `profiling/investigate-profiles`. The domain gains an `open-questions` page with the doubts raised during the rewrite. No fact was checked: every rewritten page has `verified: ""`.
+- Every page under `docs/` now follows the standard, so `knowledge/shape-baseline.json` is gone and `npm run docs:shape` tolerates nothing. `scripts/docs-shapecheck.py` loses `--update-baseline` and `--allow-growth`; `--baseline FILE` stays for a rule that is new.
+- Links under `docs/` follow the moved observability headings, and the CDC rows of the alert catalog lead to the procedures in `cdc/operations`. The renamed anchors are in `knowledge/redirects.json`.
+
 - The pages of `docs/databases/` follow the page standard: 42 pages leave `knowledge/shape-baseline.json`. 5 pages are split out of them: ClickHouse `grafana`, `playground` and `profiling-flame-graphs`; PostgreSQL `authorization-evidence` and `cdc/operations`. The domain gains an `open-questions` page with the doubts raised during the rewrite. No fact was checked: every rewritten page has `verified: ""`.
 - Links under `docs/` follow the moved database headings, and links about a CDC procedure lead to `cdc/operations`. The renamed anchors are in `knowledge/redirects.json`. The PostgreSQL hub lists its monitoring and diagram pages. The test for a README without a type uses a constructed page, since `docs/databases/README.md` is now a hub.
 

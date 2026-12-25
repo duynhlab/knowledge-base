@@ -26,7 +26,7 @@ and status of each alert are in its runbook's frontmatter.
 | Quick facts | |
 |---|---|
 | Alert rules | [`prometheusrules/keda/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml) |
-| Alert catalog | [§8c KEDA autoscaling](../../observability/alerting/alert-catalog.md#8c-keda-autoscaling) |
+| Alert catalog | [KEDA autoscaling](../../observability/alerting/alert-catalog.md#keda-autoscaling) |
 | Dashboard | Kubernetes → **KEDA — Worker Autoscaling** (as-code, [`duynhlab/grafana-dashboards`](https://github.com/duynhlab/grafana-dashboards) `deploy/dashboards/grafanamanifest-keda.yaml`) |
 | Install | [`controllers/keda/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/keda/helmrelease.yaml), wave `keda-local` |
 | Scaler templates | [`apps/order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml), [`apps/checkout-abandon-scaler.yaml`](repo:homelab/kubernetes/apps/checkout-abandon-scaler.yaml) |

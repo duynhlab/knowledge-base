@@ -197,7 +197,7 @@ Nothing else changes. The check and the site read the two files.
 | `outlink` | A relative link that leaves `docs/`. |
 | `verified` | A page whose body changed and whose `verified` value did not. |
 
-Pages written before the standard are listed in `knowledge/shape-baseline.json`. That file only shrinks: a rewrite removes its page from the list, and no page is added.
+Every page follows the standard. No page is exempt, and a finding fails the check.
 
 ## Limits
 

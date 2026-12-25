@@ -1,5 +1,7 @@
 ---
+type: reference
 summary: "The Microservices (OTel) dashboard connects service symptoms to panel queries and related signals."
+verified: ""
 ---
 
 # Microservices dashboard reference
@@ -8,13 +10,15 @@ Use **Microservices → Microservices (OTel)** to locate a service symptom, then
 inspect its query and correlate by service/time with traces and logs. This page
 indexes the V2 artifact inspected on 2026-10-23; it does not certify live panel results.
 
+## Verified artifact
+
 The pinned `v0.9.0` artifact was re-inspected on 2026-12-04. Its panel
 inventory and layout are checked below; query changes must be verified in Kind.
 
 | Item | Evidence |
 |---|---|
 | Dashboard | `microservices-monitoring-001-otel` |
-| Delivery | [OCI pin](repo:homelab/kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml) → Flux → GrafanaManifest |
+| Delivery | OCI pin → Flux → GrafanaManifest (the pin is in [Where it lives](#where-it-lives)) |
 | Verified artifact | `v0.9.0`, source `e0dd18d00fe0ac8faa87465e478f72ba7b4d3098` |
 | Digest | `sha256:c91745fcfb88f9701a2f2667157a185a32bb56fbc822a486e8f6b9f242ae2ca9` |
 | Verification | Generated spec at the tag inspected on 2026-12-04; 35 elements, 7 rows; no live Grafana query |
@@ -108,6 +112,16 @@ known traffic. A synchronized object proves delivery, not query correctness.
 When the OCI pin changes, compare row layout, element keys, variables and query
 expressions from that artifact before updating this reference.
 
-Read [dashboards as code](README.md#dashboards-as-code) for ownership and
-[Dashboard V2](dashboards-v2.md) for delivery mechanics. The Compose JSON twin
-is a different artifact and must be checked independently.
+The Compose JSON twin is a different artifact and must be checked independently.
+
+## Where it lives
+
+| Object | File |
+|---|---|
+| OCI pin of the dashboard artifact | [`kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml`](repo:homelab/kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml) |
+
+## Related
+
+- [Dashboards as code](README.md#dashboards-as-code): ownership.
+- [Dashboard V2](dashboards-v2.md): delivery mechanics.
+- [Histogram guide](../metrics/histograms.md): how to interpret quantiles.

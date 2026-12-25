@@ -149,7 +149,7 @@ answers `stale=false` while every heartbeat is under 120 s old.
 
 Alerts watch the path from both ends: the slots from CNPG's exporter, the
 mirrors from PeerDB's own metrics, and freshness from analytics-service
-([catalog § CDC and analytics](../../../observability/alerting/alert-catalog.md#4d-cdc-and-analytics-rfc-0030)).
+([catalog § CDC and analytics](../../../observability/alerting/alert-catalog.md#cdc-and-analytics-rfc-0030)).
 PeerDB exports OTLP metrics to the platform collector with the `peerdb_` prefix.
 
 ## Roll back
@@ -184,4 +184,4 @@ These traps were learned the hard way (Kind, 2026-10-23).
 - [Commerce CDC with PeerDB](README.md): how the stream works, who may read what, and the alternatives.
 - [Restore and failover drills](../../../runbooks/postgresql/restore-and-failover-drills.md): the switchover drill that the old primary check follows.
 - [Add a secret on a live cluster](../../../runbooks/secrets/add-secret-live-cluster.md): the OpenBAO seeds on a cluster that already exists.
-- [Alert catalog](../../../observability/alerting/alert-catalog.md#4d-cdc-and-analytics-rfc-0030): the CDC and analytics alerts.
+- [Alert catalog](../../../observability/alerting/alert-catalog.md#cdc-and-analytics-rfc-0030): the CDC and analytics alerts.

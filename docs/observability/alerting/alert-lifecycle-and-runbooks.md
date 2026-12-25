@@ -1,23 +1,28 @@
 ---
+type: explanation
 summary: "Alert authors can check signal reliability, describe user impact and connect alerts to on-call procedures."
+verified: ""
 ---
 
 # Alert lifecycle and runbook engineering
 
 An alert is useful only when its signal is trustworthy, its impact is clear,
-and an on-call engineer can take a safe next step.
+and an on-call engineer can take a safe next step. This page is for anyone who
+writes an alert rule or its runbook. It leaves out the deployed rules, which
+are in the [alert catalog](alert-catalog.md).
 
-| Quick facts | |
+## How it works
+
+This is the deployed operating model for VictoriaMetrics alerting. The core
+principle: page on symptoms; use lower-severity signals to explain causes.
+
+| Part | Component |
 |---|---|
-| **Status** | Deployed operating model for VictoriaMetrics alerting |
-| **Rule API** | `PrometheusRule`; VM Operator converts it to `VMRule` |
-| **Evaluator** | VMAlert, using VictoriaMetrics as its datasource |
-| **Router** | VMAlertmanager; grouping, inhibition, silencing, and receivers |
-| **Runbook source** | [`docs/runbooks/`](../../runbooks/README.md) |
-| **Rule catalog** | [Alert catalog](alert-catalog.md) |
-| **Core principle** | Page on symptoms; use lower-severity signals to explain causes |
+| Rule API | `PrometheusRule`; VM Operator converts it to `VMRule` |
+| Evaluator | VMAlert, using VictoriaMetrics as its datasource |
+| Router | VMAlertmanager; grouping, inhibition, silencing, and receivers |
 
-## From rule evaluation to incident response
+### From rule evaluation to incident response
 
 Alerting is a chain, not a YAML expression. A rule may parse while selecting no
 series. A metric may exist while its labels make aggregation wrong. A predicate
@@ -51,7 +56,7 @@ flowchart LR
 Each arrow is a separate failure domain. Debug the chain in order; do not jump
 from “no notification” directly to changing the alert threshold.
 
-## Alert states
+### Alert states
 
 | State | Meaning | What it proves |
 |---|---|---|
@@ -67,7 +72,9 @@ guards when losing the exporter would otherwise make a critical rule disappear.
 
 ## Build a trustworthy alert
 
-### 1. Start from impact
+The five parts below are in order.
+
+### Start from impact
 
 Write one sentence that a user or operator would notice. Examples:
 
@@ -79,7 +86,7 @@ If the sentence describes an internal cause such as high CPU, it normally
 belongs at warning/info severity or on a dashboard unless it predicts a known,
 near-term impact.
 
-### 2. Define the signal contract
+### Define the signal contract
 
 Before writing PromQL/MetricsQL, record:
 
@@ -105,7 +112,7 @@ Three counter traps have each produced an alert that could not fire:
   that matches values by name and dilute a ratio that matches everything.
   Check each numerator and denominator, and name the label sets a ratio uses.
 
-### 3. Test the query in layers
+### Test the query in layers
 
 Evaluate in this order:
 
@@ -119,7 +126,7 @@ Evaluate in this order:
 This catches silent failures such as a wrong `job` value, many-to-many joins,
 or an aggregation that merges replicas which should page independently.
 
-### 4. Choose severity and `for`
+### Choose severity and `for`
 
 | Severity | Use | Expected response |
 |---|---|---|
@@ -132,7 +139,7 @@ the shortest harmful duration and the normal recovery time. A data-loss
 counter can justify a short window; a transient reconcile error normally needs
 longer persistence.
 
-### 5. Design missing-signal behaviour
+### Design missing-signal behaviour
 
 For every rule, ask what happens if its scrape target disappears:
 
@@ -266,7 +273,16 @@ For each deployed rule, the audit checks:
 Manual workflows without an alert remain valid, but their index row must say
 `manual` rather than inflating deployed alert coverage.
 
-## Domain entry points
+## On this platform
+
+| Object | File |
+|---|---|
+| Runbook source | [`docs/runbooks/`](../../runbooks/README.md) |
+| Rule catalog | [Alert catalog](alert-catalog.md) |
+
+## Related
+
+### On this site
 
 - [ClickHouse alerts and runbooks](../../runbooks/clickhouse/README.md)
 - [PostgreSQL alerts and runbooks](../../runbooks/postgresql/README.md)
@@ -274,7 +290,7 @@ Manual workflows without an alert remain valid, but their index row must say
 - [SLO burn-rate alerts](slo-burn-rate-alerts.md)
 - [Alert catalog](alert-catalog.md)
 
-## References
+### External references
 
 - [VictoriaMetrics alerting](https://docs.victoriametrics.com/victoriametrics/vmalert/)
 - [Prometheus alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/)

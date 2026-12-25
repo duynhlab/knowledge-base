@@ -1,30 +1,16 @@
 ---
-summary: "The infra-log pipeline."
+type: explanation
+summary: "How Vector collects the infrastructure logs, parses PostgreSQL plans into their own stream, and reports its own health."
+verified: ""
 ---
 
 # Vector
 
-The **collection agent** of the logs pillar's infra path: one cluster-wide
-DaemonSet that tails the stdout of everything **not** OTel-instrumented —
-databases (including parsed PostgreSQL `auto_explain` plans), the frontend, and
-system pods — and ships it to [VictoriaLogs](victorialogs.md), and since
-2026-09-29 the same lines to ClickHouse (`otel_logs`) through the collector. App pods and the
-Envoy edge ship their own logs over OTLP and are excluded here by label
-([hub](README.md#application-and-infrastructure-log-paths)), with one deliberate carve-out since ADR-061: a
-dedicated source tails the proxy pods again for their **runtime lines only**.
+Vector is the **collection agent** of the logs pillar's infra path: one cluster-wide DaemonSet that tails the stdout of everything **not** OTel-instrumented (databases, including parsed PostgreSQL `auto_explain` plans, the frontend, and system pods) and ships it to [VictoriaLogs](victorialogs.md), and since 2026-09-29 the same lines to ClickHouse (`otel_logs`) through the collector. App pods and the Envoy edge ship their own logs over OTLP and are excluded here by label ([hub](README.md#application-and-infrastructure-log-paths)), with one deliberate carve-out since ADR-061: a dedicated source tails the proxy pods again for their **runtime lines only**.
 
-| | |
-|---|---|
-| **Deployment** | Helm chart `vector` `0.60.0` (Vector 0.60.0), `role: Agent` (DaemonSet), ns `kube-system` |
-| **Sources** | `kubernetes_logs` (`extra_label_selector: platform.duynhlab.dev/otlp-logs!=true`) + `envoy_proxy_logs` (ADR-061: proxy pods only, runtime lines only) |
-| **Sinks** | 3 × VictoriaLogs jsonline (`all`, `pg_plans`, `pg_parse_failures`) + `otel_clickhouse` (OTLP → collector `:4319` → ClickHouse `otel_logs`) + `prometheus_exporter` `:9090` |
-| **Resources** | requests `20m` / `32Mi`, limits `200m` / `256Mi` |
-| **Self-monitoring** | `podMonitor` → VMPodScrape → VMAgent; Grafana dashboard `21954` (provisioned) |
-| **Manifest** | [`kubernetes/infra/controllers/logging/vector/vector.yaml`](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml) |
+## How it works
 
----
-
-## Why Vector still runs (and what it must not read)
+### Why Vector still runs (and what it must not read)
 
 Since RFC-0014 P4 the 10 Go services + 2 workers tee their logs to OTLP, and
 since ADR-060 the Envoy edge does too. Vector remains the agent for everything
@@ -36,24 +22,24 @@ that *can't* do that. Two configuration decisions make the split safe:
   Remove the label from a pod and VictoriaLogs silently holds every line of it
   twice. The label is tied to the same ResourceSet input as `OTEL_LOGS_ENABLED`,
   so flipping a service's `otel_logs_enabled` to `"false"` flips the label with
-  it and Vector resumes tailing instantly — that is the RFC's rollback path.
+  it and Vector resumes tailing instantly. That is the RFC's rollback path.
 - **Tolerations cover the control plane.** A log collector must run on every
   node. Without the control-plane toleration the DaemonSet skipped the tainted
-  control-plane node — which on Kind is exactly where the edge lives
+  control-plane node, which on Kind is exactly where the edge lives
   (`kind-up.sh` labels it `ingress-ready=true` and both Envoy proxy replicas are
-  pinned there). The gateway access log — the first thing you reach for when a
-  route misbehaves — never reached VictoriaLogs, while the Envoy *control-plane*
+  pinned there). The gateway access log (the first thing you reach for when a
+  route misbehaves) never reached VictoriaLogs, while the Envoy *control-plane*
   pod on a worker was collected normally and masked the gap.
 - **The edge-runtime carve-out (ADR-061).** The label exclusion silenced Envoy's
-  *runtime* logs along with the access log — but only the access log has an
+  *runtime* logs along with the access log. But only the access log has an
   OTLP sink, so runtime warnings were collected nowhere. A second
   `kubernetes_logs` source (`envoy_proxy_logs`) selects **only** the proxy pods
   via an existence selector on `gateway.envoyproxy.io/owning-gateway-name`
   (app pods never match it), and `filter_envoy_runtime` keeps only lines not
-  starting with `{` — access logs are our declared JSON format and travel
+  starting with `{`: access logs are our declared JSON format and travel
   OTLP → ClickHouse, so a `{` line here would be a double-store.
 
-## Pipeline
+### Pipeline
 
 ```mermaid
 flowchart LR
@@ -88,15 +74,15 @@ flowchart LR
 |---|---|---|
 | `add_labels` | remap | Builds the stream fields: `service` from the pod's `app` label (pod name as fallback, `"system"` last resort), `namespace`, `pod_name`, `container_name`; keeps `stream` (stdout/stderr) as a regular field; parses the message as JSON to lift `level` when present |
 | `to_otlp` | remap | The `add_labels` output again, reshaped as OTLP `resourceLogs` for the opentelemetry sink: `service.name` from `app.kubernetes.io/name` → `app` → container name, `k8s.*` resource attributes, body = the raw line, `log.source=vector`. OpenBao audit lines (JSON, `type` request/response) also get `event.name=openbao.audit.<type>` and `openbao.request.path`, `.operation`, `.mount_type`, `openbao.auth.display_name`, `openbao.error` |
-| `filter_envoy_runtime` | filter | ADR-061: from the `envoy_proxy_logs` source, keeps only Envoy *runtime* lines (`!starts_with(.message, "{")`) — the access-log JSON travels OTLP → ClickHouse instead |
+| `filter_envoy_runtime` | filter | ADR-061: from the `envoy_proxy_logs` source, keeps only Envoy *runtime* lines (`!starts_with(.message, "{")`). The access-log JSON travels OTLP → ClickHouse instead |
 | `parse_pg_json` | remap | For CNPG `postgres` containers (label `cnpg.io/cluster`): parses the CloudNativePG JSON wrapper into `.log` |
-| `filter_pg_auto_explain` | filter | Keeps only records whose `log.record.message` contains `plan:` — the `auto_explain` signature |
+| `filter_pg_auto_explain` | filter | Keeps only records whose `log.record.message` contains `plan:`, the `auto_explain` signature |
 | `parse_pg_auto_explain` | remap | Extracts the execution plan and its metadata (below); `drop_on_error` + `reroute_dropped` sends parse failures to their own sink instead of losing them |
 
 ### Sinks
 
 All three VictoriaLogs sinks post to `/insert/jsonline` with memory buffers and
-`when_full: drop_newest` — under a burst the pipeline sheds the newest lines
+`when_full: drop_newest`: under a burst the pipeline sheds the newest lines
 rather than blocking the agent. Headers (stream identity per sink) are owned by
 [`victorialogs.md § ingest contract`](victorialogs.md#per-sender-ingest-contract).
 
@@ -111,7 +97,7 @@ rather than blocking the agent. Headers (stream identity per sink) are owned by
 `kubernetes_logs` source attaches reaches VictoriaLogs. Since Vector 0.60 that
 includes `kubernetes.namespace_annotations.*`, the annotations of the pod's
 Namespace, alongside `kubernetes.pod_labels.*` and `kubernetes.namespace_labels.*`.
-The repository declares no Namespace annotations, so the field is empty until a
+The platform declares no Namespace annotations, so the field is empty until a
 controller (Flux, Helm, Kyverno) or an operator adds one; it is kept on purpose
 (#1262, decision 2) so logs can be filtered by namespace annotation.
 `to_otlp` rebuilds its record and `victorialogs_pg_plans` keeps only listed
@@ -131,34 +117,34 @@ GROUP BY ServiceName ORDER BY count() DESC;
 ```
 
 At scale: size buffers up or switch to disk buffers, and drop or sample noisy
-debug lines in a transform *before* they ship — volume control belongs at the
+debug lines in a transform *before* they ship. Volume control belongs at the
 edge of the pipeline, not in the store.
 
 ## PostgreSQL pipeline
 
 The most elaborate thing Vector does here: turn PostgreSQL **`auto_explain`**
-output — the execution plan of every query slower than `1s`, logged by the
-server itself — into a dedicated, queryable VictoriaLogs stream keyed by
+output (the execution plan of every query slower than `1s`, logged by the
+server itself) into a dedicated, queryable VictoriaLogs stream keyed by
 `cluster_name` / `database` / `query_id`. This section walks the record through
 every hop, because two format contracts have to hold for it to work at all.
-What the stream is **for** — the 2am "this query got 10× slower, what plan did
-it run at the time?" investigation — is the
+What the stream is **for** (the 2am "this query got 10× slower, what plan did
+it run at the time?" investigation) is the
 [plan-regression runbook](../../runbooks/postgresql/plan-regression-investigation.md).
 
 ### The two format contracts
 
 1. **CloudNativePG logs JSON.** CNPG always wraps every PostgreSQL log line in
-   its own JSON envelope (`record.message` carries the original PG message) —
-   that part needs no configuration.
+   its own JSON envelope (`record.message` carries the original PG message).
+   That part needs no configuration.
 2. **auto_explain must log JSON too.** The parser reads the payload after
    `plan:` with `parse_json` and extracts JSON-format keys (`Plan`,
-   `Query Text`, `Planning Time`, `Execution Time`) — so every CNPG cluster
+   `Query Text`, `Planning Time`, `Execution Time`), so every CNPG cluster
    that preloads `auto_explain` **must set `auto_explain.log_format: "json"`**
    (`platform-db` and `product-db` `instance.yaml` do). The PostgreSQL default
    is `text`, and with it the pipeline fails *silently and completely*: the
    filter still matches (`plan:` is present), the JSON parse fails, and **every
    plan lands in the `victorialogs_pg_parse_failures` debug sink instead of the
-   plans stream**. That is not hypothetical — the 2026-08-25 audit found
+   plans stream**. That is not hypothetical: the 2026-08-25 audit found
    exactly this live (plans stream **0** records over 6h, failure stream 8)
    because the parameter was missing; adding it fixed the pipeline within one
    config reload, no restart.
@@ -192,8 +178,8 @@ sequenceDiagram
     end
 ```
 
-**Hop 0 — what PostgreSQL writes** (real line from `product-db-1`, abridged;
-note the PG message is a *string embedded in* CNPG's envelope, and `query_id`
+**Hop 0: what PostgreSQL writes** (real line from `product-db-1`, abridged;
+the PG message is a *string embedded in* CNPG's envelope, and `query_id`
 is already there because `compute_query_id = auto` + `pg_stat_statements`
 preloaded turns it on):
 
@@ -204,25 +190,25 @@ preloaded turns it on):
    "query_id":"-5191732810777595558"}}
 ```
 
-**Hop 1 — `parse_pg_json`.** Scoped to `container_name == "postgres"` on pods
+**Hop 1: `parse_pg_json`.** Scoped to `container_name == "postgres"` on pods
 labelled `cnpg.io/cluster`: parses the envelope into `.log` and **deletes
 `.message`**. This deletion matters later: a record that dies downstream
 carries no `message` field, which is why failure-sink records render as
 `missing _msg field` in VictoriaLogs.
 
-**Hop 2 — `filter_pg_auto_explain`.** Keeps only events whose
-`.log.record.message` contains `plan:` — the auto_explain signature. Everything
-else from the postgres container (startup chatter, **pgaudit** rows) simply
+**Hop 2: `filter_pg_auto_explain`.** Keeps only events whose
+`.log.record.message` contains `plan:`, the auto_explain signature. Everything
+else from the postgres container (startup chatter, **pgaudit** rows)
 doesn't enter this pipeline; it still reaches VictoriaLogs via `add_labels` →
 `victorialogs_all`, because both transforms read from the same source.
 
-**Hop 3 — `parse_pg_auto_explain`**, the parser, condensed from its 10 VRL
+**Hop 3: `parse_pg_auto_explain`**, the parser, condensed from its 10 VRL
 steps:
 
 1. Read `.log.record.message`; abort (→ failure sink) if missing.
-2. Split it at `plan:` — the left half holds `duration: X ms`, the right half
+2. Split it at `plan:`. The left half holds `duration: X ms`, the right half
    is the plan payload.
-3. `parse_json` the payload — **the step that hard-requires
+3. `parse_json` the payload: **the step that hard-requires
    `log_format: json`**; abort with a structured `json_parse_failure` error on
    anything else.
 4. Promote the metadata that becomes the record's identity and query fields:
@@ -237,11 +223,11 @@ steps:
    | `planning_time_ms`, `execution_time_ms` | plan JSON, when present |
 
 5. Build a human `message` (`Query plan for queryid=… (duration=…ms)`).
-6. `del(.kubernetes)`, `del(.log)` — the stored record keeps only the fields
+6. `del(.kubernetes)`, `del(.log)`: the stored record keeps only the fields
    above.
 
-**Hop 4 — the sink.** `victorialogs_pg_plans` ships with `VL-Msg-Field:
-plan_json` and `VL-Stream-Fields: cluster_name,namespace,database,query_id` —
+**Hop 4: the sink.** `victorialogs_pg_plans` ships with `VL-Msg-Field:
+plan_json` and `VL-Stream-Fields: cluster_name,namespace,database,query_id`,
 so in Grafana the *plan itself* is the log body, and the stream identity is
 the query, not the pod. The record that lands (real, after the fix):
 
@@ -261,16 +247,16 @@ Anything the parser aborts on is **not** lost: `drop_on_error` +
 also `log()`s a structured warn/error naming the failing step
 (`missing_field` / `split_failure` / `json_parse_failure`) with the cluster and
 a 100-char `json_preview`. So "plans are missing" is always diagnosable from
-Grafana: **read the failure stream first** — if plans are landing there, the
+Grafana: **read the failure stream first**. If plans are landing there, the
 parser is telling you which contract broke.
 
 **pgaudit** rows (`pgaudit.log = 'ddl, write'`, enabled on all CNPG clusters)
 take the ordinary path instead: they are CNPG-JSON like everything else from the
 `postgres` container but contain no `plan:`, so they flow through `add_labels` →
-`victorialogs_all` **unparsed** — the CNPG envelope (with its
+`victorialogs_all` **unparsed**. The CNPG envelope (with its
 `"logger":"pgaudit"` key) is the stored `_msg`, surfaced at query time via
 `unpack_json` ([recipe](logsql-guide.md#pgaudit-rides-the-infra-stream-as-raw-cnpg-json)).
-There are **no per-cluster logging sidecars** — one DaemonSet covers audit rows
+There are **no per-cluster logging sidecars**: one DaemonSet covers audit rows
 and plans alike.
 
 ## Self-monitoring
@@ -278,7 +264,7 @@ and plans alike.
 Vector exposes its own metrics in Prometheus text format (`internal_metrics`
 source → `prometheus_exporter` sink on `:9090`). The chart's
 `podMonitor.enabled: true` creates a `PodMonitor`, the VM Operator converts it
-to a `VMPodScrape`, and VMAgent scrapes it into VMSingle — so pipeline health is
+to a `VMPodScrape`, and VMAgent scrapes it into VMSingle, so pipeline health is
 queryable like any other workload.
 
 ```promql
@@ -289,9 +275,9 @@ rate(vector_component_sent_bytes_total{component_name=~"victorialogs.*"}[5m])  #
 vector_buffer_size_events                                          # buffer depth
 ```
 
-The **Vector dashboard (Grafana.com ID `21954`) is provisioned by GitOps** —
-[`grafana-dashboard-vector.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-vector.yaml),
-folder *Platform / Infrastructure* — covering events/sec, error rates, buffer
+The **Vector dashboard (Grafana.com ID `21954`) is provisioned by GitOps**
+(`grafana-dashboard-vector.yaml`, folder *Platform / Infrastructure*),
+covering events/sec, error rates, buffer
 utilization, and throughput. Known gap since Vector 0.58: the board is the
 upstream revision, and its buffer-bytes panel still reads the removed
 `vector_buffer_byte_size` gauge, so it stays empty; the replacement is
@@ -317,7 +303,7 @@ kubectl run -it --rm debug --image=curlimages/curl -- \
   curl -s http://vlsingle-victoria-logs.monitoring.svc:9428/health
 ```
 
-If a *specific* pod is missing while others arrive, check its labels — a pod
+If a *specific* pod is missing while others arrive, check its labels: a pod
 carrying `platform.duynhlab.dev/otlp-logs=true` is deliberately not tailed
 (its logs should be arriving via the Collector instead).
 
@@ -326,7 +312,7 @@ carrying `platform.duynhlab.dev/otlp-logs=true` is deliberately not tailed
 Checklist in root-cause order (1 and 3 are what the 2026-08-25 audit actually
 found and used):
 
-1. **`auto_explain.log_format` must be `json`** — the [format contract](#the-two-format-contracts).
+1. **`auto_explain.log_format` must be `json`**: the [format contract](#the-two-format-contracts).
    With the PG default `text`, *every* plan silently lands in the failure sink
    and the plans stream stays at zero:
    ```bash
@@ -335,9 +321,9 @@ found and used):
    ```
 2. **auto_explain loaded and the threshold reachable?**
    `show shared_preload_libraries;` must include `auto_explain`, and the test
-   query must exceed `log_min_duration` (1s here) — use
+   query must exceed `log_min_duration` (1s here): use
    `SELECT pg_sleep(1.3);`, not `pg_sleep(1)` sitting exactly on the threshold.
-3. **Read the failure stream first** — the parser says *why* it dropped:
+3. **Read the failure stream first**: the parser says *why* it dropped.
    ```logsql
    _stream:{"kubernetes.container_name"="postgres"} _time:1h
    ```
@@ -358,11 +344,40 @@ Reduce the buffer on the big sink in the HelmRelease (`victorialogs_all` →
 `buffer.max_events: 10000` is the knob), or move it to a disk buffer.
 
 Query-side symptoms (logs ingested but blank in Grafana) are
-[`victorialogs.md § Troubleshooting`](victorialogs.md#troubleshooting--logs-ingested-but-blank-in-grafana).
+[`victorialogs.md § Troubleshooting`](victorialogs.md#troubleshooting-logs-ingested-but-blank-in-grafana).
 
-## References
+## On this platform
+
+| Item | Value |
+|---|---|
+| **Deployment** | Helm chart `vector` `0.60.0` (Vector 0.60.0), `role: Agent` (DaemonSet), ns `kube-system` |
+| **Sources** | `kubernetes_logs` (`extra_label_selector: platform.duynhlab.dev/otlp-logs!=true`) + `envoy_proxy_logs` (ADR-061: proxy pods only, runtime lines only) |
+| **Sinks** | 3 × VictoriaLogs jsonline (`all`, `pg_plans`, `pg_parse_failures`) + `otel_clickhouse` (OTLP → collector `:4319` → ClickHouse `otel_logs`) + `prometheus_exporter` `:9090` |
+| **Resources** | requests `20m` / `32Mi`, limits `200m` / `256Mi` |
+| **Self-monitoring** | `podMonitor` → VMPodScrape → VMAgent; Grafana dashboard `21954` (provisioned) |
+
+| Object | File |
+|---|---|
+| Vector manifest | [`kubernetes/infra/controllers/logging/vector/vector.yaml`](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml) |
+| Vector dashboard | [`grafana-dashboard-vector.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-vector.yaml) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| `auto_explain` plans collected | Queries slower than `1s` |
+| VictoriaLogs sink buffers when full | `drop_newest`: the newest lines are shed |
+| Vector-specific alert rules | None deployed |
+| Dashboard buffer-bytes panel | Empty since Vector 0.58 |
+
+## Related
+
+### On this site
 
 - [Logging hub](README.md) · [VictoriaLogs store](victorialogs.md) · [LogsQL guide](logsql-guide.md)
+- [PostgreSQL metrics hub](../../databases/postgresql/monitoring/README.md): the metrics-side view of the same CNPG clusters.
+
+### External references
+
 - [Vector docs](https://vector.dev/docs/) ·
   [VictoriaLogs Vector setup](https://docs.victoriametrics.com/victorialogs/data-ingestion/vector)
-- [PostgreSQL metrics hub](../../databases/postgresql/monitoring/README.md) — the metrics-side view of the same CNPG clusters

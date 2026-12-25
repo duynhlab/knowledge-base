@@ -18,7 +18,7 @@ Renaming it would break every runbook link and the alert history, so the name
 stayed. See [alert catalog — cause-vs-symptom notes](../../observability/alerting/alert-catalog.md#noise--cause-vs-symptom-notes).
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 **Fires when**: P95 latency exceeds 2 seconds for 5 minutes.
 
