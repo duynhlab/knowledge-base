@@ -47,7 +47,7 @@ For a deeper derivation see the [SRE Workbook chapter on alerting on SLOs](https
 
 ## 2. What Sloth generates per SLO
 
-Each `PrometheusServiceLevel` produces a `PrometheusRule` containing **recording rules**; the **2 alerts per SLO** are emitted beside it with a minimum-events guard (see [Minimum-events guard](#minimum-events-guard)). With 9 HTTP services (inventory opts out of the chart SLOs) covered by 2 SLOs each (availability and latency), inventory by 2 gRPC SLOs, and Keycloak by 2 hand-written identity SLOs (`login-availability`, `auth-latency` — [`keycloak-login-slo.yaml`](../../../kubernetes/infra/configs/observability/sloth/keycloak-login-slo.yaml)), that is **22 SLOs / 44 alerts**.
+Each `PrometheusServiceLevel` produces a `PrometheusRule` containing **recording rules**; the **2 alerts per SLO** are emitted beside it with a minimum-events guard (see [Minimum-events guard](#minimum-events-guard)). With 9 HTTP services (inventory opts out of the chart SLOs) covered by 2 SLOs each (availability and latency), inventory by 2 gRPC SLOs, and Keycloak by 2 hand-written identity SLOs (`login-availability`, `auth-latency` — [`keycloak-login-slo.yaml`](repo:homelab/kubernetes/infra/configs/observability/sloth/keycloak-login-slo.yaml)), that is **22 SLOs / 44 alerts**.
 
 ### Minimum-events guard
 
@@ -71,7 +71,7 @@ the work:
 | SLOs | Where the alerts live | `N` |
 |---|---|---|
 | 9 HTTP services × 2 | `slo` chart `templates/prometheusrule.yaml` (`<service>-slo-burn`) | `minEvents` (10) |
-| inventory × 2, keycloak × 2 | [`sloth/slo-alerts.yaml`](../../../kubernetes/infra/configs/observability/sloth/slo-alerts.yaml) | 10 |
+| inventory × 2, keycloak × 2 | [`sloth/slo-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/sloth/slo-alerts.yaml) | 10 |
 
 `sloth_id`, `sloth_slo` and `sloth_service` survive on the result series, so the
 Alertmanager routes and inhibitions that match them are unchanged. Accepted

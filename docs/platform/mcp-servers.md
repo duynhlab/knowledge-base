@@ -16,7 +16,7 @@ an IDE or CLI — against live cluster data, not stale copies.
 > they were unused, and they were the largest idle consumers on the Kind host —
 > `victoria-metrics-mcp` alone held **662Mi**. Three lines are commented out and
 > re-enabling means uncommenting them: `- mcp.yaml` in
-> [`clusters/local/kustomization.yaml`](../../kubernetes/clusters/local/kustomization.yaml),
+> [`clusters/local/kustomization.yaml`](repo:homelab/kubernetes/clusters/local/kustomization.yaml),
 > `- grafana-service-account-mcp.yaml` in the Grafana configs kustomization (it
 > minted the Viewer token, which has no consumer while the server is off), and
 > `- routes/mcp.yaml` in the Envoy Gateway configs kustomization (the HTTPRoutes
@@ -148,7 +148,7 @@ not pod-network ingress.
 
 ### Crush (CLI agent — primary)
 
-The repo-root [`.crush.json`](../../.crush.json) is committed and points at
+The repo-root [`.crush.json`](repo:homelab/.crush.json) is committed and points at
 the gateway hostnames — Crush picks it up automatically in this project:
 
 ```json
@@ -537,7 +537,7 @@ The second one changed meaning with [ADR-062](../decisions/adr/ADR-062-staff-gro
 When this section was written, Grafana ran anonymous with `org_role: Admin`,
 so the Viewer token was a *downgrade* from what an unauthenticated caller
 already had. Since ADR-062, anonymous is **Viewer**
-([grafana.yaml](../../kubernetes/infra/configs/observability/grafana/grafana.yaml))
+([grafana.yaml](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana.yaml))
 and Admin requires a staff SSO login — the MCP's Viewer token is now simply
 the least-privilege machine identity it needs, equal to anonymous, and the
 control that matters is the explicit role pin surviving any future change to

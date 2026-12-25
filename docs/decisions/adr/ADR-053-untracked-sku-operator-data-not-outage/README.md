@@ -35,7 +35,7 @@ A product created through the Backoffice Catalog gets no inventory balance row,
 and nothing ever creates one. [RFC-0021](../../rfc/RFC-0021/) retired the
 product-side stock column and the phase-2 backfill; balances since arrive only
 from the dev seed (SKUs 1–13) or an explicit `RECEIVE` movement.
-[`docs/services/api/inventory.md`](../../../services/api/inventory.md#known-gaps) records the result
+[`docs/services/api/inventory.md`](../../../services/api/inventory.md#limits) records the result
 honestly: *"there is no automated path that notices a new catalog SKU and gives
 it a balance … nothing prevents the state."*
 

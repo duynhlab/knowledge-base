@@ -251,7 +251,7 @@ decision requires a new ADR that supersedes this one.
 - [ADR-043](../ADR-043-oidc-browser-workload-trust/) — the browser auth model held unchanged
 - [ADR-048](../ADR-048-admin-portal-no-bff/) — direct-to-edge calling, which both SPAs follow
 - [`docs/services/communication.md`](../../../services/communication.md) — the contracts the SPA consumes
-- [`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) — Phase B, rewritten by this work
+- [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — Phase B, rewritten by this work
 
 ## History
 

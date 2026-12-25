@@ -64,7 +64,7 @@ replicated system whose availability is governed by quorum arithmetic.
 | `ephemeral node` | A znode that Keeper deletes automatically when its owning session ends — the liveness primitive |
 | `leader` | The Raft member that orders writes for the current term; followers replicate its log and can serve reads |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -162,16 +162,16 @@ keeps reading existing data. (Inference — from the invariants above and the
 deployed topology; not failure-injected on this cluster, per the
 [audit's scope](../audits/2026-09-10-kind.md#scope-and-safety).)
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Standalone Keeper ensemble | CHK `keeper`: 3 members, one per node, `clickhouse/clickhouse-keeper:26.8`, 2Gi PVC each — external to the database pods so a database restart never destabilizes quorum | [`clickhousekeeperinstallation.yaml`](../../../../kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml) | Repository fact |
+| Standalone Keeper ensemble | CHK `keeper`: 3 members, one per node, `clickhouse/clickhouse-keeper:26.8`, 2Gi PVC each — external to the database pods so a database restart never destabilizes quorum | [`clickhousekeeperinstallation.yaml`](repo:homelab/kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml) | Repository fact |
 | Client / Raft / metrics ports | `keeper-svc` exposes 2181 (ZooKeeper-compatible client), 9444 (Raft), 7000 (Prometheus) | same manifest | Repository fact |
 | Four-letter-word admin commands | Whitelist narrowed to `ruok,mntr,srvr,stat,conf` (upstream default allows more) | same manifest; [Keeper guide — 4lw](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper) | Repository fact |
-| CHI→CHK by-name reference | The CHI names `keeper`; the operator resolves endpoints **once** and fails open — an empty `<zookeeper>` section reconciles "successfully" if Keeper pods are absent. The Flux wave `clickhouse-local` dependsOn `clickhouse-keeper-local` exists precisely to prevent that ordering | [CHI keeper comment](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
+| CHI→CHK by-name reference | The CHI names `keeper`; the operator resolves endpoints **once** and fails open — an empty `<zookeeper>` section reconciles "successfully" if Keeper pods are absent. The Flux wave `clickhouse-local` dependsOn `clickhouse-keeper-local` exists precisely to prevent that ordering | [CHI keeper comment](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
 | Quorum health alerting | `ClickHouseKeeperNoLeader` (critical), `ClickHouseKeeperQuorumDegraded`, `ClickHouseKeeperSessionLost`, `ClickHouseZooKeeperExceptions` | [Keeper runbooks](../../../runbooks/clickhouse/README.md) | Repository fact |
-| Bootstrap gate on session health | The schema job refuses to run DDL while any replica reports `is_readonly != 0` or missing active replicas | [`job.yaml`](../../../../kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
+| Bootstrap gate on session health | The schema job refuses to run DDL while any replica reports `is_readonly != 0` or missing active replicas | [`job.yaml`](repo:homelab/kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
 
 Why external and why three: one Keeper member per node means the loss of any
 single node costs at most one database replica *and* one Keeper member — both
@@ -180,7 +180,7 @@ tolerates zero failures); the reasoning is owned by
 [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md#decision)
 and the manifest header.
 
-## Observe it on the live cluster
+## Observe it
 
 Two views of the same health: what a database replica knows about its session,
 and what the tree for database `otel` looks like.
@@ -334,7 +334,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The failure budget of a 3-member ensemble and what exactly stops when it
       is exceeded.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Replication](05-replication.md) — the consumer of everything Keeper stores
 - [Keeper runbooks index](../../../runbooks/clickhouse/README.md) — per-alert
@@ -345,7 +347,7 @@ Before continuing, explain these without rereading the chapter:
 - [Failure reasoning](11-failure-recovery.md) — Keeper's place in the
   diagnosis order
 
-## References
+### External references
 
 - [ClickHouse Keeper guide](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper) — Raft, 4lw commands, quorum recovery
 - [Data replication — recovery after failures](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication)

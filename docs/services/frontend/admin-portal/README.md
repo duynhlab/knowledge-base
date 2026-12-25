@@ -19,7 +19,7 @@ rejected at the edge as wrong-issuer before any role logic runs.
 | **Role gate** | realm role `backoffice_admin`; enforced **in-service** (`staffauthmw: true` on seven services), not at the edge |
 | **Audience it calls** | `/{service}/v1/protected/…` on seven services |
 | **Decisions** | [ADR-048](../../../decisions/adr/ADR-048-admin-portal-no-bff/) (no BFF) · [ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/) (the stack) · [ADR-047](../../../decisions/adr/ADR-047-protected-apis-on-owning-services/) (`/protected/`) · [ADR-050](../../../decisions/adr/ADR-050-separate-staff-identity-realm/) (the staff realm) |
-| **Manifests** | [`backoffice-rs.yaml`](../../../../kubernetes/apps/backoffice-rs.yaml) · [`routes/backoffice.yaml`](../../../../kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
+| **Manifests** | [`backoffice-rs.yaml`](repo:homelab/kubernetes/apps/backoffice-rs.yaml) · [`routes/backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
 
 ---
 
@@ -89,7 +89,7 @@ resolves itself rather than a request path.
 `/protected/` route groups carry a `jwt-edge-staff` SecurityPolicy pinned to the
 staff issuer — `product`, `inventory`, `order`, `payment`, `shipping`, `user`,
 `analytics`
-([`policies/security-jwt.yaml`](../../../../kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml)).
+([`policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml)).
 The role gate on `backoffice_admin` lives in the services: the ResourceSet injects
 the staff issuer and JWKS URL into the seven that carry the `staffauthmw: true`
 flag, and the service's own middleware does the role check.
@@ -106,12 +106,12 @@ in local-stack, `backoffice.duynh.me` in the cluster.
 
 **CORS.** `https://backoffice.duynh.me` is an allowed origin on the gateway's
 `cors-policy`
-([`policies/security-cors.yaml`](../../../../kubernetes/infra/configs/envoy-gateway/policies/security-cors.yaml)) —
+([`policies/security-cors.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-cors.yaml)) —
 the portal is its own host, so every API call it makes is cross-origin.
 
 ## Edge exposure
 
-[`routes/backoffice.yaml`](../../../../kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml)
+[`routes/backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml)
 is a single `PathPrefix: /` rule on `backoffice.duynh.me` pointing at the
 `admin-service` Service on port 80. It sets four response headers and strips one:
 
@@ -215,7 +215,7 @@ Each verified against the manifests:
 
 - **No NetworkPolicy for the `backoffice` namespace.** Every service namespace
   has one; this one does not, and
-  [`network-policies/identity.yaml`](../../../../kubernetes/infra/configs/network-policies/identity.yaml)
+  [`network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml)
   names the omission itself — *"Still NOT listed: frontend and backoffice"*.
 - **No rate limit and no CIDR fence on the route.** `btp-api` covers the API
   routes and `admin-cidr-internal` covers the monitoring UIs; neither targets

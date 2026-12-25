@@ -23,7 +23,7 @@ adoption_note: "Kind rows converted and proven; compose rows verified on a live 
 ## Context
 
 The platform has two release gates, and both are prose:
-[`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) (52
+[`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) (52
 rows) and [`kind-e2e-audit.md`](../../../reliability/kind-e2e-audit.md) (52 rows).
 A row is a `curl` to paste and a status code to read. There is no `make` target
 for e2e, so nothing — no CI job, no tag script, no human in a hurry — can depend
@@ -88,7 +88,7 @@ nobody had observed move.
 
 We will keep both runbooks as the authority on *what* is asserted, and move the
 *asserting* of HTTP-shaped rows into a k6 suite at
-[`scripts/k6/`](../../../../scripts/k6/), driven by `make e2e GATE=compose|kind`.
+[`scripts/k6/`](repo:homelab/scripts/k6/), driven by `make e2e GATE=compose|kind`.
 
 Each unit in the suite is one audit row. A unit declares a row id **per gate**,
 because the two runbooks number the same assertion differently and some rows

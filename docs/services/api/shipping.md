@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Shipping provides rate estimates, creates shipments and tracks their progress."
 ---
 
@@ -8,17 +9,17 @@ Shipping turns "an order that must move" into a tracked shipment — and turns "
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`shipping.yaml`](../../../kubernetes/apps/services/shipping.yaml) |
-| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [Code map](#code-map) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`shipping.yaml`](repo:homelab/kubernetes/apps/services/shipping.yaml) |
+| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [Where it lives](#where-it-lives) |
 | **HTTP server** | public + internal + protected · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/shipping/v1/public/` and `/protected/`; internal lookup stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/shipping/v1/public/` and `/protected/`; internal lookup stays off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | quote and shipment RPCs · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | Shipment-step gRPC participant | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | None | None | — |
 
-Known gaps: [no-caller route and unpersisted address](#known-gaps).
+Limits: [no-caller route and unpersisted address](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -28,16 +29,6 @@ Known gaps: [no-caller route and unpersisted address](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | Tracking number and order linkage; request address is accepted but not persisted |
 | **Design records** | [RFC-0003](../../decisions/rfc/RFC-0003/) (saga participant) · [RFC-0015](../../decisions/rfc/RFC-0015/) (quote authority) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | Participant (gRPC) |
-| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
-| **This service's steps** | `CreateShipment`, `CancelShipment` (compensation — also the `CancellationWorkflow`'s unwind step, and `GetShipmentByOrder` gates the cancel policy, RFC-0021 P5) |
-| **Idempotency** | order id — `UNIQUE (order_id)` + `ON CONFLICT` makes replays return the existing shipment |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
 
@@ -84,32 +75,7 @@ flowchart LR
 Shipping is a **leaf service**: it dials nothing east-west (gRPC client: None).
 Every caller reaches it either through the edge (public HTTP) or directly on `:9090`
 inside the cluster, fenced by NetworkPolicy (see
-[Callers & dependencies](#callers--dependencies)).
-
-## Data model
-
-One table — `shipments` (`db/migrations/sql/`):
-
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | `SERIAL PK` | |
-| `order_id` | `INTEGER NOT NULL UNIQUE` | References `order.orders.id` — cross-service, **no FK**; `UNIQUE` (migration `000004`) is the saga idempotency invariant |
-| `tracking_number` | `VARCHAR(100) NOT NULL UNIQUE` | Saga-created shipments use `MOP%010d` of the order id (e.g. `MOP0000000042`) |
-| `carrier` | `VARCHAR(50)` | `MOP Express` for saga-created rows; seed rows use USPS/FedEx/UPS |
-| `status` | `VARCHAR(50)` | `pending` (default) → `in_transit` → `delivered`; `cancelled` via compensation |
-| `estimated_delivery` | `TIMESTAMP` | Set to now + 5 days at creation |
-| `created_at`, `updated_at` | `TIMESTAMP` | |
-
-Two rate surfaces are **not** in the database:
-
-- **Quote rates** (`internal/logic/v1/quote.go`) — a static in-code method × region
-  table (RFC-0015 P3): `standard`/`express` × domestic (`VN`) vs rest-of-world,
-  int64 **minor units** (e.g. standard domestic = 300 = $3.00). Real carrier
-  tables can replace it without changing the gRPC contract.
-- **Estimate formula** (`internal/logic/v1/service.go`) — deterministic demo math
-  for the public estimate: base $5 + $1.5/kg + $10 if origin ≠ destination;
-  3–5 days, +2 for > 10 kg. Dollars on the wire (`estimated_cost`), unlike the
-  quote path.
+[Callers & dependencies](#callers-and-dependencies)).
 
 ## HTTP API
 
@@ -123,7 +89,7 @@ conventions (error envelope, snake_case, data types): [api.md](../communication.
 | `GET` | `/shipping/v1/public/shipments/estimate` | Public | Implemented | Estimate cost and days from origin, destination, weight |
 | `GET` | `/shipping/v1/internal/shipments/orders/:orderId` | Internal | No caller | HTTP twin of the gRPC order lookup — order calls gRPC instead |
 
-### Track shipment — `GET /shipping/v1/public/shipments/track`
+### Track shipment: `GET /shipping/v1/public/shipments/track`
 
 Query: `tracking_number` (preferred). The legacy `trackingId` query remains
 accepted for compatibility.
@@ -140,7 +106,7 @@ accepted for compatibility.
 }
 ```
 
-### Estimate shipping — `GET /shipping/v1/public/shipments/estimate`
+### Estimate shipping: `GET /shipping/v1/public/shipments/estimate`
 
 | Query | Required | Validation |
 |-------|----------|------------|
@@ -188,9 +154,44 @@ Runtime model — addressing, dual-port, load balancing:
 
 Checkout treats shipping as the fee authority: the quote crosses to order during
 confirm so the saga charges exactly the total the SPA displayed
-([checkout.md § Totals](./checkout.md#totals-p3-implemented--one-composition-rule-owned-by-sql)).
+([checkout.md § Totals](./checkout.md#totals-p3-implemented-one-composition-rule-owned-by-sql)).
 
-## Business rules & techniques
+## Data model
+
+One table — `shipments` (`db/migrations/sql/`):
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `SERIAL PK` | |
+| `order_id` | `INTEGER NOT NULL UNIQUE` | References `order.orders.id` — cross-service, **no FK**; `UNIQUE` (migration `000004`) is the saga idempotency invariant |
+| `tracking_number` | `VARCHAR(100) NOT NULL UNIQUE` | Saga-created shipments use `MOP%010d` of the order id (e.g. `MOP0000000042`) |
+| `carrier` | `VARCHAR(50)` | `MOP Express` for saga-created rows; seed rows use USPS/FedEx/UPS |
+| `status` | `VARCHAR(50)` | `pending` (default) → `in_transit` → `delivered`; `cancelled` via compensation |
+| `estimated_delivery` | `TIMESTAMP` | Set to now + 5 days at creation |
+| `created_at`, `updated_at` | `TIMESTAMP` | |
+
+Two rate surfaces are **not** in the database:
+
+- **Quote rates** (`internal/logic/v1/quote.go`) — a static in-code method × region
+  table (RFC-0015 P3): `standard`/`express` × domestic (`VN`) vs rest-of-world,
+  int64 **minor units** (e.g. standard domestic = 300 = $3.00). Real carrier
+  tables can replace it without changing the gRPC contract.
+- **Estimate formula** (`internal/logic/v1/service.go`) — deterministic demo math
+  for the public estimate: base $5 + $1.5/kg + $10 if origin ≠ destination;
+  3–5 days, +2 for > 10 kg. Dollars on the wire (`estimated_cost`), unlike the
+  quote path.
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | Participant (gRPC) |
+| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
+| **This service's steps** | `CreateShipment`, `CancelShipment` (compensation — also the `CancellationWorkflow`'s unwind step, and `GetShipmentByOrder` gates the cancel policy, RFC-0021 P5) |
+| **Idempotency** | order id — `UNIQUE (order_id)` + `ON CONFLICT` makes replays return the existing shipment |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+## Business rules
 
 ### Quote vs shipment: two lifecycles, one service
 
@@ -220,7 +221,7 @@ needs: the layer above never has to distinguish first-run from replay (the
 return identical data, and error mapping is per-transport (`InvalidArgument` vs
 `400 VALIDATION_ERROR`).
 
-### Protected (Backoffice — RFC-0023 Train 3)
+### Protected (Backoffice, RFC-0023 Train 3)
 
 Staff-realm guard chain per [api.md § Protected route conventions](../communication.md#protected-route-conventions).
 Shipping's **first authmw wiring**; shipments have no owner scope.
@@ -230,7 +231,7 @@ Shipping's **first authmw wiring**; shipments have no owner scope.
 | `GET` | `/shipping/v1/protected/shipments?status=` | Cross-customer list, newest first; the status filter accepts only the as-built vocabulary (`pending`/`cancelled` written by code, `in_transit`/`delivered` seed-only). No FSM exists → no transitions exposed |
 | `GET` | `/shipping/v1/protected/shipments/:id` | Operator case view by primary key |
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Caller | Transport | Calls | Why |
 |--------|-----------|-------|-----|
@@ -241,21 +242,10 @@ Shipping's **first authmw wiring**; shipments have no owner scope.
 
 Dependencies: the `shipping` database only — shipping dials no other service.
 
-**NetworkPolicy fence** ([network-policies/shipping.yaml](../../../kubernetes/infra/configs/network-policies/shipping.yaml)):
+**NetworkPolicy fence** ([network-policies/shipping.yaml](repo:homelab/kubernetes/infra/configs/network-policies/shipping.yaml)):
 default deny-all ingress; `envoy-gateway` and `order` namespaces may reach `:8080` + `:9090`;
 `checkout` may reach `:9090` **only** (it prices quotes, never the HTTP API). The
 east-west gRPC surface is unauthenticated by design — the policy is the fence.
-
-## Known gaps
-
-- **Internal HTTP twin — No caller.** `GET /shipping/v1/internal/shipments/orders/:orderId`
-  mirrors the gRPC lookup; order migrated to gRPC, so the route is kept documented
-  but has no live consumer.
-- **`CreateShipmentRequest.address` not persisted.** Accepted for forward
-  compatibility; the shipment row stores no destination yet.
-- **Estimate is demo math.** The public estimate is a deterministic formula, not a
-  carrier integration; the quote rate table is likewise static in code.
-- **gRPC mTLS — Planned** (RFC-0020 research; see [Service contracts](../README.md#service-contracts)).
 
 ## Operations
 
@@ -267,7 +257,7 @@ east-west gRPC surface is unauthenticated by design — the policy is the fence.
   `TRACING_ENABLED`, `OTEL_SAMPLE_RATE`, `LOG_LEVEL`, `SHUTDOWN_TIMEOUT`, `READINESS_DRAIN_DELAY`.
 - **Database:** app connects through `platform-db-pooler-rw.platform:5432`
   (pool max 30); migrations run against `platform-db-rw` directly
-  ([shipping.yaml](../../../kubernetes/apps/services/shipping.yaml)).
+  ([shipping.yaml](repo:homelab/kubernetes/apps/services/shipping.yaml)).
 - **Business metrics** (RFC-0017 W2, OTLP → VictoriaMetrics): `shipment_created_total{outcome}`
   (is `CreateShipment` failing the saga?), `shipment_cancelled_total{outcome}`
   (is the compensation failing?), `shipment_lookup_total{kind, found}` (track vs
@@ -280,7 +270,7 @@ grpcurl -plaintext -d '{"method":"standard","region":"VN"}' \
   shipping.shipping.svc.cluster.local:9090 shipping.v1.ShippingService/GetQuote
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/shipping-service`](https://github.com/duynhlab/shipping-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -296,10 +286,27 @@ Paths in [`duynhlab/shipping-service`](https://github.com/duynhlab/shipping-serv
 | | `db/migrations/sql/` | Schema + idempotency constraint |
 | | `pkg/proto/shipping/v1/shipping.proto` | Proto |
 
-## References
+## Limits
+
+- **Internal HTTP twin — No caller.** `GET /shipping/v1/internal/shipments/orders/:orderId`
+  mirrors the gRPC lookup; order migrated to gRPC, so the route is kept documented
+  but has no live consumer.
+- **`CreateShipmentRequest.address` not persisted.** Accepted for forward
+  compatibility; the shipment row stores no destination yet.
+- **Estimate is demo math.** The public estimate is a deterministic formula, not a
+  carrier integration; the quote rate table is likewise static in code.
+- **gRPC mTLS — Planned** (RFC-0020 research; see [Service contracts](../README.md#service-contracts)).
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules (auth, error envelope, runtime model)
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
 - [temporal.md](../../workflows/temporal.md) — saga deep dive
 - [checkout.md](./checkout.md) · [order.md](./order.md) — quote and enrichment callers
 - [Service contracts](../README.md#service-contracts)
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

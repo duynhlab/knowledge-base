@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Inventory tracks warehouse balances and reserves all requested stock together or rejects the reservation."
 ---
 
@@ -21,17 +22,17 @@ elsewhere.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster — sole stock authority | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`inventory.yaml`](../../../kubernetes/apps/services/inventory.yaml) |
+| **Deployment** | local-stack + cluster — sole stock authority | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`inventory.yaml`](repo:homelab/kubernetes/apps/services/inventory.yaml) |
 | **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [Operations](#operations) |
 | **HTTP server** | operational + protected Backoffice group · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/inventory/v1/protected/` only; east-west stays gRPC | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/inventory/v1/protected/` only; east-west stays gRPC | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | availability + reservation RPCs · `:9090` | Implemented | [gRPC API](#grpc-api) |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | Stock-step gRPC participant; order-worker performs the calls | Implemented | [Temporal participation](#temporal-participation) |
 | **Events** | None | None | — |
 
-Known gaps: [operator bootstrap and planned mTLS](#known-gaps).
+Limits: [operator bootstrap and planned mTLS](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -41,14 +42,6 @@ Known gaps: [operator bootstrap and planned mTLS](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | None; SKU, warehouse, and quantity data only |
 | **Design records** | [RFC-0021](../../decisions/rfc/RFC-0021/) · [ADR-027](../../decisions/adr/ADR-027-inventory-sole-stock-authority/) · [ADR-028](../../decisions/adr/ADR-028-inventory-reservation-model/) · [ADR-053](../../decisions/adr/ADR-053-untracked-sku-operator-data-not-outage/) |
-
-## Temporal participation
-
-None — this service does not start or participate in Temporal workflows
-itself. See [workflows.md](../../workflows/registry.md). The order-fulfillment saga calls
-`Reserve`/`Release`/`Commit` here as **Participant (gRPC)** activities —
-live since the write cutover (2026-07-30); the worker, not inventory, owns
-the workflow.
 
 ## Why it exists
 
@@ -109,28 +102,6 @@ metrics rather than the HTTP ones; all
 consumers use gRPC on `:9090`, fenced by NetworkPolicy from the `checkout`,
 `order`, and `product` namespaces — product reads availability for the
 `GetProductDetails` enrichment, live since RFC-0021 phase 4.
-
-## Data model
-
-All quantities are whole units (`BIGINT`). Derived quantities are never stored.
-
-| Table | Purpose | Key constraints |
-|-------|---------|-----------------|
-| `warehouses` | Warehouse registry | `code` unique; `status IN ('active','inactive')`; `WH-DEFAULT` seeded by migration (infrastructure, not demo data) |
-| `inventory_balances` | One balance per `(sku_id, warehouse_id)` | PK `(sku_id, warehouse_id)`; `on_hand ≥ 0`, `reserved ≥ 0`, `safety_stock ≥ 0`, **`reserved ≤ on_hand`**; `version` column |
-| `inventory_reservations` | Reservation header (FSM) | PK `id` (= caller `reservation_id`); `external_reference` (order id) **UNIQUE**; `request_hash`; `status IN ('reserved','committed','released','expired')`; `expires_at` nullable (observability-only) |
-| `inventory_reservation_lines` | Per-SKU lines of a reservation | PK `(reservation_id, sku_id)`; `quantity > 0`; FK cascade on header |
-| `inventory_movements` | Append-only ledger | `command_id` **UNIQUE**; `type IN ('RECEIVE','ADJUST','SET_SAFETY_STOCK','RESERVE','RELEASE','SALE_COMMITTED','RETURN')`; separate `on_hand_delta`/`reserved_delta`; `reference_type`/`reference_id` for reservation-driven rows; `actor` for admin commands |
-
-**available-to-promise is derived, never stored:**
-`available_to_promise = GREATEST(0, on_hand − reserved − safety_stock)`, computed
-by queries so it cannot drift from its inputs. **"Sold" is not a bucket** — a
-commit does `on_hand −= q; reserved −= q` and appends a `SALE_COMMITTED` movement.
-The `reserved ≤ on_hand` and `≥ 0` CHECKs are the oversell backstop beneath the
-application logic — correctness never relies on in-memory locks alone.
-
-`sku_id` is an opaque immutable string (initially the product id); a future
-variant model can add SKUs without a contract change.
 
 ## HTTP API
 
@@ -195,7 +166,37 @@ the shortage. The ids stay in logs and spans, never the wire message. Unknown
 Versioning: [api.md § versioning](../communication.md#versioning-and-compatibility) — not
 duplicated here.
 
-## Business rules & techniques
+## Data model
+
+All quantities are whole units (`BIGINT`). Derived quantities are never stored.
+
+| Table | Purpose | Key constraints |
+|-------|---------|-----------------|
+| `warehouses` | Warehouse registry | `code` unique; `status IN ('active','inactive')`; `WH-DEFAULT` seeded by migration (infrastructure, not demo data) |
+| `inventory_balances` | One balance per `(sku_id, warehouse_id)` | PK `(sku_id, warehouse_id)`; `on_hand ≥ 0`, `reserved ≥ 0`, `safety_stock ≥ 0`, **`reserved ≤ on_hand`**; `version` column |
+| `inventory_reservations` | Reservation header (FSM) | PK `id` (= caller `reservation_id`); `external_reference` (order id) **UNIQUE**; `request_hash`; `status IN ('reserved','committed','released','expired')`; `expires_at` nullable (observability-only) |
+| `inventory_reservation_lines` | Per-SKU lines of a reservation | PK `(reservation_id, sku_id)`; `quantity > 0`; FK cascade on header |
+| `inventory_movements` | Append-only ledger | `command_id` **UNIQUE**; `type IN ('RECEIVE','ADJUST','SET_SAFETY_STOCK','RESERVE','RELEASE','SALE_COMMITTED','RETURN')`; separate `on_hand_delta`/`reserved_delta`; `reference_type`/`reference_id` for reservation-driven rows; `actor` for admin commands |
+
+**available-to-promise is derived, never stored:**
+`available_to_promise = GREATEST(0, on_hand − reserved − safety_stock)`, computed
+by queries so it cannot drift from its inputs. **"Sold" is not a bucket** — a
+commit does `on_hand −= q; reserved −= q` and appends a `SALE_COMMITTED` movement.
+The `reserved ≤ on_hand` and `≥ 0` CHECKs are the oversell backstop beneath the
+application logic — correctness never relies on in-memory locks alone.
+
+`sku_id` is an opaque immutable string (initially the product id); a future
+variant model can add SKUs without a contract change.
+
+## Temporal participation
+
+None — this service does not start or participate in Temporal workflows
+itself. See [workflows.md](../../workflows/registry.md). The order-fulfillment saga calls
+`Reserve`/`Release`/`Commit` here as **Participant (gRPC)** activities —
+live since the write cutover (2026-07-30); the worker, not inventory, owns
+the workflow.
+
+## Business rules
 
 ### Reservation FSM
 
@@ -248,7 +249,7 @@ the issuing `actor`; reservation-driven movements are keyed by
 `< 5` → `LOW_STOCK`, else `IN_STOCK`. Money paths read `available_to_promise`;
 browsing surfaces should prefer `status`.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Transport | Purpose | Status |
 |-----------|------|-----------|---------|--------|
@@ -267,7 +268,61 @@ A cancelled order with a COMMITTED reservation is recorded as
 platform-wide call graph is in
 [api.md § Current east-west call graph](../communication.md#current-east-west-call-graph).
 
-## Known gaps
+## Operations
+
+- **Ports:** HTTP + probes on `:8080` (`PORT`), gRPC on `:9090` (`GRPC_PORT`).
+- **Runtime modes:** default serve (`api`); `migrate` applies versioned schema in
+  every environment (init container / direct host); `seed` applies dev-only demo
+  stock and refuses unless `ENV=development`.
+- **Key env:** `DB_*` (PgDog `pgdog-product.product:6432` at runtime; migrations
+  against `product-db-rw`), `SERVICE_NAME`/`OTEL_SERVICE_NAME=inventory`,
+  `GRPC_REFLECTION` (`"false"` in cluster). Trace/log correlation rides the
+  standard `pkg/obsx` OTLP pipeline (RFC-0017 / [observability.md](../../observability/instrumentation/README.md)).
+- **Cluster:** RSIP [`kubernetes/apps/services/inventory.yaml`](repo:homelab/kubernetes/apps/services/inventory.yaml)
+  (domain `fulfillment`); NetworkPolicy `allow-inventory-grpc` admits
+  checkout + order → `:9090` (pod-scoped, mirrors `allow-product-grpc`); DB triplet
+  on `product-db`.
+- **Signals:** `inventory_reservation_total{operation,outcome}`
+  (`operation` ∈ `reserve|release|commit`; `outcome` ∈
+  `ok|replayed|insufficient|conflict|concurrency|invalid_transition|not_found|error`)
+  — the reservation FSM health in one counter — and `inventory_check_total{outcome}`
+  (`fulfillable|shortage|error`). Logic operations open a `layer=logic` span named
+  `inventory.<operation>` with bounded `operation`/`outcome` attributes only (no
+  sku/order/reservation/warehouse ids on telemetry). Recording rules + symptom
+  alerts (`InventoryReservationInfraErrors`, `InventoryGrpcErrorRatio`) ship in
+  [`prometheusrules/microservices/inventory.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/inventory.yaml);
+  until phase 2 wires callers, every rate reads ~0 by design.
+- **Smoke test (gRPC, inside the network):**
+
+```bash
+grpcurl -plaintext -d '{"sku_ids":["1","2"]}' \
+  inventory.inventory.svc.cluster.local:9090 \
+  inventory.v1.InventoryService/BatchGetAvailability
+```
+
+## Where it lives
+
+Paths in [`duynhlab/inventory-service`](https://github.com/duynhlab/inventory-service).
+Transport peers call `logic/v1`; logic calls `core` only
+([api.md § Inside Each Service](../communication.md#inside-each-service)).
+
+| Layer | Path | Notes |
+|-------|------|-------|
+| **Transport** | `internal/grpc/v1/server.go` | gRPC read RPCs, batch bounds |
+| | `internal/grpc/v1/reservations.go` | gRPC write RPCs, reason mapping |
+| | `internal/grpc/v1/validate.go` | Input bounds (sku/reservation/reason regexes) |
+| **logic** | `internal/logic/v1/availability.go` | ATP derivation, status classification |
+| | `internal/logic/v1/reservations.go` | Reserve/Release/Commit orchestration |
+| | `internal/logic/v1/metrics.go`, `tracing.go` | Bounded business metrics + logic spans |
+| **core** | `internal/core/domain/reservation.go` | FSM states, canonical hash, errors |
+| | `internal/core/domain/inventory.go` | Movement types, stock-command port |
+| | `internal/core/repository/reservations.go` | Locked allocation, FOR UPDATE, concurrency mapping |
+| | `internal/core/repository/stock_commands.go` | Idempotent admin commands + ledger |
+| **Platform** | `cmd/main.go`, `config/config.go` | Bootstrap, run modes |
+| | `db/migrations/sql/` | Schema (warehouses, balances, reservations, movements) |
+| | `pkg/proto/inventory/v1/inventory.proto` | Contract (in `duynhlab/pkg`) |
+
+## Limits
 
 - **Single point of failure on the money path, by design.** There is no second
   authority: phase 4 removed product's, because the column it served had been frozen
@@ -306,61 +361,7 @@ platform-wide call graph is in
   `:9090` surface is NetworkPolicy-fenced only. Reflection is off in the cluster
   (`grpc_reflection: "false"`); local-stack keeps the default for grpcurl debugging.
 
-## Operations
-
-- **Ports:** HTTP + probes on `:8080` (`PORT`), gRPC on `:9090` (`GRPC_PORT`).
-- **Runtime modes:** default serve (`api`); `migrate` applies versioned schema in
-  every environment (init container / direct host); `seed` applies dev-only demo
-  stock and refuses unless `ENV=development`.
-- **Key env:** `DB_*` (PgDog `pgdog-product.product:6432` at runtime; migrations
-  against `product-db-rw`), `SERVICE_NAME`/`OTEL_SERVICE_NAME=inventory`,
-  `GRPC_REFLECTION` (`"false"` in cluster). Trace/log correlation rides the
-  standard `pkg/obsx` OTLP pipeline (RFC-0017 / [observability.md](../../observability/instrumentation/README.md)).
-- **Cluster:** RSIP [`kubernetes/apps/services/inventory.yaml`](../../../kubernetes/apps/services/inventory.yaml)
-  (domain `fulfillment`); NetworkPolicy `allow-inventory-grpc` admits
-  checkout + order → `:9090` (pod-scoped, mirrors `allow-product-grpc`); DB triplet
-  on `product-db`.
-- **Signals:** `inventory_reservation_total{operation,outcome}`
-  (`operation` ∈ `reserve|release|commit`; `outcome` ∈
-  `ok|replayed|insufficient|conflict|concurrency|invalid_transition|not_found|error`)
-  — the reservation FSM health in one counter — and `inventory_check_total{outcome}`
-  (`fulfillable|shortage|error`). Logic operations open a `layer=logic` span named
-  `inventory.<operation>` with bounded `operation`/`outcome` attributes only (no
-  sku/order/reservation/warehouse ids on telemetry). Recording rules + symptom
-  alerts (`InventoryReservationInfraErrors`, `InventoryGrpcErrorRatio`) ship in
-  [`prometheusrules/microservices/inventory.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/inventory.yaml);
-  until phase 2 wires callers, every rate reads ~0 by design.
-- **Smoke test (gRPC, inside the network):**
-
-```bash
-grpcurl -plaintext -d '{"sku_ids":["1","2"]}' \
-  inventory.inventory.svc.cluster.local:9090 \
-  inventory.v1.InventoryService/BatchGetAvailability
-```
-
-## Code map
-
-Paths in [`duynhlab/inventory-service`](https://github.com/duynhlab/inventory-service).
-Transport peers call `logic/v1`; logic calls `core` only
-([api.md § Inside Each Service](../communication.md#inside-each-service)).
-
-| Layer | Path | Notes |
-|-------|------|-------|
-| **Transport** | `internal/grpc/v1/server.go` | gRPC read RPCs, batch bounds |
-| | `internal/grpc/v1/reservations.go` | gRPC write RPCs, reason mapping |
-| | `internal/grpc/v1/validate.go` | Input bounds (sku/reservation/reason regexes) |
-| **logic** | `internal/logic/v1/availability.go` | ATP derivation, status classification |
-| | `internal/logic/v1/reservations.go` | Reserve/Release/Commit orchestration |
-| | `internal/logic/v1/metrics.go`, `tracing.go` | Bounded business metrics + logic spans |
-| **core** | `internal/core/domain/reservation.go` | FSM states, canonical hash, errors |
-| | `internal/core/domain/inventory.go` | Movement types, stock-command port |
-| | `internal/core/repository/reservations.go` | Locked allocation, FOR UPDATE, concurrency mapping |
-| | `internal/core/repository/stock_commands.go` | Idempotent admin commands + ledger |
-| **Platform** | `cmd/main.go`, `config/config.go` | Bootstrap, run modes |
-| | `db/migrations/sql/` | Schema (warehouses, balances, reservations, movements) |
-| | `pkg/proto/inventory/v1/inventory.proto` | Contract (in `duynhlab/pkg`) |
-
-## References
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, gRPC runtime model, versioning
 - [Service contracts](../README.md#service-contracts) — deployment rollup
@@ -368,3 +369,9 @@ Transport peers call `logic/v1`; logic calls `core` only
 - [checkout.md](./checkout.md) · [order.md](./order.md) — the callers: checkout for availability, the order saga for reserve/commit/release
 - [RFC-0021](../../decisions/rfc/RFC-0021/) — inventory extraction program (supersedes [RFC-0003](../../decisions/rfc/RFC-0003/))
 - [ADR-027](../../decisions/adr/ADR-027-inventory-sole-stock-authority/) — stock authority · [ADR-028](../../decisions/adr/ADR-028-inventory-reservation-model/) — reservation/balance model
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

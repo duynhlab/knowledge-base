@@ -69,7 +69,7 @@ recovery, a standby, the archiver, or a slot) still needs.
 | `REDO point` | The LSN recovery replays from — set at checkpoint start, stored via `pg_control` |
 | `full-page write` | The complete page image logged on a page's first change after a checkpoint, defeating torn writes |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -147,18 +147,18 @@ sequenceDiagram
 - The archiver is on the recycling critical path: the diagram implies, and the
   failure table confirms, that a dead archive eventually becomes a full disk.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Segment size | `walSegmentSize: 64` (64 MB; upstream default is 16 MB) | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Checkpoint schedule | `checkpoint_timeout 15min`, `checkpoint_completion_target 0.9`, `max_wal_size 8GB`, `min_wal_size 2GB` | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| WAL volume vs CPU | `wal_compression on` (which PostgreSQL runs as `pglz`, live 2026-10-01); `wal_level logical` (largest record set, enabling logical decoding) | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Quiet-period segment completion | `archive_timeout 5min` limits how long low-traffic WAL waits before a forced segment switch; it does not bound upload or DR replay | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [Backup policy](../backup-policy.md) | Repository fact + Upstream invariant |
-| Archive transport | Barman Cloud plugin (`isWALArchiver: true`) gzip-compresses completed segments and uploads them to the `pg-backups-cnpg` bucket on RustFS | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [`product-db/objectstore.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/objectstore.yaml) | Repository fact |
-| Checkpoint health signal | `CNPGCheckpointPressure` fires when requested checkpoints outpace timed ones | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Segment size | `walSegmentSize: 64` (64 MB; upstream default is 16 MB) | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Checkpoint schedule | `checkpoint_timeout 15min`, `checkpoint_completion_target 0.9`, `max_wal_size 8GB`, `min_wal_size 2GB` | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| WAL volume vs CPU | `wal_compression on` (which PostgreSQL runs as `pglz`, live 2026-10-01); `wal_level logical` (largest record set, enabling logical decoding) | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Quiet-period segment completion | `archive_timeout 5min` limits how long low-traffic WAL waits before a forced segment switch; it does not bound upload or DR replay | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [Backup policy](../backup-policy.md) | Repository fact + Upstream invariant |
+| Archive transport | Barman Cloud plugin (`isWALArchiver: true`) gzip-compresses completed segments and uploads them to the `pg-backups-cnpg` bucket on RustFS | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) · [`product-db/objectstore.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/objectstore.yaml) | Repository fact |
+| Checkpoint health signal | `CNPGCheckpointPressure` fires when requested checkpoints outpace timed ones | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 | Archive health signal | `CNPGWALArchiveFailing` | [runbook](../../../runbooks/postgresql/CNPGWALArchiveFailing.md) | Repository fact |
-| WAL/data volume split | None — WAL shares the 10Gi data PVC (no `walStorage`) | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| WAL/data volume split | None — WAL shares the 10Gi data PVC (no `walStorage`) | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 
 The three size layers are different. `wal_compression` compresses full-page
 images inside WAL records and can reduce how quickly WAL fills; it does not
@@ -167,7 +167,7 @@ change `wal_segment_size`. A completed or force-switched segment is still a
 shrinks the object uploaded to RustFS, so archive-object bytes cannot be
 derived from the segment count alone.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab captures the WAL position and its segment name, the checkpoint state
 recovery would use, and the archiver's ledger — case-study steps 1 and 3 in
@@ -331,7 +331,9 @@ Before continuing, explain these without rereading the chapter:
   limit of inference.
 - [ ] The trade-off encoded in `checkpoint_timeout 15min` + `max_wal_size 8GB`.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Backup policy](../backup-policy.md) — schedules and retention over this
   archive
@@ -341,7 +343,7 @@ Before continuing, explain these without rereading the chapter:
 - Previous: [Buffer manager and I/O](03-buffer-manager-and-io.md) · Next:
   [MVCC and snapshots](05-mvcc-and-snapshots.md)
 
-## References
+### External references
 
 - [PostgreSQL 18 — WAL internals](https://www.postgresql.org/docs/18/wal-internals.html)
 - [PostgreSQL 18 — WAL configuration](https://www.postgresql.org/docs/18/wal-configuration.html)

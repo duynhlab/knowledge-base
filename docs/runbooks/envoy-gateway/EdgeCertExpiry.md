@@ -2,7 +2,7 @@
 type: runbook
 severity: "warning at `< 7` days / critical at `< 1` day"
 category: availability
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`min(envoy_server_days_until_first_cert_expiring{job=\"envoy-gateway\"})`"
 status: active
 status_note: "VERIFY-AT-KIND (added 2026-09-08; confirm the gauge tracks the SDS cert, expected 75–90 on a fresh Kind)"

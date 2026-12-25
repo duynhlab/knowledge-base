@@ -58,7 +58,7 @@ Two contrasts sharpen the model:
 | `insert block` | The batch of rows one insert delivers; the unit the view's SELECT runs over (see the [shared glossary](README.md#shared-glossary)) |
 | `backfill` | A manual `INSERT INTO target SELECT ... FROM source` to cover rows that predate the view |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -141,14 +141,14 @@ which time range must I scan `otel_traces` for this ID?", takes
 collapse rows without being required to. The lookup query pattern itself is
 owned by [the platform page](../materialized-views.md#3-lookup-then-explain-both-tables).
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
 | `TO`-style view (no inner storage) | Required here: keeps the view legal inside the `Replicated` database `otel` | [MV DDL](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/40-otel_traces_trace_id_ts_mv.sql) | Repository fact |
-| Per-block trigger | Fires on every async-insert flush of `otel_traces`, on the receiving replica | MV DDL; [Collector exporter config](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
+| Per-block trigger | Fires on every async-insert flush of `otel_traces`, on the receiving replica | MV DDL; [Collector exporter config](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
 | Target table lifecycle | `ReplicatedMergeTree`, `ORDER BY (TraceId, Start)`, bloom-filter index, delete-only TTL at 90 days, **default storage policy — no cold tier** | [Target DDL](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/30-otel_traces_trace_id_ts.sql) | Repository fact |
-| Creation order dependency | The view must be created after both tables; a missing view silently loses trace-ID lookups | [Schema bootstrap Job](../../../../kubernetes/infra/configs/clickhouse-schema/job.yaml); MV DDL header | Repository fact |
+| Creation order dependency | The view must be created after both tables; a missing view silently loses trace-ID lookups | [Schema bootstrap Job](repo:homelab/kubernetes/infra/configs/clickhouse-schema/job.yaml); MV DDL header | Repository fact |
 | Refreshable materialized views | Absent — no `REFRESH EVERY` view exists | [Refreshable views](https://clickhouse.com/docs/concepts/features/materialized-views/refreshable-materialized-view) | Reference — not deployed |
 
 The target's storage divergence is worth pausing on: unlike `otel_logs` and
@@ -156,7 +156,7 @@ The target's storage divergence is worth pausing on: unlike `otel_logs` and
 delete-only at 90 days, so tiering it would buy nothing
 ([Tiered storage](10-storage-s3.md) owns that reasoning).
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -234,7 +234,7 @@ platform's `query_views_log` is born on first use after the log-table
 configuration, so an absent table on a fresh replica means "no view has
 executed here since then", not "the view is broken" ([Repository fact —
 system-log configuration in the
-CHI](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
+CHI](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
 Confirm the view exists via `system.tables` before drawing any conclusion.
 
 ### What to notice
@@ -299,7 +299,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off of write-time indexing versus a read-time scan, and when
       a refreshable view would fit better.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Materialized views platform page](../materialized-views.md) — the deployed view's operational description and lookup pattern
 - [Ingestion pipeline](08-ingestion-pipeline.md) — the inserts that fire the view
@@ -307,7 +309,7 @@ Before continuing, explain these without rereading the chapter:
 - [Replication](05-replication.md) — how both tables' parts converge
 - [Tiered storage](10-storage-s3.md) — why the target skips the cold tier
 
-## References
+### External references
 
 - [Incremental materialized views](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view)
 - [CREATE VIEW — per-block SELECT behavior](https://clickhouse.com/docs/reference/statements/create/view)

@@ -28,7 +28,7 @@ secrets-related Flux dependencies.
 ## Troubleshooting
 
 Agents reach these runbooks through the
-[homelab-troubleshooting skill](../../../.agents/skills/homelab-troubleshooting/SKILL.md).
+[homelab-troubleshooting skill](repo:homelab/.agents/skills/homelab-troubleshooting/SKILL.md).
 
 | When to use | Runbook |
 |---|---|

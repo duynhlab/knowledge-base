@@ -1,9 +1,9 @@
 ---
 type: runbook
 severity: critical
-source: "[`role-membership-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
+source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
 clusters: "`platform-db`"
-custom_query: "`pg_role_config` ([`monitoring-queries.yaml`](../../../kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
+custom_query: "`pg_role_config` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
 guarded_roles: "`review_migrator` = `{role=review_owner}`"
 ---
 

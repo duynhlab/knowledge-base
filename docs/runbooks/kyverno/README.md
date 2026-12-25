@@ -14,11 +14,11 @@ them and ignored them.
 
 | Quick facts | |
 |---|---|
-| Alert rules | [`prometheusrules/kyverno/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml) |
-| Scrape | chart-native, one `serviceMonitor` per controller in [`kyverno/helmrelease.yaml`](../../../kubernetes/infra/controllers/kyverno/helmrelease.yaml) — four jobs, `:8000` |
+| Alert rules | [`prometheusrules/kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml) |
+| Scrape | chart-native, one `serviceMonitor` per controller in [`kyverno/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/kyverno/helmrelease.yaml) — four jobs, `:8000` |
 | Dashboard | chart-native `GrafanaDashboard` CR (`grafana.grafanaDashboard.create`) → **GitOps → Kyverno** |
-| Policies | [`configs/kyverno/cluster-policies/`](../../../kubernetes/infra/configs/kyverno/cluster-policies/) |
-| Policy fixtures | [`configs/kyverno/tests/`](../../../kubernetes/infra/configs/kyverno/tests/) — run by `make validate` |
+| Policies | [`configs/kyverno/cluster-policies/`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/) |
+| Policy fixtures | [`configs/kyverno/tests/`](repo:homelab/kubernetes/infra/configs/kyverno/tests/) — run by `make validate` |
 | Alert catalog | [§ Kyverno admission](../../observability/alerting/alert-catalog.md) |
 | Policy catalog | [`security/policy-catalog.md`](../../security/policy-catalog.md) |
 | Exceptions | [`security/policy-exceptions.md`](../../security/policy-exceptions.md) |

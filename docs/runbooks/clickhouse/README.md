@@ -14,7 +14,7 @@ alert name.
 
 | Quick facts | |
 |---|---|
-| Alert rules | [`prometheusrules/observability/clickhouse-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml) |
+| Alert rules | [`prometheusrules/observability/clickhouse-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml) |
 | Alert catalog | [§8b ClickHouse](../../observability/alerting/alert-catalog.md#8b-clickhouse-otel-olap-engine) |
 | Platform hub | [docs/databases/clickhouse/README.md](../../databases/clickhouse/README.md) — deployed schema, retention, playground |
 | Engine learning | [internals learning path](../../databases/clickhouse/internals/README.md) · [fundamentals.md](../../databases/clickhouse/fundamentals.md) · [parts/merges/TTL](../../databases/clickhouse/parts-merges-and-ttl.md) · [schema-and-queries.md](../../databases/clickhouse/schema-and-queries.md) |

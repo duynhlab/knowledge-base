@@ -13,7 +13,7 @@ Platform diagram sources and previews, with the RFC-0011 reference designs colle
 
 How a request travels once the platform is up: edge → apps → data, with the
 observability and secrets planes. Explained in
-[`README.md` § Topology](../../../README.md#topology).
+[`README.md` § Topology](repo:homelab/README.md#topology).
 
 [![Request path from the edge through the apps to the data tier, with the observability and secrets planes](topology.svg)](topology.svg)
 Source: [`topology.drawio`](topology.drawio) · [PNG](img/topology.png)

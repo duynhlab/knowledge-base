@@ -19,7 +19,7 @@ mode, so a violation is reported rather than blocked.
 | **Reports UI** | Policy Reporter 3.10.0 at `kyverno.duynh.me` — **deployed** |
 | **Flux** | `kyverno-policies-local` (`./configs/kyverno`), after `controllers-local` + `monitoring-local` |
 | **Signals** | 4 ServiceMonitors · 4 alerts + 4 runbooks · chart-native Grafana dashboard |
-| **Design record** | The operative manifest contract is [AGENTS.md § Kyverno admission rules](../../AGENTS.md); per-policy modes are owned by [policy-catalog.md](policy-catalog.md) |
+| **Design record** | The operative manifest contract is [AGENTS.md § Kyverno admission rules](repo:homelab/AGENTS.md); per-policy modes are owned by [policy-catalog.md](policy-catalog.md) |
 
 ---
 
@@ -504,7 +504,7 @@ allowed source. Enforcement is unaffected — see the Reports bullet under
   match this platform's Grafana `instanceSelector`; it lands in the **GitOps**
   folder. No vendored JSON, so nothing to drift — the same reasoning as
   cert-manager's chart-native ServiceMonitor.
-- **Alerts**: 4, in [`prometheusrules/kyverno/alerts.yaml`](../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml),
+- **Alerts**: 4, in [`prometheusrules/kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml),
   catalogued at [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission)
   with one runbook each under [`runbooks/kyverno/`](../runbooks/kyverno/README.md).
 - **Logs**: nothing to wire. Vector tails every pod that does not carry
@@ -595,7 +595,7 @@ Deployment, never the values file.
 
 - Policy catalog (per-policy tiers and prod-mode targets): [`docs/security/policy-catalog.md`](policy-catalog.md)
 - Exception registry and workflow: [`docs/security/policy-exceptions.md`](policy-exceptions.md)
-- The operative manifest contract every change must satisfy: [AGENTS.md § Kyverno admission rules](../../AGENTS.md)
+- The operative manifest contract every change must satisfy: [AGENTS.md § Kyverno admission rules](repo:homelab/AGENTS.md)
 - Security area hub: [`docs/security/README.md`](README.md)
 - Alert rows and runbooks: [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission) · [`runbooks/kyverno/`](../runbooks/kyverno/README.md)
 - Upstream docs: <https://kyverno.io/docs/>

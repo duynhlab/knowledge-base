@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: availability
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`envoy_cluster_membership_healthy` < `envoy_cluster_membership_total`, per `envoy_cluster_name`"
 ---
 

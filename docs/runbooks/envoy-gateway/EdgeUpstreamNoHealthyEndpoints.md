@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: availability
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`envoy_cluster_membership_healthy` == 0 while `envoy_cluster_membership_total` > 0, per `envoy_cluster_name`"
 status: active
 status_note: "VERIFY-AT-KIND (added 2026-09-08, not yet run in both forms)"

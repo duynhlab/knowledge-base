@@ -283,7 +283,7 @@ ValidatingAdmissionPolicy has exactly one declared owner.
 **Accepted trade-off:** ~3.4 MB of generated YAML in git, and an Envoy Gateway
 upgrade now requires re-rendering that directory in the same change as the
 controller pin. The regeneration command is in
-[`gateway-api-crds/README.md`](../../../../kubernetes/infra/controllers/gateway-api-crds/README.md).
+[`gateway-api-crds/README.md`](repo:homelab/kubernetes/infra/controllers/gateway-api-crds/README.md).
 
 **Obligation added:** the "Gateway API CRDs + EG HelmReleases in the Flux chain"
 row above is satisfied by the Kustomization, not by a second HelmRelease.

@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Product owns catalog prices and uses Valkey to cache browsing requests."
 ---
 
@@ -13,17 +14,17 @@ availability, but it *asks inventory* for it.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`product.yaml`](../../../kubernetes/apps/services/product.yaml) |
-| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [Code map](#code-map) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`product.yaml`](repo:homelab/kubernetes/apps/services/product.yaml) |
+| **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [Where it lives](#where-it-lives) |
 | **HTTP server** | public + internal + protected · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/product/v1/public/` and `/protected/`; internal create remains off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/product/v1/public/` and `/protected/`; internal create remains off-edge | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | `BatchGetCurrentPrices` · `:9090` | Implemented | [gRPC API](#grpc-api) |
-| **gRPC clients** | review `GetProductReviews` · inventory `BatchGetAvailability` | Implemented | [Callers & dependencies](#callers--dependencies) |
+| **gRPC clients** | review `GetProductReviews` · inventory `BatchGetAvailability` | Implemented | [Callers & dependencies](#callers-and-dependencies) |
 | **Worker** | None | None | — |
 | **Temporal** | None; former stock participant removed | None | — |
 | **Events** | None | None | — |
 
-Known gaps: [platform mTLS and cache tradeoffs](#known-gaps).
+Limits: [platform mTLS and cache tradeoffs](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -33,16 +34,6 @@ Known gaps: [platform mTLS and cache tradeoffs](#known-gaps).
 | **Cache** | Valkey cache-aside for catalog reads; PostgreSQL remains authoritative and checkout price reads bypass cache |
 | **Sensitive data** | None; catalog and pricing data only |
 | **Design records** | [RFC-0003](../../decisions/rfc/RFC-0003/) (superseded) → [RFC-0021](../../decisions/rfc/RFC-0021/) (inventory extraction) |
-
-## Temporal participation
-
-| Field | Value |
-|-------|-------|
-| **Role** | **Former** participant (gRPC) — RFC-0021 P4 removed the saga branch that called it |
-| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
-| **This service's steps** | None. Historically `ReserveStock` + `ReleaseStock`; the saga now reserves at inventory-service |
-| **Idempotency** | `reservation_id` = order id (historical) |
-| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
 
 ## Why it exists
 
@@ -87,28 +78,6 @@ Nothing dials product's HTTP surface east-west; the one in-network consumer
 (checkout) uses gRPC on `:9090`, fenced by NetworkPolicy
 (the gRPC surface is unauthenticated by design — see
 [api.md § Security](../communication.md#security)).
-
-## Data model
-
-| Table | Purpose | Key constraints |
-|-------|---------|-----------------|
-| `products` | Catalog rows | `name` unique; `price DECIMAL(10,2) CHECK (price >= 0)` |
-| `categories` | Category names | `name` unique |
-
-There is no stock table and no stock column. `stock_quantity` and the
-`stock_reservations` ledger were dropped by migration `000006`; the paired
-down-migration restores their **shape** for a code rollback, never their values
-(the pre-migration backup is the data rollback). Historical model:
-[inventory.md](./inventory.md).
-
-Money units differ by transport on purpose:
-
-- **HTTP catalog** — decimal major units (`89.99`), a pre-existing browser
-  contract.
-- **gRPC `BatchGetCurrentPrices`** — `int64` minor units (`price_minor: 8999`).
-  Conversion happens exactly once, at the gRPC transport boundary
-  (`math.Round(price * 100)`), so no downstream service ever re-derives cents
-  from a float.
 
 ## HTTP API
 
@@ -230,7 +199,39 @@ Product is also a gRPC client:
 |------------|-----|----------------|
 | review | `ReviewService/GetProductReviews` | 3-second deadline; soft-fail to `[]` + zero summary |
 
-## Business rules & techniques
+## Data model
+
+| Table | Purpose | Key constraints |
+|-------|---------|-----------------|
+| `products` | Catalog rows | `name` unique; `price DECIMAL(10,2) CHECK (price >= 0)` |
+| `categories` | Category names | `name` unique |
+
+There is no stock table and no stock column. `stock_quantity` and the
+`stock_reservations` ledger were dropped by migration `000006`; the paired
+down-migration restores their **shape** for a code rollback, never their values
+(the pre-migration backup is the data rollback). Historical model:
+[inventory.md](./inventory.md).
+
+Money units differ by transport on purpose:
+
+- **HTTP catalog** — decimal major units (`89.99`), a pre-existing browser
+  contract.
+- **gRPC `BatchGetCurrentPrices`** — `int64` minor units (`price_minor: 8999`).
+  Conversion happens exactly once, at the gRPC transport boundary
+  (`math.Round(price * 100)`), so no downstream service ever re-derives cents
+  from a float.
+
+## Temporal participation
+
+| Field | Value |
+|-------|-------|
+| **Role** | **Former** participant (gRPC) — RFC-0021 P4 removed the saga branch that called it |
+| **Workflow** | `OrderFulfillmentWorkflow` (owned by order) |
+| **This service's steps** | None. Historically `ReserveStock` + `ReleaseStock`; the saga now reserves at inventory-service |
+| **Idempotency** | `reservation_id` = order id (historical) |
+| **Deep dive** | [workflows.md](../../workflows/registry.md#registry) · [temporal.md](../../workflows/temporal.md) |
+
+## Business rules
 
 ### Where the stock rules went
 
@@ -245,7 +246,7 @@ invariant): [inventory.md](./inventory.md).
 The check-then-reserve TOCTOU window survives the move as a named, accepted
 tradeoff: availability checks are advisory, and `inventory.v1/Reserve` is the
 correctness gate. Nothing about that changed when the authority moved — see
-[Known gaps](#known-gaps).
+[Limits](#limits).
 
 ### Cache-aside with Valkey (the read path)
 
@@ -279,7 +280,7 @@ else is best-effort; the review call is bounded by an explicit 3s context
 deadline on top of the `pkg/grpcx` default, and an inventory failure resolves to
 `status: unknown`.
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Peer | Transport | Purpose |
 |-----------|------|-----------|---------|
@@ -293,23 +294,6 @@ deadline on top of the `pkg/grpcx` default, and an inventory failure resolves to
 
 Platform-wide call graph: [api.md § Current east-west call graph](../communication.md#current-east-west-call-graph).
 
-## Known gaps
-
-- **Stock has fully left this service** —
-  [RFC-0021](../../decisions/rfc/RFC-0021/README.md) (supersedes RFC-0003) made
-  inventory-service the sole authority via expand → migrate → contract, and
-  phase 4 finished the contract step. There are no leftovers to warn about:
-  the saga branch (order 1.13.0), the RPCs (pkg v0.33.0/v0.34.0, product
-  1.7.0/1.8.0), the read-contract fields (1.8.0), and the schema plus the
-  cross-service grant (migration `000006`, 1.10.0) are all gone. What remains
-  is bookkeeping tracked in the RFC, not in this contract: retiring the
-  migration-era alert rules. (The drained pre-P4 worker manifests are gone: ADR-054 left one file.)
-- gRPC east-west mTLS is **Planned** platform-wide (RFC-0020 research);
-  today the `:9090` surface is fenced by NetworkPolicy only.
-- The check-then-reserve TOCTOU window was an accepted tradeoff under RFC-0003
-  and the stance is unchanged now that the authority has moved: availability
-  checks stay advisory, and `inventory.v1/Reserve` is the correctness gate.
-
 ## Operations
 
 - **Ports:** HTTP + probes on `:8080` (`PORT`), gRPC on `:9090` (`GRPC_PORT`).
@@ -320,7 +304,7 @@ Platform-wide call graph: [api.md § Current east-west call graph](../communicat
   `REVIEW_GRPC_ADDR` (`dns:///review.review.svc.cluster.local:9090`),
   `INVENTORY_GRPC_ADDR` (`dns:///inventory.inventory.svc.cluster.local:9090` —
   set explicitly; the code default names a Service this cluster does not have).
-- **Cluster:** RSIP [`kubernetes/apps/services/product.yaml`](../../../kubernetes/apps/services/product.yaml)
+- **Cluster:** RSIP [`kubernetes/apps/services/product.yaml`](repo:homelab/kubernetes/apps/services/product.yaml)
   (domain `catalog`); NetworkPolicy admits the edge (`envoy-gateway` namespace)→`:8080` and checkout→`:9090`.
   The order-worker allow on `:9090` is withdrawn once the pre-P4 worker builds
   drain — order has no product client left to use it.
@@ -342,7 +326,7 @@ grpcurl -plaintext -d '{"sku_ids":["1","2"]}' \
   product.v1.ProductService/BatchGetCurrentPrices
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/product-service`](https://github.com/duynhlab/product-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -359,7 +343,24 @@ Paths in [`duynhlab/product-service`](https://github.com/duynhlab/product-servic
 | | `db/migrations/sql/000006_drop_stock.{up,down}.sql` | Stock-schema removal; the down restores shape only |
 | | `pkg/proto/product/v1/product.proto` | Proto contract |
 
-## References
+## Limits
+
+- **Stock has fully left this service** —
+  [RFC-0021](../../decisions/rfc/RFC-0021/README.md) (supersedes RFC-0003) made
+  inventory-service the sole authority via expand → migrate → contract, and
+  phase 4 finished the contract step. There are no leftovers to warn about:
+  the saga branch (order 1.13.0), the RPCs (pkg v0.33.0/v0.34.0, product
+  1.7.0/1.8.0), the read-contract fields (1.8.0), and the schema plus the
+  cross-service grant (migration `000006`, 1.10.0) are all gone. What remains
+  is bookkeeping tracked in the RFC, not in this contract: retiring the
+  migration-era alert rules. (The drained pre-P4 worker manifests are gone: ADR-054 left one file.)
+- gRPC east-west mTLS is **Planned** platform-wide (RFC-0020 research);
+  today the `:9090` surface is fenced by NetworkPolicy only.
+- The check-then-reserve TOCTOU window was an accepted tradeoff under RFC-0003
+  and the stance is unchanged now that the authority has moved: availability
+  checks stay advisory, and `inventory.v1/Reserve` is the correctness gate.
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, pagination, gRPC runtime model
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
@@ -369,3 +370,9 @@ Paths in [`duynhlab/product-service`](https://github.com/duynhlab/product-servic
 - [Application caching](../../databases/valkey/application-caching.md) — cache-aside pattern theory
 - [Caching (platform)](../../databases/valkey/README.md) — Valkey deployment and ops
 - [RFC-0003](../../decisions/rfc/RFC-0003/) — inventory ownership and stock semantics
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

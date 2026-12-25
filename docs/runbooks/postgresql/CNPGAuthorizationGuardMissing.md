@@ -1,9 +1,9 @@
 ---
 type: runbook
 severity: warning
-source: "[`role-membership-alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
+source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
 clusters: "`platform-db`"
-custom_queries: "`pg_role_config`, `pg_default_privileges` ([`monitoring-queries.yaml`](../../../kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
+custom_queries: "`pg_role_config`, `pg_default_privileges` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
 ---
 
 # CNPGAuthorizationGuardMissing

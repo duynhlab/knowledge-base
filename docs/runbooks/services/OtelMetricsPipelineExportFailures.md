@@ -7,7 +7,7 @@ summary: "The investigation covers a critical availability alert for failed expo
 | Item | Value |
 |---|---|
 | **Severity / category** | critical / availability |
-| **Source** | [Microservice rules](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml) |
+| **Source** | [Microservice rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml) |
 | **Metrics** | `otelcol_exporter_send_failed_metric_points` |
 | **Status** | Active in repository configuration |
 | **Validation** | Static rule/runbook comparison, 2026-10-23; no new firing test |

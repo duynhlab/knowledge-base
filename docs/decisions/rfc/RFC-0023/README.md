@@ -580,7 +580,7 @@ schema exists anywhere.
 - **Clean rebuild**: one command brings up Keycloak, services, Kong, seeds, and both
   SPAs; the admin demo account works end-to-end; no admin **backend**/BFF or admin
   database exists (the `admin-service` repo ships static assets only); full
-  [local-stack E2E release audit](../../../../local-stack/docs/e2e-audit.md) gates the
+  [local-stack E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) gates the
   tags.
 
 ## Resulting decisions

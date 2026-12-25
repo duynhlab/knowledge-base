@@ -14,7 +14,7 @@ per alert name.
 
 | Quick facts | |
 |---|---|
-| Alert rules | [`prometheusrules/kubernetes/`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/) |
+| Alert rules | [`prometheusrules/kubernetes/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/) |
 | Alert catalog | [§5 Kubernetes](../../observability/alerting/alert-catalog.md#5-kubernetes) |
 | Template | [`_TEMPLATE.md`](../../_templates/runbook.md) |
 

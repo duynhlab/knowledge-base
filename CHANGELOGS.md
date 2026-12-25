@@ -4,6 +4,9 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- Service contracts and internals chapters follow the page standard: 12 contracts and 26 chapters share one section list each in `knowledge/page-types.json` ("Known gaps" is Limits, "Code map" is Where it lives, "How homelab uses it" is On this platform, "Related documentation" and "References" are one Related section). Every contract ends with a Revision history.
+- Every link from a page into the platform repository is written `repo:homelab/<path>` (461 links in 193 pages).
+
 - A page standard: every page has a `type`, and each type has a fixed order of sections, in `knowledge/page-types.json`. `docs/conventions.md` is the written standard, with the writing rules and a glossary of the platform's terms. The four generic templates in `docs/_templates/` are rewritten to the new sections and lose the frontmatter keys that nothing read.
 - A page links a file in another repository with a `repo:<name>/<path>` link target. `knowledge/repos.json` lists the repositories, and the site turns the link into the repository's address. A relative link that leaves `docs/` is no longer the way.
 - The `verified` frontmatter key records the date and the commit at which a page was checked against the platform. It is empty after a rewrite, and the site shows which pages are not yet checked.

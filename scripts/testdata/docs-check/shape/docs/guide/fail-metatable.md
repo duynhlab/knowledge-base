@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "Metadata in a table under the H1."
 ---
 

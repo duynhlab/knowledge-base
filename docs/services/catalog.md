@@ -34,8 +34,8 @@ wins and the mismatch is drift to fix.
 | Current cross-service risk themes | [Known gaps and ongoing work](#known-gaps-and-ongoing-work) below |
 
 The current runtime inventory is the hub rollup, verified by
-[`local-stack/compose.yaml`](../../local-stack/compose.yaml) and the
-[`kubernetes/apps/`](../../kubernetes/apps/) manifests. It includes eleven Go
+[`local-stack/compose.yaml`](repo:homelab/local-stack/compose.yaml) and the
+[`kubernetes/apps/`](repo:homelab/kubernetes/apps/) manifests. It includes eleven Go
 microservices, the Storefront and Backoffice application services, two Temporal
 workers, Keycloak, and the MockPay provider stub. The former auth-service is
 archived and owns nothing.
@@ -85,14 +85,14 @@ availability vocabulary used by service At-a-glance tables.
 | Theme | Owner | Condition | Detail |
 |-------|-------|-----------|--------|
 | East-west workload authentication and encryption | platform | Planned; NetworkPolicy is the current fence | [api.md § Security](./communication.md#security) |
-| Profile field reachability, timestamp maintenance, and first-write race | user | Current limitations | [user known gaps](./api/user.md#known-gaps) |
-| First stock balance for an untracked catalog SKU | inventory | Manual operator bootstrap; detected and fail-closed | [inventory known gaps](./api/inventory.md#known-gaps) |
-| Promo contention, asymmetric upstream errors, and parked confirm recovery | checkout | Accepted operational trade-offs | [checkout known gaps](./api/checkout.md#known-gaps) |
-| Committed-stock cancellation and workflow-start terminal failures | order | Accepted or alerted trade-offs | [order known gaps](./api/order.md#known-gaps) |
-| Real provider delivery, send idempotency, and unused SMS/HTTP twins | notification | Current limitations and no-caller surfaces | [notification known gaps](./api/notification.md#known-gaps) |
-| Unpersisted destination and demo quote math | shipping | Migration debt and accepted limitations | [shipping known gaps](./api/shipping.md#known-gaps) |
-| Direct DB connection, reconciliation limits, and single-replica constraint | payment | Migration and scaling constraints | [payment known gaps](./api/payments.md#known-gaps) |
-| Bounded review feed and write-once reviews | review | Accepted design limits | [review known gaps](./api/review.md#known-gaps) |
+| Profile field reachability, timestamp maintenance, and first-write race | user | Current limitations | [user known gaps](./api/user.md#limits) |
+| First stock balance for an untracked catalog SKU | inventory | Manual operator bootstrap; detected and fail-closed | [inventory known gaps](./api/inventory.md#limits) |
+| Promo contention, asymmetric upstream errors, and parked confirm recovery | checkout | Accepted operational trade-offs | [checkout known gaps](./api/checkout.md#limits) |
+| Committed-stock cancellation and workflow-start terminal failures | order | Accepted or alerted trade-offs | [order known gaps](./api/order.md#limits) |
+| Real provider delivery, send idempotency, and unused SMS/HTTP twins | notification | Current limitations and no-caller surfaces | [notification known gaps](./api/notification.md#limits) |
+| Unpersisted destination and demo quote math | shipping | Migration debt and accepted limitations | [shipping known gaps](./api/shipping.md#limits) |
+| Direct DB connection, reconciliation limits, and single-replica constraint | payment | Migration and scaling constraints | [payment known gaps](./api/payments.md#limits) |
+| Bounded review feed and write-once reviews | review | Accepted design limits | [review known gaps](./api/review.md#limits) |
 | Plaintext ClickHouse hop and the 90-day funnel over the 500 ms bar | analytics | Accepted known limit (funnel); TLS planned (ADR-069 T1) | [analytics verification and rollout](./api/analytics.md#verification-and-rollout) |
 | Backoffice availability and static-delivery hardening | Backoffice | Current platform gaps | [Backoffice known gaps](frontend/admin-portal/README.md#known-gaps) |
 

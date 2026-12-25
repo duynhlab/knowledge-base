@@ -2,10 +2,10 @@
 type: runbook
 severity: critical
 category: saturation
-source: "[`keycloak/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
+source: "[`keycloak/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
 metrics: "`agroal_awaiting_count{datasource=\"default\"}` (plus `agroal_available_count`, `agroal_active_count`, `agroal_max_used_count`)"
 status: active
-local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](../../../local-stack/observability/vmalert/rules/keycloak.yaml) — same labels, no rewrite"
+local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](repo:homelab/local-stack/observability/vmalert/rules/keycloak.yaml) — same labels, no rewrite"
 ---
 
 # KeycloakDbPoolExhausted

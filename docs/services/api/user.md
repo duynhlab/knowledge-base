@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "User stores profile and contact details for authenticated identities."
 ---
 
@@ -11,17 +12,17 @@ and identity claims.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`user.yaml`](../../../kubernetes/apps/services/user.yaml) |
+| **Deployment** | local-stack + cluster | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`user.yaml`](repo:homelab/kubernetes/apps/services/user.yaml) |
 | **Runtime modes** | `api` + `migrate` + `seed` (dev-only) | Implemented | [Operations](#operations) |
 | **HTTP server** | public + private + protected · `:8080` | Implemented | [HTTP API](#http-api) |
-| **Edge exposure** | `/user/v1/public/`, `/private/`, and `/protected/`; JWT policy on authenticated groups | Implemented | [HTTP API](#http-api) · [`api.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+| **Edge exposure** | `/user/v1/public/`, `/private/`, and `/protected/`; JWT policy on authenticated groups | Implemented | [HTTP API](#http-api) · [`api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
 | **gRPC server** | None | None | — |
 | **gRPC clients** | None | None | — |
 | **Worker** | None | None | — |
 | **Temporal** | None | None | — |
 | **Events** | None | None | — |
 
-Known gaps: [one stored field is API-unreachable](#known-gaps).
+Limits: [one stored field is API-unreachable](#limits).
 
 | Attribute | Value |
 |-----------|-------|
@@ -31,11 +32,6 @@ Known gaps: [one stored field is API-unreachable](#known-gaps).
 | **Cache** | None |
 | **Sensitive data** | Profile PII: name, phone, and address; public responses deliberately exclude private fields |
 | **Design records** | None |
-
-## Temporal participation
-
-None — this service does not start or participate in Temporal workflows.
-See [workflows.md](../../workflows/registry.md).
 
 ## Why it exists
 
@@ -90,25 +86,6 @@ flowchart LR
 Nothing dials user-service east-west today: no gRPC server, no gRPC client, no
 service-to-service HTTP caller. The only live traffic is the SPA through the edge.
 
-## Data model
-
-One table, one migration (`000001_init_schema.up.sql`):
-
-| Column | Type | Constraints / notes |
-|--------|------|---------------------|
-| `id` | `SERIAL` | Primary key |
-| `user_id` | `VARCHAR(255)` | `NOT NULL UNIQUE` — the Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)); identity lives in the IdP, **no FK** |
-| `first_name` | `VARCHAR(100)` | Nullable; display name is `first_name + " " + last_name` |
-| `last_name` | `VARCHAR(100)` | Nullable |
-| `phone` | `VARCHAR(20)` | Nullable |
-| `address` | `TEXT` | Nullable; stored and seeded but **not exposed by any v1 route** (see [Known gaps](#known-gaps)) |
-| `created_at` | `TIMESTAMP` | Default `CURRENT_TIMESTAMP` |
-| `updated_at` | `TIMESTAMP` | Default `CURRENT_TIMESTAMP`; not advanced on update (see [Known gaps](#known-gaps)) |
-
-Demo data (5 profiles matching the realm's fixed demo subjects
-`a11ce000-0000-4000-8000-00000000000{1..5}` — alice…eve) is applied only by
-the explicit `seed` subcommand, which refuses to run when `ENV=production`.
-
 ## HTTP API
 
 Shared rules — error envelope, `snake_case`, auth model — live in
@@ -125,7 +102,7 @@ full canonical Variant A paths.
 profile rows are created just-in-time instead (see
 [JIT provisioning](#jit-profile-provisioning-rfc-0024-p3)).
 
-### Public user — `GET /user/v1/public/users/:id`
+### Public user: `GET /user/v1/public/users/:id`
 
 The response deliberately excludes username, email, phone, and address:
 
@@ -138,7 +115,7 @@ to `User <id>` when both parts are empty. A user without a profile row returns
 `404 NOT_FOUND` — the service does not consult auth's database to distinguish
 "no such user" from "no profile yet".
 
-### Current profile — `GET /user/v1/private/users/profile`
+### Current profile: `GET /user/v1/private/users/profile`
 
 ```json
 {
@@ -156,7 +133,7 @@ to `User <id>` when both parts are empty. A user without a profile row returns
 | `name`, `phone` | `user_profiles` row for the JWT subject |
 | Fallback | No profile row → `200` with claims + `"name": "User <id>"` (never a 404 on the private read) |
 
-### Update profile — `PUT /user/v1/private/users/profile`
+### Update profile: `PUT /user/v1/private/users/profile`
 
 Request accepts `name` and `phone`; both optional:
 
@@ -200,7 +177,31 @@ claim-fallback read + upsert *is* the provisioning path.
 None — HTTP only. User has no gRPC server, no gRPC client, and no planned
 east-west surface; nothing in the saga or checkout call graph touches it.
 
-## Business rules & techniques
+## Data model
+
+One table, one migration (`000001_init_schema.up.sql`):
+
+| Column | Type | Constraints / notes |
+|--------|------|---------------------|
+| `id` | `SERIAL` | Primary key |
+| `user_id` | `VARCHAR(255)` | `NOT NULL UNIQUE` — the Keycloak `sub` (string UUID, [ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)); identity lives in the IdP, **no FK** |
+| `first_name` | `VARCHAR(100)` | Nullable; display name is `first_name + " " + last_name` |
+| `last_name` | `VARCHAR(100)` | Nullable |
+| `phone` | `VARCHAR(20)` | Nullable |
+| `address` | `TEXT` | Nullable; stored and seeded but **not exposed by any v1 route** (see [Limits](#limits)) |
+| `created_at` | `TIMESTAMP` | Default `CURRENT_TIMESTAMP` |
+| `updated_at` | `TIMESTAMP` | Default `CURRENT_TIMESTAMP`; not advanced on update (see [Limits](#limits)) |
+
+Demo data (5 profiles matching the realm's fixed demo subjects
+`a11ce000-0000-4000-8000-00000000000{1..5}` — alice…eve) is applied only by
+the explicit `seed` subcommand, which refuses to run when `ENV=production`.
+
+## Temporal participation
+
+None — this service does not start or participate in Temporal workflows.
+See [workflows.md](../../workflows/registry.md).
+
+## Business rules
 
 | Rule | Mechanism |
 |------|-----------|
@@ -212,7 +213,7 @@ east-west surface; nothing in the saga or checkout call graph touches it.
 | JIT provisioning | Profile rows appear on first private read (claims fallback) / first `PUT` (upsert) for the token's `sub`; user-service never mints identity IDs ([ADR-042](../../decisions/adr/ADR-042-oidc-sub-as-user-id/)) |
 | Sanitized validation errors | Binder/validator messages are pattern-filtered before responding; short safe messages pass through, structural ones collapse to `"Invalid request"` |
 
-### Protected (Backoffice — RFC-0023 Train 3)
+### Protected (Backoffice, RFC-0023 Train 3)
 
 Staff-realm guard chain per [api.md § Protected route conventions](../communication.md#protected-route-conventions).
 
@@ -221,7 +222,7 @@ Staff-realm guard chain per [api.md § Protected route conventions](../communica
 | `GET` | `/user/v1/protected/users?query=` | Operator search: ILIKE on first/last name/phone + exact `user_id` — the whole searchable surface (identity claims live in Keycloak). List payload never carries the address |
 | `GET` | `/user/v1/protected/users/:userId` | Case view incl. address (explicit-detail-only sensitive field) + timestamps; 404 when no profile row |
 
-## Callers & dependencies
+## Callers and dependencies
 
 | Direction | Party | Contract |
 |-----------|-------|----------|
@@ -231,17 +232,6 @@ Staff-realm guard chain per [api.md § Protected route conventions](../communica
 
 No other service reads or writes profiles: checkout snapshots the shipping
 address the SPA submits into its own session and does not call user.
-
-## Known gaps
-
-- **`address` column is API-unreachable.** Stored, selected by the repository,
-  and populated by demo seed, but no v1 route reads or writes it.
-- **`updated_at` never advances.** The profile UPDATE does not set it and no
-  trigger exists, so the column reflects insert time only.
-- **Upsert is update-then-insert, not atomic.** Two racing first-writes for the
-  same `user_id` can collide on the unique index and surface as
-  `500 INTERNAL_ERROR`; harmless for the single-SPA flow but worth knowing
-  when reading the repository.
 
 ## Operations
 
@@ -264,7 +254,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
   http://localhost:8080/user/v1/private/users/profile
 ```
 
-## Code map
+## Where it lives
 
 Paths in [`duynhlab/user-service`](https://github.com/duynhlab/user-service). Transport peers call `logic/v1`; logic calls `core` only ([api.md § Inside Each Service](../communication.md#inside-each-service)).
 
@@ -282,9 +272,26 @@ Paths in [`duynhlab/user-service`](https://github.com/duynhlab/user-service). Tr
 | | `middleware/` | Tracing/logging middleware |
 | | `db/migrations/sql/`, `db/seed/sql/` | Migrations / seed |
 
-## References
+## Limits
+
+- **`address` column is API-unreachable.** Stored, selected by the repository,
+  and populated by demo seed, but no v1 route reads or writes it.
+- **`updated_at` never advances.** The profile UPDATE does not set it and no
+  trigger exists, so the column reflects insert time only.
+- **Upsert is update-then-insert, not atomic.** Two racing first-writes for the
+  same `user_id` can collide on the unique index and surface as
+  `500 INTERNAL_ERROR`; harmless for the single-SPA flow but worth knowing
+  when reading the repository.
+
+## Related
 
 - [api.md](../communication.md) — shared HTTP conventions, auth model, error envelope, pagination
 - [workflows.md](../../workflows/registry.md) — Temporal registry (user: None)
 - [Service contracts](../README.md#service-contracts)
 - [microservices.md](../catalog.md) — feature matrix
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

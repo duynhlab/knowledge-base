@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "Four admonition forms that are not the house form."
 ---
 

@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: latency
-source: "[`kyverno/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
+source: "[`kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
 metrics: "`kyverno_admission_review_duration_seconds_bucket`"
 status: active
 dashboard: "GitOps → Kyverno"
@@ -95,7 +95,7 @@ _time:30m namespace:"kyverno" | filter _msg:~"timeout|deadline|slow" | limit 50
    figure and will look healthy while the machine's shared filesystem is full.
 2. If the admission controller is CPU-throttled at its limit
    (`500m` today), raise the limit in
-   [`kyverno/helmrelease.yaml`](../../../kubernetes/infra/controllers/kyverno/helmrelease.yaml)
+   [`kyverno/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/kyverno/helmrelease.yaml)
    — with the measurement in the commit message, matching how the rustfs and
    PgDog limits were raised.
 3. If a single policy dominates `kyverno_policy_execution_duration_seconds`,

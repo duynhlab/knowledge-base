@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: "correctness / money — unresolved provider outcomes"
-manifest: "[`rfc0021-phase6.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml)"
+manifest: "[`rfc0021-phase6.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml)"
 metrics: "`payment_doubt_open`, `payment_provider_unknown_total`, `payment_attempt_resolution_total`"
 ---
 

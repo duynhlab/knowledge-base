@@ -54,7 +54,7 @@ costs differ accordingly.
 | `generated column` | A column computed from an expression — PG 18 computes it on read (`VIRTUAL`) by default, or on write with `STORED` |
 | `temporal constraint` | A PG 18 PK/UNIQUE with `WITHOUT OVERLAPS` on a range column, enforced through a GiST exclusion index |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -114,17 +114,17 @@ type, avoid sentinel values, never implement uniqueness as SELECT-then-INSERT
 actions by ownership semantics — `CASCADE` only when the child is meaningless
 without the parent and the delete size is bounded.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
 | Schema ownership | Service repositories own business DDL; migration Jobs run against the `-rw` service, never through poolers | [databases hub](../README.md); [application delivery](../../../platform/application-delivery.md) | Repository fact |
-| DDL audit trail | `pgaudit.log: ddl, write` records every migration statement | [`instance.yaml` pgaudit block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Lock-wait visibility during migrations | `log_lock_waits on` plus the blocked-queries metric and alert | same GUC block; [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| DDL audit trail | `pgaudit.log: ddl, write` records every migration statement | [`instance.yaml` pgaudit block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Lock-wait visibility during migrations | `log_lock_waits on` plus the blocked-queries metric and alert | same GUC block; [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
 | Declarative roles and databases | CNPG `Database`/role objects own who may write which schema | [declarative role management](../declarative-role-management.md) | Repository fact |
 | PG 18 virtual generated columns / temporal keys | Available on 18.1; no service schema is declared to use them yet | [Release 18](https://www.postgresql.org/docs/18/release-18.html) | Reference — not deployed |
 
-## Observe it on the live cluster
+## Observe it
 
 This lab takes a constraint census for one application database and reads one
 FK's hidden enforcement triggers.
@@ -284,7 +284,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] One `pg_constraint` census row and what it cannot tell you.
 - [ ] The PG 18 `VIRTUAL` default and the workload it can surprise.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Locking and wait events](06-locking-and-wait-events.md) — the lock modes
   every DDL decision trades in
@@ -295,7 +297,7 @@ Before continuing, explain these without rereading the chapter:
 - [Declarative role management](../declarative-role-management.md) — who may
   write which schema
 
-## References
+### External references
 
 - [Constraints](https://www.postgresql.org/docs/18/ddl-constraints.html)
 - [ALTER TABLE](https://www.postgresql.org/docs/18/sql-altertable.html)

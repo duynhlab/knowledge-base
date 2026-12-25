@@ -124,7 +124,7 @@ not its availability. Record them under the service's **Known gaps** section.
 | NetworkPolicy caller matrix | [Network policies](../networking/network-policies.md) |
 | Metrics platform ops (alerts, dashboards) | [Application metrics (platform)](../observability/metrics/metrics-apps.md) |
 | Valkey cache-aside behavior | [Application caching](../databases/valkey/application-caching.md) · [Caching (platform)](../databases/valkey/README.md) |
-| Local environment | [local-stack README](../../local-stack/README.md) |
+| Local environment | [local-stack README](repo:homelab/local-stack/README.md) |
 | Repository index (images + CI) | [docs/README.md § Repositories](../README.md#repositories) |
 
 ## Document Ownership

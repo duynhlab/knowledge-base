@@ -160,7 +160,7 @@ Access-log field names remain a parse contract (15 fields: `time`, `client`,
 `method`, `uri`, `status`, `response_flags`, `bytes`, `duration`,
 `upstream_time`, `upstream`, `upstream_cluster`, `route_name`, `host`,
 `request_id`, `user_agent`). Config:
-[`kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml`](../../../kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml).
+[`kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml).
 
 ## Why VictoriaLogs (and why not Loki / ELK)
 

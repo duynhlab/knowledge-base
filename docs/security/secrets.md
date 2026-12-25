@@ -291,9 +291,9 @@ metadata:
 ```
 
 **Namespace labels have one owner**: `platform.duynhlab/backup` is set only in
-[`controllers/namespaces.yaml`](../../kubernetes/infra/controllers/namespaces.yaml).
+[`controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml).
 The ResourceSet templates under
-[`kubernetes/apps/domains/`](../../kubernetes/apps/domains/) used to render the
+[`kubernetes/apps/domains/`](repo:homelab/kubernetes/apps/domains/) used to render the
 same Namespaces, and each apply dropped any label missing from their copy. This
 paragraph once told you to duplicate the label there (via `platform_backup_label`)
 to keep ClusterExternalSecret matching. Since 2026-09-29 the templates render no

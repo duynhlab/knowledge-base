@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: "correctness / money — human worklist"
-manifest: "[`rfc0021-phase5.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
+manifest: "[`rfc0021-phase5.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)"
 metrics: "`order_manual_review_backlog`, `order_operator_resolve_total`"
 ---
 
@@ -75,7 +75,7 @@ shipment status.
    set. `reason` ∈ `REFUNDED_MANUALLY`, `STOCK_RELEASED_MANUALLY`,
    `SHIPMENT_CANCELLED_MANUALLY`, `NO_SIDE_EFFECTS`, `WRITTEN_OFF`,
    `OPERATOR_RESOLVED`. The note is **mandatory** and is the audit trail's whole
-   point. Full contract: [`docs/services/api/order.md`](../../services/api/order.md#protected-backoffice--rfc-0023-trains-3-and-7).
+   point. Full contract: [`docs/services/api/order.md`](../../services/api/order.md#protected-backoffice-rfc-0023-trains-3-and-7).
 
    Answers you may get, and what each means:
 

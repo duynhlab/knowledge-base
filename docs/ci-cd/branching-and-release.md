@@ -128,9 +128,9 @@ them. On 2026-12-17 Kind ran all 13 `dev` images this way (homelab #1699).
 
 1. With the candidates running on Kind, run both release gates on the `dev`
    commits you will promote: the
-   [local-stack E2E audit](../../local-stack/docs/e2e-audit.md) and the
+   [local-stack E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) and the
    [Kind E2E audit](../reliability/kind-e2e-audit.md). Both must be `ELIGIBLE`
-   ([AGENTS.md § Build, test, deploy](../../AGENTS.md#build-test-deploy)).
+   ([AGENTS.md § Build, test, deploy](repo:homelab/AGENTS.md#build-test-deploy)).
 2. Open a pull request from `dev` into `main`. Name the `dev` SHA and its
    `sha-<short>` image, and link the gate evidence in the body.
 3. Merge it with a **merge commit**, and only if its head is still the commit

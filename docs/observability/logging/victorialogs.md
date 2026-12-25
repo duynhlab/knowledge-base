@@ -19,7 +19,7 @@ every ingest contract, retention, and the scale-out path. Collection is
 | **Retention** | `7d`, 20Gi PVC (ClickHouse `otel_logs` is the 90-day second store — [schema-and-queries](../../databases/clickhouse/schema-and-queries.md)) |
 | **Ingest** | `/insert/jsonline` (Vector) · `/insert/opentelemetry/v1/logs` (Collector) |
 | **Query** | LogsQL — `/select/logsql/query` + Grafana datasource `victorialogs` |
-| **Manifest** | [`kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml`](../../../kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml) |
+| **Manifest** | [`kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml) |
 
 ---
 
@@ -102,7 +102,7 @@ produces unqueryable streams:
 
 | Sender / sink | `VL-Msg-Field` | `VL-Stream-Fields` |
 |---|---|---|
-| Collector `otlp_http/victorialogs` ([manifest](../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)) | OTLP body | `service.name` |
+| Collector `otlp_http/victorialogs` ([manifest](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)) | OTLP body | `service.name` |
 | Vector `victorialogs_all` | `message` | `namespace,service,pod_name,container_name` |
 | Vector `victorialogs_pg_plans` | `plan_json` | `cluster_name,namespace,database,query_id` |
 | Vector `victorialogs_pg_parse_failures` | `message` | `kubernetes.container_name,kubernetes.pod_name` |
@@ -136,7 +136,7 @@ Verified live for `platform-db` and `product-db`. Query with a word filter,
 
 Provisioned by GitOps as plugin `victoriametrics-logs-datasource`:
 
-- **CR**: [`kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml`](../../../kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml)
+- **CR**: [`kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml)
 - **UID**: `victorialogs` · **URL**: `http://vlsingle-victoria-logs.monitoring.svc.cluster.local:9428`
 
 Correlation runs both ways on the `trace_id` field:

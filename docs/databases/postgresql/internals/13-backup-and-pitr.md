@@ -60,7 +60,7 @@ analogy stops there: you cannot merge timelines, only branch and follow them.
 | `consistent state` | The replay position after which the copy is no longer torn — reads become safe |
 | `.history` file | A small archived text file recording where a timeline branched from its parent |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -116,7 +116,7 @@ On this platform the orchestration around those engine steps is CloudNativePG
 plus the Barman Cloud plugin: a sidecar in every instance pod performs the
 uploads and serves `restore_command` fetches against the RustFS object stores
 (Repository fact —
-[`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
+[`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
 `plugins` block; architecture per the
 [Barman Cloud plugin documentation](https://cloudnative-pg.io/plugin-barman-cloud/docs/concepts)).
 The engine never knows RustFS exists — it sees a command that produces
@@ -142,16 +142,16 @@ stateDiagram-v2
 - The timeline branch happens at recovery **end**, not start — an aborted
   restore attempt that never finished recovery leaves no new timeline.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Base backups via the backup API | Scheduled daily (02:00) + every 6 h on both operational clusters, one-shot `*-initial`; replica backs up daily 03:30 with `target: primary` | [`product-db/backup/`](../../../../kubernetes/infra/configs/databases/clusters/product-db/backup/) ScheduledBackup manifests; policy in [Backup policy](../backup-policy.md) | Repository fact |
-| WAL archiving feeding restores | Barman Cloud plugin sidecars, `isWALArchiver: true`, object stores with 30d/30d/7d retention | [`objectstore.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/objectstore.yaml) per cluster | Repository fact |
-| `restore_command` loop | Continuous on `product-db-replica` (owned by [chapter 12](12-replication-and-slots.md)); on demand for PITR restore clusters | [`product-db-replica/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) | Repository fact |
+| Base backups via the backup API | Scheduled daily (02:00) + every 6 h on both operational clusters, one-shot `*-initial`; replica backs up daily 03:30 with `target: primary` | [`product-db/backup/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/backup/) ScheduledBackup manifests; policy in [Backup policy](../backup-policy.md) | Repository fact |
+| WAL archiving feeding restores | Barman Cloud plugin sidecars, `isWALArchiver: true`, object stores with 30d/30d/7d retention | [`objectstore.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/objectstore.yaml) per cluster | Repository fact |
+| `restore_command` loop | Continuous on `product-db-replica` (owned by [chapter 12](12-replication-and-slots.md)); on demand for PITR restore clusters | [`product-db-replica/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) | Repository fact |
 | PITR to a target | A separate restore Cluster bootstrapped with `recovery` + `externalClusters`; hand-applied example manifest exists, not wired into any kustomization | `product-db/restore-cluster-example.yaml`; procedure in the [backup-restore runbook](../../../runbooks/postgresql/backup-restore.md) | Repository fact |
 | Measured restore cost | PITR drill completed in 2 m 12 s | [Reliability targets](../reliability-targets.md) | Repository fact (their evidence) |
-| Archive health signals | `CNPGWALArchiveFailing`, `PostgresBackupTooOld`, `PostgresBackupFailed` | [`deep-signals-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) · [`backup-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml) | Repository fact |
+| Archive health signals | `CNPGWALArchiveFailing`, `PostgresBackupTooOld`, `PostgresBackupFailed` | [`deep-signals-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) · [`backup-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml) | Repository fact |
 
 Why it matters here: retention math is recovery math. With 30-day object-store
 retention and 6-hourly base backups, any point in the last 30 days is
@@ -160,7 +160,7 @@ trading storage for restore time. The 7-day retention on the replica's own
 store bounds how far back a **promoted** DR cluster could later be rewound,
 not the primary's PITR window.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads the recovery-relevant identity of a running instance — its
 timeline, REDO position, and backup-in-progress state — without performing any
@@ -330,7 +330,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off the 6-hourly base backup schedule buys against 30-day WAL
       retention.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Backup policy](../backup-policy.md) — schedules, retention, and evidence
 - [Disaster recovery](../disaster-recovery.md) — the plan this mechanics chapter underpins
@@ -338,7 +340,7 @@ Before continuing, explain these without rereading the chapter:
 - [Replication and slots](12-replication-and-slots.md) — the always-on restore loop
 - [Reliability targets](../reliability-targets.md) — measured drill results
 
-## References
+### External references
 
 - [Continuous archiving and PITR](https://www.postgresql.org/docs/18/continuous-archiving.html)
 - [Recovery configuration (`restore_command`, targets, timelines)](https://www.postgresql.org/docs/18/runtime-config-wal.html)

@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: errors
-source: "[`kyverno/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
+source: "[`kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
 metrics: "`kyverno_policy_results_total{rule_result=\"error\"}`"
 status: active
 status_note: "arms when emitted: the live label set on 2026-08-21 was `rule_result={pass,fail,skip}` only"
@@ -98,7 +98,7 @@ _time:1h namespace:"kyverno" | filter _msg:~"jmespath|failed to evaluate|variabl
    un-reproducible error is a Kyverno bug; a reproducible one is a policy bug,
    and almost always a **missing default** in a variable expression.
 2. Fix the expression, and add the failing shape to the policy's fixture under
-   [`configs/kyverno/tests/`](../../../kubernetes/infra/configs/kyverno/tests/)
+   [`configs/kyverno/tests/`](repo:homelab/kubernetes/infra/configs/kyverno/tests/)
    **in the same PR**. `make validate` then keeps it fixed — that is the whole
    point of the fixtures, and how the second instance above was caught.
 3. Common causes, in the order they have actually occurred here:
@@ -124,5 +124,5 @@ git log --oneline -5 -- kubernetes/infra/configs/kyverno/cluster-policies/
 
 - [KyvernoAdmissionDenying](./KyvernoAdmissionDenying.md) — the opposite: the
   rule decided, and said no.
-- [`configs/kyverno/tests/`](../../../kubernetes/infra/configs/kyverno/tests/)
+- [`configs/kyverno/tests/`](repo:homelab/kubernetes/infra/configs/kyverno/tests/)
   — the offline gate that catches this class before it reaches a cluster.

@@ -133,9 +133,9 @@ for this documentation review.
 
 ## Manifest evidence
 
-- [Operational product cluster](../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
-- [Operational platform cluster](../../../kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
-- [DR cluster](../../../kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml)
+- [Operational product cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
+- [Operational platform cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml)
+- [DR cluster](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml)
 
 ## References
 

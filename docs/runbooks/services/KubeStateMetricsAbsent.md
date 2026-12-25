@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: observability
-manifest: "[`alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
 metrics: "`kube_pod_info` (absent)"
 ---
 

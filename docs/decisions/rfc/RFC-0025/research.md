@@ -371,7 +371,7 @@ costs the same rewrite plus the cost of running two of everything while it happe
 - shadcn/ui — style presets, `components.json`, Base UI primitives
 - [ADR-049](../../adr/ADR-049-admin-portal-tanstack-spa/) — the portal's stack and the revisit trigger this RFC exercises
 - [ADR-043](../../adr/ADR-043-oidc-browser-workload-trust/) — the browser auth model kept unchanged
-- [`local-stack/docs/e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md) — Phase B, the rows that must be rewritten
+- [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) — Phase B, the rows that must be rewritten
 
 ---
 

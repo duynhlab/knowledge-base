@@ -613,9 +613,9 @@ dashboard surface. Two ideas carry everything below:
 
 Plugin `grafana-clickhouse-datasource` **4.22.0** (pinned in the cluster
 `GF_INSTALL_PLUGINS` and the local-stack compose). Both environments provision
-the same shape (cluster: [`datasource-clickhouse.yaml`](../../../kubernetes/infra/configs/observability/grafana/datasource-clickhouse.yaml),
+the same shape (cluster: [`datasource-clickhouse.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-clickhouse.yaml),
 password from the ESO-managed `clickhouse-credentials` Secret; local-stack:
-[`clickhouse.yaml`](../../../local-stack/observability/grafana/provisioning/datasources/clickhouse.yaml)):
+[`clickhouse.yaml`](repo:homelab/local-stack/observability/grafana/provisioning/datasources/clickhouse.yaml)):
 
 ```yaml
 jsonData:
@@ -751,7 +751,7 @@ The datasource ships reference dashboards (datasource config page →
 **Dashboards** tab). On the **cluster**, six of them are delivered by the
 grafana-operator straight from the plugin repository: each `GrafanaDashboard`
 in
-[`grafana-dashboard-clickhouse-upstream.yaml`](../../../kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-clickhouse-upstream.yaml)
+[`grafana-dashboard-clickhouse-upstream.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-clickhouse-upstream.yaml)
 sets `spec.url` to `src/dashboards/<board>.json` at the **same tag as the
 plugin pin** (`v4.22.0`), with `contentCacheDuration: 24h`. The OTel boards map
 their `DS_GRAFANA_CLICKHOUSE_DATASOURCE` input to the `ClickHouse` datasource.

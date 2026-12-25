@@ -47,7 +47,7 @@ correlation is **log↔trace** via the same LogsQL your `VLSingle` already uses.
 
 ## Deployment — `VTSingle` (operator-managed)
 
-CR: [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](../../../kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml)
+CR: [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml)
 — a drop-in `operator.victoriametrics.com/v1` CRD, same ops model as `VMSingle`/`VLSingle`:
 
 | Field | Value |
@@ -75,7 +75,7 @@ Helm releases ownership of the same cluster-scoped resources.
 
 The OTel Collector exports to VictoriaTraces over **OTLP-HTTP** (its gRPC `:4317` is TLS-by-default,
 so HTTP is simpler). In
-[`otel-collector.yaml`](../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml):
+[`otel-collector.yaml`](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml):
 
 ```yaml
 exporters:
@@ -123,7 +123,7 @@ exporters:
 
 ## Try it locally (docker-compose)
 
-The [`local-stack`](../../../local-stack/README.md) wires the same path on a laptop — no cluster
+The [`local-stack`](repo:homelab/local-stack/README.md) wires the same path on a laptop — no cluster
 needed: the 10 services and 2 workers emit OTLP-HTTP to an **OTel Collector**,
 which re-exports to a single-node **VictoriaTraces** container and to **ClickHouse**, and you audit traces in a bundled **Grafana**.
 

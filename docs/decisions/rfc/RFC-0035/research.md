@@ -85,8 +85,8 @@ last_updated: "2026-12-21"
   orchestration cost for no orchestration benefit.
 - **Operability gap:** no payment-outbox age metric or alert exists (the order
   outboxes have both, in
-  [`rfc0021-write-migration.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)
-  and [`rfc0021-phase5.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)).
+  [`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)
+  and [`rfc0021-phase5.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase5.yaml)).
   Checked by grep on 2026-12-17.
 
 ### What homelab practice proves
@@ -384,7 +384,7 @@ analytical integration path, not an application event bus". Using Debezium only 
 an **outbox relay** is a different job, and it does not reopen that decision by
 itself — but it lands on the same database with the same risk. `payment` lives on
 `product-db`, where PeerDB already holds logical slots and
-[`instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
+[`instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)
 sets `max_replication_slots: "10"` and `max_slot_wal_keep_size: "1GB"`. Debezium's
 documentation is explicit that a slot retains WAL while its consumer is down and
 that each connector needs its own slot and publication. `max_slot_wal_keep_size`
@@ -397,7 +397,7 @@ is gone; a lost slot cannot continue. What the slots do share
 is the WAL volume, so a stalled Debezium slot and a stalled PeerDB slot each pin
 WAL on the same disk, and their worst cases overlap rather than simply add.
 The existing alerts in
-[`cdc-alerts.yaml`](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cdc-alerts.yaml)
+[`cdc-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cdc-alerts.yaml)
 select `peerflow_slot_analytics_service_.+` and would not see a Debezium slot;
 it would need its own rules. For an
 outbox that means **lost events unless the connector re-snapshots the table**,
@@ -910,22 +910,22 @@ no edges on purpose: it carries no events.
 | **Doc drift (not fixed here)** | [`docs/services/api/payments.md`](../../../services/api/payments.md) names the table `outbox_events`; the migration and repository name it `payment_outbox`. | — |
 | **Order outboxes** | Start-outboxes only: they guarantee a workflow start, they do not announce facts ([ADR-031](../../adr/ADR-031-fulfillment-start-outbox/README.md), [`docs/services/api/order.md`](../../../services/api/order.md)). | A new event outbox in the shared `pkg` shape, written on every status change; the start-outboxes stay |
 | **Notification** | No events, no worker. The saga calls gRPC `SendEmail` twice after `ConfirmOrder`, each with `DeliveryKey` `order:<id>:type:<t>:version:1`; a partial unique index on `delivery_key` replays the original row on retry (`order-service/internal/saga/activities.go`, `notification-service/db/migrations/sql/000002_delivery_key.up.sql`, `internal/core/repository/notification.go`; in the commits pinned by `kubernetes/apps/order-worker.yaml` and `kubernetes/apps/services/notification.yaml`, checked 2026-12-21). No real provider; `status` is synthesized ([`docs/services/api/notification.md`](../../../services/api/notification.md), corrected alongside this research). | The first consumer: it keeps the delivery key and adds event-id dedupe |
-| **Change data capture** | PeerDB mirrors `order`, `checkout`, `payment` from `product-db` to ClickHouse ([ADR-066](../../adr/ADR-066-adopt-peerdb-for-commerce-cdc/README.md), [`cdc.yaml`](../../../../kubernetes/clusters/local/cdc.yaml)). ADR-066: "an analytical integration path, not an application event bus". | Not replaced. A log-based outbox relay would add slots on the same cluster |
-| **WAL budget** | `product-db`: `wal_level: logical`, `max_replication_slots: "10"`, `max_slot_wal_keep_size: "1GB"` ([`instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)). | Only relevant to a Debezium relay |
+| **Change data capture** | PeerDB mirrors `order`, `checkout`, `payment` from `product-db` to ClickHouse ([ADR-066](../../adr/ADR-066-adopt-peerdb-for-commerce-cdc/README.md), [`cdc.yaml`](repo:homelab/kubernetes/clusters/local/cdc.yaml)). ADR-066: "an analytical integration path, not an application event bus". | Not replaced. A log-based outbox relay would add slots on the same cluster |
+| **WAL budget** | `product-db`: `wal_level: logical`, `max_replication_slots: "10"`, `max_slot_wal_keep_size: "1GB"` ([`instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml)). | Only relevant to a Debezium relay |
 | **Cache invalidation** | Writer-owned invalidation; pub/sub rejected, revisit "only if a future writer cannot route through the owner" ([RFC-0004](../RFC-0004/README.md)). | Not a reason for a bus today |
-| **Valkey** | Cache only: persistence disabled, `maxmemory-policy allkeys-lru` ([`kubernetes/infra/controllers/caching/valkey/`](../../../../kubernetes/infra/controllers/caching/valkey/)). | Not a durable queue; ruled out as a bus by configuration |
-| **Autoscaling** | KEDA chart `2.21.1`, `temporal` scaler per worker version ([`helmrelease.yaml`](../../../../kubernetes/infra/controllers/keda/helmrelease.yaml), [`order-fulfillment-scaler.yaml`](../../../../kubernetes/apps/order-fulfillment-scaler.yaml), [ADR-055](../../adr/ADR-055-keda-worker-autoscaling/README.md)). | KEDA `kafka` scaler on consumer lag |
-| **Internal TLS** | cert-manager `ClusterIssuer` `homelab-ca` ([`clusterissuers.yaml`](../../../../kubernetes/infra/configs/cert-manager/clusterissuers.yaml)); [RFC-0020](../RFC-0020/README.md) is `provisional`. | Listener TLS from `homelab-ca`, or Strimzi's own CAs |
+| **Valkey** | Cache only: persistence disabled, `maxmemory-policy allkeys-lru` ([`kubernetes/infra/controllers/caching/valkey/`](repo:homelab/kubernetes/infra/controllers/caching/valkey/)). | Not a durable queue; ruled out as a bus by configuration |
+| **Autoscaling** | KEDA chart `2.21.1`, `temporal` scaler per worker version ([`helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/keda/helmrelease.yaml), [`order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml), [ADR-055](../../adr/ADR-055-keda-worker-autoscaling/README.md)). | KEDA `kafka` scaler on consumer lag |
+| **Internal TLS** | cert-manager `ClusterIssuer` `homelab-ca` ([`clusterissuers.yaml`](repo:homelab/kubernetes/infra/configs/cert-manager/clusterissuers.yaml)); [RFC-0020](../RFC-0020/README.md) is `provisional`. | Listener TLS from `homelab-ca`, or Strimzi's own CAs |
 | **Secrets** | OpenBAO + External Secrets Operator. | Strimzi's User Operator writes credentials into Kubernetes Secrets itself — a second secret source |
-| **Admission** | `require-resources` and `require-probes` select eleven named app namespaces; `disallow-latest-tag` selects every namespace except `kube-system`, `flux-system` and `kyverno`. All three match Pods in Audit mode; `require-resources` and `disallow-latest-tag` keep Kyverno's controller autogeneration on, so they also report on the Deployments and StatefulSets an operator creates, while `require-probes` turns it off ([`cluster-policies/`](../../../../kubernetes/infra/configs/kyverno/cluster-policies/)). | Broker pods in a `kafka` namespace are outside the resource and probe selectors but inside the image-tag policy; consumer workloads in app namespaces are inside all three |
-| **Network policy** | Kyverno generates deny-all-ingress into namespaces labelled `platform.duynhlab.dev/tier: app`; per-service policies are Ingress-only ([`default-deny-networkpolicy.yaml`](../../../../kubernetes/infra/configs/kyverno/cluster-policies/default-deny-networkpolicy.yaml), [`payment.yaml`](../../../../kubernetes/infra/configs/network-policies/payment.yaml)). | App egress is not restricted, so the control point is the broker's ingress policy |
-| **Metrics** | VictoriaMetrics operator with `ServiceMonitor` / `PodMonitor` objects under [`observability/metrics/`](../../../../kubernetes/infra/configs/observability/metrics/). | Broker metrics, lag exporter, new rules |
+| **Admission** | `require-resources` and `require-probes` select eleven named app namespaces; `disallow-latest-tag` selects every namespace except `kube-system`, `flux-system` and `kyverno`. All three match Pods in Audit mode; `require-resources` and `disallow-latest-tag` keep Kyverno's controller autogeneration on, so they also report on the Deployments and StatefulSets an operator creates, while `require-probes` turns it off ([`cluster-policies/`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/)). | Broker pods in a `kafka` namespace are outside the resource and probe selectors but inside the image-tag policy; consumer workloads in app namespaces are inside all three |
+| **Network policy** | Kyverno generates deny-all-ingress into namespaces labelled `platform.duynhlab.dev/tier: app`; per-service policies are Ingress-only ([`default-deny-networkpolicy.yaml`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/default-deny-networkpolicy.yaml), [`payment.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/payment.yaml)). | App egress is not restricted, so the control point is the broker's ingress policy |
+| **Metrics** | VictoriaMetrics operator with `ServiceMonitor` / `PodMonitor` objects under [`observability/metrics/`](repo:homelab/kubernetes/infra/configs/observability/metrics/). | Broker metrics, lag exporter, new rules |
 | **Telemetry contract** | Messaging attributes reserved "where a real broker exists"; no message body or unrestricted headers in telemetry ([RFC-0031](../RFC-0031/README.md)). | Becomes active the day a producer exists |
-| **Object storage** | RustFS ([`kubernetes/infra/controllers/storage/rustfs/`](../../../../kubernetes/infra/controllers/storage/rustfs/)). | A possible tiered-storage target, unverified |
-| **Kubernetes version** | Kind node `v1.35.8` ([`scripts/kind-up.sh`](../../../../scripts/kind-up.sh)). | Inside Strimzi 1.3.x / 1.4.0's supported range (1.32 – 1.37) |
+| **Object storage** | RustFS ([`kubernetes/infra/controllers/storage/rustfs/`](repo:homelab/kubernetes/infra/controllers/storage/rustfs/)). | A possible tiered-storage target, unverified |
+| **Kubernetes version** | Kind node `v1.35.8` ([`scripts/kind-up.sh`](repo:homelab/scripts/kind-up.sh)). | Inside Strimzi 1.3.x / 1.4.0's supported range (1.32 – 1.37) |
 | **Host memory** | About 20 GB left for Kind with the ZFS ARC capped at 4 GB, measured 2026-10-18 ([`docs/platform/setup.md`](../../../platform/setup.md)). | Unmeasured — see [Memory](#memory-what-to-measure) |
-| **Gating pattern** | A wave that must wait on operator-created StatefulSets lists them in `healthChecks` and omits `wait` ([`clickhouse.yaml`](../../../../kubernetes/clusters/local/clickhouse.yaml)). | The rule applies, the target does not: Strimzi manages broker pods through `StrimziPodSet` resources, not StatefulSets. The candidate target is the `Kafka` resource's `Ready` condition at the current `observedGeneration`, plus the `KafkaTopic` and `KafkaUser` resources, proven on Kind with a bootstrap test that keeps downstream waves gated while brokers are down |
-| **Local stack / E2E** | No broker in [`compose.yaml`](../../../../local-stack/compose.yaml); the audit has no event row ([`e2e-audit.md`](../../../../local-stack/docs/e2e-audit.md)). | A compose broker and new audit rows |
+| **Gating pattern** | A wave that must wait on operator-created StatefulSets lists them in `healthChecks` and omits `wait` ([`clickhouse.yaml`](repo:homelab/kubernetes/clusters/local/clickhouse.yaml)). | The rule applies, the target does not: Strimzi manages broker pods through `StrimziPodSet` resources, not StatefulSets. The candidate target is the `Kafka` resource's `Ready` condition at the current `observedGeneration`, plus the `KafkaTopic` and `KafkaUser` resources, proven on Kind with a bootstrap test that keeps downstream waves gated while brokers are down |
+| **Local stack / E2E** | No broker in [`compose.yaml`](repo:homelab/local-stack/compose.yaml); the audit has no event row ([`e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md)). | A compose broker and new audit rows |
 
 ### What Kafka would add that nothing here does, and what would be duplication
 
@@ -1077,7 +1077,7 @@ with the rest of the platform up, since that is where it has to fit.
 
 **To measure on compose first (phase 1, answer 31).** Every compose service
 already carries a `mem_limit` (for example 1 GiB for `postgres`, 1.5 GiB for
-`clickhouse` in [`compose.yaml`](../../../../local-stack/compose.yaml)), so the
+`clickhouse` in [`compose.yaml`](repo:homelab/local-stack/compose.yaml)), so the
 three Kafka nodes get one too, and the figures are recorded in the RFC before the
 phase is called done:
 

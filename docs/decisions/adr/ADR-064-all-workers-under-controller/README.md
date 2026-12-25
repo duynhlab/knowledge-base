@@ -220,8 +220,8 @@ requires a new ADR that supersedes this one.
 
 - [ADR-054 — Temporal Worker Controller](../ADR-054-temporal-worker-controller/)
 - [Temporal worker versioning guide](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning) (CaN-boundary upgrade)
-- [`kubernetes/apps/order-worker.yaml`](../../../../kubernetes/apps/order-worker.yaml) — the shape to copy
-- [`kubernetes/apps/checkout-worker.yaml`](../../../../kubernetes/apps/checkout-worker.yaml) — the essays this deletes
+- [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml) — the shape to copy
+- [`kubernetes/apps/checkout-worker.yaml`](repo:homelab/kubernetes/apps/checkout-worker.yaml) — the essays this deletes
 - [`docs/workflows/registry.md`](../../../workflows/registry.md) — the asymmetry record
 - Owner review page: *Temporal trên homelab* §7 (artifact, 2026-08-27)
 

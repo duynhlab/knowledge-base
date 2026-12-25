@@ -152,7 +152,7 @@ confidentiality.
 
 | Backend | Use it for | Homelab status |
 |---------|-----------|----------------|
-| Integrated Raft (recommended) | Built-in distributed storage, no external database. Three peers form a quorum. | Deployed: 3-node HA, 10Gi PVC per node ([`helmrelease.yaml`](../../kubernetes/infra/controllers/secrets/openbao/helmrelease.yaml)) |
+| Integrated Raft (recommended) | Built-in distributed storage, no external database. Three peers form a quorum. | Deployed: 3-node HA, 10Gi PVC per node ([`helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/secrets/openbao/helmrelease.yaml)) |
 | Consul | HashiCorp service discovery and KV store. Less common with OpenBao. | Not used |
 | File | Single-node deployments only. No HA. | Not used |
 | PostgreSQL / MySQL | Database-backed storage. Availability follows that database. | Not used |

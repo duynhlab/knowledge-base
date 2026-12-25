@@ -54,7 +54,7 @@ disk, then copied by replication.
 | `sending queue` | The Collector exporter's in-memory buffer of pending requests |
 | `async insert` | Server-side batching: ClickHouse buffers small inserts and flushes them as one block ([04](04-parts-and-merges.md)) |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -65,7 +65,7 @@ disk, then copied by replication.
 - The Collector's sending queue is memory-only unless a file-storage
   extension is configured; the exporter's own documentation states queued
   batches survive a crash only with `sending_queue.storage` set
-  ([Upstream invariant — ClickHouse exporter README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/README.md)). This deployment sets no storage extension ([Repository fact — collector manifest](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)).
+  ([Upstream invariant — ClickHouse exporter README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/README.md)). This deployment sets no storage extension ([Repository fact — collector manifest](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml)).
 - With `wait_for_async_insert = 1` — the server default — ClickHouse
   acknowledges an async insert only after the buffer holding it is flushed to
   a part ([Upstream invariant — async inserts](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)).
@@ -81,8 +81,8 @@ dies at that moment.
 | # | Hop | Buffer and ack policy | Loss window | Class |
 |---|---|---|---|---|
 | 1 | Service SDK → Collector (OTLP gRPC/HTTP) | SDK batch processor; ack from Collector receiver | Spans/logs batched in a crashing service pod; anything the SDK sampler dropped never enters | Repository fact (SDK config lives in service repos) |
-| 2 | Envoy access logs → Collector (OTLP :4317) | Proxy-internal buffer, fire-and-forget | Access-log records in a restarting proxy | Repository fact — [EnvoyProxy manifest](../../../../kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml), [ADR-060](../../../decisions/adr/ADR-060-envoy-access-log-transport/README.md) |
-| 3 | Vector pod logs → Collector (OTLP HTTP :4319) | Memory buffer, 10 000 events, `when_full: drop_newest` | Buffered events on Vector restart; newest events during a Collector stall | Repository fact — [Vector manifest](../../../../kubernetes/infra/controllers/logging/vector/vector.yaml) |
+| 2 | Envoy access logs → Collector (OTLP :4317) | Proxy-internal buffer, fire-and-forget | Access-log records in a restarting proxy | Repository fact — [EnvoyProxy manifest](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml), [ADR-060](../../../decisions/adr/ADR-060-envoy-access-log-transport/README.md) |
+| 3 | Vector pod logs → Collector (OTLP HTTP :4319) | Memory buffer, 10 000 events, `when_full: drop_newest` | Buffered events on Vector restart; newest events during a Collector stall | Repository fact — [Vector manifest](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml) |
 | 4 | Collector receiver → processors | `memory_limiter` (800 MiB limit) refuses data when tripped, pushing the error back to the sender; `batch` holds up to 5 s / 1024 items | One in-flight batch per pipeline on crash | Repository fact — collector manifest |
 | 5 | ClickHouse exporter sending queue | In-memory, 1000 requests, 4 consumers; accepts from the pipeline immediately | **Up to 1000 queued requests on Collector restart** | Repository fact — collector manifest |
 | 6 | Retry loop toward ClickHouse | 5 s → 30 s backoff, `max_elapsed_time: 300s`, then the batch is **permanently dropped** | Any batch that cannot be delivered within 5 minutes | Repository fact — collector manifest; retry semantics per [exporter README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/README.md) |
@@ -137,7 +137,7 @@ flowchart TB
 ### Logs and traces do not take the same road
 
 The Collector fans out per signal ([Repository fact — pipelines in the
-collector manifest](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml);
+collector manifest](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml);
 inventory owned by [the Collector page](../../../observability/opentelemetry/collector.md#the-deployed-pipelines)):
 
 - **Traces** go to ClickHouse *and* VictoriaTraces *and* the span-metrics
@@ -168,7 +168,7 @@ plus the async-insert flush model; the limit is that the exact dedup outcome
 depends on buffer timing, which only a live incident would show). Queries on
 `otel_traces` must therefore tolerate occasional duplicate spans.
 
-### Kafka — Reference, not deployed
+### Kafka: Reference, not deployed
 
 No Kafka broker, topic, or table engine exists anywhere in this repository's
 manifests (Repository fact — the deployed path is OTLP direct to the
@@ -190,15 +190,15 @@ would justify it here is concrete: *needing replay* (outages longer than the
 retry budget with zero telemetry loss) or *a second consumer* of the raw
 stream. Today's platform accepts the 5-minute retry budget instead.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Exporter batching input | External `batch` processor: 512 target / 1024 max / 5 s | [Collector manifest](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
+| Exporter batching input | External `batch` processor: 512 target / 1024 max / 5 s | [Collector manifest](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
 | Exporter queue | `sending_queue`: enabled, 1000, 4 consumers, no storage extension | Collector manifest | Repository fact |
 | Retry budget | 5 s → 30 s, `max_elapsed_time: 300s` | Collector manifest | Repository fact |
 | Server-side batching | `async_insert: true` on the exporter; DDL and schema owned by the bootstrap Job, `create_schema: false` | Collector manifest; [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md) | Repository fact |
-| Producer buffers | Vector memory buffer 10 000 / `drop_newest`; Envoy OTLP access-log sink | [Vector manifest](../../../../kubernetes/infra/controllers/logging/vector/vector.yaml); [EnvoyProxy manifest](../../../../kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml) | Repository fact |
+| Producer buffers | Vector memory buffer 10 000 / `drop_newest`; Envoy OTLP access-log sink | [Vector manifest](repo:homelab/kubernetes/infra/controllers/logging/vector/vector.yaml); [EnvoyProxy manifest](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml) | Repository fact |
 | Durable buffer (Kafka) | Absent | No manifest declares it | Reference — not deployed |
 
 The batch shape matters to [chapter 04](04-parts-and-merges.md): each flush
@@ -206,7 +206,7 @@ of the async-insert buffer becomes at least one part, so the Collector's
 batching directly controls this platform's part-creation rate and merge
 pressure.
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -356,7 +356,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The trade-off this pipeline makes (drop over block) and the concrete
       requirement that would justify adding Kafka.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [OpenTelemetry Collector](../../../observability/opentelemetry/collector.md) — deployed pipelines, processors, and operations
 - [Vector](../../../observability/logging/vector.md) — the pod-log leg into `:4319`
@@ -364,7 +366,7 @@ Before continuing, explain these without rereading the chapter:
 - [Replication](05-replication.md) — how the part reaches the other replicas
 - [Failure reasoning](11-failure-recovery.md) — diagnosing which hop failed
 
-## References
+### External references
 
 - [ClickHouse exporter README (OpenTelemetry Collector contrib)](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/clickhouseexporter/README.md)
 - [Asynchronous inserts](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)

@@ -61,7 +61,7 @@ cleanup).
 | `snapshot xmin/xmax/xip` | The snapshot's bounds: everything before `xmin` is decided, everything at or after `xmax` is invisible, and `xip` lists the in-flight XIDs in between |
 | `hint bits` | Per-tuple flags caching a `pg_xact` lookup so the next reader skips it |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -136,13 +136,13 @@ flowchart TB
 - The diagram does not imply the dead branch frees space — a tuple invisible
   to every snapshot still occupies its page until vacuum removes it.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Default isolation `READ COMMITTED`, snapshot per statement | Not overridden on any cluster; services rely on per-statement snapshots and app-level retries | No `default_transaction_isolation` in the [product-db GUC block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| Old snapshots hold back cleanup engine-wide | Oldest transaction age is exported and alerted on at 300 s | [`pg_long_running_transactions` custom query](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) feeding `CNPGLongRunningTransaction` / `CNPGIdleInTransaction` (both `> 300` for 5 m) in [deep-signals alerts](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
-| Standby queries need their own visibility horizon | `hot_standby_feedback: "on"` makes standbys push their oldest snapshot back to the primary | [product-db GUC block](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Default isolation `READ COMMITTED`, snapshot per statement | Not overridden on any cluster; services rely on per-statement snapshots and app-level retries | No `default_transaction_isolation` in the [product-db GUC block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| Old snapshots hold back cleanup engine-wide | Oldest transaction age is exported and alerted on at 300 s | [`pg_long_running_transactions` custom query](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) feeding `CNPGLongRunningTransaction` / `CNPGIdleInTransaction` (both `> 300` for 5 m) in [deep-signals alerts](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/deep-signals-alerts.yaml) | Repository fact |
+| Standby queries need their own visibility horizon | `hot_standby_feedback: "on"` makes standbys push their oldest snapshot back to the primary | [product-db GUC block](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
 | Transaction pooling reuses one backend's transactions across clients | Both poolers run transaction mode, so session-level snapshot assumptions (`REPEATABLE READ` across statements a client thinks are "its" session) are unsafe through the pool | [Poolers](../poolers.md) | Repository fact |
 
 The 300-second alert pair is this chapter's model made operational: an idle
@@ -150,7 +150,7 @@ transaction is invisible work holding a visibility horizon open for every
 table in the database — the blast radius of one forgotten `BEGIN` is
 cluster-wide cleanup, not one session's latency.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab reads real tuple stamps and a real snapshot, then checks one XID's
 verdict in the commit log. All functions used are read-only; note that
@@ -313,7 +313,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The cost MVCC pays for non-blocking reads, and which chapter pays it
   down.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Storage, pages, and tuples](02-storage-pages-and-tuples.md) — where the
   versions physically live
@@ -324,7 +326,7 @@ Before continuing, explain these without rereading the chapter:
 - [Observability and troubleshooting](../observability-and-troubleshooting.md)
   — the on-call view of long transactions
 
-## References
+### External references
 
 - [Multiversion concurrency control intro](https://www.postgresql.org/docs/18/mvcc-intro.html)
 - [Transaction isolation levels](https://www.postgresql.org/docs/18/transaction-iso.html)

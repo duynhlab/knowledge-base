@@ -10,10 +10,10 @@ because the investigation is identical and only the urgency differs.
 
 | Quick facts | |
 |---|---|
-| Alert rules | [`prometheusrules/envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml) |
-| Recording rules | [`prometheusrules/envoy-gateway/recording-rules.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/recording-rules.yaml) |
-| Data-plane scrape | [`podmonitors/envoy-gateway-proxy.yaml`](../../../kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml) — `job="envoy-gateway"` |
-| Control-plane scrape | [`servicemonitors/envoy-gateway-controller.yaml`](../../../kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml) — `job="envoy-gateway-controller"` |
+| Alert rules | [`prometheusrules/envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml) |
+| Recording rules | [`prometheusrules/envoy-gateway/recording-rules.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/recording-rules.yaml) |
+| Data-plane scrape | [`podmonitors/envoy-gateway-proxy.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml) — `job="envoy-gateway"` |
+| Control-plane scrape | [`servicemonitors/envoy-gateway-controller.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml) — `job="envoy-gateway-controller"` |
 | Alert catalog | [§ Envoy Gateway edge](../../observability/alerting/alert-catalog.md) |
 | Edge architecture | [`platform/envoy-gateway.md`](../../networking/envoy-gateway.md) |
 
@@ -55,7 +55,7 @@ are in seconds — the single most common misreading of an edge dashboard.
 Every PromQL query here also works against local-stack: vmagent scrapes the same
 two jobs there (`envoy` for the proxy's `/stats/prometheus` on `:19005`,
 `envoy-gateway` for the control plane on `:19001` — see
-[`local-stack/observability/vmagent/prometheus.yml`](../../../local-stack/observability/vmagent/prometheus.yml)),
+[`local-stack/observability/vmagent/prometheus.yml`](repo:homelab/local-stack/observability/vmagent/prometheus.yml)),
 and the same upstream dashboards are provisioned under the Grafana folder
 `Gateway`. The **job names differ**: the cluster's data plane is
 `job="envoy-gateway"` while local-stack's is `job="envoy"`, because in Host mode

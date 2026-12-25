@@ -54,7 +54,7 @@ stays physically present, invisible only by rules that
 | `pd_lower` / `pd_upper` | Page-header offsets marking the two edges of the free-space gap |
 | `TOAST` | Compression and out-of-line storage engaged when a row exceeds roughly 2 kB |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -104,21 +104,21 @@ From cluster to byte, top down:
    [TOAST](https://www.postgresql.org/docs/18/storage-toast.html)). Unchanged
    TOASTed values are not rewritten on UPDATE.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Page checksums against silent corruption | `dataChecksums: true` at initdb on both operational clusters | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
-| One directory tree per instance | Each of the three instances holds its own full copy under a 10Gi PVC | [`product-db/instance.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) (`storage`) · [architecture](../architecture.md) | Repository fact |
+| Page checksums against silent corruption | `dataChecksums: true` at initdb on both operational clusters | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) | Repository fact |
+| One directory tree per instance | Each of the three instances holds its own full copy under a 10Gi PVC | [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) (`storage`) · [architecture](../architecture.md) | Repository fact |
 | Databases as `base/<oid>` subdirectories | Six service databases inside `product-db`, four inside `platform-db` | [architecture — database inventory](../architecture.md) | Repository fact |
-| Table-size statistics feeding dashboards | The `pg_table_size` custom query exports per-table bytes | [`monitoring-queries.yaml`](../../../../kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
+| Table-size statistics feeding dashboards | The `pg_table_size` custom query exports per-table bytes | [`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml) | Repository fact |
 | Byte-level page inspection | `pageinspect` is **not installed**; installing it would be DDL on the shared cluster | [Extensions](../extensions.md) · [safety boundary](README.md#observation-safety) | Repository fact |
 
 The checksum choice is the quiet star: with `dataChecksums` on, every page
 read can detect torn or bit-rotted storage instead of silently returning
 garbage — the failure table below builds on it.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab resolves a real table to its file path, reads its page/tuple
 statistics from the catalog, and exposes the tuple header columns every row
@@ -278,7 +278,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] One observed lab row and the limit of what it proves.
 - [ ] Why TOAST exists and when it activates.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Databases architecture](../architecture.md) — clusters, PVCs, database
   inventory
@@ -286,7 +288,7 @@ Before continuing, explain these without rereading the chapter:
 - Previous: [Processes and memory](01-processes-and-memory.md) · Next:
   [Buffer manager and I/O](03-buffer-manager-and-io.md)
 
-## References
+### External references
 
 - [PostgreSQL 18 — database file layout](https://www.postgresql.org/docs/18/storage-file-layout.html)
 - [PostgreSQL 18 — database page layout](https://www.postgresql.org/docs/18/storage-page-layout.html)

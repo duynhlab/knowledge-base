@@ -60,7 +60,7 @@ until a measured limit forces it.
 Shared meanings of *part*, *merge*, *replica*, and *shard* are in the
 [learning-path glossary](README.md#shared-glossary).
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -107,7 +107,7 @@ Cost accounting for the three purchases:
   rejected INSERTs into `otel.otel_traces` in a two-hour window; the companion
   fix reduced demand by widening `metric_log`'s collection interval to 15s
   (repository fact — the measured rationale recorded in the
-  [CHI manifest](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
+  [CHI manifest](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)).
   Ceiling: the node's real capacity, which on Kind is the shared VM.
 - **Add a replica** — buys read throughput and one more failure domain.
   Costs: a full copy of all data (hot PVC and, with zero-copy off, another
@@ -124,13 +124,13 @@ Cost accounting for the three purchases:
   correct label is **Reference — not deployed**, not planned
   ([ADR-065 § revisit triggers](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md#revisit-triggers)).
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| cgroup-derived memory budget | Requests 1Gi, limit 2Gi → self-cap ≈ 1843Mi; measured working set 887–899Mi at the time of the resize | [CHI resources and rationale](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact (the working-set figures are the manifest's dated measurements, not today's values) |
+| cgroup-derived memory budget | Requests 1Gi, limit 2Gi → self-cap ≈ 1843Mi; measured working set 887–899Mi at the time of the resize | [CHI resources and rationale](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact (the working-set figures are the manifest's dated measurements, not today's values) |
 | Hot capacity | 10Gi PVC per replica, storage class `standard` | Same CHI file | Repository fact |
-| Parts-pressure early warning | Alerts at 300 active parts — 30% of the delay threshold, 10% of the throw threshold | [Alert rules](../../../../kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml); [upstream defaults](https://clickhouse.com/docs/reference/settings/merge-tree-settings/parts-to) | Repository fact + upstream invariant |
+| Parts-pressure early warning | Alerts at 300 active parts — 30% of the delay threshold, 10% of the throw threshold | [Alert rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml); [upstream defaults](https://clickhouse.com/docs/reference/settings/merge-tree-settings/parts-to) | Repository fact + upstream invariant |
 | Ingest shaping | Collector batch 512/1024/5s with async insert — the batching lever the model reaches for first | [Chapter 8](08-ingestion-pipeline.md) | Repository fact |
 | Read scaling ceiling | 3 replicas on 3 nodes with required anti-affinity; a fourth replica requires a fourth node | Same CHI file | Repository fact |
 | Scale-out boundary | 1 shard by decision; triggers documented, none accepted | [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md); [RFC-0028 research](../../../decisions/rfc/RFC-0028/research.md) | Repository fact (the decision); Reference — not deployed (the shard design) |
@@ -152,7 +152,7 @@ multi-shard numbers, which exist only as reasoning in RFC-0028. A scaling
 proposal that cites the second kind as if it were the first should be sent back
 for evidence.
 
-## Observe it on the live cluster
+## Observe it
 
 This lab is the capacity sweep: the same few numbers the decision model's
 fingerprint column keys on, captured as a dated baseline.
@@ -322,7 +322,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The full cost of sharding, and the procedural boundary that keeps it a
       reference design here.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Capacity and merge debt](../operations.md#capacity-and-merge-debt) — the
   operational response when the write-side fingerprints fire
@@ -334,7 +336,7 @@ Before continuing, explain these without rereading the chapter:
   to compare your sweep against
 - [Learning path hub](README.md) — you have reached the end of the path
 
-## References
+### External references
 
 - [ClickHouse: `max_server_memory_usage_to_ram_ratio`](https://clickhouse.com/docs/reference/settings/server-settings/settings/max-server-memory-usage)
 - [ClickHouse: MergeTree settings — `parts_to_delay_insert`, `parts_to_throw_insert`](https://clickhouse.com/docs/reference/settings/merge-tree-settings/parts-to)

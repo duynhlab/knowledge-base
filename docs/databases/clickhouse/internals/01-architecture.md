@@ -63,7 +63,7 @@ individual rows ([chapter 05](05-replication.md)).
 | `interserver HTTP` | The replica-to-replica port (9009) used to fetch data parts during replication |
 | `CHI` / `CHK` | `ClickHouseInstallation` / `ClickHouseKeeperInstallation` — the Altinity operator's custom resources that declare the cluster |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -80,7 +80,7 @@ individual rows ([chapter 05](05-replication.md)).
   same replica. Load balancing happens outside ClickHouse, in the Kubernetes
   Service. *(Repository fact — see below.)*
 
-### Inside one replica — the engine's layers
+### Inside one replica: the engine's layers
 
 This picture answers *what sits inside one replica and what touches each
 layer*; the Mermaid map further down answers *how telemetry reaches and leaves
@@ -113,7 +113,7 @@ The native protocol carries typed columnar blocks and is what the phrase
 "ClickHouse connection" means in the rest of this path. HTTP 8123 accepts SQL
 too, but in this deployment its only steady consumer is the kubelet probing
 `/ping` *(Repository fact —
-[CHI pod template](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml))*.
+[CHI pod template](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml))*.
 Port 9009 is invisible to clients yet is where replication actually moves
 bytes; [chapter 05](05-replication.md) walks that flow.
 
@@ -136,8 +136,8 @@ StatefulSet with three Kubernetes replicas:
 | CHI service template | Service `clickhouse-clickhouse` (ports 9000, 8123) that selects **all three** ClickHouse pods |
 
 *(Repository facts —
-[`clickhouseinstallation.yaml`](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml),
-[`clickhousekeeperinstallation.yaml`](../../../../kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml).)*
+[`clickhouseinstallation.yaml`](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml),
+[`clickhousekeeperinstallation.yaml`](repo:homelab/kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml).)*
 
 The per-replica StatefulSet naming is the operator's design: each replica has
 its own identity, its own storage, and can be reconciled independently. The
@@ -146,7 +146,7 @@ name encodes `chi-{installation}-{cluster}-{shard}-{replica}`, so
 shard 0, replica 2". A required pod anti-affinity on `kubernetes.io/hostname`
 pins one replica per node *(Repository fact — CHI pod template)*.
 
-### Write path and read path — same door, different journeys
+### Write path and read path: same door, different journeys
 
 ```mermaid
 flowchart LR
@@ -224,16 +224,16 @@ the whole query against its local parts ([chapter 02](02-query-pipeline.md))
 — it does not fan the query out to the other replicas, because with one shard
 every replica already has everything.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Cluster topology (shards × replicas) | `otel`: 1 shard × 3 replicas | [CHI](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) `shardsCount: 1`, `replicasCount: 3`; decision in [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md) | Repository fact |
+| Cluster topology (shards × replicas) | `otel`: 1 shard × 3 replicas | [CHI](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) `shardsCount: 1`, `replicasCount: 3`; decision in [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md) | Repository fact |
 | Server image | `clickhouse/clickhouse-server:26.8` (floating patch tag — record `SELECT version()` per observation) | CHI pod template | Repository fact |
-| Native protocol ingest | Collector exporter → `tcp://clickhouse-clickhouse.monitoring.svc.cluster.local:9000` | [Collector manifest](../../../../kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
+| Native protocol ingest | Collector exporter → `tcp://clickhouse-clickhouse.monitoring.svc.cluster.local:9000` | [Collector manifest](repo:homelab/kubernetes/infra/controllers/tracing/otel-collector/otel-collector.yaml) | Repository fact |
 | Prometheus endpoint | `:9363` per pod, scraped by a PodMonitor (operator Services do not carry the port) | CHI settings and pod-template comment | Repository fact |
 | Replica placement | Required anti-affinity, one replica per node | CHI pod template | Repository fact |
-| Coordination service | External Keeper ensemble `keeper`, 3 members, port 2181 | [CHK](../../../../kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml) | Repository fact |
+| Coordination service | External Keeper ensemble `keeper`, 3 members, port 2181 | [CHK](repo:homelab/kubernetes/infra/configs/clickhouse-keeper/clickhousekeeperinstallation.yaml) | Repository fact |
 | Tiered storage | Cold volume on RustFS (S3 API), bucket `clickhouse-otel` | CHI storage config; owned by [chapter 10](10-storage-s3.md) | Repository fact |
 | Bring-up ordering | Flux: keeper → clickhouse → schema Job → collector | `kubernetes/clusters/local/` Kustomizations | Repository fact |
 
@@ -245,7 +245,7 @@ versions, and Grafana wiring live in the
 [platform hub](../README.md#core-components); this page only explains why the
 pieces are arranged this way.
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -328,7 +328,7 @@ alone never tells you the patch — a pod restart can move it.
 | Field or relationship | Interpretation | What it cannot prove |
 |---|---|---|
 | Six StatefulSets, each `1/1` | The operator rendered the CHI/CHK into per-replica StatefulSets and all pods are ready | Ready pods do not prove the replicas agree on data — that is `system.replicas` ([chapter 05](05-replication.md)) |
-| `system.clusters` rows for `otel` | The cluster definition this replica would use for distributed queries: expect shard 1, replicas 1–3 | The definition is published asynchronously by the operator and can lag reality; the schema Job was rewritten because a fresh bring-up listed 2 hosts while 3 pods ran, and it returns duplicate rows per host (hence `DISTINCT`) — see the [schema Job header](../../../../kubernetes/infra/configs/clickhouse-schema/job.yaml) |
+| `system.clusters` rows for `otel` | The cluster definition this replica would use for distributed queries: expect shard 1, replicas 1–3 | The definition is published asynchronously by the operator and can lag reality; the schema Job was rewritten because a fresh bring-up listed 2 hosts while 3 pods ran, and it returns duplicate rows per host (hence `DISTINCT`) — see the [schema Job header](repo:homelab/kubernetes/infra/configs/clickhouse-schema/job.yaml) |
 | `hostName()` | The pod that served *this* connection | It says nothing about which replica will serve the next connection — the Service balances each one independently |
 | `version()` | The actual patch release behind the floating minor image tag | The tag in Git alone cannot tell you this |
 
@@ -398,7 +398,9 @@ Before continuing, explain these without rereading the chapter:
       for replica count.
 - [ ] The cost accepted by having no coordinator in front of the replicas.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [ClickHouse platform hub](../README.md) — component inventory, versions, Grafana wiring
 - [ClickHouse fundamentals](../fundamentals.md) — why OLAP, and the VLDB-paper view of this architecture
@@ -406,7 +408,7 @@ Before continuing, explain these without rereading the chapter:
 - [OpenTelemetry Collector](../../../observability/opentelemetry/collector.md) — the single writer's own page
 - Next: [Query pipeline](02-query-pipeline.md)
 
-## References
+### External references
 
 - [ClickHouse architecture overview](https://clickhouse.com/docs/resources/develop-contribute/introduction/architecture)
 - [Architecture overview — layers of the engine](https://clickhouse.com/docs/concepts/core-concepts/academic-overview)

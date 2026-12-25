@@ -1,13 +1,14 @@
 ---
+type: service-api
 summary: "The Backoffice contract maps admin-service to the business APIs it consumes."
 ---
 
 # Backoffice admin service API
 
-> **This is an application-service contract and consumer index, not a business
-> API contract.** `admin-service` is a deployed React/Nginx workload, but it
-> serves no API of its own. Every operation below remains owned, specified and
-> versioned by the service that serves it.
+This page is an application-service contract and consumer index, not a business
+API contract. `admin-service` is a deployed React/Nginx workload, but it
+serves no API of its own. Every operation below remains owned, specified and
+versioned by the service that serves it.
 
 The Backoffice ("Admin Portal") is a browser client. Because
 [ADR-048](../../decisions/adr/ADR-048-admin-portal-no-bff/) chose **no BFF**, the
@@ -18,17 +19,17 @@ consequence worth being able to see in one place.
 
 | Capability | Current shape | Availability | Evidence |
 |------------|---------------|--------------|----------|
-| **Deployment** | local-stack + cluster (`backoffice` namespace) | Implemented | [`compose.yaml`](../../../local-stack/compose.yaml) · [`backoffice-rs.yaml`](../../../kubernetes/apps/backoffice-rs.yaml) |
+| **Deployment** | local-stack + cluster (`backoffice` namespace) | Implemented | [`compose.yaml`](repo:homelab/local-stack/compose.yaml) · [`backoffice-rs.yaml`](repo:homelab/kubernetes/apps/backoffice-rs.yaml) |
 | **Runtime** | React static bundle served by Nginx on `:80` | Implemented | [Platform contract](../frontend/admin-portal/README.md#deployment) |
 | **HTTP server** | Static assets + `/health`; no business API | Implemented | [Platform contract](../frontend/admin-portal/README.md#deployment) |
-| **Edge exposure** | `backoffice.duynh.me` · `PathPrefix /` | Implemented | [`backoffice.yaml`](../../../kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
+| **Edge exposure** | `backoffice.duynh.me` · `PathPrefix /` | Implemented | [`backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
 | **API served** | None | None | — |
 | **API clients** | 27 operations over 24 paths across 7 owning services | Implemented | [Consumer matrix](#what-it-calls-by-feature) |
 | **Worker** | None | None | — |
 | **Temporal** | None | None | — |
 | **Events** | None | None | — |
 
-Known gaps: [three platform gaps](../frontend/admin-portal/README.md#known-gaps).
+Limits: [three platform gaps](../frontend/admin-portal/README.md#known-gaps).
 
 | Attribute | Value |
 |-----------|-------|
@@ -94,7 +95,7 @@ one place the portal **writes**, so several paths carry more than one verb.
 Method, path, and the screen that needs it. Nothing else — semantics and payloads
 are in the owning file named in each group heading.
 
-### product — [product.md](./product.md)
+### product: [product.md](./product.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
@@ -108,7 +109,7 @@ are in the owning file named in each group heading.
 | `POST` | `/product/v1/protected/categories` | Catalog — create category |
 | `PUT` | `/product/v1/protected/categories/:id` | Catalog — rename category |
 
-### inventory — [inventory.md](./inventory.md)
+### inventory: [inventory.md](./inventory.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
@@ -118,7 +119,7 @@ are in the owning file named in each group heading.
 | `POST` | `/inventory/v1/protected/receipts` | Inventory — receive stock |
 | `POST` | `/inventory/v1/protected/adjustments` | Inventory — correct a balance |
 
-### payment — [payments.md](./payments.md)
+### payment: [payments.md](./payments.md)
 
 Read-only. The portal never moves money.
 
@@ -130,7 +131,7 @@ Read-only. The portal never moves money.
 | `GET` | `/payment/v1/protected/payments/reconciliation/runs` | Payments — run headers |
 | `GET` | `/payment/v1/protected/payments/reconciliation/runs/:id` | Reconciliation run detail |
 
-### order — [order.md](./order.md)
+### order: [order.md](./order.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
@@ -138,21 +139,21 @@ Read-only. The portal never moves money.
 | `GET` | `/order/v1/protected/orders/:id` | Order detail (case view) |
 | `POST` | `/order/v1/protected/orders/:id/resolve` | Order detail — resolve a manual-review case |
 
-### user — [user.md](./user.md)
+### user: [user.md](./user.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
 | `GET` | `/user/v1/protected/users` | Customers |
 | `GET` | `/user/v1/protected/users/:userId` | Customer detail |
 
-### shipping — [shipping.md](./shipping.md)
+### shipping: [shipping.md](./shipping.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
 | `GET` | `/shipping/v1/protected/shipments` | Shipments |
 | `GET` | `/shipping/v1/protected/shipments/:id` | Shipment detail |
 
-### analytics — [analytics.md](./analytics.md)
+### analytics: [analytics.md](./analytics.md)
 
 | Method | Path | Screen |
 |--------|------|--------|
@@ -193,10 +194,16 @@ check that matters, because a path the portal calls and no contract describes is
 a real gap, not a formatting one. Both were run for this page: 26/26 operations
 matched their owning file on method *and* path.
 
-## References
+## Related
 
 - [Admin Portal (platform)](../frontend/admin-portal/README.md) — stack, delivery, edge exposure, gaps
 - [Browser applications](../frontend/README.md) — both SPAs and the build-arg contract
 - [api.md](../communication.md) — shared HTTP rules, protected route conventions, east-west call graph
 - [identity.md](../identity.md) — the two realms and where each token is verified
 - [RFC-0023](../../decisions/rfc/RFC-0023/README.md) — the RFC that introduced the portal and `/protected/`
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

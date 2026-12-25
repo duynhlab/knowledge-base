@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "Normative words on a page that is not a contract."
 ---
 

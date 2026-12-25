@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "A page that opens with a table."
 ---
 

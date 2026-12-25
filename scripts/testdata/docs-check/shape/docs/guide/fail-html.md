@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "HTML faults: a block, an inline tag and a comment."
 ---
 

@@ -43,7 +43,7 @@ forwards each slice to the shard that owns it.
 
 This platform runs one shard with three replicas ([Repository fact —
 `shardsCount: 1`, `replicasCount: 3` in the
-CHI](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)),
+CHI](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)),
 so there is nothing to route: every replica holds everything, and no
 `Distributed` table exists in the
 [committed DDL](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql).
@@ -58,7 +58,7 @@ so there is nothing to route: every replica holds everything, and no
 | `internal_replication` | Cluster flag: when true, a Distributed INSERT writes one replica per shard and lets `ReplicatedMergeTree` copy the rest |
 | `fan-out` | Sending one query to one replica of every shard and merging the partial results |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -141,11 +141,11 @@ flowchart LR
   record proposes shards ([ADR-065 lists sharding as a
   non-goal](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md)).
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
-| Cluster topology | `shardsCount: 1`, `replicasCount: 3` for cluster `otel` | [CHI manifest](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
+| Cluster topology | `shardsCount: 1`, `replicasCount: 3` for cluster `otel` | [CHI manifest](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
 | Distributed table engine | Absent — no DDL file creates one | [Committed DDL directory](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/00-database.sql) | Repository fact |
 | Sharding decision | Deliberately not built; re-evaluation triggers documented | [ADR-065 non-goals](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md); [RFC-0028 trigger analysis](../../../decisions/rfc/RFC-0028/research.md#integration-paths) | Repository fact |
 | `optimize_skip_unused_shards` | Not applicable without a Distributed table | [Session settings](https://clickhouse.com/docs/reference/settings/session-settings/optimize-skip) | Reference — not deployed |
@@ -156,7 +156,7 @@ The one-shard choice is why this platform's write path
 read is complete on whichever replica answers it. The conditions under which
 that stops being enough belong to [Scaling decisions](12-scaling.md).
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -267,7 +267,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] What a `system.clusters` row proves and what it cannot prove.
 - [ ] The cost sharding adds that three replicas do not have.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Replication](05-replication.md) — how parts converge inside the one shard
 - [Keeper](06-keeper.md) — the coordination sharding would also depend on
@@ -275,7 +277,7 @@ Before continuing, explain these without rereading the chapter:
 - [RFC-0028 research](../../../decisions/rfc/RFC-0028/research.md) — replication vs sharding analysis and re-evaluation triggers
 - [ADR-065](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md) — the accepted one-shard, three-replica decision
 
-## References
+### External references
 
 - [Distributed table engine](https://clickhouse.com/docs/engines/table-engines/special/distributed)
 - [Distributed session settings, including `distributed_foreground_insert`](https://clickhouse.com/docs/reference/settings/session-settings/distributed)

@@ -1,5 +1,5 @@
 ---
-type: chapter
+type: diagrams
 summary: "A hand-written table of contents."
 ---
 

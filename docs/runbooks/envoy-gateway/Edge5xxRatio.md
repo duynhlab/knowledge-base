@@ -3,7 +3,7 @@ type: runbook
 severity: "warning, critical"
 severity_note: "(>5%) · critical (>15%)"
 category: errors
-source: "[`envoy-gateway/alerts.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
+source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`edge:rq_5xx_ratio:rate5m` (recording rule over `envoy_http_downstream_rq_xx`)"
 ---
 

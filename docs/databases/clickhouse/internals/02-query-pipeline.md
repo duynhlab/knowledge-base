@@ -62,7 +62,7 @@ the index during planning, not during cooking.
 | `processor` | One operator instance (read, transform, aggregate) connected to others by ports |
 | `block` | A batch of columns streamed between processors (see the [shared glossary](README.md#shared-glossary)) |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -120,7 +120,7 @@ AND Timestamp >= now() - INTERVAL 1 HOUR` through the stages:
 No diagram: the pipeline is a straight staged flow, and the `EXPLAIN` outputs
 in the lab show the real structure better than a drawn approximation.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
@@ -129,7 +129,7 @@ in the lab show the real structure better than a drawn approximation.
 | Primary-index pruning input | `ORDER BY (toStartOfFiveMinutes(Timestamp), ServiceName, Timestamp)` (logs); `(ServiceName, SpanName, toDateTime(Timestamp))` (traces) | Same DDL | Repository fact |
 | Pruning quality in practice | A bare `ServiceName` filter on `otel_logs` prunes poorly because the 5-minute bucket precedes it; measured walk-through | [Schema and queries](../schema-and-queries.md), [platform hub query examples](../README.md#query-examples) | Repository fact (measured there) |
 | Main query producers | Grafana panels (ClickHouse datasource, native protocol) and ad-hoc `clickhouse-client` | [Platform hub](../README.md#how-it-works-in-this-platform) | Repository fact |
-| Query history | `system.query_log` is engine-managed; on this deployment the operator declares daily partitions and a 30-day TTL for it | [CHI system-log settings](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
+| Query history | `system.query_log` is engine-managed; on this deployment the operator declares daily partitions and a 30-day TTL for it | [CHI system-log settings](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
 
 The practical tuning discipline — write the filter to match the `ORDER BY`
 prefix, then re-check with `EXPLAIN indexes = 1` — is owned by
@@ -137,7 +137,7 @@ prefix, then re-check with `EXPLAIN indexes = 1` — is owned by
 machinery those checks are reading. The short platform summary of the query
 layer sits in [fundamentals](../fundamentals.md#query-layer-short).
 
-## Observe it on the live cluster
+## Observe it
 
 ### Prerequisites and safety
 
@@ -287,7 +287,7 @@ not a deadline machine.
 
 ## Misconceptions and challenge questions
 
-### "ClickHouse scans everything anyway — indexes barely matter for logs"
+### "ClickHouse scans everything anyway: indexes barely matter for logs"
 
 `EXPLAIN indexes = 1` on the bounded query above disproves this on the
 deployed tables: daily partitions fall to the partition key and granule ranges
@@ -305,7 +305,7 @@ ranges ([PREWHERE](https://clickhouse.com/docs/reference/statements/select/prewh
 Manual `PREWHERE` exists for overrides, not as the normal path. *(Upstream
 invariant.)*
 
-### Challenge: the same dashboard panel is fast at 09:00 and slow at 09:05. `EXPLAIN indexes = 1` output is identical both times. Name two mechanisms from this chapter that can explain it — and one that cannot.
+### Challenge: the same dashboard panel is fast at 09:00 and slow at 09:05. `EXPLAIN indexes = 1` output is identical both times. Name two mechanisms from this chapter that can explain it, and one that cannot.
 
 **Model answer:** Can: (a) the two connections landed on different replicas
 (`hostName()`), one of them busy with concurrent queries competing for lanes;
@@ -329,14 +329,16 @@ Before continuing, explain these without rereading the chapter:
 - [ ] Why `system.query_log` on one replica can be silent about a query you
       definitely ran.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Schema and queries](../schema-and-queries.md) — the hands-on pruning skill on these tables
 - [ClickHouse fundamentals — query layer](../fundamentals.md#query-layer-short)
 - [ClickHouse in this platform](01-architecture.md) — why exactly one replica runs your query
 - Next: [MergeTree layout](03-mergetree.md) — why sorted granules make this pruning possible
 
-## References
+### External references
 
 - [Understanding query execution with the analyzer](https://clickhouse.com/docs/guides/clickhouse/performance-and-monitoring/understanding-query-execution-with-the-analyzer)
 - [Query parallelism](https://clickhouse.com/docs/concepts/core-concepts/query-parallelism)

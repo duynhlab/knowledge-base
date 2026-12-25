@@ -66,7 +66,7 @@ for the same block number.
 | `MERGE_PARTS` | Queue entry type: produce this merged part — by merging locally or by fetching the finished result |
 | `block hash` | A checksum of an inserted block used to deduplicate retried inserts within a sliding window |
 
-## How it works internally
+## How it works
 
 ### Invariants
 
@@ -81,7 +81,7 @@ for the same block number.
 - Replication does not guarantee that an acknowledged insert is on more than
   one replica at acknowledgement time, unless a quorum setting demands it —
   and none is configured here (Repository fact: no `insert_quorum` anywhere in
-  the [CHI](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)
+  the [CHI](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml)
   or the DDL; the upstream default leaves it off).
 - Deduplication protects against *retries of the same block*, not against
   logically duplicate data inserted as different blocks.
@@ -178,18 +178,18 @@ Two bounded exceptions:
   [`ClickHouseReplicatedDataLoss` runbook](../../../runbooks/clickhouse/ClickHouseReplicatedDataLoss.md)
   owns the response.
 
-## How homelab uses it
+## On this platform
 
 | Upstream mechanism | Homelab setting or behavior | Evidence | Class/status |
 |---|---|---|---|
 | ReplicatedMergeTree per table | All three `otel` tables; engine takes no explicit path arguments — the `Replicated` database supplies them | [`10-otel_logs.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/10-otel_logs.sql), [`00-database.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/00-database.sql) | Repository fact |
 | DDL replication (no `ON CLUSTER`) | Database `otel` is `ENGINE = Replicated('/clickhouse/databases/otel','{shard}','{replica}')`; table DDL propagates through the database's own Keeper log, so a replaced replica recreates its tables itself | [`00-database.sql`](https://github.com/duynhlab/images/blob/main/images/clickhouse-ddl/sql/00-database.sql); [Replicated database engine](https://clickhouse.com/docs/engines/database-engines/replicated) | Repository fact |
 | Replica identity via macros | `{shard}`/`{replica}` come from operator-supplied macros per StatefulSet pod | [ADR-065 — Decision](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md#decision) | Repository fact |
-| Quorum writes | Not configured — acknowledgement is single-replica; the schema job instead gates on `system.replicas` health (`total_replicas`, `active_replicas`, `is_readonly`) at bootstrap | [`job.yaml`](../../../../kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
-| Interserver part exchange | Three replicas forced onto distinct nodes by required anti-affinity, so a fetch always crosses nodes | [CHI pod template](../../../../kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
+| Quorum writes | Not configured — acknowledgement is single-replica; the schema job instead gates on `system.replicas` health (`total_replicas`, `active_replicas`, `is_readonly`) at bootstrap | [`job.yaml`](repo:homelab/kubernetes/infra/configs/clickhouse-schema/job.yaml) | Repository fact |
+| Interserver part exchange | Three replicas forced onto distinct nodes by required anti-affinity, so a fetch always crosses nodes | [CHI pod template](repo:homelab/kubernetes/infra/configs/clickhouse/clickhouseinstallation.yaml) | Repository fact |
 | Lag and readonly alerting | `ClickHouseReplicationLag` (max absolute delay > 300 s) and `ClickHouseReadonlyReplica` watch the two convergence failure axes | [Alert catalog — ClickHouse group](../../../observability/alerting/alert-catalog.md); runbooks below | Repository fact |
 
-## Observe it on the live cluster
+## Observe it
 
 Read one replica's convergence state, then its queue. Empty queues on a
 healthy cluster are the expected observation — that emptiness *is* the
@@ -355,7 +355,9 @@ Before continuing, explain these without rereading the chapter:
 - [ ] The durability window this platform accepts by not configuring quorum
       writes, and what evidence would show it was hit.
 
-## Related documentation
+## Related
+
+### On this site
 
 - [Keeper](06-keeper.md) — the coordination service this chapter treats as a
   given
@@ -365,7 +367,7 @@ Before continuing, explain these without rereading the chapter:
 - [ADR-065 — ClickHouse replicated topology](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md)
 - [ClickHouse operations — replica and Keeper state](../operations.md#health-ladder)
 
-## References
+### External references
 
 - [Data replication — ReplicatedMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication)
 - [Academic overview — data replication](https://clickhouse.com/docs/concepts/core-concepts/academic-overview)

@@ -358,7 +358,7 @@ docker compose up -d --build    # realm import + migrate + seed
   and confirm the same UUID appears across HTTP → gRPC → DB → the Temporal
   workflow input in namespace `mop`.
 - Both workers running and the fulfillment saga completing.
-- The full A/B/C [E2E release audit](../../local-stack/docs/e2e-audit.md) —
+- The full A/B/C [E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) —
   mandatory before tagging.
 
 ## Observability

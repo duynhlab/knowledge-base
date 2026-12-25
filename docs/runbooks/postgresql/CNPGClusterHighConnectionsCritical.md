@@ -1,7 +1,7 @@
 ---
 type: runbook
 severity: critical
-source: "chart ([`cluster-high_connection-critical.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/cluster-high_connection-critical.yaml))"
+source: "chart ([`cluster-high_connection-critical.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/cnpg/cluster-high_connection-critical.yaml))"
 clusters: "`platform-db`, `product-db`"
 custom_queries: "— (built-in `cnpg_backends_total` + `cnpg_pg_settings_setting{name=\"max_connections\"}`)"
 grafana: "CloudNativePG Cluster Overview, pg-maintenance"

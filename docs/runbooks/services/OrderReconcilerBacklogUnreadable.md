@@ -2,7 +2,7 @@
 type: runbook
 severity: warning
 category: database / observability
-manifest: "[`rfc0021-write-migration.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
+manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_reconciler_backlog` (by its **absence**)"
 ---
 

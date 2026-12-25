@@ -2,7 +2,7 @@
 type: runbook
 severity: critical
 category: availability / cutover
-manifest: "[`rfc0021-write-migration.yaml`](../../../kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
+manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_fulfillment_start_participant_total`, `order_saga_outcome_total`"
 ---
 
@@ -138,7 +138,7 @@ exist under ADR-030.
 - [RFC-0026](../../decisions/rfc/RFC-0026/) — why, and the tradeoffs
 - [ADR-030](../../decisions/adr/ADR-030-temporal-workflow-versioning/) — the
   versioning decision, which stands; its *rollout mechanism* is superseded
-- [`kubernetes/apps/order-worker.yaml`](../../../kubernetes/apps/order-worker.yaml)
+- [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml)
   — the one file a fix edits
 - [Releasing the order worker](../../platform/application-delivery.md#releasing-the-order-worker)
 - [RFC-0021 cutover rollback](../../decisions/rfc/RFC-0021/cutover-rollback.md)

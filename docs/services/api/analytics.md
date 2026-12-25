@@ -1,4 +1,5 @@
 ---
+type: service-api
 summary: "Staff can query a commerce overview from ClickHouse views while PostgreSQL remains the source of record."
 ---
 
@@ -15,7 +16,7 @@ bounded-eventual and never handles commands.
 | Consumer | [Backoffice portal](./admin.md) `/analytics` (eighth navigation item) |
 | Storage access | Native ClickHouse, restricted `analytics_reader`, reviewed `analytics.*_live` views only |
 | Design | [RFC-0030](../../decisions/rfc/RFC-0030/), [ADR-069](../../decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/) |
-| Verification | compose rows A25 / B11 / C23 ([runbook](../../../local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../databases/postgresql/cdc/README.md#operations)) and the compose release audit of 2026-10-24 |
+| Verification | compose rows A25 / B11 / C23 ([runbook](repo:homelab/local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../databases/postgresql/cdc/README.md#operations)) and the compose release audit of 2026-10-24 |
 
 This diagram answers one question: **which path does a staff read take, and
 where does each check happen?** Where the data comes from is a separate
@@ -214,3 +215,14 @@ the daily-rollup option is deferred
 
 The UI validates string money, formats via exact integer arithmetic, and shows
 an exact table when values are too large for safe chart coordinates.
+
+## Related
+
+- [Services](../README.md)
+- [Service communication](../communication.md)
+
+## Revision history
+
+| Date | Revision | Changes |
+|---|---|---|
+| 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |
