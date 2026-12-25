@@ -76,7 +76,7 @@ npm run dev
 Open the URL Vite prints. Run the site on your own machine only.
 
 - **Search:** press Cmd/Ctrl + K. Move with Up and Down, open with Enter, and narrow by type, area, severity or status. Tick History to include archived and superseded pages. Opening search loads about 4 MiB: the words of each section of each page.
-- **Shelves:** Guides, Runbooks and Decisions each have their own sidebar, built from the folders under `docs/`. [knowledge/shelves.json](knowledge/shelves.json) names the topics and their order. Mark a chapter as read to track progress in this browser.
+- **Shelves:** Guides, Runbooks and Decisions each have their own sidebar, built from the folders under `docs/`. A guide that sits directly under `docs/`, such as the conventions page, is listed above the domains. [knowledge/shelves.json](knowledge/shelves.json) names the topics and their order. Mark a chapter as read to track progress in this browser.
 - **Graph:** each page shows its neighbours; `/graph/` shows the whole map in 2D or 3D, one or two hops from a page, with the most linked hubs skipped on request. Only resolved Markdown links make edges.
 - **Knowledge and Timeline** appear on the dev server only. They show private notes once [project learning](guide/learning.md) is enabled.
 
@@ -91,7 +91,7 @@ npm run build && npm test
 
 `docs:check` reads the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter and inbound links. A page links to a file of another repository with `repo:<name>/<path>` as the link target, where `<name>` is an entry of [knowledge/repos.json](knowledge/repos.json): `repo:homelab/kubernetes/infra/x.yaml`, with `#L10-L20` for lines. A path that ends in `/` or has no file extension is a folder. The site turns the link into the repository's address at its `ref`; the link check reads the path in the repository's `checkout`, a local copy beside this one, and passes it unchecked when there is no copy. An unknown name fails both. An older relative link that leaves `docs/` still goes to the `default` repository, whose local copy the directory `HOMELAB` can name instead. When a heading is renamed or a page moves, record old to new in [knowledge/redirects.json](knowledge/redirects.json) so old links keep working.
 
-A rewritten page carries `verified` in its frontmatter: `verified: ""` until someone has checked it against the platform, then `verified: "YYYY-MM-DD <repo>@<commit>"` with a repository of `knowledge/repos.json`, which `docs:status` checks. The page says which of the two it is above its title, `npm run index` counts the unchecked ones as `unverified`, and `/docs/?verified=no` lists them (`yes` lists the checked ones). The MCP tools `search_docs` and `list_docs` take the same `verified` filter. A page without the key is not marked.
+A rewritten page carries `verified` in its frontmatter: `verified: ""` until someone has checked it against the platform, then `verified: "YYYY-MM-DD <repo>@<commit>"` with a repository of `knowledge/repos.json`, which `docs:status` checks. The page says which of the two it is above its title, `npm run index` counts the unchecked ones as `unverified`, and `/docs/?verified=no` lists them (`yes` lists the checked ones). The MCP tools `search_docs` and `list_docs` take the same `verified` filter. A page without the key is not marked. An edit makes the value stale: `docs:check` reports a page whose body changed against the merge base while its `verified` value stayed, until the page is checked again or the value is emptied.
 
 ## Build, test and deploy
 

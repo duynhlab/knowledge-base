@@ -8,6 +8,10 @@ summary: "Why the pooler multiplexes sessions."
 A pooler keeps few server connections and lends them to many clients. This
 page explains the mechanism; the exact settings are in the reference.
 
+## Why it exists
+
+One server connection for each client does not scale.
+
 ## How it works
 
 A client borrows a connection for one transaction. `MUST` in code is not prose.

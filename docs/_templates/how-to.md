@@ -34,6 +34,14 @@ verified: ""
 
 {The steps that differ for this scenario.}
 
+## Where it lives
+
+<!-- Optional. The only place for links to files. A path may still appear as plain code in a step or a command. -->
+
+| Object | File |
+|---|---|
+| {Object} | [`{file}`](repo:{name}/{path}) |
+
 ## Verify
 
 <!-- The check that proves the goal, not only that a command returned. -->

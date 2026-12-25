@@ -21,6 +21,12 @@ You need cluster access.
 <div>code is not checked — not even an em dash</div>
 ```
 
+## Where it lives
+
+| Object | File |
+|---|---|
+| Pooler secret | [`pooler.yaml`](repo:homelab/kubernetes/pooler.yaml) |
+
 ## Verify
 
 The pooler logs one successful login.

@@ -4,19 +4,23 @@
     "type": 1
   },
   "docs/ci-cd/branching-and-release.md": {
+    "key": 6,
     "section": 6
   },
   "docs/ci-cd/pipeline.md": {
+    "key": 5,
     "section": 3
   },
   "docs/ci-cd/rulesets.md": {
+    "key": 6,
     "section": 1
   },
   "docs/ci-cd/standard.md": {
-    "normative": 49,
+    "key": 5,
     "section": 2
   },
   "docs/ci-cd/testing-and-quality.md": {
+    "key": 6,
     "section": 3
   },
   "docs/databases/README.md": {
@@ -46,6 +50,7 @@
     "type": 1
   },
   "docs/databases/clickhouse/internals/README.md": {
+    "key": 6,
     "section": 3
   },
   "docs/databases/clickhouse/materialized-views.md": {
@@ -110,6 +115,7 @@
     "type": 1
   },
   "docs/databases/postgresql/internals/README.md": {
+    "key": 7,
     "section": 3
   },
   "docs/databases/postgresql/monitoring/README.md": {
@@ -185,6 +191,9 @@
   "docs/decisions/adr/ADR-005-openbao-ha-raft/README.md": {
     "html": 1
   },
+  "docs/decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/README.md": {
+    "key": 1
+  },
   "docs/decisions/adr/ADR-030-temporal-workflow-versioning/README.md": {
     "metatable": 1
   },
@@ -203,6 +212,9 @@
     "html": 1,
     "toc": 1
   },
+  "docs/decisions/rfc/RFC-0011/README.md": {
+    "key": 1
+  },
   "docs/decisions/rfc/RFC-0014/tracking.md": {
     "heading": 12,
     "type": 1
@@ -219,10 +231,12 @@
   },
   "docs/decisions/rfc/RFC-0021/cutover-rollback.md": {
     "heading": 4,
+    "key": 2,
     "type": 1
   },
   "docs/decisions/rfc/RFC-0021/gameday.md": {
     "heading": 6,
+    "key": 4,
     "type": 1
   },
   "docs/decisions/rfc/RFC-0021/research.md": {
@@ -467,6 +481,7 @@
   },
   "docs/platform/work-tracking.md": {
     "html": 2,
+    "key": 7,
     "section": 3
   },
   "docs/reliability/README.md": {
@@ -498,6 +513,12 @@
   "docs/runbooks/README.md": {
     "type": 1
   },
+  "docs/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": {
+    "key": 1
+  },
+  "docs/runbooks/clickhouse/ClickHouseSystemTablesLarge.md": {
+    "key": 1
+  },
   "docs/runbooks/clickhouse/README.md": {
     "type": 1
   },
@@ -515,6 +536,9 @@
   "docs/runbooks/keda/README.md": {
     "type": 1
   },
+  "docs/runbooks/kubernetes/KubeJobFailed.md": {
+    "key": 1
+  },
   "docs/runbooks/kubernetes/README.md": {
     "type": 1
   },
@@ -524,6 +548,21 @@
   "docs/runbooks/observability/telemetry-kind-verification.md": {
     "heading": 5,
     "type": 1
+  },
+  "docs/runbooks/postgresql/CNPGClusterHighReplicationLag.md": {
+    "key": 2
+  },
+  "docs/runbooks/postgresql/CNPGDRClusterOffline.md": {
+    "key": 1
+  },
+  "docs/runbooks/postgresql/CNPGDefaultPrivilegesDrift.md": {
+    "key": 1
+  },
+  "docs/runbooks/postgresql/CNPGRoleConfigDrift.md": {
+    "key": 1
+  },
+  "docs/runbooks/postgresql/CNPGRoleMembershipDrift.md": {
+    "key": 1
   },
   "docs/runbooks/postgresql/PgStatChDroppingEvents.md": {
     "heading": 2

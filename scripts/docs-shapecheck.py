@@ -12,6 +12,8 @@ links that leave docs/) hold for every page. Rules, one finding line each as
 `<file>:<line> <rule> <message>`:
 
   type       no `type`, an unknown type, or a type on the wrong shelf
+  key        a frontmatter key that neither every page nor the page's type
+             declares (`keys` in knowledge/page-types.json)
   section    an H2 the type does not allow there, a required one missing,
              fixed sections out of order, or a title in the wrong case
   lead       the first block after the H1 is not a plain paragraph
@@ -20,7 +22,8 @@ links that leave docs/) hold for every page. Rules, one finding line each as
   metatable  a two-column table of bold keys between the H1 and the first H2
   toc        a hand-written table of contents
   callout    an admonition that is not a paragraph starting `**Note:**`
-  normative  MUST, SHOULD or MAY on a type without `normative: true`
+  normative  MUST, SHOULD or MAY on a type without `normative: true`, or on a
+             page that has not opted in where its type sets `normative: "page"`
   outlink    a relative link that leaves docs/ (write repo:<name>/<path>)
   baseline   a page has fewer findings than the baseline records
 
@@ -42,7 +45,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TYPES = json.loads((HERE / "knowledge" / "page-types.json").read_text(encoding="utf-8"))["types"]
+SPEC = json.loads((HERE / "knowledge" / "page-types.json").read_text(encoding="utf-8"))
+TYPES = SPEC["types"]
+# Keys every page may carry, and every key that some type declares.
+COMMON = set(SPEC.get("keys", []))
+DECLARED = COMMON.union(*(t["keys"] for t in TYPES.values() if isinstance(t.get("keys"), list)))
 SHELVES = ("runbooks", "decisions", "_templates")
 # These types keep the headings of their own house shape.
 FREE_HEADINGS = {"adr", "rfc", "research", "audit", "template"}
@@ -70,6 +77,7 @@ TAG = re.compile(
     r"|kbd|li|main|mark|nav|ol|p|picture|pre|q|s|samp|script|section|small|source|span|strike"
     r"|strong|style|sub|summary|sup|svg|table|tbody|td|tfoot|th|thead|tr|u|ul|var|video)"
     r"(\s[^<>]*)?/?>", re.I)
+META_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):")
 BOLD_KEY = re.compile(r"^\*\*[^*]+\*\*:?$")
 LIST_ITEM = re.compile(r"^([-*+]|\d+[.)])\s")
 MID_SENTENCE = re.compile(r"(?<=[a-z0-9,;] )[A-Z][A-Za-z]+")
@@ -105,14 +113,15 @@ def options(argv):
 
 
 def read_page(path):
-    """Frontmatter and body lines: (number, raw, text, in_code).
+    """Frontmatter, the line of each of its keys, and body lines: (number,
+    raw, text, in_code).
 
     `text` is the line without inline code and HTML comments; a line of a
     fenced block has in_code set and empty text. Comment opening lines are
     returned too.
     """
     raw = path.read_text(encoding="utf-8").split("\n")
-    meta, start = {}, 0
+    meta, keys, start = {}, {}, 0
     if raw and raw[0] == "---":
         for i, line in enumerate(raw[1:], 1):
             if line == "---":
@@ -121,8 +130,11 @@ def read_page(path):
             key, sep, value = line.partition(": ")
             if sep:
                 meta[key] = value.strip().strip('"')
+            m = META_KEY.match(line)
+            if m:
+                keys.setdefault(m.group(1), i + 1)
         else:
-            meta = {}
+            meta, keys = {}, {}
     lines, comments = [], []
     fence, in_comment, in_span = "", False, False
     for number, line in enumerate(raw[start:], start + 1):
@@ -160,7 +172,7 @@ def read_page(path):
                 text = ""
         hidden = in_comment and not text.strip() or (number in comments and not text.strip())
         lines.append((number, "" if hidden else line, text, False))
-    return meta, lines, comments
+    return meta, keys, lines, comments
 
 
 def shelf_of(rel):
@@ -187,6 +199,16 @@ def check_type(kind, shelf):
     if shelf not in allowed:
         return [(1, "type", f"`{kind}` belongs on the shelf {' or '.join(allowed)}, not {shelf}")]
     return []
+
+
+def check_keys(kind, keys):
+    """Frontmatter keys that neither every page nor this type declares."""
+    own = TYPES.get(kind, {}).get("keys", [])
+    allowed = DECLARED if own == "*" else COMMON | set(own)
+    what = f"the type `{kind}`" if kind in TYPES else "a page without a known type"
+    return [(number, "key", f"`{key}` is not a frontmatter key of {what}; say it in the page or "
+             "declare it in knowledge/page-types.json")
+            for key, number in keys.items() if key not in allowed]
 
 
 def check_sections(kind, heads):
@@ -365,7 +387,7 @@ def check_metatable(lines):
     return []
 
 
-def check_lines(lines, heads, kind):
+def check_lines(lines, heads, kind, opted=False):
     """toc, callout and normative: one finding per line."""
     found = []
     for number, level, title in heads:
@@ -373,6 +395,8 @@ def check_lines(lines, heads, kind):
             found.append((number, "toc", f"'{title}' is a hand-written table of contents; "
                           "the site builds one"))
     normative = TYPES.get(kind, {}).get("normative")
+    # "page": a page of the type opts in with `normative: true`.
+    normative = opted if normative == "page" else normative
     for number, raw, text, in_code in lines:
         if in_code:
             continue
@@ -382,7 +406,8 @@ def check_lines(lines, heads, kind):
         words = sorted(set(NORMATIVE.findall(text))) if not normative else []
         if words:
             found.append((number, "normative", f"{', '.join(words)} in capitals; only a type "
-                          "with `normative: true` uses them"))
+                          "with `normative: true`, or a page that opts in where its type "
+                          "allows it, uses them"))
     return found
 
 
@@ -407,10 +432,11 @@ def check_outlinks(path, lines, root, repo):
 
 def check(path, rel, root, repo):
     """Every finding of one page as (line, rule, message)."""
-    meta, lines, comments = read_page(path)
+    meta, keys, lines, comments = read_page(path)
     kind = meta.get("type", "")
     heads = headings(lines)
     found = check_type(kind, shelf_of(rel))
+    found += check_keys(kind, keys)
     spec = TYPES.get(kind)
     if spec and spec["sections"] is not None:
         found += check_sections(kind, heads)
@@ -420,7 +446,7 @@ def check(path, rel, root, repo):
         found += check_headings(heads, lines)
     found += check_html(lines, comments, kind)
     found += check_metatable(lines)
-    found += check_lines(lines, heads, kind)
+    found += check_lines(lines, heads, kind, meta.get("normative") == "true")
     found += check_outlinks(path, lines, root, repo)
     return sorted(found)
 

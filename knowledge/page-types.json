@@ -1,12 +1,20 @@
 {
-  "about": "The shape of every page type. scripts/docs-shapecheck reads it; the templates in docs/_templates/ and docs/conventions.md describe it. Add a type: one entry here and one template.",
+  "about": "The shape of every page type. scripts/docs-shapecheck reads it; the templates in docs/_templates/ and docs/conventions.md describe it. Add a type: one entry here and one template. `keys` at the top lists the frontmatter keys any page may carry; a type's own `keys` lists the extra ones of that type, and \"*\" allows every key that any type declares. `normative: true` lets every page of the type use MUST, SHOULD and MAY; `normative: \"page\"` lets a page opt in with `normative: true` in its frontmatter.",
   "lead": "After the H1, a page opens with one to three sentences and no heading: what the page is, who it is for, and what it leaves out.",
   "style": {
     "headings": "sentence case; no number, emoji or dash clause",
     "callout": "one form only: a paragraph that starts with **Note:**",
     "html": "none",
-    "normative_words": "MUST, SHOULD and MAY only on pages whose type sets normative: true"
+    "normative_words": "MUST, SHOULD and MAY only on a type that sets normative: true, or on a page that opts in where its type sets normative: \"page\""
   },
+  "keys": [
+    "type",
+    "summary",
+    "verified",
+    "status",
+    "status_note",
+    "superseded_by"
+  ],
   "types": {
     "explanation": {
       "question": "Why does it work this way?",
@@ -14,7 +22,11 @@
       "shelves": [
         "guides"
       ],
+      "keys": [],
       "sections": [
+        {
+          "title": "Why it exists"
+        },
         {
           "title": "How it works",
           "required": true
@@ -44,6 +56,7 @@
       "shelves": [
         "guides"
       ],
+      "keys": [],
       "sections": [
         {
           "title": "Before you start"
@@ -54,6 +67,9 @@
         },
         {
           "free": true
+        },
+        {
+          "title": "Where it lives"
         },
         {
           "title": "Verify",
@@ -77,6 +93,10 @@
       "shelves": [
         "guides"
       ],
+      "normative": "page",
+      "keys": [
+        "normative"
+      ],
       "sections": [
         {
           "title": "Conventions"
@@ -84,6 +104,9 @@
         {
           "free": true,
           "required": true
+        },
+        {
+          "title": "Where it lives"
         },
         {
           "title": "Limits"
@@ -100,6 +123,7 @@
       "shelves": [
         "guides"
       ],
+      "keys": [],
       "sections": [
         {
           "title": "Before you start",
@@ -111,6 +135,9 @@
         },
         {
           "free": true
+        },
+        {
+          "title": "Where it lives"
         },
         {
           "title": "Check your work",
@@ -133,6 +160,7 @@
       ],
       "normative": true,
       "revisions": true,
+      "keys": [],
       "sections": [
         {
           "title": "Why it exists"
@@ -186,6 +214,17 @@
       "shelves": [
         "guides"
       ],
+      "keys": [
+        "audience",
+        "audience_note",
+        "prerequisites",
+        "deployment_status",
+        "deployment_status_note",
+        "platform_scope",
+        "evidence_context",
+        "this_page_owns",
+        "not_this_page"
+      ],
       "sections": [
         {
           "title": "Questions this chapter answers",
@@ -231,6 +270,7 @@
         "decisions"
       ],
       "lead": false,
+      "keys": [],
       "sections": null
     },
     "diagrams": {
@@ -239,6 +279,7 @@
         "guides",
         "decisions"
       ],
+      "keys": [],
       "sections": null
     },
     "audit": {
@@ -246,6 +287,7 @@
       "shelves": [
         "guides"
       ],
+      "keys": [],
       "sections": null
     },
     "runbook": {
@@ -255,6 +297,26 @@
         "runbooks"
       ],
       "lead": false,
+      "keys": [
+        "severity",
+        "severity_note",
+        "source",
+        "category",
+        "category_note",
+        "metrics",
+        "metric",
+        "dashboard",
+        "grafana",
+        "local_stack",
+        "manifest",
+        "clusters",
+        "custom_queries",
+        "custom_query",
+        "applies_to",
+        "signal",
+        "threshold",
+        "validation"
+      ],
       "sections": null
     },
     "adr": {
@@ -263,6 +325,20 @@
         "decisions"
       ],
       "lead": false,
+      "keys": [
+        "scope",
+        "decision_date",
+        "deciders",
+        "owners",
+        "affected_components",
+        "adoption",
+        "adoption_note",
+        "implementation_tracking",
+        "related_rfc",
+        "related_adr",
+        "related_research",
+        "supersedes"
+      ],
       "sections": null
     },
     "rfc": {
@@ -271,6 +347,12 @@
         "decisions"
       ],
       "lead": false,
+      "keys": [
+        "scope",
+        "created",
+        "last_updated",
+        "research"
+      ],
       "sections": null
     },
     "research": {
@@ -279,6 +361,12 @@
         "decisions"
       ],
       "lead": false,
+      "keys": [
+        "scope",
+        "created",
+        "last_updated",
+        "rfc"
+      ],
       "sections": null
     },
     "template": {
@@ -288,6 +376,7 @@
         "decisions"
       ],
       "lead": false,
+      "keys": "*",
       "sections": null
     }
   }

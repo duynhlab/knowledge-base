@@ -36,6 +36,8 @@ type Shelf = {
   name: string
   url: string
   numbered: boolean
+  // Guides that sit beside the topics, listed above them.
+  pages?: Item[]
   topics: Topic[]
 }
 const all = shelves as Shelf[]
@@ -54,7 +56,8 @@ export function locate(p: Page) {
   const pos = group?.numbered
     ? group.items.findIndex((x) => x.file === p.file)
     : -1
-  return { shelf, index, topic, part, home, group, pos }
+  const beside = shelf.pages?.find((x) => x.file === p.file)
+  return { shelf, index, topic, part, home, group, pos, beside }
 }
 export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
   const { shelf, index, part } = locate(page)
@@ -155,6 +158,9 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
+      {!filter.trim() && !verified && !!shelf.pages?.length && (
+        <div className="sub">{shelf.pages.map((x) => entry(x))}</div>
+      )}
       {filter.trim() || verified ? (
         <>
           <small>
@@ -252,7 +258,7 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
   )
 }
 export function Breadcrumb({ page }: { page: Page }) {
-  const { shelf, topic, part, group } = locate(page)
+  const { shelf, topic, part, group, beside } = locate(page)
   const overview = topic?.overview
   return (
     <div className="crumb">
@@ -278,6 +284,7 @@ export function Breadcrumb({ page }: { page: Page }) {
         </>
       )}
       {group && group.key !== 'more' && ' / ' + group.name}
+      {beside && ' / ' + beside.label}
     </div>
   )
 }

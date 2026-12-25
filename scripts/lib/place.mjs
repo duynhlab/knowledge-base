@@ -267,15 +267,24 @@ export function navigation(catalog, strict = true) {
       }
     },
   )
-  const shelf = (key, topics, numbered) => ({
+  // Guides beside the domains, not inside one: a file directly under docs/.
+  // They are listed above the domains. The index of the shelf is its link.
+  const beside = catalog
+    .filter(
+      (p) => p.shelf === 'guides' && !p.topic && p.file !== 'docs/README.md',
+    )
+    .sort(byTitle)
+    .map((p) => item(p))
+  const shelf = (key, topics, numbered, pages) => ({
     key,
     name: shelves[key].name,
     url: key === 'guides' ? '/docs/' : `/docs/${shelves[key].dir}/`,
     numbered,
+    ...(pages && { pages }),
     topics,
   })
   return [
-    shelf('guides', guideTopics.filter(Boolean), true),
+    shelf('guides', guideTopics.filter(Boolean), true, beside),
     shelf('runbooks', runbookTopics, false),
     shelf('decisions', decisionTopics, false),
   ]

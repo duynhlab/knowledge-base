@@ -16,19 +16,19 @@ Sections in parentheses are optional. "Free" is the one place where a page adds 
 
 | Type | Reader's question | Sections in order | Template |
 |---|---|---|---|
-| `explanation` | Why does it work this way? | How it works, (free), On this platform, (Limits), (Alternatives), Related | [explanation.md](_templates/explanation.md) |
-| `how-to` | How do I do this task? | (Before you start), Steps, (free), Verify, (Roll back), (Troubleshooting), Related | [how-to.md](_templates/how-to.md) |
-| `reference` | What is the exact value or contract? | (Conventions), free, (Limits), Related | [reference.md](_templates/reference.md) |
-| `tutorial` | Can you walk me to a first success? | Before you start, Steps, (free), Check your work, (Clean up), Next steps | [tutorial.md](_templates/tutorial.md) |
+| `explanation` | Why does it work this way? | (Why it exists), How it works, (free), On this platform, (Limits), (Alternatives), Related | [explanation.md](_templates/explanation.md) |
+| `how-to` | How do I do this task? | (Before you start), Steps, (free), (Where it lives), Verify, (Roll back), (Troubleshooting), Related | [how-to.md](_templates/how-to.md) |
+| `reference` | What is the exact value or contract? | (Conventions), free, (Where it lives), (Limits), Related | [reference.md](_templates/reference.md) |
+| `tutorial` | Can you walk me to a first success? | Before you start, Steps, (free), (Where it lives), Check your work, (Clean up), Next steps | [tutorial.md](_templates/tutorial.md) |
 
 What belongs in each section:
 
 | Type | Fixed sections | Free slot |
 |---|---|---|
-| `explanation` | "How it works" gives the mechanism in causal order and stays true if a repository is reorganised. "On this platform" lists the deployed objects and their files. "Limits" is a two-column table. "Alternatives" names what was not chosen and links the record. "Related" links the pages to read next. | Sections named for parts of the mechanism, such as failure behaviour or trade-offs. |
-| `how-to` | "Before you start" lists access, tools and state, each line checkable. "Steps" is a numbered list with one action per step. "Verify" proves the goal with a command and its output. "Roll back" returns to the starting state. "Troubleshooting" is a table of symptom and fix. | Variants of the task, each under a heading that names the scenario. |
-| `reference` | "Conventions" explains the columns, the units and the status words used on this page. "Limits" is a two-column table. | Required. One section for each group of rows, with the same columns in every row. |
-| `tutorial` | "Before you start" lists what must be in place. "Steps" walks to one result, with the output to expect after each step. "Check your work" shows the result from a second angle. "Clean up" undoes the changes. "Next steps" links one or two pages. | Short background that a step needs, under a heading that names it. |
+| `explanation` | "Why it exists" states the problem that the mechanism solves. "How it works" gives the mechanism in causal order and stays true if a repository is reorganised. "On this platform" lists the deployed objects and their files. "Limits" is a two-column table. "Alternatives" names what was not chosen and links the record. "Related" links the pages to read next. | Sections named for parts of the mechanism, such as failure behaviour or trade-offs. |
+| `how-to` | "Before you start" lists access, tools and state, each line checkable. "Steps" is a numbered list with one action per step. "Where it lives" lists the objects and their files. "Verify" proves the goal with a command and its output. "Roll back" returns to the starting state. "Troubleshooting" is a table of symptom and fix. | Variants of the task, each under a heading that names the scenario. |
+| `reference` | "Conventions" explains the columns, the units and the status words used on this page. "Where it lives" lists the objects and their files. "Limits" is a two-column table. | Required. One section for each group of rows, with the same columns in every row. |
+| `tutorial` | "Before you start" lists what must be in place. "Steps" walks to one result, with the output to expect after each step. "Where it lives" lists the objects and their files. "Check your work" shows the result from a second angle. "Clean up" undoes the changes. "Next steps" links one or two pages. | Short background that a step needs, under a heading that names it. |
 
 The other types keep the shape that their own template or skill defines:
 
@@ -48,11 +48,26 @@ A page opens with these three things, in this order:
 
 | Part | Rule |
 |---|---|
-| Frontmatter | `type` and `summary`, then the keys that the type needs. `summary` is one sentence that says what the page lets the reader do. One `key: value` on each line. |
+| Frontmatter | `type` and `summary`, then the keys that the type declares. `summary` is one sentence that says what the page lets the reader do. One `key: value` on each line. |
 | H1 | One title in sentence case. No dash clause. |
 | Lead | One to three sentences with no heading. They say what the page is, who it is for and what it leaves out. |
 
 Do not write a metadata table in the body. Do not write a table of contents. The site builds one from the headings.
+
+## Frontmatter keys
+
+A page carries only the keys that `knowledge/page-types.json` declares: the keys of every page, and the keys of its type.
+
+| Pages | Keys |
+|---|---|
+| Every page | `type`, `summary`, `verified`, `status`, `status_note`, `superseded_by` |
+| `chapter` | `audience`, `audience_note`, `prerequisites`, `deployment_status`, `deployment_status_note`, `platform_scope`, `evidence_context`, `this_page_owns`, `not_this_page` |
+| `reference` | `normative` |
+| `runbook`, `adr`, `rfc`, `research` | The keys that the template of the type carries. The file holds the full list. |
+| `explanation`, `how-to`, `tutorial`, `service-api`, `hub`, `diagrams`, `audit` | None |
+| `template` | Any key that a type declares |
+
+A fact that has no key goes in the lead or in a section.
 
 ## Writing rules
 
@@ -69,6 +84,8 @@ Do not write a metadata table in the body. Do not write a table of contents. The
 | Images | Markdown only: the image linked to itself, then a `Source:` line. |
 | Code | Every fence has a language tag. A reader can paste every command. |
 | Examples | Under a heading that names the scenario. The first sentence says who does what. |
+| Commands that change state | The sentence before the fence says what the command changes and where it is safe to run. |
+| External links | Official product documentation goes in "Related", under an H3 "External references". The links to pages then sit above it, under an H3 "On this site". |
 
 **Note:** A template may hold HTML comments for the author. A published page holds none.
 
@@ -86,8 +103,9 @@ A page describes the platform, not the layout of a repository.
 | Subject | Rule |
 |---|---|
 | Naming | Write "the platform". Name a repository only when the sentence is about that repository. |
-| File paths | Only in the "On this platform" section, as a table with the columns Object and File. A type with no such section adds it in its free slot. |
-| Links to files | A `repo:` link. The site turns it into the address of the repository. A relative link that leaves `docs/` is not used. |
+| Links to files | Only in one section: "On this platform" on an `explanation` or a `chapter`, "Where it lives" on the other types. The section is a table with the columns Object and File. |
+| Link form | A `repo:` link. The site turns it into the address of the repository. A relative link that leaves `docs/` is not used. |
+| Paths in text | A path may appear as plain inline code in a step or a command. The rule confines links, not text. |
 | "How it works" | It must stay true if the repository is reorganised. |
 | Work items | Issue links and work items do not go in the body. |
 
@@ -110,9 +128,19 @@ The `verified` key in the frontmatter records the last check of a page against t
 
 The site shows which pages are not yet checked.
 
+An edit makes the value stale. When the body of a page changes, check the page again and write the new value, or set `verified: ""`. `npm run docs:check` reports a changed page that keeps its old value.
+
 ## Normative words and revision history
 
-The words `MUST`, `SHOULD` and `MAY` appear only on a type that sets `normative` in `knowledge/page-types.json`. A "Revision history" section appears only on a type that sets `revisions`. Today `service-api` sets both.
+The words `MUST`, `SHOULD` and `MAY` appear only where `knowledge/page-types.json` allows them.
+
+| `normative` of the type | Pages that use the words |
+|---|---|
+| `true` | Every page of the type. Today: `service-api`. |
+| `"page"` | A page that sets `normative: true` in its frontmatter. Today: `reference`. |
+| Not set | None |
+
+A "Revision history" section appears only on a type that sets `revisions`. Today `service-api` sets it.
 
 The revision history is a table with the columns Date, Revision and Changes. Dates are ISO dates and the newest row is first.
 
@@ -143,17 +171,19 @@ Each term has one meaning in these docs. The owner page holds the detail.
 | To add | Change |
 |---|---|
 | A page type | One entry in `knowledge/page-types.json` and one template in `docs/_templates/`. |
+| A frontmatter key | One name in the `keys` list of its type in `knowledge/page-types.json`. |
 | A repository for `repo:` links | One entry in `knowledge/repos.json`. |
 
 Nothing else changes. The check and the site read the two files.
 
 ## Enforcement
 
-`npm run docs:check` runs the shape check, `scripts/docs-shapecheck.py`, on the pages that a change touches.
+`npm run docs:check` runs the shape check, `scripts/docs-shapecheck.py`, on the pages that a change touches. The `verified` rule is the one rule in this table that the shape check does not own.
 
 | Rule | It finds |
 |---|---|
 | `type` | A missing or unknown `type`. |
+| `key` | A frontmatter key that the type does not declare. |
 | `section` | A fixed section that is missing, misnamed or out of order. |
 | `lead` | No lead paragraph after the H1. |
 | `heading` | A heading with a number, an emoji, a dash clause or Title Case. |
@@ -161,8 +191,9 @@ Nothing else changes. The check and the site read the two files.
 | `metatable` | A metadata table in the body. |
 | `toc` | A table of contents written by hand. |
 | `callout` | A note in any form other than `**Note:**`. |
-| `normative` | `MUST`, `SHOULD` or `MAY` on a type that is not normative. |
+| `normative` | `MUST`, `SHOULD` or `MAY` on a page that is not normative. |
 | `outlink` | A relative link that leaves `docs/`. |
+| `verified` | A page whose body changed and whose `verified` value did not. |
 
 Pages written before the standard are listed in `knowledge/shape-baseline.json`. That file only shrinks: a rewrite removes its page from the list, and no page is added.
 
@@ -174,7 +205,7 @@ Pages written before the standard are listed in `knowledge/shape-baseline.json`.
 | `summary` | 1 sentence |
 | Types for one page | 1 |
 | Free slots for one type | 1 |
-| Generic template | About 60 lines |
+| Generic template | About 70 lines |
 
 ## Related
 
