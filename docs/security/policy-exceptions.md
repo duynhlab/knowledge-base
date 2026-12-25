@@ -1,32 +1,37 @@
 ---
+type: reference
 summary: "Each Kyverno exception requires a recorded owner, expiration date and justification."
+verified: ""
 ---
 
 # Policy exception registry
 
-Every Kyverno `PolicyException` MUST appear in this registry with owner, expiry,
+Every Kyverno `PolicyException` must appear in this registry with owner, expiry,
 and justification. Unlisted exceptions are subject to removal without notice.
+This page is for anyone who adds, renews or removes an exception. How Kyverno
+evaluates a policy is in [Kyverno](kyverno.md).
 
-Source manifests live in `kubernetes/infra/configs/kyverno/exceptions/`.
+## Registered exceptions
 
 | Name | Policies waived | Targets | Owner | Expires | Justification |
 |------|------------------|---------|-------|---------|---------------|
-| — | — | — | — | — | **No exception is active (2026-09-30).** |
+| n/a | n/a | n/a | n/a | n/a | **No exception is active (2026-09-30).** |
 
 **Removed 2026-09-30 as inert (ADR-078 step 3).** Before migrating the last two
 legacy exceptions, the ten CEL PSS baseline checks were run against every pod in
 the cluster with **no** exception loaded. All 83 pods passed, including the 8
 the exceptions had covered:
+
 - `openbao`: its pods do not request `IPC_LOCK`, because the chart leaves mlock
   off. The fixture `tests/pss-baseline` shows that an `IPC_LOCK` pod *does* fail
-  `disallow-capabilities`, so the check works and the exception was simply not
+  `disallow-capabilities`, so the check works and the exception was not
   needed. If mlock is turned on, add a CEL exception for `disallow-capabilities`
   on the `openbao` pods only.
 - `postgres-operators`: `application=cnpg` matched no pod. The CNPG operator
   pod passes baseline on its own.
 
 PolicyExceptions are accepted **only from the `kyverno` namespace**
-(`features.policyExceptions` pinned in the Kyverno HelmRelease) — an exception
+(`features.policyExceptions` pinned in the Kyverno HelmRelease): an exception
 manifest in any other namespace is silently ignored.
 
 ## Workflow to add an exception
@@ -67,11 +72,21 @@ manifest in any other namespace is silently ignored.
 
 1. Pick exceptions from this table where `Expires < today`, or whose target no
    longer matches anything.
-2. Re-test the workload — operator may have hardened in the meantime.
+2. Re-test the workload: the operator may have hardened in the meantime.
 3. If still required, renew via PR with a new expiry.
 4. If no longer required, delete the manifest and remove the row.
 
 Worked example: `vector-hostpath` (removed 2026-08-19) targeted DaemonSet
-`vector-*` in `monitoring`, but Vector deploys into `kube-system` — which
+`vector-*` in `monitoring`, but Vector deploys into `kube-system`, which
 pss-baseline excludes anyway. The exception matched nothing, so it was deleted
 rather than renewed.
+
+## Where it lives
+
+| Object | File |
+|---|---|
+| Exception manifests | [`kubernetes/infra/configs/kyverno/exceptions/`](repo:homelab/kubernetes/infra/configs/kyverno/exceptions/) |
+
+## Related
+
+- [Kyverno](kyverno.md) explains how the platform evaluates admission requests.

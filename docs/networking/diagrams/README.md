@@ -31,7 +31,7 @@ Source: [`network-policies.drawio`](network-policies.drawio) · [PNG](img/networ
 Who issues each certificate, and whether each request, identity and east-west
 hop is encrypted and verified (`TLS verified` / `TLS unverified` / `PLAINTEXT` /
 `planned`), with the RFC-0020 slices drawn as planned. Explained in
-[`secrets/cert-manager.md` § 12](../cert-manager.md#12-tls-topology--which-hops-are-encrypted-today).
+[TLS hop inventory](../tls-hops.md#tls-topology).
 
 [![Certificate issuers and the TLS state of edge, identity and east-west hops](tls-pki-edge.svg)](tls-pki-edge.svg)
 Source: [`tls-pki-edge.drawio`](tls-pki-edge.drawio) · [PNG](img/tls-pki-edge.png)
@@ -40,7 +40,7 @@ Source: [`tls-pki-edge.drawio`](tls-pki-edge.drawio) · [PNG](img/tls-pki-edge.p
 
 Every database, pooler and store hop with its TLS state, and which CA issues the
 server and pooler certificates. Explained in
-[`secrets/cert-manager.md` § 12](../cert-manager.md#12-tls-topology--which-hops-are-encrypted-today).
+[TLS hop inventory](../tls-hops.md#tls-topology).
 
 [![TLS state of every database, pooler and store hop](tls-data-tier.svg)](tls-data-tier.svg)
 Source: [`tls-data-tier.drawio`](tls-data-tier.drawio) · [PNG](img/tls-data-tier.png)

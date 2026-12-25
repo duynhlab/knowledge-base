@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "The delivery index covers GitOps setup, ResourceSets, edge routing, CI/CD and ongoing operations."
+verified: ""
 ---
 
 # Platform delivery
@@ -10,9 +12,13 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 
 | Page | When to read |
 |---|---|
-| [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts, seed data, full Flux graph, project tree |
+| [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts |
+| [`flux-waves.md`](flux-waves.md) | The dependency order of every Flux wave, what each applies, and the repository layout |
+| [`seed-data.md`](seed-data.md) | Demo users, seeded rows, and how the seed runs on Kind and local-stack |
 | [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) |
-| [`application-delivery.md`](application-delivery.md) | Add a service, ResourceSet contract, image pins, domain labels |
+| [`application-delivery.md`](application-delivery.md) | ResourceSet contract, image pins, domain labels |
+| [`add-a-service.md`](add-a-service.md) | Onboard a new microservice: namespace, InputProvider, verification |
+| [`roll-out-a-service-image.md`](roll-out-a-service-image.md) | Move an image pin on Kind, release and roll back the order worker |
 
 ## Operate the cluster
 
@@ -23,6 +29,8 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 | [`kyverno.md`](../security/kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
 | [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) | Who owns `replicas`, the backlog signal and how to read it, the alert traps a Kind drill exposed |
 | [`mcp-servers.md`](mcp-servers.md) | VictoriaMetrics/Logs/Flux/Grafana MCP servers for AI-assisted ops |
+| [`mcp-servers-connect.md`](mcp-servers-connect.md) | Connect an AI client to the MCP servers, verify the path and troubleshoot it |
+| [`open-questions.md`](open-questions.md) | The statements on these pages that are still in doubt |
 
 ## Plan and release changes
 
@@ -37,6 +45,8 @@ Flux delivers infrastructure and applications to local Kind from OCI artifacts u
 | Page | When to read |
 |---|---|
 | [`gke-internal-dns.md`](../networking/gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
+| [Architecture diagrams](architecture/README.md) | Draw.io sources and previews by platform area |
+| [Platform architecture diagrams](diagrams/README.md) | Previews and source files of the RFC-0011 reference designs |
 
 Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/check.yml).
 
@@ -60,10 +70,10 @@ Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/che
 
 ## Flux dependency summary
 
-Flux reconciles infrastructure before applications in [dependency order](setup.md#project-architecture).
+Flux reconciles infrastructure before applications in [dependency order](flux-waves.md#waves).
 
 `make flux-sync` (inside `make sync`) reconciles only a **subset** of Kustomizations
-— see [`setup.md`](setup.md) for the caveat. After infra-only changes, reconcile the
+— see [`flux-waves.md`](flux-waves.md#reconcile-the-waves) for the caveat. After infra-only changes, reconcile the
 specific Kustomization or run `make sync`.
 
 ---
@@ -73,9 +83,13 @@ specific Kustomization or run `make sync`.
 | Doc | When to read |
 |-----|----------------|
 | [Track platform work](work-tracking.md) | Issue intake, priorities, Project views, and evidence before completion |
-| [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts, seed data, full Flux graph, project tree |
+| [`setup.md`](setup.md) | First bring-up, Makefile commands, hosts |
+| [`flux-waves.md`](flux-waves.md) | The dependency order of every Flux wave, what each applies, and the repository layout |
+| [`seed-data.md`](seed-data.md) | Demo users, seeded rows, and how the seed runs on Kind and local-stack |
 | [`kind-e2e-audit.md`](../reliability/kind-e2e-audit.md) | **The Kind cluster gate** — K0–K6 runbook proving Flux delivered the pinned images, admission, the real edge, and cluster-only telemetry. Twin of the [Compose E2E audit](repo:homelab/local-stack/docs/e2e-audit.md) |
-| [`application-delivery.md`](application-delivery.md) | Add a service, ResourceSet contract, image pins, domain labels |
+| [`application-delivery.md`](application-delivery.md) | ResourceSet contract, image pins, domain labels |
+| [`add-a-service.md`](add-a-service.md) | Onboard a new microservice: namespace, InputProvider, verification |
+| [`roll-out-a-service-image.md`](roll-out-a-service-image.md) | Move an image pin on Kind, release and roll back the order worker |
 | [`envoy-gateway.md`](../networking/envoy-gateway.md) | The edge: resource model, policy attachment, both provider modes, failure modes |
 | [`worker-autoscaling.md`](../workflows/worker-autoscaling.md) | Who owns `replicas`, the backlog signal and how to read it, the alert traps a Kind drill exposed |
 | [`keycloak.md`](../security/keycloak.md) | The identity provider: deployment, realm import, database, reset procedure, signals |
@@ -83,6 +97,7 @@ specific Kustomization or run `make sync`.
 | [Git commits and PRs](https://github.com/duynhlab/skills) | Branch names, commit and squash messages, PR titles and descriptions: the duynhlab plugin's `git-pr` skill |
 | [`kyverno.md`](../security/kyverno.md) | Admission policy tiers, Audit→Enforce, PolicyExceptions |
 | [`mcp-servers.md`](mcp-servers.md) | VictoriaMetrics/Logs/Flux/Grafana MCP servers for AI-assisted ops |
+| [`mcp-servers-connect.md`](mcp-servers-connect.md) | Connect an AI client to the MCP servers, verify the path and troubleshoot it |
 | [`gke-internal-dns.md`](../networking/gke-internal-dns.md) | **Reference only** — GKE + Cloud DNS patterns; not homelab topology |
 
 Workflow templates (not prose docs): [`ci-cd/templates/`](../ci-cd/templates/check.yml).

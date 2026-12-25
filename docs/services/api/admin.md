@@ -29,7 +29,7 @@ consequence worth being able to see in one place.
 | **Temporal** | None | None | — |
 | **Events** | None | None | — |
 
-Limits: [three platform gaps](../frontend/admin-portal/README.md#known-gaps).
+Limits: [three platform gaps](../frontend/admin-portal/README.md#limits).
 
 | Attribute | Value |
 |-----------|-------|

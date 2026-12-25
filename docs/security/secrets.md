@@ -1,38 +1,38 @@
 ---
-summary: "The secrets index traces delivery from OpenBao through External Secrets Operator and covers certificates and trust."
+type: reference
+summary: "How a secret travels from OpenBAO through External Secrets Operator to a workload, which secrets exist and how they rotate, and where certificates and trust come from."
+verified: ""
 ---
 
 # Secrets, TLS and trust
 
-Applications consume Kubernetes Secrets that External Secrets Operator (ESO) syncs from OpenBAO, while cert-manager issues certificates and trust-manager distributes the internal CA bundle.
+Applications consume Kubernetes Secrets that External Secrets Operator (ESO) syncs from OpenBAO, while cert-manager issues certificates and trust-manager distributes the internal CA bundle. This page is for operators who look up the source, the consumer and the rotation of a platform credential. It leaves out the OpenBAO internals, which are in [OpenBAO](./openbao.md).
 
-## What To Read
+## Conventions
 
-| Need | Canonical doc |
-|---|---|
-| Understand the whole homelab secrets/TLS/trust chain | [Platform pipeline](#platform-pipeline) |
-| Understand OpenBAO internals: HA/Raft, seal, auth, engines, policies | [OpenBAO Architecture](./openbao.md) |
-| Add, rotate, or troubleshoot an ESO-managed secret | [Runbooks](../runbooks/secrets/) |
-| Understand cert-manager, Let's Encrypt DNS-01, and `platform-edge-tls` | [cert-manager + Let's Encrypt](../networking/cert-manager.md) |
-| Understand `homelab-ca-bundle`, namespace opt-in, and CA rotation | [cert-manager §11 — trust-manager](../networking/cert-manager.md#11-trust-manager--distributing-the-homelab-ca-bundle) |
-| Study production hardening targets | [§ Current boundaries & hardening](#current-boundaries--production-hardening) and [RFC-0008](../decisions/rfc/RFC-0008/) |
-| Review accepted decisions | [ADR-004](../decisions/adr/ADR-004-enable-openbao-audit-logging/) and [ADR-005](../decisions/adr/ADR-005-openbao-ha-raft/) |
+### Doc wording guardrail
 
-## Quick Facts
+When editing secrets docs, keep current and planned behavior separate:
+**Deployed today** (verified against `kubernetes/` manifests) · **Local Kind
+only** (fine for learning, unsafe for production) · **Planned** (RFC-0008 /
+ADR target) · **Rejected** (historical alternative: keep the rationale, never
+present as active).
+
+## Local configuration and production targets
 
 | Topic | Current local Kind state | Production target |
 |---|---|---|
 | Secret store | OpenBAO HA, 3 Raft pods, PVC-backed | Same HA shape, production seal/TLS hardening |
 | App secret delivery | ESO reads OpenBAO KV v2 for static secrets; every service runtime password comes from a **database engine static role** ([ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | Per-request dynamic roles for humans and jobs |
-| OpenBAO endpoint | Plain HTTP in-cluster (`tlsDisable: true`) | TLS via cert-manager (planned — RFC-0020 Slice 1) |
+| OpenBAO endpoint | Plain HTTP in-cluster (`tlsDisable: true`) | TLS via cert-manager (planned: RFC-0020 Slice 1) |
 | OpenBAO unseal | `awskms` auto-unseal via the floci KMS emulator (pods self-unseal at boot); `openbao-init-keys` holds only a break-glass recovery key; root token revoked ([ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap floci `endpoint`) |
-| TLS issuer split | Local `platform-edge-tls` is signed by `homelab-ca` (reconciled on Kind — RFC-0024 bring-up; has since passed the Kind gate) | Prod `platform-edge-tls` from Let's Encrypt via Cloudflare DNS-01 (planned — no production cluster deploys the edge yet) |
+| TLS issuer split | Local `platform-edge-tls` is signed by `homelab-ca` (reconciled on Kind in the RFC-0024 bring-up; has since passed the Kind gate) | Prod `platform-edge-tls` from Let's Encrypt via Cloudflare DNS-01 (planned: no production cluster deploys the edge yet) |
 | Trust distribution | trust-manager distributes `homelab-ca-bundle` to labeled namespaces | Same, with rotation runbooks |
 | Unsafe local choices | Dev placeholders, root token persistence, plaintext listener | Remove before production; tracked by RFC-0008 |
 
 ## OpenBAO and ESO responsibilities
 
-This project uses **OpenBAO** (Apache 2.0 fork of HashiCorp Vault) as the source of
+The platform uses **OpenBAO** (Apache 2.0 fork of HashiCorp Vault) as the source of
 truth for secrets, with **External Secrets Operator (ESO)** syncing secrets to
 Kubernetes. This approach:
 
@@ -40,7 +40,7 @@ Kubernetes. This approach:
 - Eliminates plaintext secrets in Git (eventual goal)
 - Provides audit trails for secret access
 - Enables secret rotation without redeployment
-- Runs a production-ready HA cluster (3-node Raft) — not dev mode
+- Runs a production-ready HA cluster (3-node Raft), not dev mode
 
 ## Architecture
 
@@ -168,39 +168,39 @@ classDef planned fill:#fff,color:#475569,stroke:#64748b,stroke-dasharray:5 5;
 |-----------|---------|-----------|---------|
 | OpenBAO (HA) | Secret storage (3-node Raft) | `openbao` | 2.7.0 (chart 0.30.0) |
 | External Secrets Operator | Sync secrets to K8s | `external-secrets-system` | **v2.11.0** |
-| ClusterSecretStore | OpenBAO connection config | cluster-scoped | `openbao` (KV v2) + `openbao-db` (database engine, KV v1 read — ADR-025) |
+| ClusterSecretStore | OpenBAO connection config | cluster-scoped | `openbao` (KV v2) + `openbao-db` (database engine, KV v1 read, ADR-025) |
 | ClusterExternalSecret | Shared secrets across namespaces | cluster-scoped | Backup creds |
 | ExternalSecret | Per-secret definition | app namespaces | Creates K8s Secrets |
 
 OpenBAO runs HA with Raft integrated storage (3 replicas, 10Gi PVC per node),
 Kubernetes auth for ESO (`eso-reader` role), KV v2 at path `secret/`, and
 a declarative stdout audit device → Vector → VictoriaLogs + ClickHouse. Local Kind **auto-unseals** via the
-floci KMS emulator (`seal "awskms"`, RFC-0008 / ADR-024) — pods self-unseal at boot,
+floci KMS emulator (`seal "awskms"`, RFC-0008 / ADR-024): pods self-unseal at boot,
 root token revoked; production target is a real cloud KMS. See
 [OpenBAO Architecture](./openbao.md) for internals.
 
-### Deployed Flow
+### Deployed flow
 
 | Step | Component | What happens |
 |---|---|---|
 | 1 | Flux | Applies OpenBAO, ESO, cert-manager, trust-manager, and their config Kustomizations in dependency order |
-| 2 | OpenBAO bootstrap | Ensures the floci KMS alias, initializes OpenBAO (**awskms auto-unseal** — pods self-unseal), enables KV v2, Kubernetes auth, the `oidc` mount, policies (`eso-read`, `infra-team`, `sre-team`, `db-configurator`, `oidc-configurator`), seeds learning secrets, then **revokes the root token** |
-| 2b | openbao-oidc-config Job | A later Flux wave (after the edge) writes `auth/oidc/config` against the staff realm + team external groups — the ADR-062 human door; no root token (k8s-auth role from step 2) |
+| 2 | OpenBAO bootstrap | Ensures the floci KMS alias, initializes OpenBAO (**awskms auto-unseal**: pods self-unseal), enables KV v2, Kubernetes auth, the `oidc` mount, policies (`eso-read`, `infra-team`, `sre-team`, `db-configurator`, `oidc-configurator`), seeds learning secrets, then **revokes the root token** |
+| 2b | openbao-oidc-config Job | A later Flux wave (after the edge) writes `auth/oidc/config` against the staff realm + team external groups: the ADR-062 human door; no root token (k8s-auth role from step 2) |
 | 3 | ClusterSecretStores | `openbao` (KV v2) and `openbao-db` (raw `database/` engine paths) point ESO at `http://openbao.openbao.svc.cluster.local:8200` with Kubernetes auth role `eso-reader` |
 | 4 | ESO | Reads OpenBAO paths and materializes Kubernetes Secrets: KV with `refreshInterval: 1h`, the runtime database passwords (`database/static-creds/<svc>-runtime`) with `15s` |
-| 5 | cert-manager | Uses `cloudflare-api-token` only for prod Let's Encrypt DNS-01; local Kind patches `platform-edge-tls` to `homelab-ca` (the patch in `envoy-gateway-config.yaml` has reconciled on Kind — RFC-0024 bring-up) |
+| 5 | cert-manager | Uses `cloudflare-api-token` only for prod Let's Encrypt DNS-01; local Kind patches `platform-edge-tls` to `homelab-ca` (the patch in `envoy-gateway-config.yaml` has reconciled on Kind in the RFC-0024 bring-up) |
 | 6 | trust-manager | Combines Mozilla CAs and the committed `homelab-ca` PEM into `homelab-ca-bundle` ConfigMaps |
 | 7 | Workloads | Consume Kubernetes Secrets or mount trust bundles; they do not call OpenBAO directly |
 
 ## Secret organization
 
-Secrets are organized using a **hybrid strategy** for maintainability and
+Secrets are organized with a **hybrid strategy**, for maintainability and
 scalability:
 
 | Category | Location | Mechanism | Rationale |
 |----------|----------|-----------|-----------|
 | **DB credentials** | `configs/databases/clusters/*/secrets/` | ExternalSecret | Co-located with the DB cluster they serve |
-| **Pooler credentials** | none | — | PgBouncer authenticates to PostgreSQL with a CNPG client certificate (`auth_query`); PgDog passes each client's password through (ADR-025) |
+| **Pooler credentials** | none | n/a | PgBouncer authenticates to PostgreSQL with a CNPG client certificate (`auth_query`); PgDog passes each client's password through (ADR-025) |
 | **Backup credentials** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | Shared across CloudNativePG cluster namespaces via namespace labels |
 | **Future shared secrets** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | Any secret needed by multiple namespaces |
 
@@ -221,13 +221,13 @@ secret/{environment}/{category}/{service-or-component}/{resource}
 
 For the **full canonical KV catalog** (all paths currently seeded plus
 future-app placeholders) see
-[OpenBAO §5.1 KV v2 — Static Secrets](./openbao.md#51-kv-v2--static-secrets).
+[Static secrets in KV v2](./openbao-deployment.md#static-secrets-in-kv-v2).
 
-> **`secret/local/infra/cloudflare/api-token`** (key `api_token`): on **local Kind**
-> the `openbao-bootstrap` Job seeds a **dev placeholder** so the ExternalSecret
-> syncs; on **prod** the real token is operator-supplied (not in Git) and
-> re-seeded after every fresh cluster — see
-> [OpenBAO initial setup § Step 6](../runbooks/secrets/openbao-initial-setup.md#step-6-seed-bootstrap-only-cloudflare-token-operator).
+**Note:** `secret/local/infra/cloudflare/api-token` (key `api_token`): on **local Kind**
+the `openbao-bootstrap` Job seeds a **dev placeholder** so the ExternalSecret
+syncs; on **prod** the real token is operator-supplied (not in Git) and
+re-seeded after every fresh cluster; see
+[OpenBAO initial setup § Step 6](../runbooks/secrets/openbao-initial-setup.md#step-6-seed-bootstrap-only-cloudflare-token-operator).
 
 ### Kubernetes secret catalog
 
@@ -291,22 +291,34 @@ metadata:
 ```
 
 **Namespace labels have one owner**: `platform.duynhlab/backup` is set only in
-[`controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml).
+`controllers/namespaces.yaml`.
 The ResourceSet templates under
-[`kubernetes/apps/domains/`](repo:homelab/kubernetes/apps/domains/) used to render the
-same Namespaces, and each apply dropped any label missing from their copy. This
-paragraph once told you to duplicate the label there (via `platform_backup_label`)
-to keep ClusterExternalSecret matching. Since 2026-09-29 the templates render no
+`kubernetes/apps/domains/` used to render the
+same Namespaces, and each apply dropped any label missing from their copy. This page once said to duplicate the label there (via `platform_backup_label`) to keep ClusterExternalSecret matching. Since 2026-09-29 the templates render no
 Namespace and that input is gone: set the label in `namespaces.yaml`.
 
 #### Infrastructure ExternalSecrets (per-namespace)
 
 | K8s Secret | Namespace | Source path (OpenBAO) | Defined at |
 |------------|-----------|-----------------------|------------|
-| `cloudflare-api-token` | `cert-manager` | `secret/data/local/infra/cloudflare/api-token` | `configs/secrets/cluster-external-secrets/cloudflare.yaml` (kind `ExternalSecret` despite the directory — the ClusterIssuer needs it in one namespace) |
-| `payment-webhook-hmac` | `payment` | `secret/data/local/services/payment/webhook-hmac` | `configs/secrets/payment-webhook-external-secrets.yaml` — the HMAC key mockpay signs webhooks with and payment verifies |
+| `cloudflare-api-token` | `cert-manager` | `secret/data/local/infra/cloudflare/api-token` | `configs/secrets/cluster-external-secrets/cloudflare.yaml` (kind `ExternalSecret` despite the directory: the ClusterIssuer needs it in one namespace) |
+| `payment-webhook-hmac` | `payment` | `secret/data/local/services/payment/webhook-hmac` | `configs/secrets/payment-webhook-external-secrets.yaml`: the HMAC key mockpay signs webhooks with and payment verifies |
 | `keycloak-bootstrap-admin` | `identity` | `secret/data/local/infra/keycloak/admin` | `controllers/keycloak/external-secret.yaml` |
 | `rustfs-credentials` | `rustfs` | `secret/data/local/infra/rustfs/root` | `controllers/storage/rustfs/external-secret.yaml` |
+
+## Rotation schedule
+
+| Credential | Type | Rotation today | Target |
+|-----------|------|----------------|--------|
+| Service runtime DB creds (10) | Database-engine static role | Automatic, `rotation_period=720h`; scheduler-driven rotation audited 2026-10-19 (#1303) | Same: [rotation runbook](../runbooks/postgresql/rotate-cnpg-service-password.md) |
+| Migrator / `db_authz` / Temporal / Keycloak DB creds (KV) | Static | Manual: [rotate-static-secret](../runbooks/secrets/rotate-static-secret.md) | Manual on a schedule (ADR-089); Temporal/Keycloak in #1296 |
+| ESO OpenBAO token | Kubernetes-auth service token | Auto (auth TTL) | Same |
+| S3/backup creds (KV) | Static | Manual (`bao kv put` via staff OIDC login) | Static roles where supported |
+| Break-glass root token | Generated per ceremony (issuer-down fallback only since ADR-062) | Revoked after each use | Same |
+
+**Pooler passwords:** neither pooler holds one. PgDog uses passthrough auth
+(`enabled_allow_change`, ADR-025) and PgBouncer `auth_query`, so a rotation
+needs no pooler change.
 
 ## Monitoring
 
@@ -319,9 +331,9 @@ External Secrets Operator exposes Prometheus metrics, scraped by the
 | `externalsecret_status_condition{condition="Ready",status="False"}` | Unhealthy ExternalSecrets | Any value > 0 |
 | `externalsecret_reconcile_duration` | Reconcile latency | p99 > 30s |
 
-> The thresholds above are **proposed — no PrometheusRule implements them yet**
-> (a recorded gap; no OpenBAO/ESO alerts exist, consistent with the
-> [runbooks index gap note](../runbooks/README.md)).
+**Note:** The thresholds above are proposed. No PrometheusRule implements them yet
+(a recorded gap; no OpenBAO/ESO alerts exist, consistent with the
+[runbooks index gap note](../runbooks/README.md)).
 
 Verify ESO sync status:
 
@@ -331,54 +343,51 @@ kubectl get clusterexternalsecret
 kubectl get clustersecretstore
 ```
 
-## Current boundaries & production hardening
+## Where it lives
+
+| Object | File |
+|---|---|
+| Namespace labels | [`kubernetes/infra/controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml) |
+| ResourceSet templates | [`kubernetes/apps/domains/`](repo:homelab/kubernetes/apps/domains/) |
+
+## Limits
 
 | Current | Planned / not yet deployed |
 |---|---|
-| KV v2 static secrets + database engine **static roles** for all ten service runtime logins (720h rotation — [ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | Migrators, `db_authz`, Temporal and Keycloak off KV; per-request dynamic roles |
-| Kubernetes auth for ESO **+ OIDC for humans (shipped — [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/))** | AppRole for CI/CD |
+| KV v2 static secrets + database engine **static roles** for all ten service runtime logins (720h rotation; [ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | Migrators, `db_authz`, Temporal and Keycloak off KV; per-request dynamic roles |
+| Kubernetes auth for ESO **+ OIDC for humans (shipped; [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/))** | AppRole for CI/CD |
 | Best-effort audit to stdout | Durable, fail-closed audit storage |
-| Local floci KMS emulator (`awskms` auto-unseal, root token revoked — [ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap `endpoint`) |
+| Local floci KMS emulator (`awskms` auto-unseal, root token revoked; [ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap `endpoint`) |
 | HTTP in-cluster OpenBAO listener | TLS listener and ESO `caBundle` |
 | Dev placeholder Cloudflare token on local | Operator-supplied production token outside Git |
-
-**Pooler passwords:** neither pooler holds one. PgDog uses passthrough auth
-(`enabled_allow_change`, ADR-025) and PgBouncer `auth_query`, so a rotation
-needs no pooler change.
 
 ### Hardening workstreams
 
 | Workstream | Why it matters | Source of truth |
 |---|---|---|
 | TLS for OpenBAO | Prevent plaintext OpenBAO traffic and allow ESO `caBundle` validation | [RFC-0020](../decisions/rfc/RFC-0020/) Slice 1 (planned) |
-| Real cloud KMS | Swap the floci emulator's `endpoint` for a managed KMS (auto-unseal itself shipped — ADR-024) | [RFC-0008](../decisions/rfc/RFC-0008/) |
-| Database-engine credentials fleet-wide | Replace the remaining long-lived KV passwords (migrators, `db_authz`, Temporal, Keycloak) with rotated/leased users; all ten runtime logins already rotate (ADR-025, ADR-089) | [OpenBAO §5.2](./openbao.md#52-database-secrets-engine--dynamic-credentials) |
-| ~~OIDC human access~~ **shipped** (ADR-062) — day-to-day ceremony use is gone; ceremony is the issuer-down fallback | Remove day-to-day break-glass ceremony use | [OpenBAO Architecture](./openbao.md) |
+| Real cloud KMS | Swap the floci emulator's `endpoint` for a managed KMS (auto-unseal itself shipped: ADR-024) | [RFC-0008](../decisions/rfc/RFC-0008/) |
+| Database-engine credentials fleet-wide | Replace the remaining long-lived KV passwords (migrators, `db_authz`, Temporal, Keycloak) with rotated/leased users; all ten runtime logins already rotate (ADR-025, ADR-089) | [Static roles and planned dynamic credentials](./openbao.md#static-roles-and-planned-dynamic-credentials) |
+| ~~OIDC human access~~ **shipped** (ADR-062): day-to-day ceremony use is gone; ceremony is the issuer-down fallback | Remove day-to-day break-glass ceremony use | [OpenBAO Architecture](./openbao.md) |
 | Durable audit | Make secret access reconstructable after incidents | [ADR-004](../decisions/adr/ADR-004-enable-openbao-audit-logging/) |
 | Cloudflare token handling | Keep production DNS-01 token outside Git and re-seed fresh clusters safely | [Seed bootstrap-only token](../runbooks/secrets/openbao-initial-setup.md) |
 
-### Rotation schedule
+## Related
 
-| Credential | Type | Rotation today | Target |
-|-----------|------|----------------|--------|
-| Service runtime DB creds (10) | Database-engine static role | Automatic, `rotation_period=720h`; scheduler-driven rotation audited 2026-10-19 (#1303) | Same — [rotation runbook](../runbooks/postgresql/rotate-cnpg-service-password.md) |
-| Migrator / `db_authz` / Temporal / Keycloak DB creds (KV) | Static | Manual — [rotate-static-secret](../runbooks/secrets/rotate-static-secret.md) | Manual on a schedule (ADR-089); Temporal/Keycloak in #1296 |
-| ESO OpenBAO token | Kubernetes-auth service token | Auto (auth TTL) | Same |
-| S3/backup creds (KV) | Static | Manual (`bao kv put` via staff OIDC login) | Static roles where supported |
-| Break-glass root token | Generated per ceremony (issuer-down fallback only since ADR-062) | Revoked after each use | Same |
+### On this site
 
-### Doc wording guardrail
+| Need | Canonical doc |
+|---|---|
+| Understand the platform secrets, TLS and trust chain | [Platform pipeline](#platform-pipeline) |
+| Understand OpenBAO internals: HA/Raft, seal, auth, engines, policies | [OpenBAO Architecture](./openbao.md) |
+| Add, rotate, or troubleshoot an ESO-managed secret | [Runbooks](../runbooks/secrets/) |
+| Understand cert-manager, Let's Encrypt DNS-01, and `platform-edge-tls` | [cert-manager + Let's Encrypt](../networking/cert-manager.md) |
+| Understand `homelab-ca-bundle`, namespace opt-in, and CA rotation | [Trust distribution with trust-manager](../networking/cert-manager.md#trust-distribution-with-trust-manager) |
+| Study production hardening targets | [§ Limits](#limits) and [RFC-0008](../decisions/rfc/RFC-0008/) |
+| Review accepted decisions | [ADR-004](../decisions/adr/ADR-004-enable-openbao-audit-logging/) and [ADR-005](../decisions/adr/ADR-005-openbao-ha-raft/) |
 
-When editing secrets docs, keep current and planned behavior separate:
-**Deployed today** (verified against `kubernetes/` manifests) · **Local Kind
-only** (fine for learning, unsafe for production) · **Planned** (RFC-0008 /
-ADR target) · **Rejected** (historical alternative — keep the rationale, never
-present as active).
-
-## Related documentation
-
-- [OpenBAO Architecture](./openbao.md) — OpenBAO internals and learning notes.
-- [Runbooks](../runbooks/secrets/) — add, rotate, bootstrap, and troubleshoot secrets.
-- [cert-manager + Let's Encrypt + trust-manager](../networking/cert-manager.md) — TLS issuance for `platform-edge-tls` and CA bundle distribution (§11); [§12 TLS topology](../networking/cert-manager.md#12-tls-topology--which-hops-are-encrypted-today) — which hops are TLS today and whether they are verified.
-- [OpenBAO file reference](./openbao.md#16-file-reference) — canonical manifest paths.
-- [RFC-0008](../decisions/rfc/RFC-0008/) — production secrets hardening and parity matrix.
+- [OpenBAO Architecture](./openbao.md): OpenBAO internals and learning notes.
+- [Runbooks](../runbooks/secrets/): add, rotate, bootstrap, and troubleshoot secrets.
+- [cert-manager + Let's Encrypt + trust-manager](../networking/cert-manager.md): TLS issuance for `platform-edge-tls` and CA bundle distribution. [TLS topology](../networking/tls-hops.md#tls-topology): which hops are TLS today and whether they are verified.
+- [OpenBAO file reference](./openbao-deployment.md#where-it-lives): canonical manifest paths.
+- [RFC-0008](../decisions/rfc/RFC-0008/): production secrets hardening and parity matrix.

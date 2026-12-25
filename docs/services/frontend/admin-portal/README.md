@@ -1,49 +1,24 @@
 ---
+type: explanation
 summary: "Operators access the staff application on its own hostname through a dedicated Keycloak realm."
+verified: ""
 ---
 
 # Admin portal
 
-The operator surface. A separate browser application on a separate hostname,
-authenticated against a **separate Keycloak realm** — so a customer token is
-rejected at the edge as wrong-issuer before any role logic runs.
+The Admin Portal is the operator surface: a separate browser application on a separate hostname, authenticated against a **separate Keycloak realm**, so a customer token is rejected at the edge as wrong-issuer before any role logic runs. This page is the platform view of the portal for anyone who deploys, exposes or debugs it. Component structure, design tokens and form composition live in the `admin-service` repository and are out of scope here.
 
-| Fact | Value |
-|------|-------|
-| **Repository** | `admin-service` (a browser app, despite the name) |
-| **Stack** | React 19 · TypeScript strict · Vite · TanStack Router/Query/Table/Form · Tailwind v4 + shadcn/ui ([ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/)) |
-| **Image** | `ghcr.io/duynhlab/admin-service/admin-service` — Nginx + static bundle, port **80** |
-| **Cluster** | ns `backoffice`, `HTTPRoute` on `backoffice.duynh.me` |
-| **local-stack** | `:3009` — served directly, **not** through the edge |
-| **Realm · client** | `duynhlab-staff` · `admin-portal` — public client, PKCE `S256`, Direct Access Grants **off** |
-| **Role gate** | realm role `backoffice_admin`; enforced **in-service** (`staffauthmw: true` on seven services), not at the edge |
-| **Audience it calls** | `/{service}/v1/protected/…` on seven services |
-| **Decisions** | [ADR-048](../../../decisions/adr/ADR-048-admin-portal-no-bff/) (no BFF) · [ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/) (the stack) · [ADR-047](../../../decisions/adr/ADR-047-protected-apis-on-owning-services/) (`/protected/`) · [ADR-050](../../../decisions/adr/ADR-050-separate-staff-identity-realm/) (the staff realm) |
-| **Manifests** | [`backoffice-rs.yaml`](repo:homelab/kubernetes/apps/backoffice-rs.yaml) · [`routes/backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
+## Why it exists
 
----
+The portal exists to give operators the commands they used to run with `psql`. Its shape is one decision repeated three times:
 
-## Operator commands in the portal
+- **No BFF.** The browser calls the owning services directly through the edge ([ADR-048](../../../decisions/adr/ADR-048-admin-portal-no-bff/)). The platform accepts frontend fan-out in exchange for not adding an aggregation tier whose only job would be to hide it. An admin BFF is deferred to a real read-aggregation trigger, not adopted pre-emptively.
+- **No new door into the data.** Administrative commands go through role-gated `/protected/` HTTP APIs on the services that own the data ([ADR-047](../../../decisions/adr/ADR-047-protected-apis-on-owning-services/)). They never go through `/internal/` and never through a direct database connection. The portal has no more authority than a token grants it.
+- **No shared identity with customers.** Operators live in `duynhlab-staff` ([ADR-050](../../../decisions/adr/ADR-050-separate-staff-identity-realm/)). The fence is the issuer, checked at the edge, so a customer token cannot reach a protected handler even in a role-check bug.
 
-The portal exists to give operators the commands they used to run with `psql`.
-The shape of it is one decision repeated three times:
+## How it works
 
-- **No BFF.** The browser calls the owning services directly through the edge
-  ([ADR-048](../../../decisions/adr/ADR-048-admin-portal-no-bff/)). The platform
-  accepts frontend fan-out in exchange for not adding an aggregation tier whose
-  only job would be to hide it. An admin BFF is deferred to a real
-  read-aggregation trigger, not adopted pre-emptively.
-- **No new door into the data.** Administrative commands go through role-gated
-  `/protected/` HTTP APIs on the services that own the data
-  ([ADR-047](../../../decisions/adr/ADR-047-protected-apis-on-owning-services/)) —
-  never `/internal/`, never a direct database connection. The portal has no more
-  authority than a token grants it.
-- **No shared identity with customers.** Operators live in `duynhlab-staff`
-  ([ADR-050](../../../decisions/adr/ADR-050-separate-staff-identity-realm/)). The
-  fence is the issuer, checked at the edge, so a customer token cannot reach a
-  protected handler even in a role-check bug.
-
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart TB
@@ -79,41 +54,23 @@ flowchart TB
   class PROD,INV,ORD,PAY,SHIP,USER,ANA service
 ```
 
-**Legend** — grey: the operator's browser · blue: the platform edge · purple:
-platform components · cyan: owning Go services. Dotted: a reference the edge
-resolves itself rather than a request path.
+Legend: grey is the browser of the operator, blue is the platform edge, purple is platform components, and cyan is owning Go services. A dotted line is a reference that the edge resolves itself rather than a request path.
 
-## How the trust boundary works here
+### How the trust boundary works here
 
-**The edge checks issuer and signature. It does not check the role.** Seven
-`/protected/` route groups carry a `jwt-edge-staff` SecurityPolicy pinned to the
-staff issuer — `product`, `inventory`, `order`, `payment`, `shipping`, `user`,
-`analytics`
-([`policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml)).
-The role gate on `backoffice_admin` lives in the services: the ResourceSet injects
-the staff issuer and JWKS URL into the seven that carry the `staffauthmw: true`
-flag, and the service's own middleware does the role check.
-That split is deliberate and is the same defense-in-depth shape the platform uses
-for `/private/`: a coarse edge check, with the owning service as the
-authoritative fail-closed verifier. See
-[`docs/services/identity.md`](../../identity.md).
+**The edge checks issuer and signature. It does not check the role.** Seven `/protected/` route groups carry a `jwt-edge-staff` SecurityPolicy pinned to the staff issuer: `product`, `inventory`, `order`, `payment`, `shipping`, `user`, `analytics`. The portal calls `/{service}/v1/protected/…` on those seven services.
 
-**Token facts, from the realm import.** Public client (no secret in a browser),
-Authorization Code with PKCE `S256`, Direct Access Grants **disabled** — there is
-no password grant to abuse. Access token lifespan **900 s**, SSO idle timeout
-**1800 s**. Redirect URIs and web origins are per-environment: `localhost:3009`
-in local-stack, `backoffice.duynh.me` in the cluster.
+The role gate on the realm role `backoffice_admin` lives in the services, not at the edge. The ResourceSet injects the staff issuer and JWKS URL into the seven services that carry the `staffauthmw: true` flag, and the middleware of each service does the role check.
 
-**CORS.** `https://backoffice.duynh.me` is an allowed origin on the gateway's
-`cors-policy`
-([`policies/security-cors.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-cors.yaml)) —
-the portal is its own host, so every API call it makes is cross-origin.
+That split is deliberate. It is the same defense-in-depth shape the platform uses for `/private/`: a coarse edge check, with the owning service as the authoritative fail-closed verifier. See [Identity and tokens](../../identity.md).
+
+**Token facts, from the realm import.** The realm is `duynhlab-staff` and the client is `admin-portal`. It is a public client (no secret in a browser) that uses Authorization Code with PKCE `S256`. Direct Access Grants are **disabled**, so there is no password grant to abuse. The access token lifespan is **900 s** and the SSO idle timeout is **1800 s**. Redirect URIs and web origins are per-environment: `localhost:3009` in local-stack, `backoffice.duynh.me` in the cluster.
+
+**CORS.** `https://backoffice.duynh.me` is an allowed origin on the `cors-policy` of the gateway. The portal is its own host, so every API call it makes is cross-origin.
 
 ## Edge exposure
 
-[`routes/backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml)
-is a single `PathPrefix: /` rule on `backoffice.duynh.me` pointing at the
-`admin-service` Service on port 80. It sets four response headers and strips one:
+The `backoffice` HTTPRoute is a single `PathPrefix: /` rule on `backoffice.duynh.me` that points at the `admin-service` Service on port 80. It sets four response headers and strips one:
 
 | Header | Value |
 |--------|-------|
@@ -125,52 +82,38 @@ is a single `PathPrefix: /` rule on `backoffice.duynh.me` pointing at the
 
 ## Deployment
 
-`rs-backoffice` renders one `HelmRelease` on the `duynh` chart into ns
-`backoffice`. `containerPort: 80` and `service.port: 80` are set explicitly
-because a chart default once won silently (the old `mop` chart defaulted to
-8080) — this is an Nginx image. Probes are `httpGet /health`; requests
-`50m` CPU / `64Mi`, limits `100m` / `64Mi`; `migrations.enabled: false`, since a
-browser app has no schema.
+| Item | Value |
+|------|-------|
+| Repository | `admin-service` (a browser app, despite the name) |
+| Image | `ghcr.io/duynhlab/admin-service/admin-service`: Nginx + static bundle, port **80** |
+| Cluster | Namespace `backoffice`, `HTTPRoute` on `backoffice.duynh.me` |
+| local-stack | `:3009`, served directly, **not** through the edge |
 
-`apps-local` health-checks `rs-backoffice` directly, so a bundle that will not
-become ready fails the app Kustomization rather than going unnoticed.
+`rs-backoffice` renders one `HelmRelease` on the `duynh` chart into the namespace `backoffice`. `containerPort: 80` and `service.port: 80` are set explicitly, because a chart default once won silently (the old `mop` chart defaulted to 8080). This is an Nginx image. Probes are `httpGet /health`. Requests are `50m` CPU / `64Mi` and limits are `100m` / `64Mi`. `migrations.enabled: false`, since a browser app has no schema.
 
-**The image tag is a contract, not just a version.** The chart passes no build
-args, so the four `VITE_*` values are whatever the image build baked in — see
-[the build-arg contract](../README.md#the-build-arg-contract--the-one-mechanism-to-understand).
-Tags also move in lockstep with the services they read: `backoffice-rs.yaml`
-records that `0.3.0` must not land before order-service `2.2.0`, because the case
-view reads `version` and `status_history` that only the newer service returns.
+`apps-local` health-checks `rs-backoffice` directly, so a bundle that will not become ready fails the app Kustomization rather than going unnoticed.
+
+**The image tag is a contract, not only a version.** The chart passes no build args, so the four `VITE_*` values are whatever the image build baked in. See [the build-arg contract](../README.md#the-build-arg-contract). Tags also move in lockstep with the services they read. `backoffice-rs.yaml` records that `0.3.0` must not land before order-service `2.2.0`, because the case view reads `version` and `status_history`, which only the newer service returns.
 
 ## Stack
 
-Chosen in [ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/), which
-holds the authority table and the decision rules. The short version:
+The stack was chosen in [ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/), which holds the authority table and the decision rules. In one line: React 19, TypeScript strict, Vite, TanStack Router/Query/Table/Form, Tailwind v4 + shadcn/ui.
 
 | Concern | Choice |
 |---------|--------|
-| Runtime | **React 19** · **TypeScript** (strict) · **Vite** — a static bundle, no SSR |
+| Runtime | **React 19**, **TypeScript** (strict), **Vite**: a static bundle, no SSR |
 | Routing and URL state | **TanStack Router**, file-based, `validateSearch` with zod, `_authenticated` layout guard |
-| Server state | **TanStack Query** — key factories, targeted invalidation, `AbortSignal` |
-| Tables | **TanStack Table** — `manualPagination`, server-side sort and filter |
+| Server state | **TanStack Query**: key factories, targeted invalidation, `AbortSignal` |
+| Tables | **TanStack Table**: `manualPagination`, server-side sort and filter |
 | Forms | **TanStack Form** + **zod** |
 | Styling | **Tailwind CSS v4** + **shadcn/ui** |
-| Session | **`keycloak-js`** — PKCE `S256`, `updateToken` with a `login()` fallback |
-| Business truth | The owning Go services — never the SPA |
+| Session | **`keycloak-js`**: PKCE `S256`, `updateToken` with a `login()` fallback |
+| Business truth | The owning Go services, never the SPA |
 
 Two properties of that stack matter at the platform layer, and only two:
 
-- **Tokens live in memory only.** Nothing is written to `localStorage` or a
-  cookie, so a page reload re-runs the Authorization Code flow rather than
-  reading a token back. An operator who reloads mid-task is silently
-  re-authenticated, and a stolen bundle carries no credential.
-- **Server-side pagination, sort and filter.** Tables ask the owning service for
-  a page rather than fetching a set and slicing it in the browser, which is why
-  the `/protected/` list routes all take pagination parameters. Nothing about a
-  screen's size is a client-side concern.
-
-Everything else — component structure, design tokens, form composition — lives
-in the `admin-service` repository and is out of scope here.
+- **Tokens live in memory only.** Nothing is written to `localStorage` or a cookie, so a page reload re-runs the Authorization Code flow rather than reading a token back. An operator who reloads mid-task is silently re-authenticated, and a stolen bundle carries no credential.
+- **Server-side pagination, sort and filter.** Tables ask the owning service for a page rather than fetching a set and slicing it in the browser. That is why the `/protected/` list routes all take pagination parameters. Nothing about the size of a screen is a client-side concern.
 
 ## Surface as built
 
@@ -178,62 +121,59 @@ Thirteen authenticated screens, plus `login` and `forbidden`:
 
 | Area | Screens |
 |------|---------|
-| Catalog | list · product detail |
+| Catalog | list, product detail |
 | Inventory | list |
-| Orders | list · order detail |
-| Payments | list · payment detail · reconciliation-run detail |
-| Shipments | list · shipment detail |
-| Customers | list · customer detail |
+| Orders | list, order detail |
+| Payments | list, payment detail, reconciliation-run detail |
+| Shipments | list, shipment detail |
+| Customers | list, customer detail |
 | Home | dashboard index |
 
 ## Operations
 
-**Open it:** `https://backoffice.duynh.me` on the cluster, `http://localhost:3009`
-in local-stack. Sign in against the **staff** realm — a customer account is
-rejected, by design.
+**Open it.** Use `https://backoffice.duynh.me` on the cluster and `http://localhost:3009` in local-stack. Sign in against the **staff** realm. A customer account is rejected, by design.
 
 **A screen returns 401 or 403.** Separate the two fences before touching anything:
 
-1. **401 at the edge** means issuer or signature — the token came from the wrong
-   realm, or JWKS is stale. Check
-   [`EdgeJWKSFetchFailing`](../../../runbooks/envoy-gateway/EdgeJWKSFetchFailing.md).
-2. **403 from the service** means the token was valid and the role was missing —
-   the account has no `backoffice_admin`. That is the in-service gate doing its
-   job, not an edge problem.
+1. **401 at the edge** means issuer or signature: the token came from the wrong realm, or the JWKS is stale. Check [`EdgeJWKSFetchFailing`](../../../runbooks/envoy-gateway/EdgeJWKSFetchFailing.md).
+2. **403 from the service** means the token was valid and the role was missing: the account has no `backoffice_admin`. That is the in-service gate doing its job, not an edge problem.
 
-**The portal loads but every call fails, or hits `localhost`.** The bundle was
-built without the right four build args. Confirm the deployed tag's build in the
-app repo's CI; redeploying the same tag will not fix it.
+**The portal loads but every call fails, or hits `localhost`.** The bundle was built without the right four build args. Confirm the build of the deployed tag in the CI of the app repository. Redeploying the same tag will not fix it.
 
-**A screen renders but a field is empty.** Check the service pin, not the portal.
-The portal's tag and the tags of the services it reads move together for exactly
-this reason.
+**A screen renders but a field is empty.** Check the service pin, not the portal. The tag of the portal and the tags of the services it reads move together for exactly this reason.
 
-## Known gaps
+## On this platform
 
-Each verified against the manifests:
+| Object | File |
+|--------|------|
+| ResourceSet `rs-backoffice` | [`backoffice-rs.yaml`](repo:homelab/kubernetes/apps/backoffice-rs.yaml) |
+| HTTPRoute `backoffice` | [`routes/backoffice.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/backoffice.yaml) |
+| SecurityPolicy `jwt-edge-staff` | [`policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml) |
+| SecurityPolicy `cors-policy` | [`policies/security-cors.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-cors.yaml) |
+| NetworkPolicy file for `identity`, which names the missing `backoffice` policy | [`network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml) |
+| Observability configuration | [`kubernetes/infra/configs/observability/`](repo:homelab/kubernetes/infra/configs/observability/) |
 
-- **No NetworkPolicy for the `backoffice` namespace.** Every service namespace
-  has one; this one does not, and
-  [`network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml)
-  names the omission itself — *"Still NOT listed: frontend and backoffice"*.
-- **No rate limit and no CIDR fence on the route.** `btp-api` covers the API
-  routes and `admin-cidr-internal` covers the monitoring UIs; neither targets
-  `backoffice`. The portal's protection is the staff realm plus the in-service
-  role gate.
-- **No dashboard and no alert.** Nothing under
-  `kubernetes/infra/configs/observability/` names `admin-service`. A broken
-  bundle surfaces only as edge 4xx on the `backoffice` route.
-- **No edge parity in local-stack.** Compose serves the portal on `:3009`
-  directly, so the headers, CORS policy and JWT fence above can only be
-  exercised on Kind.
+## Limits
 
-## References
+Each gap is verified against the manifests.
 
-- [Browser applications](../README.md) — the area hub, and the build-arg contract in full
-- [Admin Portal API consumption](../../api/admin.md) — the 26 operations it calls, by service and screen
-- [Identity and tokens](../../identity.md) — edge vs in-service verification
-- [Keycloak](../../../security/keycloak.md) — realms, clients, and the one-shot import
-- [Envoy Gateway](../../../networking/envoy-gateway.md) — routes, SecurityPolicy, CORS
-- [RFC-0023](../../../decisions/rfc/RFC-0023/README.md) — the RFC that introduced the portal and `/protected/`
-- [RFC-0025](../../../decisions/rfc/RFC-0025/README.md) — the storefront's convergence onto this stack
+| Item | Limit |
+|------|-------|
+| NetworkPolicy for the `backoffice` namespace | None. Every service namespace has one and this one does not. The `identity` NetworkPolicy file names the omission itself: *"Still NOT listed: frontend and backoffice"*. |
+| Rate limit and CIDR fence on the route | None. `btp-api` covers the API routes and `admin-cidr-internal` covers the monitoring UIs. Neither targets `backoffice`. The protection of the portal is the staff realm plus the in-service role gate. |
+| Dashboard and alert | None. Nothing in the observability configuration names `admin-service`. A broken bundle surfaces only as edge 4xx on the `backoffice` route. |
+| Edge parity in local-stack | None. Compose serves the portal on `:3009` directly, so the headers, CORS policy and JWT fence above can only be exercised on Kind. |
+
+## Related
+
+- [Browser applications](../README.md): the platform view of both apps, and the build-arg contract in full.
+- [Admin Portal API consumption](../../api/admin.md): the 26 operations it calls, by service and screen.
+- [Identity and tokens](../../identity.md): edge and in-service verification.
+- [Keycloak](../../../security/keycloak.md): realms, clients, and the one-shot import.
+- [Envoy Gateway](../../../networking/envoy-gateway.md): routes, SecurityPolicy, CORS.
+- [ADR-047](../../../decisions/adr/ADR-047-protected-apis-on-owning-services/): the `/protected/` APIs.
+- [ADR-048](../../../decisions/adr/ADR-048-admin-portal-no-bff/): no BFF.
+- [ADR-049](../../../decisions/adr/ADR-049-admin-portal-tanstack-spa/): the stack.
+- [ADR-050](../../../decisions/adr/ADR-050-separate-staff-identity-realm/): the staff realm.
+- [RFC-0023](../../../decisions/rfc/RFC-0023/README.md): the RFC that introduced the portal and `/protected/`.
+- [RFC-0025](../../../decisions/rfc/RFC-0025/README.md): the convergence of the storefront onto this stack.

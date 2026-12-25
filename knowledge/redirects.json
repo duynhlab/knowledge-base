@@ -641,16 +641,34 @@
       "documentation-map": "find-a-shared-contract"
     },
     "docs/services/communication.md": {
-      "overview": "http-and-grpc-contract-layers"
+      "overview": "http-and-grpc-contract-layers",
+      "1-sign-in-with-pkce--authenticated-api-call": "sign-in-with-pkce-then-an-authenticated-api-call",
+      "2-browse--cart-crud": "browse-then-cart-crud",
+      "3-checkout-session--confirm--order-pending": "checkout-session-confirm-then-order-pending",
+      "4-order-fulfillment-saga": "order-fulfillment-saga",
+      "references": "related"
     },
     "docs/databases/valkey/application-caching.md": {
       "overview": "product-catalog-caching-with-valkey"
     },
     "docs/services/graceful-shutdown.md": {
-      "overview": "how-services-drain-in-flight-requests"
+      "overview": "why-it-exists",
+      "how-services-drain-in-flight-requests": "why-it-exists",
+      "architecture": "how-it-works",
+      "system-components": "how-it-works",
+      "readiness-drain-victoriametrics-pattern": "readiness-drain",
+      "readiness-vs-liveness": "readiness-drain",
+      "drain-delay-rationale": "drain-delay",
+      "shutdown-flow": "internal-shutdown-sequence",
+      "state-diagram": "kubernetes-termination-lifecycle",
+      "implementation": "code-pattern",
+      "references": "external-references",
+      "related-documentation": "on-this-site"
     },
     "docs/services/identity.md": {
-      "overview": "keycloak-bearer-tokens-and-identity"
+      "overview": "how-it-works",
+      "keycloak-bearer-tokens-and-identity": "how-it-works",
+      "references": "related"
     },
     "docs/observability/instrumentation/logs.md": {
       "overview": "shared-logging-through-slogx"
@@ -659,16 +677,26 @@
       "overview": "service-and-worker-instrumentation-through-obsx"
     },
     "docs/services/pkg.md": {
-      "overview": "what-the-shared-go-packages-provide"
+      "overview": "why-it-exists",
+      "what-the-shared-go-packages-provide": "why-it-exists",
+      "release-history": "on-this-site",
+      "which-logger-each-tag-line-belongs-to": "how-it-works",
+      "per-module-tags": "on-this-site",
+      "single-module-line-githubcomduynhlabpkg-frozen-at-v0350": "on-this-site",
+      "references": "related"
     },
     "docs/observability/instrumentation/profiling.md": {
       "overview": "go-profiling-with-pyroscope"
     },
     "docs/workflows/temporal.md": {
-      "part-2--as-built": "workflows-as-built",
+      "part-2--as-built": "the-three-workflows",
       "part-3--operations": "temporal-operations",
       "overview": "why-orders-need-a-saga",
-      "part-1--learn": "learn-temporal-sagas-and-two-phase-commit"
+      "part-1--learn": "how-it-works",
+      "learn-temporal-sagas-and-two-phase-commit": "how-it-works",
+      "workflows-as-built": "the-three-workflows",
+      "the-stock-participant-rfc-0021-p3-narrowed-by-p4": "the-stock-participant",
+      "references": "related"
     },
     "docs/databases/valkey/README.md": {
       "overview": "valkey-reads-for-the-product-catalog",
@@ -691,7 +719,10 @@
       "overview": "postgresql-concurrency-and-storage-limits"
     },
     "docs/services/frontend/admin-portal/README.md": {
-      "overview": "operator-commands-in-the-portal"
+      "overview": "why-it-exists",
+      "operator-commands-in-the-portal": "why-it-exists",
+      "known-gaps": "limits",
+      "references": "related"
     },
     "docs/observability/README.md": {
       "related-documentation": "index-counts-and-scope"
@@ -811,13 +842,35 @@
       "resolution": "mitigation"
     },
     "docs/reliability/slo/README.md": {
-      "overview": "automated-service-level-monitoring"
+      "overview": "slos",
+      "automated-service-level-monitoring": "slos",
+      "slo-definitions": "on-this-site",
+      "sli-queries-promql": "on-this-site",
+      "query-labels": "on-this-site",
+      "slo-targets": "on-this-site",
+      "services": "on-this-site",
+      "slo-metrics-promql-on-victoriametrics": "on-this-site",
+      "documentation": "related"
     },
     "docs/reliability/slo/error-budget-policy.md": {
-      "overview": "how-to-calculate-an-error-budget"
+      "overview": "error-budget-calculation",
+      "how-to-calculate-an-error-budget": "error-budget-calculation",
+      "budget--50": "deployment-gates",
+      "budget-20-50": "deployment-gates",
+      "budget--20": "deployment-gates",
+      "budget--10": "deployment-gates",
+      "references": "related"
     },
     "docs/reliability/slo/getting-started.md": {
-      "overview": "how-the-helm-chart-generates-slos"
+      "overview": "getting-started-with-slos",
+      "how-the-helm-chart-generates-slos": "getting-started-with-slos",
+      "prerequisites": "before-you-start",
+      "enable-slo-for-a-service": "steps",
+      "step-1-add-the-service-slo-helmrelease": "steps",
+      "step-2-deploy": "steps",
+      "step-3-verify": "check-the-generated-rules",
+      "how-metric-discovery-works-otlp-push": "metric-discovery-with-otlp-push",
+      "next-steps": "related"
     },
     "docs/observability/tracing/architecture.md": {
       "overview": "trace-fan-out-to-victoriatraces-and-clickhouse"
@@ -826,25 +879,148 @@
       "overview": "delivery-facts"
     },
     "docs/ci-cd/standard.md": {
-      "overview": "pull-request-and-build-workflows"
+      "overview": "pull-request-and-build-workflows",
+      "limits-and-gaps": "limits",
+      "references": "related"
     },
     "docs/reliability/kind-e2e-audit.md": {
-      "previous-runs": "kind-audit-history"
+      "previous-runs": "kind-audit-history",
+      "k0--the-machine": "k0-the-machine",
+      "k1--bring-up": "k1-bring-up",
+      "k2--gitops-delivered-what-the-manifests-promise": "k2-gitops-delivered-what-the-manifests-promise",
+      "k3--admission-secrets-isolation": "k3-admission-secrets-isolation",
+      "k4--the-real-edge-and-identity": "k4-the-real-edge-and-identity",
+      "k5--the-four-signals": "k5-the-four-signals",
+      "k6--evidence-and-teardown": "k6-evidence-and-teardown",
+      "2026-10-2324--the-cdc-half-on-a-cold-bring-up-rfc-0030-phases-17": "2026-10-2324-the-cdc-half-on-a-cold-bring-up-rfc-0030-phases-1-7",
+      "2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89": "2026-10-23-analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-8-9",
+      "2026-10-16--rfc-0029-fleet-gate-every-service-on-the-three-role-split": "2026-10-16-rfc-0029-fleet-gate-every-service-on-the-three-role-split",
+      "2026-10-15--user-shipping-and-notification-move-to-the-platform-adr-088-rfc-0029-d2": "2026-10-15-user-shipping-and-notification-move-to-the-platform-adr-088-rfc-0029-d2",
+      "2026-10-15--reviews-authorization-moves-to-the-platform-adr-088-rfc-0029-d1": "2026-10-15-reviews-authorization-moves-to-the-platform-adr-088-rfc-0029-d1",
+      "2026-09-29--the-kubernetes-1358-baseline-rfc-0032-phase-1": "2026-09-29-the-kubernetes-1358-baseline-rfc-0032-phase-1",
+      "2026-09-25--train-2-and-the-rfc-0031-final-gate": "2026-09-25-train-2-and-the-rfc-0031-final-gate",
+      "2026-09-24--the-slogx-fleet-release-rfc-0031-phase-3": "2026-09-24-the-slogx-fleet-release-rfc-0031-phase-3",
+      "2026-09-24--checkout-0104-confirm-lock": "2026-09-24-checkout-0104-confirm-lock",
+      "2026-09-23--the-obsx-v0440-fleet-release": "2026-09-23-the-obsx-v0440-fleet-release",
+      "2026-08-17--the-first-run": "2026-08-17-the-first-run",
+      "2026-08-25--the-first-complete-pass": "2026-08-25-the-first-complete-pass",
+      "2026-08-20--the-arm64-bring-up": "2026-08-20-the-arm64-bring-up"
     },
     "docs/platform/mcp-servers.md": {
-      "overview": "observability-and-gitops-through-mcp"
+      "overview": "why-it-exists",
+      "observability-and-gitops-through-mcp": "why-it-exists",
+      "primary-gateway-hostnames": "access-model",
+      "fallback-port-forward": "access-model",
+      "ai-assistant-configuration": "on-this-site",
+      "crush-cli-agent--primary": "on-this-site",
+      "vs-code--cursor": "on-this-site",
+      "claude-desktop": "on-this-site",
+      "1-victoriametrics-mcp-server": "victoriametrics-mcp-server",
+      "2-victorialogs-mcp-server": "victorialogs-mcp-server",
+      "3-flux-operator-mcp-server": "flux-operator-mcp-server",
+      "4-grafana-mcp": "grafana-mcp-server",
+      "verification": "on-this-site",
+      "gateway-path-smoke-test": "on-this-site",
+      "prompt-level-checks": "on-this-site",
+      "troubleshooting": "on-this-site",
+      "mcp-server-not-connecting": "on-this-site",
+      "crush-shows-disconnected": "on-this-site",
+      "vm-mcp-cant-query-metrics": "on-this-site",
+      "grafana-mcp-403s-or-the-pod-will-not-start": "on-this-site",
+      "flux-mcp-permission-or-network-errors": "on-this-site",
+      "references": "related"
     },
     "docs/platform/setup.md": {
-      "overview": "service-seed-commands-and-demo-data"
+      "overview": "related",
+      "command-reference": "make-targets",
+      "quick-start-makefile": "quick-start",
+      "detailed-commands-makefile": "detailed-commands",
+      "workspace-configuration-polyrepo": "clone-the-repositories",
+      "1-initialize-workspace-directory": "clone-the-repositories",
+      "2-clone-repositories": "clone-the-repositories",
+      "deployment-workflow": "steps",
+      "prerequisites": "before-you-start",
+      "step-1-provision-kind-cluster": "provision-the-kind-cluster",
+      "step-2-publish-manifests-to-the-oci-registry": "publish-the-manifests-to-the-oci-registry",
+      "step-3-bootstrap-flux-operator": "bootstrap-the-flux-operator",
+      "step-4-validate-deployment": "verify",
+      "accessing-services": "service-addresses",
+      "seed-data--demo-accounts": "related",
+      "service-seed-commands-and-demo-data": "related",
+      "demo-users": "service-addresses",
+      "seeded-data-summary": "related",
+      "data-relationships": "related",
+      "example-seeded-products": "related",
+      "alices-cart-example": "related",
+      "idempotency": "related",
+      "environment-configuration": "related",
+      "migration-files": "related",
+      "verification": "related",
+      "project-architecture": "related"
     },
     "docs/workflows/worker-autoscaling.md": {
-      "overview": "worker-scaling-evidence-from-the-kind-drill"
+      "overview": "why-it-exists",
+      "worker-scaling-evidence-from-the-kind-drill": "why-it-exists",
+      "1-two-writers-on-one-field-is-the-whole-game": "two-writers-on-one-replica-field",
+      "2-polling-an-api-beats-reading-a-metric--and-we-measured-how-much": "polling-the-api-compared-with-reading-a-metric",
+      "3-reading-the-backlog-metric-without-lying-to-yourself": "reading-the-backlog-metric",
+      "and-do-not-trust-the-sdk-label": "the-sdk-label",
+      "4-up--0-cannot-see-a-target-that-disappeared": "a-scrape-target-that-disappeared",
+      "5-two-ways-a-counter-can-lie": "two-ways-a-counter-can-mislead",
+      "6-delays-that-add-and-a-floor-that-fights-a-sunset": "retirement-delays-and-the-replica-floor",
+      "operations": "on-this-site",
+      "add-a-scaler-to-a-new-worker": "on-this-site",
+      "verify-a-scaler-after-any-change": "on-this-site",
+      "tune-the-numbers": "on-this-site",
+      "pause-scaling-safely": "on-this-site",
+      "upgrading-keda": "on-this-site",
+      "references": "related"
     },
     "docs/security/secrets.md": {
-      "overview": "openbao-and-eso-responsibilities"
+      "overview": "openbao-and-eso-responsibilities",
+      "what-to-read": "on-this-site",
+      "quick-facts": "local-configuration-and-production-targets",
+      "current-boundaries--production-hardening": "limits",
+      "related-documentation": "related"
     },
     "docs/security/openbao.md": {
-      "overview": "how-openbao-authenticates-clients"
+      "overview": "how-openbao-authenticates-clients",
+      "1-what-is-openbao": "why-it-exists",
+      "why-migrate-from-vault-dev-mode": "migration-from-vault-dev-mode",
+      "2-openbao-runtime-architecture": "how-it-works",
+      "high-level-overview": "secret-delivery-and-availability",
+      "raft-cluster-internals": "raft-peers-and-quorum",
+      "3-seal--unseal-architecture": "sealing-and-unsealing",
+      "shamir-vs-auto-unseal": "shamir-and-auto-unseal",
+      "init-ceremony-auto-unseal--recovery-keys": "recovery-keys-at-initialization",
+      "how-the-floci-kms-alias-is-provisioned-and-two-gotchas": "provisioning-the-floci-kms-alias",
+      "4-authentication-methods": "authentication-methods",
+      "kubernetes-auth--eso-integration": "kubernetes-authentication-for-eso",
+      "oidc-auth--staff-sso-deployed-adr-062": "staff-sso-with-oidc-deployed-adr-062",
+      "5-secret-engines": "secret-engines",
+      "51-kv-v2--static-secrets": "secret-engines",
+      "52-database-secrets-engine--dynamic-credentials": "static-roles-and-planned-dynamic-credentials",
+      "how-it-works-per-request-dynamic-creds--planned": "per-request-dynamic-credentials-planned",
+      "6-database-credential-workflows": "database-credential-workflows",
+      "61-original-problems-and-how-they-were-closed": "original-problems-and-how-they-were-closed",
+      "62-database-user-architecture-planned-end-state": "database-users-in-the-planned-design",
+      "63-cloudnativepg-product-db--credential-flow": "credential-flow-for-cloudnativepg-product-db",
+      "64-cloudnativepg-platform-db-product-db--credential-strategy": "credential-strategy-for-cloudnativepg-platform-db-product-db",
+      "7-eso-integration": "eso-integration",
+      "clustersecretstore-target-shape--tls-is-planned-rfc-0020-slice-1": "clustersecretstore-with-planned-tls-rfc-0020-slice-1",
+      "externalsecret-pattern-static-kv": "externalsecret-for-static-kv",
+      "8-policies": "policies",
+      "9-multi-environment-kv-path-prefixes": "kv-path-prefixes-across-environments",
+      "10-lease-renewal-and-revocation": "leases-renewal-and-revocation",
+      "11-password-policies": "password-policies",
+      "operations-and-runbooks": "on-this-site",
+      "16-file-reference": "on-this-platform",
+      "infrastructure-files": "on-this-site",
+      "helm-sources": "on-this-site",
+      "17-migration-from-vault-dev-mode": "migration-plan",
+      "phase-checklist": "planned-phases",
+      "18-related-documentation": "related",
+      "-current-deployment-state-vs-planned": "on-this-site"
     },
     "docs/decisions/rfc/README.md": {
       "backlog--candidate-rfcs": "backlog-candidate-rfcs"
@@ -974,6 +1150,141 @@
     },
     "docs/runbooks/services/OrderReconcilerInvariantBreach.md": {
       "sql--the-authoritative-list": "sql-the-authoritative-list"
+    },
+    "docs/ci-cd/branching-and-release.md": {
+      "references": "related"
+    },
+    "docs/ci-cd/pipeline.md": {
+      "mental-model": "how-it-works",
+      "references": "related"
+    },
+    "docs/ci-cd/rulesets.md": {
+      "known-faults": "limits",
+      "references": "related"
+    },
+    "docs/ci-cd/testing-and-quality.md": {
+      "references": "related"
+    },
+    "docs/networking/cert-manager.md": {
+      "1-architecture-summary": "how-it-works",
+      "2-helmrepository-jetstack": "on-this-site",
+      "3-namespace": "on-this-site",
+      "4-helm-values-cert-manager-helmrelease": "on-this-site",
+      "5-clusterissuers-selfsigned--homelab-ca--lets-encrypt-dns-01": "on-this-site",
+      "6-platform-edge-certificate-single-wildcard-for-all-browser-facing-hosts": "platform-edge-certificate",
+      "adding-a-new-browser-facing-host": "on-this-site",
+      "7-gateway-api-tls-termination-no-per-route-tls": "gateway-api-tls-termination-no-per-route-tls",
+      "8-flux-kustomization-for-cert-manager-configs": "on-this-site",
+      "9-deployment-step-by-step": "on-this-platform",
+      "10-troubleshooting--validation": "on-this-site",
+      "11-trust-manager--distributing-the-homelab-ca-bundle": "trust-distribution-with-trust-manager",
+      "111-bundle-architecture": "bundle-architecture",
+      "112-opting-a-namespace-in": "on-this-site",
+      "113-mounting-the-bundle-in-a-workload": "on-this-site",
+      "114-ca-rotation": "bundle-architecture",
+      "115-bootstrap-fresh-cluster": "limits",
+      "116-bundle-troubleshooting": "on-this-site",
+      "12-tls-topology--which-hops-are-encrypted-today": "on-this-site",
+      "121-hop-inventory": "on-this-site",
+      "122-what-to-check-on-a-live-cluster": "on-this-site",
+      "references": "related"
+    },
+    "docs/networking/envoy-gateway.md": {
+      "why-an-edge-control-plane-at-all": "why-it-exists",
+      "how-it-works-in-this-platform": "how-it-works",
+      "operations": "on-this-site",
+      "verification-runbook": "on-this-site",
+      "step-1-the-control-plane-accepted-its-config": "on-this-site",
+      "step-2-every-route-and-policy-was-accepted": "on-this-site",
+      "step-3-the-envoyproxy-actually-attached": "on-this-site",
+      "step-4-the-data-plane-serves-and-redirects": "on-this-site",
+      "step-5-edge-jwt-denies-and-admits": "on-this-site",
+      "step-6-internal-is-not-published": "on-this-site",
+      "step-7-rate-limiting-returns-429-with-headers": "on-this-site",
+      "step-8-telemetry-is-arriving": "on-this-site",
+      "step-9-the-full-gate": "on-this-site",
+      "failure-modes-worth-knowing": "on-this-site",
+      "troubleshooting-by-symptom": "on-this-site",
+      "changing-routes-or-policy": "on-this-site",
+      "references": "related"
+    },
+    "docs/platform/application-delivery.md": {
+      "1-why-flux-operator-resourceset": "why-it-exists",
+      "2-architectural-overview": "how-it-works",
+      "3-file-layout": "on-this-platform",
+      "key-components": "components",
+      "domain-mapping": "domains",
+      "label-convention": "labels",
+      "naming-convention": "names",
+      "4-template-contract-mandatory-rules": "template-contract",
+      "41-safe-key-access": "safe-key-access",
+      "42-string-typing-for-env-values": "string-typing-for-env-values",
+      "43-chart-value-shapes": "chart-value-shapes",
+      "44-inputprovider-concatenation-behavior": "how-inputs-reach-the-template",
+      "45-template-duplication": "one-template-in-five-files",
+      "5-image-tag-strategy": "image-tags",
+      "pinned-tags-current-default": "pinned-tags",
+      "run-dev-images-on-kind": "on-this-site",
+      "releasing-the-order-worker": "on-this-site",
+      "dynamic-tags-via-ociartifacttag-future": "dynamic-tags-through-ociartifacttag",
+      "6-onboarding-new-microservices": "on-this-site",
+      "7-scaling-strategy": "scaling",
+      "current-architecture-benefits": "what-the-current-architecture-gives",
+      "beyond-50-services-further-scaling": "beyond-50-services",
+      "8-operability-guide": "debug-a-failed-delivery",
+      "81-debug-checklist-resourceset-failure": "resourceset-failure",
+      "82-debug-checklist-kustomization-failure": "kustomization-failure",
+      "83-operability-metrics": "operability-targets"
+    },
+    "docs/platform/work-tracking.md": {
+      "if-something-goes-wrong": "troubleshooting",
+      "references": "related"
+    },
+    "docs/reliability/slo/fundamentals.md": {
+      "tldr": "how-it-works",
+      "1-why-slos-at-all": "why-it-exists",
+      "2-sla-vs-slo-vs-sli--the-three-letter-zoo": "agreements-objectives-and-indicators",
+      "3-sli--pick-a-good-one": "choosing-an-sli",
+      "what-we-use": "platform-slis",
+      "4-slo--the-line-you-draw": "setting-an-slo",
+      "5-error-budget--the-because": "error-budgets",
+      "6-burn-rate--the-how-fast": "burn-rate",
+      "worked-example-this-repo": "worked-availability-example",
+      "why-not-just-alert-on-raw-5xx-": "why-use-burn-rate-for-5xx-alerts",
+      "7-multi-window-multi-burn-rate-alerts-google-sre-method": "multi-window-burn-rate-alerts",
+      "8-slo--regular-alerts-how-they-coexist": "on-this-platform",
+      "9-common-pitfalls-and-how-this-repo-avoids-them": "common-pitfalls",
+      "10-where-to-go-next": "related"
+    },
+    "docs/security/keycloak.md": {
+      "what-it-does-here": "why-it-exists",
+      "verify-both-realms-not-just-one": "verify-both-realms",
+      "known-gaps": "limits",
+      "references": "related"
+    },
+    "docs/security/kyverno.md": {
+      "why-kyverno": "why-it-exists",
+      "step-1-the-four-controllers-are-up": "the-four-controllers-are-up",
+      "step-2-the-webhooks-are-registered": "the-webhooks-are-registered",
+      "step-3-only-one-policy-enforces": "only-one-policy-enforces",
+      "step-4-the-deny-policy-actually-blocks": "the-deny-policy-actually-blocks",
+      "step-5-reports-exist-and-are-readable": "reports-exist-and-are-readable",
+      "step-6-the-generate-rule-produced-its-networkpolicy": "the-generate-rule-produced-its-networkpolicy",
+      "step-7-the-policy-fixtures-pass": "the-policy-fixtures-pass",
+      "step-8-metrics-are-actually-arriving": "metrics-are-actually-arriving",
+      "references": "related"
+    },
+    "docs/services/catalog.md": {
+      "references": "related"
+    },
+    "docs/services/frontend/README.md": {
+      "the-build-arg-contract--the-one-mechanism-to-understand": "the-build-arg-contract",
+      "known-gaps": "limits",
+      "references": "related"
+    },
+    "docs/workflows/registry.md": {
+      "what-each-one-is-for": "what-each-workflow-is-for",
+      "references": "related"
     }
   }
 }

@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "Admission policies and network segmentation."
+verified: ""
 ---
 
 # Security
@@ -15,6 +17,13 @@ whom once admitted (east-west micro-segmentation on kindnet, which enforces).
 | Which Kyverno policies run, in which mode, and the manifest acceptance criteria | [policy-catalog.md](policy-catalog.md) |
 | Waive a policy for a workload (owner, expiry, registry contract) | [policy-exceptions.md](policy-exceptions.md) |
 | Who may call whom: caller matrix, allowed-ingress topology, GitOps wiring | [network-policies.md](../networking/network-policies.md) |
+| How Kyverno decides an admission request, and how to operate, verify and troubleshoot it | [kyverno.md](kyverno.md) |
+| The identity provider: its realms, NetworkPolicy, exposed login surface and credential handling | [keycloak.md](keycloak.md) |
+| How a secret travels from OpenBAO through External Secrets to a workload | [secrets.md](secrets.md) |
+| How OpenBAO stores, unseals, authenticates and issues credentials | [openbao.md](openbao.md) |
+| Compare OpenBAO deployment settings and look up secret paths and manifests | [OpenBAO deployment reference](openbao-deployment.md) |
+| Trace how a workload receives secrets, certificates and trust material | [Secrets architecture diagrams](diagrams/README.md) |
+| Which statements on these pages are still in doubt | [Open questions](open-questions.md) |
 
 ## Quick facts
 

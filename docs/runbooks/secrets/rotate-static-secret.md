@@ -11,7 +11,7 @@ keys, or other values that are still not dynamic.
 | Rotation type | Current status |
 |---|---|
 | KV v2 static secret | Deployed today |
-| Database static role (ADR-025, ADR-089) | Deployed for all ten service runtime logins — not a KV secret; rotate with `bao write -f database/rotate-role/<svc>-runtime` per the [service password rotation runbook](../postgresql/rotate-cnpg-service-password.md). Migrator, `db_authz`, Temporal and Keycloak passwords stay KV static and follow this page. See [OpenBAO architecture §5.2](../../security/openbao.md#52-database-secrets-engine--dynamic-credentials) |
+| Database static role (ADR-025, ADR-089) | Deployed for all ten service runtime logins — not a KV secret; rotate with `bao write -f database/rotate-role/<svc>-runtime` per the [service password rotation runbook](../postgresql/rotate-cnpg-service-password.md). Migrator, `db_authz`, Temporal and Keycloak passwords stay KV static and follow this page. See [OpenBAO architecture §5.2](../../security/openbao.md#static-roles-and-planned-dynamic-credentials) |
 
 ## Generic rotation flow
 
@@ -48,7 +48,7 @@ kubectl rollout restart deployment/<name> -n <namespace>
 
 Each RustFS consumer has its own IAM user, created from its OpenBAO path by the
 setup CronJob (`secret/local/infra/rustfs/{cnpg,pyroscope,clickhouse,peerdb}`;
-the table in [openbao.md](../../security/openbao.md#51-kv-v2--static-secrets) lists the
+the table in [openbao.md](../../security/openbao-deployment.md#static-secrets-in-kv-v2) lists the
 consumer behind each). Rotating one means re-seeding the path, letting RustFS
 learn the new secret, then restarting the consumer.
 

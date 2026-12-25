@@ -843,7 +843,7 @@ Log queries and VLSingle verification: [logging/victorialogs.md#verification](..
 ### Quick Access
 
 Every UI is an HTTPRoute on the edge; `make hosts` maps the names (fallback
-port-forwards: [setup.md § Prerequisites](../../platform/setup.md#prerequisites)).
+port-forwards: [setup.md § Prerequisites](../../platform/setup.md#before-you-start)).
 
 | Component | URL |
 |-----------|-----|

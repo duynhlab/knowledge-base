@@ -1,40 +1,20 @@
 ---
-summary: "Keycloak issues platform tokens from two realms in the identity namespace."
+type: explanation
+summary: "How Keycloak, the platform's only token issuer, is deployed, reached, operated and watched."
+verified: ""
 ---
 
 # Keycloak
 
-Keycloak is the platform's only token issuer. It runs as a single hand-written
-Deployment in the `identity` namespace, imports two realms from a ConfigMap, and
-stores its state in the `keycloak` database on `platform-db` — deliberately
-bypassing the connection pooler that every application service goes through.
+Keycloak is the platform's only token issuer. This page covers deployment, operations and monitoring. The [identity contract](../services/identity.md) covers realms, claims, `user_id`, the `OIDC_*` environment pair and which service verifies each token.
 
-| | |
-|---|---|
-| **Image** | `quay.io/keycloak/keycloak:26.8.1`, digest-pinned (same digest in the cluster and local-stack) |
-| **Shape** | Raw `Deployment`, `replicas: 1` — no Helm chart, no Keycloak Operator |
-| **Namespace** | `identity` — a platform component, not an app-tier service |
-| **Realms** | `duynhlab` (customers) · `duynhlab-staff` (workforce, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) |
-| **Database** | `keycloak` on `platform-db`, **direct to `platform-db-rw`**, pooler bypassed |
-| **Edge** | `https://id.duynh.me` — fully public, no auth, no rate limit |
-| **Signals** | ServiceMonitor on `:9000` · 5 alerts + 5 runbooks · Sloth `keycloak-login` · dashboard `keycloak-identity` |
-| **Environments** | Local Kind cluster + local-stack compose. **No production deployment** — `clusters/production/` is a stub |
-| **Design record** | [RFC-0022](../decisions/rfc/RFC-0022/) (design) · [RFC-0024](../decisions/rfc/RFC-0024/) P1/P3/P5 (execution) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) |
-
-> **Application contract** — realms, claims, `user_id`, the `OIDC_*` env pair, and
-> which service verifies what: [Identity and Tokens](../services/identity.md). This
-> doc is the **platform view**: how the thing is deployed, operated, and watched.
-
----
-
-## What it does here
+## Why it exists
 
 Keycloak replaced a hand-rolled `auth-service` that owned an RS256 signer,
 refresh-token families, and a JWKS endpoint. That service is gone entirely
 (RFC-0024 P5): no manifest, no namespace, no database, no edge route.
 
-What Keycloak is actually used for is narrow, and worth being explicit about
-because it is much less than Keycloak can do:
+What the platform uses Keycloak for is narrow, and much less than Keycloak can do:
 
 - Issue and refresh access tokens for two browser clients over Authorization
   Code + PKCE.
@@ -43,21 +23,25 @@ because it is much less than Keycloak can do:
 - Hold realm roles (`customer`, `backoffice_admin`) and the demo users.
 - **Staff SSO for infra tools** ([ADR-062](../decisions/adr/ADR-062-staff-groups-sso/)):
   the staff realm carries the team groups (`infra-team`/`sre-team`/`dev-team`)
-  and three confidential clients — `grafana` (generic_oauth, groups → org
+  and three confidential clients: `grafana` (generic_oauth, groups → org
   role), `openbao` (auth/oidc, groups → external groups → team policies) and
   `flux-web` (the Flux Operator web UI at ui.duynh.me: Web Config OIDC,
   groups impersonated as Kubernetes groups → flux-web-admin/-user
   ClusterRoleBindings). Their
-  secrets are realm-import `${ENV}` placeholders fed from OpenBAO via ESO —
+  secrets are realm-import `${ENV}` placeholders fed from OpenBAO via ESO,
   never literals in git. Login and admin **events are enabled** on the staff
   realm and land in VictoriaLogs through the JSON console log.
 
 Deliberately **not** used: self-registration, password recovery, identity
 brokering, user federation, fine-grained authorization services, and the Envoy
-Gateway `oidc` filter (the browser drives the flow instead —
+Gateway `oidc` filter (the browser drives the flow instead;
 [ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/)).
 
-## Architecture
+## How it works
+
+A single hand-written Deployment in the `identity` namespace imports two realms from a ConfigMap. Keycloak stores its state in the `keycloak` database on `platform-db` and deliberately bypasses the connection pooler that every application service goes through.
+
+### Architecture
 
 Who talks to Keycloak, and on which port:
 
@@ -104,31 +88,8 @@ flowchart LR
   class browser external
 ```
 
-`:9000` is the management port — health probes and `/metrics`. It is never
+`:9000` is the management port: health probes and `/metrics`. It is never
 exposed at the edge, and in local-stack it is not even published to the host.
-
-## Deployment inventory
-
-Every row is a file in this repo.
-
-| Object | File | Purpose |
-|--------|------|---------|
-| `Kustomization keycloak-local` | `kubernetes/clusters/local/keycloak.yaml` | Flux entry point; `timeout: 10m`, health-gated on the Deployment |
-| `Namespace identity` | `kubernetes/infra/controllers/namespaces.yaml` | No `app-tier` label — so app-tier default-deny generation does not apply |
-| `Deployment keycloak` | `kubernetes/infra/controllers/keycloak/deployment.yaml` | The server: `start --import-realm`, `replicas: 1` |
-| `Service keycloak` | `kubernetes/infra/controllers/keycloak/service.yaml` | ClusterIP, ports `http` 8080 + `management` 9000 |
-| `ConfigMap keycloak-realm` | `kubernetes/infra/controllers/keycloak/configmap-realm.yaml` | Both realm JSONs, mounted read-only at `/opt/keycloak/data/import` |
-| `ExternalSecret keycloak-bootstrap-admin` | `kubernetes/infra/controllers/keycloak/external-secret.yaml` | Bootstrap admin from OpenBAO `secret/local/infra/keycloak/admin` |
-| `Database` + `DatabaseRole` + `ExternalSecret` | `kubernetes/infra/configs/databases/clusters/platform-db/services/keycloak.yaml` | The declarative CNPG triplet: database `keycloak`, owner role, credential |
-| `ExternalSecret` (identity ns copy) | `.../platform-db/secrets/platform-db-keycloak-secret-identity-ns.yaml` | Same OpenBAO path, second namespace — the Deployment reads it locally |
-| `HTTPRoute keycloak` | `kubernetes/infra/configs/envoy-gateway/routes/keycloak.yaml` | `id.duynh.me` → `keycloak:8080` |
-| 13 `SecurityPolicy` | `kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml` | Edge JWT per guarded route, `remoteJWKS` against both realms |
-| `NetworkPolicy` ×2 | `kubernetes/infra/configs/network-policies/identity.yaml` | Default-deny ingress + three explicit allows |
-
-Runtime shape worth knowing: requests `500m` CPU / `1Gi` memory, limit `2Gi`
-memory and **no CPU limit**; probes all on `:9000` (`/health/started` with a
-5-minute startup budget, then `/health/ready` and `/health/live`); JSON console
-logging; OTLP tracing at 10 % ratio in-cluster.
 
 ### Flux position
 
@@ -139,7 +100,7 @@ secrets-local    ──┤
 monitoring-local ──┘
 ```
 
-Two edges in that chain are load-bearing:
+Two dependencies determine startup order:
 
 - `databases-local` first, because Keycloak cannot start without its database,
   its role, and the credential copied into `identity`.
@@ -147,7 +108,7 @@ Two edges in that chain are load-bearing:
   `SecurityPolicy` objects carry `remoteJWKS` URLs. If the edge configured
   before Keycloak resolved, every guarded route would fail closed.
 
-The full graph is in [setup.md](../platform/setup.md).
+The full graph is in [Flux waves](../platform/flux-waves.md#waves).
 
 ### Database, and why the pooler is bypassed
 
@@ -167,7 +128,7 @@ Both realms ship as keys in the `keycloak-realm` ConfigMap and are imported by
 
 **Import is one-shot.** Keycloak imports a realm only if it does not already
 exist. There is no reconciliation loop, no Keycloak Operator, and no
-`KeycloakRealmImport` CR — so **editing the ConfigMap does not change a running
+`KeycloakRealmImport` CR, so **editing the ConfigMap does not change a running
 realm**. Applying realm changes means either a manual edit through the admin
 console (which then drifts from git) or the reset procedure below.
 
@@ -177,7 +138,7 @@ acceptable today because the realms hold only demo users.
 ### One SSO client, four owners
 
 Every confidential client (`grafana`, `openbao`, `flux-web`) crosses four
-GitOps owners; this is the whole chain — nothing else holds secret material:
+GitOps owners; this is the whole chain: nothing else holds secret material:
 
 ```mermaid
 flowchart LR
@@ -194,7 +155,7 @@ flowchart LR
 
 ### Network reachability
 
-`kubernetes/infra/configs/network-policies/identity.yaml` — `deny-all-ingress`
+The NetworkPolicy file for `identity` holds `deny-all-ingress`
 plus one `allow-internal-callers` policy with three rules:
 
 | From | To port | Why |
@@ -204,14 +165,14 @@ plus one `allow-internal-callers` policy with three rules:
 | 11 service namespaces | 8080 | In-service `pkg/authmw` / `staffauthmw` JWKS fetches |
 
 The eleven namespaces are `analytics`, `cart`, `checkout`, `inventory`,
-`notification`, `order`, `payment`, `product`, `review`, `shipping`, `user` —
+`notification`, `order`, `payment`, `product`, `review`, `shipping`, `user`:
 the exact set of in-service verifiers (`analytics` verifies only the staff
 realm). This rule closed a real outage on 2026-08-22 in which every
 private and protected route returned `401`: the policy had been written for seven
 namespaces when ten services needed it. **Adding another in-service verifier
 means editing this policy**, or that service fails closed.
 
-`frontend` and `backoffice` are deliberately absent — the browser holds the
+`frontend` and `backoffice` are deliberately absent: the browser holds the
 token, so those pods never fetch a JWKS.
 
 Both policies are `policyTypes: [Ingress]` only. **There is no egress policy for
@@ -232,7 +193,7 @@ kubectl -n flux-system get kustomization keycloak-local
 **Expected**: one `keycloak` pod `1/1 Running`; the log shows both realms
 imported *or* already existing; the Kustomization is `Ready=True`.
 
-### Verify both realms, not just one
+### Verify both realms
 
 ```bash
 for r in duynhlab duynhlab-staff; do
@@ -246,12 +207,12 @@ done
 
 **Expected**: the `issuer` echoes the public host for each realm, and each JWKS
 returns at least one key. Checking only the customer realm would pass while the
-staff realm is broken — always do both.
+staff realm is broken. Always do both.
 
 ### Mint a token
 
 Direct Access Grants are disabled on both realms, so there is no password grant.
-Use the PKCE helper — see
+Use the PKCE helper; see
 [Identity and Tokens § Getting a token](../services/identity.md#getting-a-token-for-tests).
 
 ### Check the connection pool
@@ -262,23 +223,23 @@ curl -s localhost:9000/metrics | grep -E '^agroal_(active|available|awaiting)_co
 ```
 
 **Expected**: `agroal_awaiting_count 0`. A non-zero value for two minutes fires
-`KeycloakDbPoolExhausted` — runbook at
-`docs/runbooks/keycloak/KeycloakDbPoolExhausted.md`.
+`KeycloakDbPoolExhausted` (runbook at
+`docs/runbooks/keycloak/KeycloakDbPoolExhausted.md`).
 
 ### Rotate the database credential
 
 The credential lives in OpenBAO at
 `secret/local/databases/platform-db/keycloak` and is projected by two
 ExternalSecrets (one per namespace). Rotate at the source, let both refresh, then
-restart the Deployment — Keycloak reads `KC_DB_PASSWORD` from env at startup, so
+restart the Deployment: Keycloak reads `KC_DB_PASSWORD` from env at startup, so
 a synced secret alone changes nothing. See
 [openbao.md](openbao.md).
 
 ### Add a confidential client to a live realm
 
 The realm import is one-shot, so a client added to
-`configmap-realm.yaml` never reaches an already-imported realm — and the
-reset procedure below is a full cluster rebuild. The non-nuclear path,
+`configmap-realm.yaml` never reaches an already-imported realm, and the
+reset procedure below is a full cluster rebuild. The alternative,
 exercised for `flux-web` (2026-08-27), is to make the live realm match git
 with `kcadm`. Order matters: seed the client secret in OpenBAO first (the
 [live-seed runbook](../runbooks/secrets/add-secret-live-cluster.md)), let ESO
@@ -318,14 +279,14 @@ duynhlab-staff -q clientId=<client>`), because from here on the ConfigMap and
 the live realm are reconciled by hand until the next rebuild.
 
 Two scope rules every staff client follows (both learned as live login
-failures on flux-web): request only `openid profile email` — `groups` is not
+failures on flux-web): request only `openid profile email`: `groups` is not
 a client scope here (the claim comes from the mapper above), and
 `offline_access` needs a realm role staff users are deliberately not granted.
 
 ### Reset and reseed the realms
 
 The destructive procedure, needed because realm import is one-shot. **This wipes
-application data** — every store here holds demo data by design (the greenfield
+application data**: every store here holds demo data by design (the greenfield
 contract in RFC-0022).
 
 This is also the still-outstanding half of the RFC-0024 P3 cutover: the
@@ -344,7 +305,7 @@ docker compose up -d --build    # realm import + migrate + seed
 **Cluster** (pending the Kind gate):
 
 1. Scale both workers to zero so no saga is mid-flight.
-2. `make down && make up` — CNPG `initdb` + `postInitSQL` recreate every
+2. `make down && make up`: CNPG `initdb` + `postInitSQL` recreate every
    database including `keycloak`, Temporal history is wiped, and the realm
    ConfigMap imports on first start.
 3. Confirm the `ResourceSetInputProvider`s pin the intended image tags, and that
@@ -358,12 +319,12 @@ docker compose up -d --build    # realm import + migrate + seed
   and confirm the same UUID appears across HTTP → gRPC → DB → the Temporal
   workflow input in namespace `mop`.
 - Both workers running and the fulfillment saga completing.
-- The full A/B/C [E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) —
+- The full A/B/C E2E release audit (`local-stack/docs/e2e-audit.md`),
   mandatory before tagging.
 
 ## Observability
 
-All of this is live in both environments unless noted.
+Both environments use the following signals unless a row specifies otherwise.
 
 | Signal | Producer | Pipeline | Consumer |
 |--------|----------|----------|----------|
@@ -372,25 +333,59 @@ All of this is live in both environments unless noted.
 | Logs | JSON console (`KC_LOG_CONSOLE_OUTPUT=json`), pod label `app: keycloak` | Vector | VictoriaLogs |
 | SLO | `keycloak_user_events_total`, `http_server_requests_seconds` | Sloth `PrometheusServiceLevel keycloak-login` | Burn-rate alerts |
 
-- **Dashboard** — "Keycloak — Identity", uid `keycloak-identity`: overview
+- **Dashboard**: `Keycloak — Identity`, uid `keycloak-identity`: overview
   (logins/min, auth failure ratio, p95, SLO compliance), latency, auth events by
   type/error/realm, and infrastructure (Agroal pool, JVM heap, GC).
-- **Alerts** — five, each with a `runbook_url` and a runbook file under
+- **Alerts**: five, each with a `runbook_url` and a runbook file under
   `docs/runbooks/keycloak/`: `KeycloakDown`,
   `KeycloakRestartLoop`, `KeycloakLoginFailureRatioHigh`,
   `KeycloakTokenLatencyHigh`, `KeycloakDbPoolExhausted`. Catalogued in
   [alert-catalog.md § 2b](../observability/alerting/alert-catalog.md).
-- **SLOs** — `login-availability` at 99.9 % (login events carrying a non-empty
-  `error` label — Keycloak 26.x emits no `login_error` event, so the ratio is
+- **SLOs**: `login-availability` at 99.9 % (login events carrying a non-empty
+  `error` label: Keycloak 26.x emits no `login_error` event, so the ratio is
   built from the error label) and `auth-latency` at 95 % under 250 ms.
 - local-stack carries four of the five alerts; `KeycloakRestartLoop` needs
   kube-state-metrics and so is cluster-only.
 
-## Known gaps
+## On this platform
 
-Stated plainly, because none of these are hidden by the manifests:
+| Component | Configuration |
+|---|---|
+| **Image** | `quay.io/keycloak/keycloak:26.8.1`, digest-pinned (same digest in the cluster and local-stack) |
+| **Shape** | Raw `Deployment`, `replicas: 1`, no Helm chart, no Keycloak Operator |
+| **Namespace** | `identity`, a platform component, not an app-tier service |
+| **Realms** | `duynhlab` (customers) · `duynhlab-staff` (workforce, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) |
+| **Database** | `keycloak` on `platform-db`, **direct to `platform-db-rw`**, pooler bypassed |
+| **Edge** | `https://id.duynh.me`, fully public, no auth, no rate limit |
+| **Signals** | ServiceMonitor on `:9000` · 5 alerts + 5 runbooks · Sloth `keycloak-login` · dashboard `keycloak-identity` |
+| **Environments** | Local Kind cluster + local-stack compose. **No production deployment**: `clusters/production/` is a stub |
+| **Design record** | [RFC-0022](../decisions/rfc/RFC-0022/) (design) · [RFC-0024](../decisions/rfc/RFC-0024/) P1/P3/P5 (execution) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) |
 
-| Gap | Consequence |
+### Deployment inventory
+
+| Object | File |
+|---|---|
+| `Kustomization keycloak-local`. Flux entry point; `timeout: 10m`, health-gated on the Deployment | [`kubernetes/clusters/local/keycloak.yaml`](repo:homelab/kubernetes/clusters/local/keycloak.yaml) |
+| `Namespace identity`. No `app-tier` label, so app-tier default-deny generation does not apply | [`kubernetes/infra/controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml) |
+| `Deployment keycloak`. The server: `start --import-realm`, `replicas: 1` | [`kubernetes/infra/controllers/keycloak/deployment.yaml`](repo:homelab/kubernetes/infra/controllers/keycloak/deployment.yaml) |
+| `Service keycloak`. ClusterIP, ports `http` 8080 + `management` 9000 | [`kubernetes/infra/controllers/keycloak/service.yaml`](repo:homelab/kubernetes/infra/controllers/keycloak/service.yaml) |
+| `ConfigMap keycloak-realm`. Both realm JSONs, mounted read-only at `/opt/keycloak/data/import` | [`kubernetes/infra/controllers/keycloak/configmap-realm.yaml`](repo:homelab/kubernetes/infra/controllers/keycloak/configmap-realm.yaml) |
+| `ExternalSecret keycloak-bootstrap-admin`. Bootstrap admin from OpenBAO `secret/local/infra/keycloak/admin` | [`kubernetes/infra/controllers/keycloak/external-secret.yaml`](repo:homelab/kubernetes/infra/controllers/keycloak/external-secret.yaml) |
+| `Database` + `DatabaseRole` + `ExternalSecret`. The declarative CNPG triplet: database `keycloak`, owner role, credential | [`kubernetes/infra/configs/databases/clusters/platform-db/services/keycloak.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/services/keycloak.yaml) |
+| `ExternalSecret` (identity ns copy). Same OpenBAO path, second namespace: the Deployment reads it locally | [`.../platform-db/secrets/platform-db-keycloak-secret-identity-ns.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/secrets/platform-db-keycloak-secret-identity-ns.yaml) |
+| `HTTPRoute keycloak`. `id.duynh.me` → `keycloak:8080` | [`kubernetes/infra/configs/envoy-gateway/routes/keycloak.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/keycloak.yaml) |
+| 13 `SecurityPolicy`. Edge JWT per guarded route, `remoteJWKS` against both realms | [`kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml) |
+| `NetworkPolicy` ×2. Default-deny ingress + three explicit allows | [`kubernetes/infra/configs/network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml) |
+| A/B/C E2E release audit | [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) |
+
+Runtime configuration: requests `500m` CPU / `1Gi` memory, limit `2Gi`
+memory and **no CPU limit**; probes all on `:9000` (`/health/started` with a
+5-minute startup budget, then `/health/ready` and `/health/live`); JSON console
+logging; OTLP tracing at 10 % ratio in-cluster.
+
+## Limits
+
+| Item | Limit |
 |-----|-------------|
 | **No production deployment** | `clusters/production/` is a stub. Everything above is Kind + compose. |
 | `replicas: 1`, no PDB, no HPA, no anti-affinity | A single pod restart takes down **all new logins**. Existing tokens keep working until they expire. |
@@ -402,15 +397,20 @@ Stated plainly, because none of these are hidden by the manifests:
 | No log parsing, trace-based signals, or recording rules | Logs land in VictoriaLogs unparsed; spans are collected but nothing alerts on them. |
 | `OTEL_RESOURCE_ATTRIBUTES` says `deployment.environment.name=production` | Set on the **local** cluster, to satisfy the vmagent promote allowlist. Misleading when read at face value. |
 | local-stack realm JSONs have drifted | Their `redirectUris`/`webOrigins` differ from the cluster ConfigMap while a compose comment still calls them verbatim copies. (The ADR-062 groups/clients/events shape IS carried in both.) |
-| Local Grafana/OpenBAO client secrets in local-stack are dev literals | The cluster generates them randomly in OpenBAO; the compose realm uses placeholder strings — same class as the other committed dev creds below. |
+| Local Grafana/OpenBAO client secrets in local-stack are dev literals | The cluster generates them randomly in OpenBAO; the compose realm uses placeholder strings, same class as the other committed dev creds below. |
 | Credentials are committed in git | The OpenBAO bootstrap ConfigMap and realm JSONs carry dev-only passwords in plaintext. Acceptable for a demo platform, disqualifying for anything real. |
 
-## References
+## Related
 
-- [Identity and Tokens](../services/identity.md) — the application-facing contract
-- [Envoy Gateway](../networking/envoy-gateway.md) — edge routing, policy attachment, the JWT policies
-- [setup.md](../platform/setup.md) — the full Flux dependency graph
+### On this site
+
+- [Identity and Tokens](../services/identity.md): the application-facing contract
+- [Envoy Gateway](../networking/envoy-gateway.md): edge routing, policy attachment, the JWT policies
+- [Flux waves](../platform/flux-waves.md): the full Flux dependency graph
 - [Network policies](../networking/network-policies.md) · [OpenBAO](openbao.md)
 - [Alert catalog](../observability/alerting/alert-catalog.md) · runbooks in `docs/runbooks/keycloak/`
 - [RFC-0022](../decisions/rfc/RFC-0022/) · [RFC-0024](../decisions/rfc/RFC-0024/) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)
+
+### External references
+
 - [Keycloak server documentation](https://www.keycloak.org/documentation)

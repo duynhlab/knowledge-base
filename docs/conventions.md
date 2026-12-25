@@ -152,7 +152,7 @@ Each term has one meaning in these docs. The owner page holds the detail.
 
 | Term | Meaning | Owner |
 |---|---|---|
-| **wave** | One Flux Kustomization in the dependency chain of a cluster. `dependsOn` sets the order. | [Platform setup](platform/setup.md) |
+| **wave** | One Flux Kustomization in the dependency chain of a cluster. `dependsOn` sets the order. | [Flux waves](platform/flux-waves.md) |
 | **gate** | An end-to-end audit that a release candidate must pass before the release is tagged. The Compose gate proves the application contract. The Kind gate proves delivery. | [Kind end-to-end audit](reliability/kind-e2e-audit.md) |
 | **pin** | The image tag that a platform manifest sets for a service. A pin pull request changes it. | [Branching and release](ci-cd/branching-and-release.md) |
 | **release train** | One coordinated release in which a shared package, then the services, then the dashboards change, with no migration period. | [ADR-072](decisions/adr/ADR-072-telemetry-clean-cutover/README.md) |

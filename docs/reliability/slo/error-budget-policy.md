@@ -1,14 +1,14 @@
 ---
+type: reference
 summary: "A service's reliability target determines how much failure its error budget allows."
+verified: ""
 ---
 
 # Error budget policy
 
-## How to calculate an error budget
+The **error budget** is the acceptable amount of failure for a service: the difference between 100% and the SLO target. This page gives the calculation, the deployment gates that follow from the remaining budget, and the queries that track it. The concepts are explained in [SLO fundamentals](./fundamentals.md).
 
-Error budget is the acceptable amount of failure for a service. It's the difference between 100% and the SLO target.
-
-## Error Budget Calculation
+## Error budget calculation
 
 ### Formula
 
@@ -24,16 +24,16 @@ Error Budget = 1 - SLO Target
 | 95.0% | 5.0% | 36 hours | 8.4 hours |
 | 99.0% | 1.0% | 7.2 hours | 1.68 hours |
 
-### 30-Day Budget Example
+### 30-day budget example
 
 For 99.5% availability target:
 - **Total time**: 30 days = 720 hours
 - **Error budget**: 0.5% = 3.6 hours
 - **Meaning**: Service can be down 3.6 hours/month without violating SLO
 
-## Budget Consumption
+## Budget consumption
 
-### Burn Rate
+### Burn rate
 
 Burn rate measures how fast error budget is consumed:
 
@@ -47,7 +47,7 @@ burn_rate = actual_error_rate / target_error_rate
 - **6x**: Consuming 6x faster (budget exhausted in 5 days) 🔴
 - **14.4x**: Consuming 14.4x faster (budget exhausted in about 2 days) 🚨
 
-### Time to Exhaustion
+### Time to exhaustion
 
 Time until error budget is fully consumed:
 
@@ -55,60 +55,20 @@ Time until error budget is fully consumed:
 time_to_exhaustion = remaining_budget / (burn_rate * target_error_rate)
 ```
 
-## Deployment Gates
+## Deployment gates
 
 Deployment decisions based on error budget:
 
-### Budget > 50%
+| Budget | Status | Actions | Example |
+|---|---|---|---|
+| > 50% | ✅ Healthy | Normal deployments allowed. Feature development continues. No restrictions. | 60% budget remaining = 2.16 hours/month |
+| 20-50% | ⚠️ Warning | Deployments require approval. Review recent changes. Monitor closely. Consider pausing risky features. | 30% budget remaining = 1.08 hours/month |
+| < 20% | 🔴 Critical | Deployments paused. Focus on stability. Investigate root causes. Fix existing issues first. | 15% budget remaining = 32.4 minutes/month |
+| < 10% | 🚨 Emergency | All deployments blocked. Emergency response mode. Immediate investigation. Rollback if needed. | 5% budget remaining = 10.8 minutes/month |
 
-**Status**: ✅ Healthy
+## Budget tracking
 
-**Actions**:
-- Normal deployments allowed
-- Feature development continues
-- No restrictions
-
-**Example**: 60% budget remaining = 2.16 hours/month
-
-### Budget 20-50%
-
-**Status**: ⚠️ Warning
-
-**Actions**:
-- Deployments require approval
-- Review recent changes
-- Monitor closely
-- Consider pausing risky features
-
-**Example**: 30% budget remaining = 1.08 hours/month
-
-### Budget < 20%
-
-**Status**: 🔴 Critical
-
-**Actions**:
-- Deployments paused
-- Focus on stability
-- Investigate root causes
-- Fix existing issues first
-
-**Example**: 15% budget remaining = 32.4 minutes/month
-
-### Budget < 10%
-
-**Status**: 🚨 Emergency
-
-**Actions**:
-- All deployments blocked
-- Emergency response mode
-- Immediate investigation
-- Rollback if needed
-
-**Example**: 5% budget remaining = 10.8 minutes/month
-
-## Budget Tracking
-
-### Current Budget Status
+### Current budget status
 
 Query error budget remaining:
 
@@ -120,7 +80,7 @@ slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"}
 slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"} * 100
 ```
 
-### Burn Rate Monitoring
+### Burn rate monitoring
 
 Query burn rate:
 
@@ -129,7 +89,7 @@ Query burn rate:
 slo:current_burn_rate:ratio{sloth_service="auth", sloth_slo="availability"}
 ```
 
-## Budget Consumption by Team
+## Budget consumption by team
 
 ### Tracking
 
@@ -151,7 +111,7 @@ Monthly reports should include:
 - Top consumers of budget
 - Trends over time
 
-## Budget-Based Feature Velocity
+## Budget-based feature velocity
 
 ### Concept
 
@@ -159,7 +119,7 @@ Use error budget to balance:
 - **Feature velocity**: Speed of new features
 - **Reliability**: Service stability
 
-### Decision Matrix
+### Decision matrix
 
 | Budget | Feature Velocity | Reliability Focus |
 |--------|------------------|-------------------|
@@ -168,8 +128,13 @@ Use error budget to balance:
 | < 20% | Low | Stabilize |
 | < 10% | None | Emergency |
 
+## Related
 
-## References
+### On this site
+
+- [SLO fundamentals](./fundamentals.md)
+
+### External references
 
 - [Google SRE Book - Error Budgets](https://sre.google/sre-book/service-level-objectives/)
 - [Error Budget Policy Template](https://sre.google/workbook/error-budget-policy/)

@@ -24,7 +24,7 @@ kubectl port-forward svc/grafana-service -n monitoring 3000:3000
 
 ## Security and access control
 
-Humans authenticate through the staff realm (ADR-062): group membership in Keycloak decides the org role, no per-tool accounts. One machine identity exists besides that: a `GrafanaServiceAccount` (`grafana-service-account-mcp.yaml`) with role **Viewer**, whose operator-minted token (Secret `grafana-mcp-token`) is consumed by the [Grafana MCP server](../../platform/mcp-servers.md#4-grafana-mcp). Since ADR-062 that token is an *equal* of anonymous access (both Viewer), not a narrowing of an anonymous Admin — the historical rationale is in the MCP doc.
+Humans authenticate through the staff realm (ADR-062): group membership in Keycloak decides the org role, no per-tool accounts. One machine identity exists besides that: a `GrafanaServiceAccount` (`grafana-service-account-mcp.yaml`) with role **Viewer**, whose operator-minted token (Secret `grafana-mcp-token`) is consumed by the [Grafana MCP server](../../platform/mcp-servers.md#grafana-mcp-server). Since ADR-062 that token is an *equal* of anonymous access (both Viewer), not a narrowing of an anonymous Admin — the historical rationale is in the MCP doc.
 
 Grafana **organization roles**, **Teams**, and the group→role mapping are documented in [rbac-multi-team.md](rbac-multi-team.md), including the Team Sync (Enterprise) caveat and how this differs from **[VMAuth / vmauth](../metrics/victoriametrics.md#vmauth--vmauth-planned)** (HTTP proxy for VictoriaMetrics APIs—not the Grafana UI).
 

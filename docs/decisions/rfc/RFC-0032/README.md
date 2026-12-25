@@ -324,7 +324,7 @@ diagram answers one question: which artifacts define the cluster's version and
 its bootstrap payloads. The step-by-step recreation sequence is a different
 question and lives in
 [research § Core mechanism](./research.md#core-mechanism); the Flux dependency
-chain is owned by [`docs/platform/setup.md`](../../../platform/setup.md).
+chain is owned by [`docs/platform/setup.md`](../../../platform/flux-waves.md).
 
 ```mermaid
 flowchart TD
@@ -536,7 +536,7 @@ choice.
     `-kubernetes-version` read from the pin, and a Renovate regex manager for
     patch and digest bumps.
   - The Kind gate on a fresh 1.35.8 cluster was **ELIGIBLE**; evidence is in the
-    [runbook](../../../reliability/kind-e2e-audit.md#2026-09-29--the-kubernetes-1358-baseline-rfc-0032-phase-1).
+    [runbook](../../../reliability/kind-e2e-audit.md#2026-09-29-the-kubernetes-1358-baseline-rfc-0032-phase-1).
     kindnet was measured enforcing NetworkPolicy. The gate found that the app
     namespaces lose their generated `deny-all-ingress` once the domain
     ResourceSets apply. That finding is independent of the version and filed
@@ -575,4 +575,4 @@ choice.
 - [RFC-0011](../RFC-0011/) — Kind → bare-metal Talos; the record that would replace this substrate rather than update it
 - [ADR-046](../../adr/ADR-046-e2e-gate-kind-fallback/) — why the Kind cluster is the release gate; [ADR-056](../../adr/ADR-056-k6-e2e-assertion-layer/) — what asserts it
 - [`docs/databases/postgresql/extensions.md`](../../../databases/postgresql/extensions.md) — CNPG declarative extensions, blocked on Kubernetes ≥ 1.35
-- [`docs/platform/setup.md`](../../../platform/setup.md) — the Flux dependency chain the rebuild walks
+- [`docs/platform/setup.md`](../../../platform/flux-waves.md) — the Flux dependency chain the rebuild walks

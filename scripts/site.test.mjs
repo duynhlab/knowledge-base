@@ -1,5 +1,8 @@
 import test from 'node:test'
 import { place } from './lib/place.mjs'
+import { parseMarkdown } from '@tanstack/markdown/parser'
+import { renderHtml } from '@tanstack/markdown/html'
+import { calloutsExtension } from '@tanstack/markdown/extensions/callouts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
@@ -274,13 +277,20 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
     }
   }
   assert.ok(sections > 7500)
-  // A GitHub alert is a callout, not a quote that shows its marker.
-  const alert = fs.readFileSync(
-    'dist/client/docs/security/openbao/index.html',
-    'utf8',
+  // A GitHub alert is a callout, not a quote that shows its marker. No page
+  // holds one today, so the renderer is asked directly.
+  const alert = renderHtml(
+    parseMarkdown('> [!WARNING]\n> Read this first.', {
+      extensions: [calloutsExtension()],
+    }),
   )
   assert.match(alert, /class="markdown-alert markdown-alert-warning"/)
-  assert.doesNotMatch(alert, /\[!WARNING\]/)
+  for (const name of fs.readdirSync('.generated/pages'))
+    assert.doesNotMatch(
+      JSON.parse(fs.readFileSync('.generated/pages/' + name, 'utf8')).html,
+      /<blockquote>\s*<p>\[!(WARNING|CAUTION|NOTE|TIP|IMPORTANT)\]/,
+      name,
+    )
   // Diagrams take their theme from the site toggle, never from the OS.
   const css = fs
     .readdirSync('dist/client/assets')
@@ -332,7 +342,10 @@ test('Pages carry frontmatter as data and diagram images, not their sources', ()
     .map((m) => m[1].length)
     .reduce((a, b) => a + b, 0)
   assert.ok(inline / setup.length < 0.1, String(inline / setup.length))
-  assert.equal(setup.split('Bring the platform up with GitOps').length, 3)
+  assert.equal(
+    setup.split('Bring the platform up on a local Kind cluster').length,
+    3,
+  )
   assert.ok(!fs.existsSync('dist/client/fragments'))
   // Every page downloads the entry chunk, so summaries stay out of it: they
   // arrive with the first search. The budget is gzip bytes.
@@ -508,8 +521,12 @@ test('One classification feeds pages, catalog, llms.txt and headers', () => {
   const catalog = json('.generated/catalog.json')
   const by = new Map(catalog.map((p) => [p.file, p]))
   const hub = by.get('docs/platform/README.md')
-  assert.equal(hub.type, undefined)
-  assert.equal(hub.kind, 'Index')
+  assert.equal(hub.type, 'hub')
+  assert.equal(hub.kind, 'Hub')
+  // A README that has no type yet is still an index.
+  const untyped = by.get('docs/databases/README.md')
+  assert.equal(untyped.type, undefined)
+  assert.equal(untyped.kind, 'Index')
   const generated = record(
     'docs/observability/instrumentation/event-catalog.generated.md',
   )

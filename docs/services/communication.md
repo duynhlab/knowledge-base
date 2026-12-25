@@ -1,20 +1,12 @@
 ---
-summary: "Shared HTTP and gRPC rules define how clients reach services and how services call one another."
+type: reference
+summary: "Look up the shared HTTP and gRPC rules that define how clients reach services and how services call one another."
+verified: ""
 ---
 
 # API and service communication
 
-One place to learn how HTTP and gRPC contracts work across the duynhlab platform.
-
-| Attribute | Value | RFC / ADR |
-|-----------|-------|-----------|
-| **Status** | Living shared contract for behavior deployed in local-stack and the cluster | — |
-| **Scope** | Shared HTTP conventions, gRPC conventions, and the current service call graph | — |
-| **Public transport** | HTTP/JSON through the edge (Envoy Gateway) on `:8080` | — |
-| **Internal transport** | gRPC on `:9090`; one documented cart REST exception remains (worker cart clear) | — |
-| **Canonical contract** | `docs/services/`; service routers, protobufs, manifests, and tests are verification evidence | — |
-| **Audience** | Readers learning the platform and engineers changing an API | — |
-| **Design record** | — | None |
+This page is the shared contract for HTTP and gRPC across the platform: the URL model, the common HTTP rules, the gRPC runtime model and the current service call graph. It is for readers who learn the platform and for engineers who change an API. It leaves out the routes and payloads of each service, which are in the [service contracts](./README.md#service-contracts), and feature ownership, which is in the [service catalog](./catalog.md).
 
 ## HTTP and gRPC contract layers
 
@@ -25,20 +17,20 @@ There are two complementary contract layers:
 | Edge API | Browser, provider webhooks, operational clients | HTTP/JSON | Easy to inspect directly from a browser or `curl` |
 | East-west API | One microservice calling another | gRPC/Protobuf | Typed contracts, deadlines, code generation, and efficient long-lived connections |
 
-A service owns its data and its business rules. Calling another service does
-not transfer that ownership. For example, checkout can ask shipping for a
-quote, but only shipping defines the quote; checkout can ask order to create an
-order, but only order writes the order.
+This page is a living contract. It describes behavior that is deployed in local-stack and the cluster.
 
-`docs/services/` is the platform contract that every service repository follows.
-A service README or code comment does not override it. When implementation
-evidence disagrees, record and fix the drift in the owning contract or service;
-do not silently create a second source of truth. Cross-service feature authority
-is indexed in [microservices.md](./catalog.md).
+| Transport | Contract |
+|-----------|----------|
+| Public | HTTP/JSON through the edge (Envoy Gateway) on `:8080` |
+| Internal | gRPC on `:9090`. One documented cart REST exception remains: the worker's cart clear |
+
+A service owns its data and its business rules. A call to another service does not transfer that ownership. For example, checkout can ask shipping for a quote, but only shipping defines the quote. Checkout can ask order to create an order, but only order writes the order.
+
+`docs/services/` is the canonical contract that every service repository follows. Service routers, protobufs, manifests and tests are verification evidence. A service README or a code comment does not override the contract. When implementation evidence disagrees, record the drift and fix it in the owning contract or service. Do not silently create a second source of truth. The [service catalog](./catalog.md) indexes cross-service feature authority. No design record covers this page.
 
 ## Architecture
 
-### Platform API Topology
+### Platform API topology
 
 ```mermaid
 flowchart TB
@@ -181,31 +173,24 @@ graph LR
     classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
 ```
 
-Read the diagram **top-down**: shoppers and operators → their application
-services → the edge → identity, Go services, and workflows → data stores. It
-names every deployed application service, Go service, and worker. Exact
-east-west edges are intentionally shown only in
-[Current East-West Call Graph](#current-east-west-call-graph); feature and data
-authority lives in [microservices.md](./catalog.md).
+Read the diagram top-down: shoppers and operators → their application services → the edge → identity, Go services, and workflows → data stores. It names every deployed application service, Go service, and worker. The exact east-west edges are shown only in [Current east-west call graph](#current-east-west-call-graph), on purpose. Feature and data authority lives in the [service catalog](./catalog.md).
 
 The Draw.io view below puts the two together:
+
 - the SPAs' routes through the gateway;
 - every documented gRPC method between services;
 - the order worker's activity calls;
-- the payment ↔ mockpay loop, which runs in-cluster: mockpay posts its webhook
-  straight to payment, not through the edge.
+- the loop between payment and mockpay, which runs in-cluster: mockpay posts its webhook straight to payment, not through the edge.
 
-Calls are drawn caller → callee and animated; stores and workflow starts are
-left to their own diagrams.
+Calls are drawn caller → callee and animated. Stores and workflow starts are left to their own diagrams.
 
 [![Platform API topology: SPAs, gateway, Keycloak, the eleven services and the gRPC calls between them, the order worker and mockpay](diagrams/platform-api.svg)](diagrams/platform-api.svg)
 
 Source: [`api/platform-api.drawio`](diagrams/platform-api.drawio) · [PNG](diagrams/img/platform-api.png)
 
-### Inside Each Service
+### Inside each service
 
-Every Go microservice follows the same dependency direction. HTTP and gRPC are
-transport peers: both validate input and call the logic layer.
+Every Go microservice follows the same dependency direction. HTTP and gRPC are transport peers: both validate input and call the logic layer.
 
 ```mermaid
 flowchart LR
@@ -232,7 +217,7 @@ flowchart LR
 | `logic/v1` | Business rules, orchestration inside one service boundary | Depend on Gin or transport-specific types |
 | `core` | Domain types, repositories, database and cache access | Reach upward into handlers |
 
-## HTTP URL Model
+## HTTP URL model
 
 The canonical v1 shape is:
 
@@ -253,10 +238,7 @@ Example:
 | `audience` | Who may call the route | `public`, `private`, `internal`, `protected` |
 | `resource` | Plural collection noun, then identifiers or subresources | `orders/42/details` |
 
-The edge passes the path through unchanged — no `URLRewrite` filter is
-configured on any `HTTPRoute`, which is Gateway API's default behavior. A
-route mounted by a service must use the same path that the browser sends;
-there is no gateway rewrite to hide a different internal URL.
+The edge passes the path through unchanged. No `URLRewrite` filter is configured on any `HTTPRoute`, which is the default behavior of the Gateway API. A route that a service mounts must use the same path that the browser sends. There is no gateway rewrite to hide a different internal URL.
 
 ### Audience segments
 
@@ -267,8 +249,7 @@ there is no gateway rewrite to hide a different internal URL.
 | `protected` | Valid token plus privileged policy | Edge and service | Administrative operations |
 | `internal` | Service-specific internal rules | Cluster only | Reconciliation, trusted service operation |
 
-`internal` must never be given an `HTTPRoute`. The real security fence is
-NetworkPolicy, not merely the absence of a route.
+`internal` must never be given an `HTTPRoute`. The real security fence is NetworkPolicy, not merely the absence of a route.
 
 ### Collection noun rule
 
@@ -281,18 +262,11 @@ Resources use plural nouns after the audience segment.
 | `/payments/:id/refunds` | `/refundPayment` | A refund is a subordinate resource |
 | `/checkout/sessions/:id/confirm` | A forced generic noun | Confirm is an explicit process transition |
 
-The ADR-069 analytics route `/analytics/v1/protected/commerce/overview` is a
-read-model exception: one bounded report resource, not a CRUD collection. Its
-owning contract is [analytics.md](api/analytics.md).
+Three kinds of route are exceptions to the rule:
 
-Auth and checkout are deliberate process-oriented exceptions. Do not copy
-those exceptions into ordinary CRUD services.
-
-mockpay is the third exception, and a different kind. It plays an external
-payment provider, so its `/charges…`, `/refunds`, `/transactions` and
-`/health` routes copy a provider's shape and carry no service, version or
-audience segment. Nothing outside payment-service calls them and no edge route
-exposes them ([payments.md § mockpay provider API](./api/payments.md#mockpay-provider-api)).
+- The ADR-069 analytics route `/analytics/v1/protected/commerce/overview` is a read-model exception: one bounded report resource, not a CRUD collection. Its owning contract is the [analytics contract](api/analytics.md).
+- Auth and checkout are deliberate process-oriented exceptions. Do not copy those exceptions into ordinary CRUD services.
+- mockpay is the third exception, and a different kind. It plays an external payment provider, so its `/charges…`, `/refunds`, `/transactions` and `/health` routes copy a provider's shape and carry no service, version or audience segment. Nothing outside payment-service calls them and no edge route exposes them (see the [mockpay provider API](./api/payments.md#mockpay-provider-api) in the payment contract).
 
 ### Hostnames
 
@@ -302,23 +276,22 @@ exposes them ([payments.md § mockpay provider API](./api/payments.md#mockpay-pr
 | Kubernetes | Edge `Gateway` hostname (`gateway.duynh.me`) | `<service>.<namespace>.svc.cluster.local:8080` |
 | Kubernetes gRPC | Not browser-accessible | `dns:///<service>.<namespace>.svc.cluster.local:9090` |
 
-## Common HTTP Contracts
+## Common HTTP contracts
 
 ### Authentication
 
-**Token issuer (RFC-0024 P3):** the verification contract fleet-wide is the
-Keycloak realm — `iss https://id.duynh.me/realms/duynhlab` (local-stack:
-`http://localhost:8081/realms/duynhlab`), audience `duynhlab-platform`
-(vocabulary unchanged), `user_id` = the token `sub` (string UUID,
-[ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/)). The auth-service surface is
-**deleted** (RFC-0024 P5): no manifest, no namespace, no database, no edge
-route — `/auth/v1/*` matches nothing at either environment's edge. The realm
-is the only issuer.
+The Keycloak realm is the token issuer and the verification contract for the whole fleet (RFC-0024 P3). The realm is the only issuer.
 
-The full identity contract — both realms, the client and claim inventory, the
-`OIDC_*` env pair every service needs, and how to mint a token — lives in
-[identity.md](./identity.md). Platform deployment and ops:
-[Keycloak (platform)](../security/keycloak.md).
+| Item | Value |
+|------|-------|
+| Issuer (`iss`) | `https://id.duynh.me/realms/duynhlab` |
+| Issuer in local-stack | `http://localhost:8081/realms/duynhlab` |
+| Audience | `duynhlab-platform` (vocabulary unchanged) |
+| `user_id` | The token `sub`, a string UUID ([ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/)) |
+
+The auth-service surface is deleted (RFC-0024 P5): no manifest, no namespace, no database, no edge route. `/auth/v1/*` matches nothing at the edge of either environment.
+
+The full identity contract is in [identity](./identity.md): both realms, the client and claim inventory, the `OIDC_*` env pair that every service needs, and how to mint a token. Platform deployment and operations are in [Keycloak (platform)](../security/keycloak.md).
 
 Private routes use the same layered model:
 
@@ -341,8 +314,8 @@ sequenceDiagram
 |------|---------|
 | Identity source | Read `user_id` from verified JWT claims (`sub`, string UUID), never from a private request body |
 | Authoritative check | Each service verifies the token locally with `pkg/authmw` using `OIDC_ISSUER`/`OIDC_AUDIENCE`/`OIDC_JWKS_URL` |
-| Gateway check | The edge's `SecurityPolicy.jwt` (`remoteJWKS`) verifies **signature and issuer** against the realm's JWKS, with no provisioned key material. It does **not** verify the audience — no policy declares `audiences`, deliberately, so the edge cannot reject a token the services would accept; `aud` is enforced in-service. Verified end-to-end in local-stack **and on Kind** (K4.1–K4.5, K4.8; gate run 2026-08-25) — [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) |
-| Auth gRPC | Removed; services do not call auth `GetMe` |
+| Gateway check | The edge's `SecurityPolicy.jwt` (`remoteJWKS`) verifies the signature and the issuer against the realm's JWKS, with no provisioned key material. It does not verify the audience. No policy declares `audiences`, on purpose, so the edge cannot reject a token that the services would accept. `aud` is enforced in-service. Verified end-to-end in local-stack and on Kind (K4.1 to K4.5, K4.8; gate run 2026-08-25). See [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) |
+| Auth gRPC | Removed. Services do not call auth `GetMe` |
 | Failure mode | Missing, invalid, or unverifiable credentials fail closed |
 
 ### Error envelope
@@ -359,7 +332,7 @@ All service handlers use `pkg/httpx`:
 | Field | Intended reader | Stability |
 |-------|-----------------|-----------|
 | `error` | Human and logs | Wording may improve |
-| `code` | Frontend and automated clients | Stable contract; renaming is breaking |
+| `code` | Frontend and automated clients | Stable contract. Renaming is breaking |
 
 Common codes include:
 
@@ -422,35 +395,28 @@ An idempotency key identifies one logical command, not one network attempt.
 | Transient network failure | Retry with the same key |
 | Business rejection before an effect | Contract decides whether the key remains reusable; document it in the service file |
 
-Checkout, order, and payment have additional crash-recovery rules described in
-their service documents.
+Checkout, order, and payment have additional crash-recovery rules described in their service documents.
 
 ### Protected route conventions
 
-**Status: live** — [RFC-0023](../decisions/rfc/RFC-0023/) /
-[ADR-047](../decisions/adr/ADR-047-protected-apis-on-owning-services/). The
-first protected surface is **inventory** ([inventory.md](./api/inventory.md#http-api),
-slice A); these conventions bind every `/{service}/v1/protected/…` route as it
-ships, and the owning `docs/services/{service}.md` documents each as-built contract.
+These conventions are live ([RFC-0023](../decisions/rfc/RFC-0023/), [ADR-047](../decisions/adr/ADR-047-protected-apis-on-owning-services/)). The first protected surface is inventory (the [inventory HTTP API](./api/inventory.md#http-api), slice A). The conventions bind every `/{service}/v1/protected/…` route as it ships, and the owning `docs/services/{service}.md` documents each as-built contract.
 
 | Concern | Convention |
 |---------|------------|
-| Guard chain | Edge `jwt-edge-staff` SecurityPolicy (coarse signature/issuer against the **workforce realm** `duynhlab-staff`, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) → in-service `pkg/authmw` staff verifier (authoritative) → `MiddlewareRequireRole("backoffice_admin")`. A customer-realm token is wrong-issuer at the edge — it never reaches the role gate |
-| Role miss | `403` with the shared envelope, code `FORBIDDEN`; never retried by clients |
-| Verifier config | The staff verifier needs **both** variables declared, and they are not interchangeable. `OIDC_STAFF_ISSUER` is an identity claim — it must equal the `iss` the realm stamps, so it stays the public host. `OIDC_STAFF_JWKS_URL` is a network path — it must be fetchable from inside the pod, so it names the in-cluster Keycloak Service. Left unset, the service derives the JWKS from the issuer and hairpins to the public host, which resolves in-cluster to `127.0.0.1`; the fail-closed verifier then answers every `/protected/` request `503 Authentication temporarily unavailable`. Fixed 2026-08-22 by declaring both on all six services that serve `/protected/` |
-| Actor | `actor_sub` = the verified token `sub`; a body-supplied actor is ignored |
-| Pagination | The standard `page`/`page_size` envelope above — including on services whose public reads diverge (product's `limit`) |
-| Idempotency | Retryable commands use `Idempotency-Key` (payment-lineage style) **or** body `command_id` (inventory style); the owning contract names which |
-| Concurrency | Edits that can overwrite carry an expected `version`; mismatch returns the conflict for the operator to reconcile |
-| Reason | Stock- and state-changing commands require a bounded `reason` (+ optional note) |
-| Audit | A durable audit record commits in the **same transaction** as the write; a failed audit insert fails the command |
-| Caller | The Backoffice browser only ever calls `/protected/` — never `/internal/` ([ADR-048](../decisions/adr/ADR-048-admin-portal-no-bff/): no BFF in between) |
+| Guard chain | Edge `jwt-edge-staff` SecurityPolicy (coarse signature and issuer check against the workforce realm `duynhlab-staff`, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) → in-service `pkg/authmw` staff verifier (authoritative) → `MiddlewareRequireRole("backoffice_admin")`. A customer-realm token is wrong-issuer at the edge, so it never reaches the role gate |
+| Role miss | `403` with the shared envelope, code `FORBIDDEN`. Clients never retry it |
+| Verifier config | The staff verifier needs both variables declared, and they are not interchangeable. `OIDC_STAFF_ISSUER` is an identity claim: it must equal the `iss` that the realm stamps, so it stays the public host. `OIDC_STAFF_JWKS_URL` is a network path: it must be fetchable from inside the pod, so it names the in-cluster Keycloak Service. Left unset, the service derives the JWKS from the issuer and hairpins to the public host, which resolves in-cluster to `127.0.0.1`. The fail-closed verifier then answers every `/protected/` request `503 Authentication temporarily unavailable`. Fixed 2026-08-22 by declaring both on all six services that serve `/protected/` |
+| Actor | `actor_sub` = the verified token `sub`. A body-supplied actor is ignored |
+| Pagination | The standard `page`/`page_size` envelope above, including on services whose public reads diverge (product's `limit`) |
+| Idempotency | Retryable commands use `Idempotency-Key` (payment-lineage style) or body `command_id` (inventory style). The owning contract names which |
+| Concurrency | Edits that can overwrite carry an expected `version`. A mismatch returns the conflict for the operator to reconcile |
+| Reason | Stock-changing and state-changing commands require a bounded `reason` (+ optional note) |
+| Audit | A durable audit record commits in the same transaction as the write. A failed audit insert fails the command |
+| Caller | The Backoffice browser only ever calls `/protected/`, never `/internal/` ([ADR-048](../decisions/adr/ADR-048-admin-portal-no-bff/): no BFF in between) |
 
-## Service Contract Index
+## Service contract index
 
-The per-service contract index and platform deployment rollup live in
-[README.md § Service Contracts](./README.md#service-contracts). Each service
-file's **At a glance** **Deployment** row is the per-service source of truth.
+The per-service contract index and the platform deployment rollup live in the [service contracts](./README.md#service-contracts) section of the hub. The **Deployment** row of each service file's **At a glance** table is the per-service source of truth.
 
 ## Choosing HTTP or gRPC
 
@@ -462,15 +428,11 @@ file's **At a glance** **Deployment** row is the per-service source of truth.
 | Is easy manual inspection the main need? | Strong fit | Use reflection and `grpcurl` |
 | Does it need generated clients and compile-time shape checks? | Weaker | Strong fit |
 
-The rule is simple: browser traffic stays HTTP. New east-west calls use gRPC
-unless an ADR documents a reason not to.
+Browser traffic stays HTTP. New east-west calls use gRPC unless an ADR documents a reason not to.
 
-## Current East-West Call Graph
+## Current east-west call graph
 
-The order-worker edges below are Temporal activities. Checkout's edges are on
-the synchronous request path; checkout-worker has no service edge because its
-expiry activity is DB-local. The workflow registry (owners, task queues, and
-participants) is [workflows.md](../workflows/registry.md).
+The order-worker edges below are Temporal activities. Checkout's edges are on the synchronous request path. checkout-worker has no service edge because its expiry activity is DB-local. The [workflow registry](../workflows/registry.md) lists owners, task queues, and participants.
 
 ```mermaid
 flowchart TB
@@ -509,58 +471,28 @@ flowchart TB
     class Worker worker;
 ```
 
-Every solid edge is current in local-stack and the cluster and uses gRPC. The
-dotted order-worker → cart edge is the one current REST exception. Implemented
-RPCs without a caller are not drawn; they remain documented under the serving
-service's **Known gaps**. A service box may repeat across groups so each caller's
-contract stays readable without crossed edges.
+Every solid edge is current in local-stack and the cluster and uses gRPC. The dotted order-worker → cart edge is the one current REST exception. Implemented RPCs without a caller are not drawn. They remain documented under the **Known gaps** of the serving service. A service box may repeat across groups so that each caller's contract stays readable without crossed edges.
 
-The order→cart pricing read died with the legacy REST create (RFC-0021 P5);
-the worker's clear-cart is the one remaining REST exception on the order side.
+The order→cart pricing read died with the legacy REST create (RFC-0021 P5). The worker's clear-cart is the one remaining REST exception on the order side.
 
-Auth has no gRPC server. The former `auth.GetMe` dependency was retired when
-services moved to local JWT verification.
+Auth has no gRPC server. The former `auth.GetMe` dependency was retired when services moved to local JWT verification.
 
 ## Edge exposure
 
-- No `/internal/` audience is exposed at either edge — verified in
-  [local-stack routes.yaml](repo:homelab/local-stack/gateway/eg/routes.yaml) and
-  [cluster routes/api.yaml](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml).
-- **The route path is what enforces this, not NetworkPolicy.** Every route in
-  both environments is declared on an audience-scoped prefix
-  (`/product/v1/public/`, `/cart/v1/private/`, `/order/v1/private/`, …), so an
-  `/internal/` path simply has no `HTTPRoute` to match. NetworkPolicy is the
-  second fence, and in local-stack there is no NetworkPolicy at all — a bare
-  service-wide prefix there would expose the internal audience outright.
-- That is not hypothetical: until 2026-08-11 local-stack routed product, cart and
-  order on bare prefixes. `POST /product/v1/internal/products` answered with **no
-  JWT** (its route carried no edge JWT policy), and `DELETE
-  /cart/v1/internal/cart/:userId` answered for any shopper's token — the path
-  carries the target user id, so one shopper could clear another's cart. The
-  routes are now audience-scoped and the audit's **A8** row probes both.
-- Service paths are identical in both environments (Variant A pass-through, no
-  `URLRewrite` filter configured anywhere).
+- No `/internal/` audience is exposed at either edge. This is verified in the local-stack route file and the cluster API route file, both listed in [Where it lives](#where-it-lives).
+- The route path is what enforces this, not NetworkPolicy. Every route in both environments is declared on an audience-scoped prefix (`/product/v1/public/`, `/cart/v1/private/`, `/order/v1/private/`, …), so an `/internal/` path has no `HTTPRoute` to match. NetworkPolicy is the second fence, and local-stack has no NetworkPolicy at all. A bare service-wide prefix there would expose the internal audience outright.
+- That is not hypothetical. Until 2026-08-11 local-stack routed product, cart and order on bare prefixes. `POST /product/v1/internal/products` answered with no JWT, because its route carried no edge JWT policy. `DELETE /cart/v1/internal/cart/:userId` answered for any shopper's token. The path carries the target user id, so one shopper could clear another's cart. The routes are now audience-scoped and the audit's **A8** row probes both.
+- Service paths are identical in both environments (Variant A pass-through, no `URLRewrite` filter configured anywhere).
 
 ## End-to-end user journeys
 
-Four user journeys — sign in, browse, checkout, fulfill — traced as sequence
-diagrams across every service they touch. HTTP edges use the canonical shape
-`/{service}/v1/{audience}/{resource...}` (see [HTTP URL Model](#http-url-model));
-east-west edges use gRPC on `:9090` (see [gRPC Runtime Model](#grpc-runtime-model)).
-Durable workflows are indexed in [workflows.md](../workflows/registry.md). Per-component
-deployment status is in each service **At a glance** table and the
-[hub rollup](./README.md#service-contracts).
+Four user journeys (sign in, browse, checkout, fulfill) are traced as sequence diagrams across every service they touch. HTTP edges use the canonical shape `/{service}/v1/{audience}/{resource...}` (see [HTTP URL model](#http-url-model)). East-west edges use gRPC on `:9090` (see [gRPC runtime model](#grpc-runtime-model)). Durable workflows are indexed in the [workflow registry](../workflows/registry.md). Per-component deployment status is in each service's **At a glance** table and the [hub rollup](./README.md#service-contracts).
 
-The four flows chain into one shopping journey: a JWT from flow 1 authorizes the
-cart writes in flow 2, the cart becomes a checkout session in flow 3, and the
-confirmed order drives the saga in flow 4.
+The four flows chain into one shopping journey: a JWT from flow 1 authorizes the cart writes in flow 2, the cart becomes a checkout session in flow 3, and the confirmed order drives the saga in flow 4. The sections below are in that order.
 
-### 1. Sign in with PKCE → authenticated API call
+### Sign in with PKCE, then an authenticated API call
 
-Owner: [identity.md](./identity.md). Storefront and Backoffice both use
-Authorization Code + PKCE through `keycloak-js`; the selected realm and client
-differ, but the browser trust model is the same. No password grant, auth-service,
-or BFF participates.
+Flow 1. Owner: [identity](./identity.md). Storefront and Backoffice both use Authorization Code + PKCE through `keycloak-js`. The selected realm and client differ, but the browser trust model is the same. No password grant, auth-service, or BFF participates.
 
 ```mermaid
 sequenceDiagram
@@ -585,9 +517,9 @@ sequenceDiagram
     S-->>SPA: Owner-scoped response
 ```
 
-### 2. Browse → cart CRUD
+### Browse, then cart CRUD
 
-Owners: [product.md](./api/product.md), [cart.md](./api/cart.md).
+Flow 2. Owners: [product](./api/product.md), [cart](./api/cart.md).
 
 ```mermaid
 sequenceDiagram
@@ -623,9 +555,9 @@ sequenceDiagram
     Cart-->>SPA: 200 badge count
 ```
 
-### 3. Checkout session → confirm → order pending
+### Checkout session, confirm, then order pending
 
-Owners: [checkout.md](./api/checkout.md), [order.md](./api/order.md).
+Flow 3. Owners: [checkout](./api/checkout.md), [order](./api/order.md).
 
 ```mermaid
 sequenceDiagram
@@ -669,14 +601,11 @@ sequenceDiagram
     end
 ```
 
-Confirm details: [checkout.md § Confirm](./api/checkout.md). The handoff is
-asynchronous — the SPA polls `GET /order/v1/private/orders/:id` until the saga
-lands the order in `confirmed` or `failed`.
+Confirm details are in the [checkout contract](./api/checkout.md). The handoff is asynchronous: the SPA polls `GET /order/v1/private/orders/:id` until the saga lands the order in `confirmed` or `failed`.
 
-### 4. Order fulfillment saga
+### Order fulfillment saga
 
-Owner: [order.md](./api/order.md); step order and compensations:
-[temporal.md](../workflows/temporal.md).
+Flow 4. Owner: [order](./api/order.md). Step order and compensations are in [Temporal workflows](../workflows/temporal.md).
 
 ```mermaid
 sequenceDiagram
@@ -701,7 +630,7 @@ sequenceDiagram
     W->>Inv: gRPC Commit (mandatory forward — retried to completion)
 ```
 
-## gRPC Runtime Model
+## gRPC runtime model
 
 ### Dual-port services
 
@@ -710,8 +639,7 @@ sequenceDiagram
 | `:8080` | `http` | HTTP API and probes | The edge or allowed internal callers |
 | `:9090` | `grpc` | Internal Protobuf RPC | Allowed namespaces only |
 
-A service starts its gRPC server whenever it implements one. There is no
-`GRPC_ENABLED` feature flag and no REST fallback for migrated RPCs.
+A service starts its gRPC server whenever it implements one. There is no `GRPC_ENABLED` feature flag and no REST fallback for migrated RPCs.
 
 ### Contract ownership
 
@@ -722,15 +650,11 @@ A service starts its gRPC server whenever it implements one. There is no
 | Package name | `<service>.v1` | Mirrors HTTP major version |
 | Compatibility check | Buf lint and breaking checks | Breaking changes require a new version |
 
-Keeping protos in a shared module avoids copying request structs across ten
-repositories. Since the per-module split, `proto` releases on its own tag line,
-so a contract change moves only the services that speak that contract — see
-[pkg.md](./pkg.md).
+Keeping protos in a shared module avoids copying request structs across ten repositories. Since the per-module split, `proto` releases on its own tag line, so a contract change moves only the services that speak that contract. See [shared packages](./pkg.md).
 
 ### Kubernetes HTTP/2 load balancing
 
-A normal ClusterIP balances TCP connections. gRPC multiplexes many RPCs over
-one long-lived HTTP/2 connection, so a client may remain pinned to one pod.
+A normal ClusterIP balances TCP connections. gRPC multiplexes many RPCs over one long-lived HTTP/2 connection, so a client may remain pinned to one pod.
 
 ```mermaid
 flowchart TB
@@ -746,14 +670,10 @@ flowchart TB
 
 The current deployment is:
 
-1. Each service exposes gRPC as a second port on its single multi-port
-   Service `<service>` (rendered by the `duynh` chart's `service.extraPorts`;
-   the separate headless `<service>-grpc` twin was removed in `mop` 0.14).
+1. Each service exposes gRPC as a second port on its single multi-port Service `<service>` (rendered by the `duynh` chart's `service.extraPorts`; the separate headless `<service>-grpc` twin was removed in `mop` 0.14).
 2. Clients dial `dns:///<service>.<namespace>.svc.cluster.local:9090`.
 3. `pkg/grpcx` configures client-side `round_robin`.
-4. Because a ClusterIP Service resolves to one virtual IP, `round_robin`
-   currently sees a single address; per-pod spreading would need headless DNS
-   or a mesh, which is acceptable at current replica counts.
+4. Because a ClusterIP Service resolves to one virtual IP, `round_robin` currently sees a single address. Per-pod spreading would need headless DNS or a mesh. A single address is acceptable at current replica counts.
 
 | Option | Decision | Reason |
 |--------|----------|--------|
@@ -772,13 +692,11 @@ The current deployment is:
 | Health | Standard gRPC health service | Kubernetes and operators can check readiness |
 | Reflection | Enabled by default; `GRPC_REFLECTION=false` disables it | `grpcurl` can inspect allowed servers |
 
-Application-level idempotency is still required. A transport retry cannot prove
-whether the previous attempt committed before its response was lost.
+Application-level idempotency is still required. A transport retry cannot prove whether the previous attempt committed before its response was lost.
 
 ## Observability
 
-All HTTP, gRPC, and worker entry points follow the shared application
-instrumentation contract in [observability.md](../observability/instrumentation/README.md).
+All HTTP, gRPC, and worker entry points follow the shared [application instrumentation contract](../observability/instrumentation/README.md).
 
 | Entry point | Shared behavior |
 |-------------|-----------------|
@@ -787,20 +705,11 @@ instrumentation contract in [observability.md](../observability/instrumentation/
 | Worker / activity | Shared process resource plus supported worker/activity instrumentation |
 | Process | Structured stdout/OTLP logs and optional continuous profiling |
 
-Transport adapters propagate `context.Context` into `logic/v1`. They do not
-construct telemetry providers/exporters, duplicate RED instruments, or create
-a second generic request span.
+Transport adapters propagate `context.Context` into `logic/v1`. They do not construct telemetry providers/exporters, duplicate RED instruments, or create a second generic request span.
 
-Signal-specific authoring rules:
-[logs](../observability/instrumentation/logs.md) · [metrics](../observability/instrumentation/metrics.md) ·
-[tracing](../observability/instrumentation/tracing.md) · [profiling](../observability/instrumentation/profiling.md).
+Signal-specific authoring rules: [logs](../observability/instrumentation/logs.md), [metrics](../observability/instrumentation/metrics.md), [tracing](../observability/instrumentation/tracing.md), [profiling](../observability/instrumentation/profiling.md).
 
-Health, readiness, and reflection probes are excluded from spans and RED
-metrics on both transports, and from both gRPC and HTTP access logs — the HTTP
-filter shipped fleet-wide in the x.2/x.3 wave, which took one service's probe
-access logs from 513664 lines to 0. A *failing* probe is still logged.
-Signal-by-signal matrix:
-[observability.md § Health filtering](../observability/instrumentation/README.md#health-readiness-and-reflection-filtering).
+Health, readiness, and reflection probes are excluded from spans and RED metrics on both transports, and from both gRPC and HTTP access logs. The HTTP filter shipped fleet-wide in the x.2/x.3 wave, which took one service's probe access logs from 513664 lines to 0. A failing probe is still logged. The signal-by-signal matrix is in [health, readiness and reflection filtering](../observability/instrumentation/README.md#health-readiness-and-reflection-filtering).
 
 ## Security
 
@@ -812,16 +721,11 @@ Signal-by-signal matrix:
 | TLS for external traffic | Terminated at the cluster `Gateway` https listener; plain HTTP in local-stack | Protect north-south traffic |
 | gRPC mTLS | Planned, not deployed | Authenticate and encrypt east-west connections |
 
-Current gRPC clients use insecure transport credentials inside the cluster, so
-NetworkPolicy is a required control, not an optional hardening item. Do not
-describe mTLS as current until certificates and `grpcx` TLS configuration are
-deployed.
+Current gRPC clients use insecure transport credentials inside the cluster, so NetworkPolicy is a required control, not an optional hardening item. Do not describe mTLS as current until certificates and `grpcx` TLS configuration are deployed.
 
-## Aggregation Rules
+## Aggregation rules
 
-An aggregation endpoint enriches one service's owned record with data from
-other services, such as product details plus reviews or order details plus
-shipping and payment.
+An aggregation endpoint enriches one service's owned record with data from other services, such as product details plus reviews or order details plus shipping and payment.
 
 | Rule | Why |
 |------|-----|
@@ -831,10 +735,9 @@ shipping and payment.
 | Keep writes in the owning service | Aggregation is not shared database access |
 | Trace every downstream call | Operators need to identify the slow or failing dependency |
 
-The per-service document states which enrichments are optional. A soft failure
-must omit or clearly empty the enrichment; it must not fabricate data.
+The per-service document states which enrichments are optional. A soft failure must omit or clearly empty the enrichment. It must not fabricate data.
 
-## Versioning and Compatibility
+## Versioning and compatibility
 
 | Change | v1-safe? | Action |
 |--------|----------|--------|
@@ -845,8 +748,7 @@ must omit or clearly empty the enrichment; it must not fabricate data.
 | Change field meaning or units | No | Introduce a new contract version |
 | Remove a route alias | Only after usage is zero | Observe, announce, then remove |
 
-Deprecated HTTP aliases remain mounted during their migration window. New code
-must use the canonical collection-noun route.
+Deprecated HTTP aliases remain mounted during their migration window. New code must use the canonical collection-noun route.
 
 ## Changing an API
 
@@ -860,15 +762,14 @@ Use this sequence for a new or modified contract:
 | 4. Define contract | Inputs, outputs, units, errors, idempotency, and timeout |
 | 5. Implement at transport layer | Handler validates and delegates to logic |
 | 6. Protect it | Auth middleware and NetworkPolicy where applicable |
-| 7. Instrument it | Comply with [observability.md](../observability/instrumentation/README.md); add only domain-specific instruments required by the owning service contract |
+| 7. Instrument it | Comply with the [application instrumentation contract](../observability/instrumentation/README.md); add only domain-specific instruments required by the owning service contract |
 | 8. Test it | Success, validation, authorization, ownership, retry, and failure paths |
 | 9. Document once | Shared rule here; service-specific contract in its service file |
 | 10. Validate consumers | Frontend, caller service, the edge, local-stack, and GitOps references |
 
-A substantial or contested change should start as an RFC. A decision already
-made should be recorded as an ADR.
+A substantial or contested change should start as an RFC. A decision already made should be recorded as an ADR.
 
-## Migration Lessons
+## Migration lessons
 
 The gRPC migration is complete for migrated hops, but its lessons remain useful.
 
@@ -888,19 +789,37 @@ The gRPC migration is complete for migrated hops, but its lessons remain useful.
 | Inspect HTTP | `curl` through the edge or an allowed in-cluster address |
 | Inspect gRPC services | `grpcurl <target> list` using server reflection |
 | Check service health | HTTP `/health`, `/ready`, or gRPC health |
-| Trace a request | Search by `trace_id` — VictoriaTraces, or ClickHouse `otel_traces` past 7 days |
+| Trace a request | Search by `trace_id` in VictoriaTraces, or in ClickHouse `otel_traces` past 7 days |
 | Find downstream failures | Check RPC RED metrics and access entries in VictoriaLogs (7d) or ClickHouse `otel_logs` (90d) |
 | Validate manifests | `make validate` |
 | Validate a service repo | `GOTOOLCHAIN=auto go build ./... && go test ./...` |
 
-## References
+## Where it lives
 
-- [API documentation index](./README.md)
-- [Microservice map](./catalog.md)
-- [Temporal order fulfillment](../workflows/temporal.md)
-- [Envoy Gateway](../networking/envoy-gateway.md)
-- [Application observability](../observability/instrumentation/README.md) · [Application metrics](../observability/instrumentation/metrics.md) · [Application logging](../observability/instrumentation/logs.md) · [Application tracing](../observability/instrumentation/tracing.md) · [Application profiling](../observability/instrumentation/profiling.md)
-- [Metrics (platform ops)](../observability/metrics/metrics-apps.md)
-- [ADR-017: collection-noun API migration](../decisions/adr/ADR-017-api-path-collection-noun/)
-- [RFC-0009: authentication hardening](../decisions/rfc/RFC-0009/)
-- [RFC-0014: observability standardization](../decisions/rfc/RFC-0014/)
+| Object | File |
+|---|---|
+| Local-stack edge routes | [`local-stack/gateway/eg/routes.yaml`](repo:homelab/local-stack/gateway/eg/routes.yaml) |
+| Cluster edge API routes | [`kubernetes/infra/configs/envoy-gateway/routes/api.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/api.yaml) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| gRPC mTLS east-west | Planned, not deployed. Current gRPC clients use insecure transport credentials inside the cluster |
+| Per-pod gRPC spreading | Not deployed. `round_robin` sees a single address behind the ClusterIP Service |
+| NetworkPolicy in local-stack | None |
+| TLS in local-stack | None: plain HTTP |
+| East-west REST exceptions | One: the order worker's cart clear |
+| Page size of a list endpoint | `100` at most |
+
+## Related
+
+- [API contracts](./README.md): the hub of this folder and the service contract index.
+- [Service catalog](./catalog.md): which component owns each feature and fact.
+- [Temporal workflows](../workflows/temporal.md): the order fulfillment saga.
+- [Envoy Gateway](../networking/envoy-gateway.md): edge routing and policy.
+- [Application observability](../observability/instrumentation/README.md): the instrumentation contract, with [application metrics](../observability/instrumentation/metrics.md), [application logging](../observability/instrumentation/logs.md), [application tracing](../observability/instrumentation/tracing.md) and [application profiling](../observability/instrumentation/profiling.md).
+- [Metrics (platform ops)](../observability/metrics/metrics-apps.md): the platform operations view of application metrics.
+- [ADR-017](../decisions/adr/ADR-017-api-path-collection-noun/): the collection-noun API migration.
+- [RFC-0009](../decisions/rfc/RFC-0009/): authentication hardening.
+- [RFC-0014](../decisions/rfc/RFC-0014/): observability standardization.
