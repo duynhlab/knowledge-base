@@ -1,23 +1,21 @@
 ---
-summary: "ClickHouse writes telemetry batches as immutable parts and merges them in the background as retention rules take effect."
+type: explanation
+summary: "How ClickHouse writes telemetry batches as immutable parts, merges them in the background, and moves or removes them when retention rules take effect."
+verified: ""
 ---
 
 # ClickHouse parts, merges, partitions, and TTL
 
 One OpenTelemetry batch becomes an immutable part; background merges make that
-write pattern affordable, and TTL merges eventually move or remove it.
+write pattern affordable, and TTL merges eventually move or remove it. This page
+is the deployed learning and operations guide for `otel.otel_logs`,
+`otel.otel_traces`, and the MergeTree lifecycle they use. Day-2 triage is in
+[ClickHouse operations](operations.md), and the per-alert steps are in the
+[alert runbooks](../../runbooks/clickhouse/README.md).
 
-| Quick facts | |
-|---|---|
-| **Status** | Deployed learning and operations guide |
-| **Scope** | `otel.otel_logs`, `otel.otel_traces`, and the MergeTree lifecycle they use |
-| **Write path** | OTel Collector batch (`512`, maximum `1024`, `5s`) → ClickHouse exporter with `async_insert: true` |
-| **Layout** | Daily partitions, service-first sorting keys, approximately 8,192 rows per granule |
-| **Retention** | Move eligible parts to RustFS after 7 days; drop data after 90 days |
-| **Safety rule** | Fix insert cadence or merge capacity before changing a part guard |
-| **Operations** | [ClickHouse operations](operations.md) and [alert runbooks](../../runbooks/clickhouse/README.md) |
+## How it works
 
-## How inserts become MergeTree parts
+### How inserts become MergeTree parts
 
 MergeTree does not append rows to one mutable table file. Each INSERT produces
 one or more immutable **parts**. A part contains sorted column files, marks, and
@@ -47,7 +45,7 @@ flowchart LR
 The first operational question is therefore not “how do I raise the limit?” It
 is “why are parts arriving faster than this replica can merge them?”
 
-## From a value to a part
+### From a value to a part
 
 The storage hierarchy is easiest to learn from the inside out:
 
@@ -65,7 +63,7 @@ on the leading columns can skip granules. Filtering only on a trailing column
 may still read many granules even when the result is small. See
 [schema and queries](schema-and-queries.md) for `EXPLAIN indexes = 1` examples.
 
-### One INSERT is not necessarily one network request
+#### One INSERT is not necessarily one network request
 
 The Collector's `batch` processor and the ClickHouse exporter's async-insert
 buffer are separate stages:
@@ -92,7 +90,7 @@ part contains exactly 512 or 1,024 rows. Concurrent consumers, signal volume,
 timeouts, async-insert coalescing, and materialized views all affect the final
 part shape. Measure `system.part_log`; do not infer it from configuration.
 
-## What a merge does
+### What a merge does
 
 A normal merge reads compatible parts from one partition, merges their already
 sorted streams, writes a replacement part, then marks the inputs inactive.
@@ -126,6 +124,90 @@ ORDER BY failed DESC, max(peak_memory_usage) DESC;
 
 An inactive input part is not immediately evidence of leaked data. It is a
 normal merge artifact and is removed after the configured cleanup delay.
+
+### Partitions are lifecycle boundaries
+
+`PARTITION BY` should group data at a grain that makes lifecycle operations
+cheap without creating excessive independent merge queues. The OTel tables use
+calendar-day partitions because the retention policy is expressed in days.
+
+A partition is not a substitute for the sorting key:
+
+- Partition pruning removes whole partitions.
+- Primary-key pruning removes granules inside the remaining parts.
+- Data-skipping indexes may avoid additional granules.
+- None of them turns ClickHouse into a row-oriented point-lookup database.
+
+Partitioning too finely creates more small part sets and more metadata.
+Partitioning too coarsely makes TTL rewrite partial parts for longer. Align the
+partition grain with the expected delete/move boundary, then prove the result
+with `system.parts`.
+
+### TTL is merge work, not a scheduler
+
+The deployed OTel tables have two TTL actions:
+
+1. Move parts whose rows are older than 7 days to the `cold` volume backed by
+   RustFS.
+2. Remove rows after 90 days.
+
+`ttl_only_drop_parts = 1` lets ClickHouse drop a whole expired part when every
+row in it has expired. Daily partitions make that outcome common, but it is not
+instantaneous: the action waits for an eligible TTL merge.
+
+```mermaid
+flowchart LR
+  Hot["0–7 days<br/>hot PVC"] -->|"TTL move merge"| Cold["7–90 days<br/>RustFS via s3_cache"]
+  Cold -->|"TTL delete merge"| Gone["Expired metadata and objects removed"]
+
+  classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
+  classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
+  class Hot data;
+  class Cold external;
+  class Gone external;
+```
+
+Check data age and TTL evidence independently:
+
+```sql
+SELECT
+    database,
+    table,
+    min(partition) AS oldest_partition,
+    uniqExact(partition) AS partition_count,
+    dateDiff('day', toDate(min(partition)), today()) AS age_days
+FROM system.parts
+WHERE active AND database = 'otel'
+GROUP BY database, table
+ORDER BY table;
+
+SELECT merge_reason, count()
+FROM system.part_log
+WHERE event_type = 'MergeParts'
+  AND event_time >= now() - INTERVAL 7 DAY
+GROUP BY merge_reason
+ORDER BY merge_reason;
+```
+
+An old partition does not prove that the TTL expression is wrong. First check
+read-only replicas, disk headroom, merge failures, background-pool pressure,
+and the TTL merge timeout.
+
+### RustFS cold-tier ownership
+
+ClickHouse owns the object lifecycle. RustFS stores bytes but must not expire
+objects independently with a bucket lifecycle rule. ClickHouse metadata can
+still reference those objects; deleting them behind the server creates missing
+parts and possible replicated data loss.
+
+For each moved part, verify all three layers:
+
+1. `system.parts.disk_name` reports the expected cold/cache disk.
+2. `system.remote_data_paths` maps local metadata to a remote object.
+3. RustFS and ClickHouse expose no S3 errors while the object is read.
+
+Cache presence proves that an object was cached; it does not prove a cache-hit
+ratio. Use query logs and repeated, bounded reads when hit behaviour matters.
 
 ## Part pressure and the two guard dimensions
 
@@ -190,90 +272,6 @@ the server from accepting more merge debt than it can pay. Raising it without
 fixing the arrival/service-rate imbalance moves the failure to memory, disk, or
 a longer telemetry outage.
 
-## Partitions are lifecycle boundaries
-
-`PARTITION BY` should group data at a grain that makes lifecycle operations
-cheap without creating excessive independent merge queues. The OTel tables use
-calendar-day partitions because the retention policy is expressed in days.
-
-A partition is not a substitute for the sorting key:
-
-- Partition pruning removes whole partitions.
-- Primary-key pruning removes granules inside the remaining parts.
-- Data-skipping indexes may avoid additional granules.
-- None of them turns ClickHouse into a row-oriented point-lookup database.
-
-Partitioning too finely creates more small part sets and more metadata.
-Partitioning too coarsely makes TTL rewrite partial parts for longer. Align the
-partition grain with the expected delete/move boundary, then prove the result
-with `system.parts`.
-
-## TTL is merge work, not a scheduler
-
-The deployed OTel tables have two TTL actions:
-
-1. Move parts whose rows are older than 7 days to the `cold` volume backed by
-   RustFS.
-2. Remove rows after 90 days.
-
-`ttl_only_drop_parts = 1` lets ClickHouse drop a whole expired part when every
-row in it has expired. Daily partitions make that outcome common, but it is not
-instantaneous: the action waits for an eligible TTL merge.
-
-```mermaid
-flowchart LR
-  Hot["0–7 days<br/>hot PVC"] -->|"TTL move merge"| Cold["7–90 days<br/>RustFS via s3_cache"]
-  Cold -->|"TTL delete merge"| Gone["Expired metadata and objects removed"]
-
-  classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-  classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
-  class Hot data;
-  class Cold external;
-  class Gone external;
-```
-
-Check data age and TTL evidence independently:
-
-```sql
-SELECT
-    database,
-    table,
-    min(partition) AS oldest_partition,
-    uniqExact(partition) AS partition_count,
-    dateDiff('day', toDate(min(partition)), today()) AS age_days
-FROM system.parts
-WHERE active AND database = 'otel'
-GROUP BY database, table
-ORDER BY table;
-
-SELECT merge_reason, count()
-FROM system.part_log
-WHERE event_type = 'MergeParts'
-  AND event_time >= now() - INTERVAL 7 DAY
-GROUP BY merge_reason
-ORDER BY merge_reason;
-```
-
-An old partition does not prove that the TTL expression is wrong. First check
-read-only replicas, disk headroom, merge failures, background-pool pressure,
-and the TTL merge timeout.
-
-## RustFS cold-tier ownership
-
-ClickHouse owns the object lifecycle. RustFS stores bytes but must not expire
-objects independently with a bucket lifecycle rule. ClickHouse metadata can
-still reference those objects; deleting them behind the server creates missing
-parts and possible replicated data loss.
-
-For each moved part, verify all three layers:
-
-1. `system.parts.disk_name` reports the expected cold/cache disk.
-2. `system.remote_data_paths` maps local metadata to a remote object.
-3. RustFS and ClickHouse expose no S3 errors while the object is read.
-
-Cache presence proves that an object was cached; it does not prove a cache-hit
-ratio. Use query logs and repeated, bounded reads when hit behaviour matters.
-
 ## Failure patterns
 
 | Symptom | Likely question | First evidence |
@@ -296,12 +294,28 @@ and can create the load being investigated.
 The audited procedure and results live in the dated
 [Kind evidence directory](audits/README.md).
 
-## References
+## On this platform
+
+| Item | Value |
+|---|---|
+| Scope | `otel.otel_logs`, `otel.otel_traces`, and the MergeTree lifecycle they use |
+| Write path | OTel Collector batch (`512`, maximum `1024`, `5s`) → ClickHouse exporter with `async_insert: true` |
+| Layout | Daily partitions, service-first sorting keys, approximately 8,192 rows per granule |
+| Retention | Move eligible parts to RustFS after 7 days; drop data after 90 days |
+| Safety rule | Fix insert cadence or merge capacity before changing a part guard |
+
+## Related
+
+### On this site
+
+- [Platform ClickHouse architecture](README.md)
+- [ClickHouse operations](operations.md)
+- [Alert runbooks](../../runbooks/clickhouse/README.md)
+
+### External references
 
 - [ClickHouse parts](https://clickhouse.com/docs/concepts/core-concepts/parts)
 - [ClickHouse merges](https://clickhouse.com/docs/concepts/core-concepts/merges)
 - [Selecting an insert strategy](https://clickhouse.com/docs/concepts/best-practices/selecting-an-insert-strategy)
 - [Manage data with TTL](https://clickhouse.com/docs/guides/developer/ttl)
 - [MergeTree settings](https://clickhouse.com/docs/operations/settings/merge-tree-settings)
-- [Platform ClickHouse architecture](README.md)
-- [ClickHouse operations](operations.md)

@@ -1,13 +1,6 @@
 ---
-type: explanation
+type: hub
 summary: "The learning path uses platform clusters to explore how PostgreSQL works internally."
-progress: "All 14 chapters authored and live-verified for issue [#1137](https://github.com/duynhlab/homelab/issues/1137): every lab ran read-only on `kind-homelab` on 2026-10-01 (PostgreSQL 18.1), including the case study on the DR replica"
-primary_audience: "Platform engineers learning PostgreSQL, from first principles through failure and capacity reasoning"
-version_baseline: "PostgreSQL 18 (deployed 18.1; record the live minor per observation)"
-case_study: "A representative commit's durability path on `product-db`: local WAL flush → `ANY 1` acknowledgement → archive → replay on the archive-fed `product-db-replica`; shared-cluster evidence demonstrates boundaries, not row-level WAL attribution"
-safety_boundary: "Observe only: `SELECT` on `pg_catalog`/`pg_stat_*`, `SHOW`, `EXPLAIN`, `kubectl cnpg status`, Kubernetes reads, and existing telemetry"
-canonical_platform_guide: "[Databases hub](../README.md)"
-authoring_contract: "[Chapter template and review gate](../../../_templates/postgresql-chapter.md)"
 ---
 
 # PostgreSQL internals learning path
@@ -43,6 +36,16 @@ The sequence is deliberate: processes → storage → buffers → WAL → MVCC �
 locks → vacuum → queries → indexes → schema → partitioning → replication →
 backup → monitoring.
 
+| Path fact | Value |
+|---|---|
+| Progress | All 14 chapters authored and live-verified for issue #1137: every lab ran read-only on `kind-homelab` on 2026-10-01 (PostgreSQL 18.1), including the case study on the DR replica |
+| Primary audience | Platform engineers learning PostgreSQL, from first principles through failure and capacity reasoning |
+| Version baseline | PostgreSQL 18 (deployed 18.1; record the live minor per observation) |
+| Case study | A representative commit's durability path on `product-db`: local WAL flush → `ANY 1` acknowledgement → archive → replay on the archive-fed `product-db-replica`; shared-cluster evidence demonstrates boundaries, not row-level WAL attribution |
+| Safety boundary | Observe only: `SELECT` on `pg_catalog`/`pg_stat_*`, `SHOW`, `EXPLAIN`, `kubectl cnpg status`, Kubernetes reads, and existing telemetry |
+| Canonical platform guide | [Databases hub](../README.md) |
+| Authoring contract | [Chapter template and review gate](../../../_templates/postgresql-chapter.md) |
+
 ## Purpose
 
 This path teaches the engine by connecting four layers in order:
@@ -57,8 +60,7 @@ able to predict what PostgreSQL does next, explain why it does that, and read
 the catalog and statistics evidence that confirms or disproves your model.
 
 This directory previously held nine vendor-neutral concept pages under a rule
-that forbade naming the deployment. Issue
-[#1137](https://github.com/duynhlab/homelab/issues/1137) retired that rule: the
+that forbade naming the deployment. Issue #1137 retired that rule: the
 chapters below absorbed those pages and ground the same concepts in the
 deployed CNPG clusters, their manifests, and live evidence.
 

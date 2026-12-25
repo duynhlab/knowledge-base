@@ -1,5 +1,7 @@
 ---
+type: reference
 summary: "The recovery playbook relates tolerable PostgreSQL data loss and downtime to recovery objectives."
+verified: ""
 ---
 
 # PostgreSQL RPO and RTO planning
@@ -10,20 +12,25 @@ tier to a concrete cluster, states the **target** RPO/RTO, and contrasts it with
 what the platform actually delivers **today**. The scenario-specific recovery
 paths remain in the [disaster recovery plan](./disaster-recovery.md#rporto-matrix).
 
-- **RPO** (Recovery Point Objective) — how much data you can afford to lose,
+## Conventions
+
+- **RPO** (Recovery Point Objective): how much data you can afford to lose,
   measured backwards from the incident. Bounded by replication and WAL-archive lag.
-- **RTO** (Recovery Time Objective) — how long recovery may take, measured forward
+- **RTO** (Recovery Time Objective): how long recovery may take, measured forward
   from the incident to validated service. Proven only by drills
   ([restore and failover drills](../../runbooks/postgresql/restore-and-failover-drills.md)).
+
+In the Evidence column, `Recorded` marks a drill record that exists and
+`Pending` marks one that does not exist yet.
 
 ## Data tiers → clusters
 
 | Tier | Meaning | Cluster(s) | Operator |
 |------|---------|-----------|----------|
-| **T0 — critical transactional** | Money/checkout path; loss is unacceptable | `product-db` (`product`, `cart`, `order`, `payment`, `checkout`, `inventory`) | CloudNativePG |
-| **T1 — important user-facing** | Identity/user data; brief loss tolerable if documented | `platform-db` (`keycloak`, `user`) | CloudNativePG |
-| **T2 — supporting** | Notification/shipping/review metadata | `platform-db` | CloudNativePG |
-| **T3 — orchestration state** | Temporal workflow history | `platform-db` (`temporal`, `temporal_visibility`) | CloudNativePG |
+| **T0: critical transactional** | Money/checkout path; loss is unacceptable | `product-db` (`product`, `cart`, `order`, `payment`, `checkout`, `inventory`) | CloudNativePG |
+| **T1: important user-facing** | Identity/user data; brief loss tolerable if documented | `platform-db` (`keycloak`, `user`) | CloudNativePG |
+| **T2: supporting** | Notification/shipping/review metadata | `platform-db` | CloudNativePG |
+| **T3: orchestration state** | Temporal workflow history | `platform-db` (`temporal`, `temporal_visibility`) | CloudNativePG |
 
 ## Target RPO/RTO by tier
 
@@ -44,13 +51,13 @@ versions or untested failure combinations. The gap to the target table is the DR
 
 | Cluster | RPO driver (as-built) | Effective RPO | RTO posture | Evidence |
 |---------|----------------------|---------------|-------------|----------|
-| `product-db` | 3 instances, sync quorum `ANY 1`; `archive_timeout 5m`; daily + every-6h base backups → `s3://pg-backups-cnpg/product-db/` (30-day retention) | **Measured 0 in the recorded switchover**; DR loss depends on archive availability and replay/catch-up, not a proven ≤ 5 min ceiling | Planned switchover **measured 11.4 s** RTO; **PITR measured 2 m 12 s** to a validated throwaway; DR promotion still **not drill-recorded** | ✅ [DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#0102-evidence-record) (switchover, 2026-08-06) · ✅ [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) (PITR, 2026-08-07); ⏳ promotion pending durable hardware |
-| `product-db-replica` | Follows `product-db` via object-store recovery; 1 instance (raised to 3 on promotion); own daily base backup into a 7-day recovery window | Tracks primary minus replay lag | Promote via `replica.enabled: false` | ⏳ promotion drill deferred to durable hardware ([RFC-0011](../../decisions/rfc/RFC-0011/)) — on an ephemeral Kind cluster the rehearsal cannot honour the runbook's "never promote the live DR target" rule except by disposability |
-| `platform-db` | 3 instances, sync quorum `ANY 1`; Barman → `s3://pg-backups-cnpg/platform-db/` (30-day retention); includes `temporal` + `temporal_visibility` | Zero-loss objective depends on the surviving promotion candidate containing the acknowledged WAL; not drill-proven here | CNPG auto-failover; restore is manual | ⏳ restore drill deferred to durable hardware ([RFC-0011](../../decisions/rfc/RFC-0011/)); the mechanism itself is proven by [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) on the identical CNPG + Barman plugin path |
+| `product-db` | 3 instances, sync quorum `ANY 1`; `archive_timeout 5m`; daily + every-6h base backups → `s3://pg-backups-cnpg/product-db/` (30-day retention) | **Measured 0 in the recorded switchover**; DR loss depends on archive availability and replay/catch-up, not a proven ≤ 5 min ceiling | Planned switchover **measured 11.4 s** RTO; **PITR measured 2 m 12 s** to a validated throwaway; DR promotion still **not drill-recorded** | Recorded: [DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#0102-evidence-record) (switchover, 2026-08-06) · Recorded: [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) (PITR, 2026-08-07); Pending: promotion (pending durable hardware) |
+| `product-db-replica` | Follows `product-db` via object-store recovery; 1 instance (raised to 3 on promotion); own daily base backup into a 7-day recovery window | Tracks primary minus replay lag | Promote via `replica.enabled: false` | Pending: promotion drill deferred to durable hardware ([RFC-0011](../../decisions/rfc/RFC-0011/)). On an ephemeral Kind cluster the rehearsal cannot honour the runbook's "never promote the live DR target" rule except by disposability |
+| `platform-db` | 3 instances, sync quorum `ANY 1`; Barman → `s3://pg-backups-cnpg/platform-db/` (30-day retention); includes `temporal` + `temporal_visibility` | Zero-loss objective depends on the surviving promotion candidate containing the acknowledged WAL; not drill-proven here | CNPG auto-failover; restore is manual | Pending: restore drill deferred to durable hardware ([RFC-0011](../../decisions/rfc/RFC-0011/)); the mechanism itself is proven by [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) on the identical CNPG + Barman plugin path |
 
 ## How targets map to backup cadence
 
-RPO and RTO are not free-floating numbers — they are consequences of concrete knobs:
+RPO and RTO are not free-floating numbers: they are consequences of concrete knobs.
 
 - **RPO is set by the archive/replication lag.** For `product-db` and `platform-db`, synchronous
   quorum acknowledges WAL on a standby; zero-loss recovery additionally requires
@@ -80,22 +87,22 @@ available WAL before promotion; instantaneous replay lag is not necessarily the
 final data-loss interval. Only a drill using representative data volume,
 network throughput, and application validation can turn them into evidence.
 
-## Known gaps
+## Limits
+
+### Known gaps
 
 These widen the gap between target and as-built; tracked in
 [disaster-recovery.md → Known Gaps](./disaster-recovery.md#known-gaps-and-next-improvements).
 
-- **Unplanned failover is not the measured switchover.** The 11.4 s result
-  includes a healthy handover; node failure, API isolation and replica loss need
-  their own evidence. The August drill records also predate current pins.
-- **No `platform-db-replica` DR cluster** — platform tier recovery is in-cluster HA + Barman PITR only (RFC-0018 follow-up).
-- **No recorded DR-promotion or `platform-db` restore drill** — those rows stay
-  pending until the [drill runbook](../../runbooks/postgresql/restore-and-failover-drills.md)
-  produces signed evidence. Product failover and PITR already have records.
+| Item | Limit |
+|------|-------|
+| **Unplanned failover is not the measured switchover.** | The 11.4 s result includes a healthy handover; node failure, API isolation and replica loss need their own evidence. The August drill records also predate current pins. |
+| **No `platform-db-replica` DR cluster** | Platform tier recovery is in-cluster HA + Barman PITR only (RFC-0018 follow-up). |
+| **No recorded DR-promotion or `platform-db` restore drill** | Those rows stay pending until the [drill runbook](../../runbooks/postgresql/restore-and-failover-drills.md) produces signed evidence. Product failover and PITR already have records. |
 
-## References
+## Related
 
-- [disaster-recovery.md](./disaster-recovery.md) — parent DRP, scenario matrix, ownership.
-- [Backup policy](./backup-policy.md) — schedules, retention, and object-store paths.
-- [WAL and checkpoints](./internals/04-wal-and-checkpoints.md) — WAL durability and checkpoint mechanics.
-- [runbooks/restore-and-failover-drills.md](../../runbooks/postgresql/restore-and-failover-drills.md) — how the targets get verified.
+- [disaster-recovery.md](./disaster-recovery.md): parent DRP, scenario matrix, ownership.
+- [Backup policy](./backup-policy.md): schedules, retention, and object-store paths.
+- [WAL and checkpoints](./internals/04-wal-and-checkpoints.md): WAL durability and checkpoint mechanics.
+- [runbooks/restore-and-failover-drills.md](../../runbooks/postgresql/restore-and-failover-drills.md): how the targets get verified.

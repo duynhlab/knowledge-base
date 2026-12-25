@@ -1,12 +1,6 @@
 ---
-type: explanation
+type: hub
 summary: "The learning path explores ClickHouse internals through the platform's log and trace storage."
-progress: "All 12 chapters authored for issue [#1127](https://github.com/duynhlab/homelab/issues/1127) and their live labs **verified** read-only on the Kind cluster on 2026-09-30 (ClickHouse 26.7.17.7); each chapter's observation-context table records timestamp, commit, table, and replica"
-primary_audience: "Platform engineers learning ClickHouse, from first principles through failure and scale reasoning"
-case_study: "`otel.otel_logs`, `otel.otel_traces`, and `otel.otel_traces_trace_id_ts` on the local Kind deployment"
-safety_boundary: "Observe only: `SHOW`, `SELECT`, `EXPLAIN`, Kubernetes reads, and existing telemetry"
-canonical_platform_guide: "[ClickHouse — OTel logs+traces OLAP](../README.md)"
-authoring_contract: "[Chapter template and review gate](../../../_templates/clickhouse-chapter.md)"
 ---
 
 # ClickHouse internals learning path
@@ -15,6 +9,11 @@ Learn ClickHouse from the deployment that already stores this platform's logs
 and traces: begin with a small mental model, follow the mechanism inside the
 engine, and then prove the model against read-only evidence from the Kind
 cluster.
+
+**Status:** all 12 chapters are authored for issue #1127, and their live labs
+were **verified** read-only on the Kind cluster on 2026-09-30 (ClickHouse
+26.7.17.7). Each chapter's observation-context table records timestamp, commit,
+table, and replica.
 
 ## Purpose
 
@@ -29,7 +28,13 @@ The goal is not to memorize SQL or copy an operations runbook. You should be
 able to predict what ClickHouse does next, explain why it does that, and read
 the system-table evidence that confirms or disproves your model.
 
+The case study is `otel.otel_logs`, `otel.otel_traces`, and
+`otel.otel_traces_trace_id_ts` on the local Kind deployment.
+
 ## Audience and prerequisites
+
+The primary audience is platform engineers learning ClickHouse, from first
+principles through failure and scale reasoning.
 
 Start here if you can use `kubectl` and basic SQL but do not yet feel confident
 explaining parts, sparse indexes, replication queues, or Keeper. The chapters
@@ -86,7 +91,8 @@ lifecycle → failure reasoning → scaling.
 ## Content ownership
 
 Each chapter answers one question. It links to, rather than copies, content
-owned elsewhere.
+owned elsewhere. The canonical platform guide is the
+[ClickHouse platform hub](../README.md).
 
 | Content | Canonical owner |
 |---|---|
@@ -142,6 +148,9 @@ the short cross-chapter meaning. They do not create separate glossaries.
 | **Materialized view** | An insert trigger that transforms incoming blocks into a target table; not a stored query result refreshed on demand |
 
 ## Observation safety
+
+The safety boundary is observe only: `SHOW`, `SELECT`, `EXPLAIN`, Kubernetes
+reads, and existing telemetry.
 
 Allowed evidence collection:
 

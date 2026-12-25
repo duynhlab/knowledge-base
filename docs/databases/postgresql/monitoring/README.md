@@ -1,4 +1,5 @@
 ---
+type: hub
 summary: "The PostgreSQL monitoring index links CloudNativePG metrics and custom queries to diagnostics and on-call procedures."
 ---
 

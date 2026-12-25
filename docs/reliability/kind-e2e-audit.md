@@ -819,7 +819,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   ```
   **FAIL:** a slot with `failover = f`, or a standby missing a synced copy. A
   standby holding a NON-synced copy is the post-switchover state of #1377: run
-  the guarded drop in the [CDC hub](../databases/postgresql/cdc/README.md#operations).
+  the guarded drop in the [CDC hub](../databases/postgresql/cdc/operations.md#check-the-old-primary-after-a-switchover).
 
 ## K4: The real edge and identity
 
@@ -1843,7 +1843,7 @@ touches; K4/K5 ran only through `make e2e`
 | K1 bring-up | PASS, after findings 1–2 | `make up` exit 0; **30/30 Ready**; `kind-seed.sh` 8/8 |
 | K3 admission/secrets | PASS | 48/48 ExternalSecrets synced; db-isolation platform-db **105/105** (16 allow / 89 reject), product-db 36/36; K3.7 **5/5**; K3.8–K3.9 **48/48**; K3.10 Job and CronJob Complete, `authz applied: roles [review user shipping notification] grants [review]`; K3.11 three `PostgresPolicy` Ready, no drift |
 | K4/K5 via k6 | PASS | saga 4/4 (9/9), smoke 16/16 (55/55), staff 5/5 (59/59), operator 1/1 (26/26) |
-| Drift drill | PASS | pgroles reverted a revoke, an extra grant and a default-ACL change within one interval; the Job restored `role=`; a `postgres`-granted membership failed `roles/shipping` alone and fired `KubeJobFailed` ([evidence](../databases/postgresql/authorization.md#evidence)) |
+| Drift drill | PASS | pgroles reverted a revoke, an extra grant and a default-ACL change within one interval; the Job restored `role=`; a `postgres`-granted membership failed `roles/shipping` alone and fired `KubeJobFailed` ([evidence](../databases/postgresql/authorization-evidence.md#kind-fresh-bring-up-for-d2)) |
 
 Findings:
 
@@ -1872,7 +1872,7 @@ touches, listed below; K4/K5 ran only through `make e2e`
 | K2 delivery | PASS | review pod on `review-service:2.6.0`; 7/7 ResourceSets Ready |
 | K3 admission/secrets | PASS, after finding 1 | 42/42 ExternalSecrets synced (incl. `platform-db-db-authz-secret`); db-isolation **99/99** (`db_authz` allowed only `postgres` and `review`); K3.7 **5/5**; K3.8–K3.9 **12/12**; K3.10 Job and first CronJob run Complete, `authz applied: roles [review] grants [review]` |
 | K4/K5 via k6 | PASS, after finding 2 | saga 4/4 (9/9), smoke 16/16 (55/55), staff 5/5 (59/59), operator 1/1 (26/26) |
-| Drift drill | PASS | four in-reach drifts repaired by one run, guards 1 → 0 within a minute each way, three alerts pending; a `postgres`-granted membership failed the run and the next scheduled one, `KubeJobFailed` firing after 5 min, recovered after a manual revoke ([evidence](../databases/postgresql/authorization.md#evidence)) |
+| Drift drill | PASS | four in-reach drifts repaired by one run, guards 1 → 0 within a minute each way, three alerts pending; a `postgres`-granted membership failed the run and the next scheduled one, `KubeJobFailed` firing after 5 min, recovered after a manual revoke ([evidence](../databases/postgresql/authorization-evidence.md#kind-fresh-bring-up)) |
 
 Findings:
 

@@ -1,34 +1,36 @@
 ---
+type: reference
 summary: "CloudNativePG exposes PostgreSQL metrics on every cluster without requiring custom SQL."
+verified: ""
 ---
 
 # CNPG built-in metrics
 
 CloudNativePG ships a set of **built-in** PostgreSQL metrics that run on every
-cluster without any custom SQL — this page is the operator-facing inventory of
+cluster without any custom SQL. This page is the operator-facing inventory of
 what is available out of the box, so you know which signals exist before reaching
 for a [custom query](custom-metrics.md).
 
-| Quick facts | |
+## Sources of built-in CNPG metrics
+
+| Quick facts | Value |
 |---|---|
 | Source A | `cnpg-default-monitoring` ConfigMap (13 default queries), enabled by `disableDefaultQueries: false` in each `Cluster.spec.monitoring` |
-| Source B | `cnpg_collector_*` — instance-manager collector metrics (always on, not query-driven) |
-| Source C | `barman_cloud_cloudnative_pg_io_*` — Barman Cloud plugin backup metrics (supersede the collector backup metrics) |
-| Metric prefix | `cnpg_` — series are `cnpg_<query>_<column>` (default queries) or `cnpg_collector_<name>`; backup series use the plugin prefix |
+| Source B | `cnpg_collector_*`: instance-manager collector metrics (always on, not query-driven) |
+| Source C | `barman_cloud_cloudnative_pg_io_*`: Barman Cloud plugin backup metrics (supersede the collector backup metrics) |
+| Metric prefix | `cnpg_`: series are `cnpg_<query>_<column>` (default queries) or `cnpg_collector_<name>`; backup series use the plugin prefix |
 | Clusters | `platform-db` (ns `platform`), `product-db` (ns `product`) |
 | Custom counterpart | [custom-metrics.md](custom-metrics.md) |
 | Scrape | repo `PodMonitor` (`monitoring/podmonitor.yaml`) with `podTargetLabels: [cnpg.io/cluster, cnpg.io/instanceRole, cnpg.io/instanceName]` → `cnpg_io_cluster` label |
 
-## Sources of built-in CNPG metrics
-
 Two independent built-in sources feed the `cnpg_*` namespace:
 
-1. **Default queries** — CNPG mounts a `cnpg-default-monitoring` ConfigMap and runs
+1. **Default queries.** CNPG mounts a `cnpg-default-monitoring` ConfigMap and runs
    its 13 queries alongside the custom set. Because `disableDefaultQueries` is
    `false`, these always run; **do not re-implement them as custom queries** (that
-   shadows the built-in and can drop columns — see the removed `pg_stat_checkpointer`
+   shadows the built-in and can drop columns: see the removed `pg_stat_checkpointer`
    / `pg_database_size` note in [custom-metrics.md](custom-metrics.md)).
-2. **Collector metrics** — the instance manager exports `cnpg_collector_*` directly
+2. **Collector metrics.** The instance manager exports `cnpg_collector_*` directly
    (cluster liveness, WAL, fencing). These are not queries and cannot be
    disabled. The **backup** collector metrics are the exception: since the clusters
    moved to the Barman Cloud CNPG-I plugin, backup timestamps are emitted as
@@ -65,7 +67,7 @@ add per-table / per-statement / lock-level detail the built-ins do not cover.
 | `cnpg_collector_fencing_on` | instance fenced | `CnpgClusterFenced` |
 | `cnpg_collector_pg_wal` (label `value` ∈ `size,count,keep,min,max`) | WAL directory stats | `PostgresWALSizeHigh` (`value="size"`) |
 | `cnpg_collector_pg_wal_archive_status` | last archive success/fail | (WAL runbooks) |
-| `cnpg_collector_last_available_backup_timestamp`, `_last_failed_backup_timestamp` | backup recency — **superseded** by the plugin metrics below; not populated for plugin-managed backups | (none — alerts moved to plugin metrics) |
+| `cnpg_collector_last_available_backup_timestamp`, `_last_failed_backup_timestamp` | backup recency. **Superseded** by the plugin metrics below; not populated for plugin-managed backups | (none: alerts moved to plugin metrics) |
 | `cnpg_collector_wal_records`, `_wal_bytes`, `_wal_fpi`, `_wal_buffers_full` | WAL generation | (dashboards) |
 | `cnpg_collector_sync_replicas`, `_replica_mode`, `_nodes_used`, `_manual_switchover_required` | topology/HA state | (dashboards) |
 | `cnpg_collector_postgres_version`, `_collection_duration_seconds`, `_last_collection_error` | metadata / exporter health | (dashboards) |
@@ -81,7 +83,7 @@ must query.
 |--------|---------|-------------------|
 | `barman_cloud_cloudnative_pg_io_last_available_backup_timestamp` | UNIX timestamp of the most recent successful backup | `PostgresBackupTooOld`, `PostgresBackupMetricsMissing` |
 | `barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp` | UNIX timestamp of the most recent failed backup | `PostgresBackupFailed` |
-| `barman_cloud_cloudnative_pg_io_first_recoverability_point` | earliest point in time the cluster can be recovered to | (no alert yet — recoverability-vs-policy alerting is an open gap) |
+| `barman_cloud_cloudnative_pg_io_first_recoverability_point` | earliest point in time the cluster can be recovered to | (no alert yet: recoverability-vs-policy alerting is an open gap) |
 
 ## Operations
 
@@ -89,13 +91,13 @@ must query.
   VMUI (`:8428`) should return one series per cluster. If `platform-db` is missing
   the `cnpg_io_cluster` label, check the cluster is using the repo `PodMonitor`
   (`enablePodMonitor` must be **false** so the operator's label-less PodMonitor does
-  not win — see [README.md](README.md#scrape-architecture--rule-layout)).
-- **Do not shadow built-ins** with a same-named custom query — CNPG loads the custom
+  not win; see [README.md](README.md#scrape-architecture--rule-layout)).
+- **Do not shadow built-ins** with a same-named custom query. CNPG loads the custom
   set after the defaults, so a duplicate query name overrides and can drop columns.
 
-## Related documentation
+## Related
 
-- [README.md](README.md#scrape-architecture--rule-layout) — scrape architecture & rule layout
-- [custom-metrics.md](custom-metrics.md) — the custom-query counterpart
-- [alert-catalog.md](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg) — §4 / §4b PostgreSQL alerts
+- [README.md](README.md#scrape-architecture--rule-layout): scrape architecture & rule layout
+- [custom-metrics.md](custom-metrics.md): the custom-query counterpart
+- [alert-catalog.md](../../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg): §4 / §4b PostgreSQL alerts
 - Runbooks: [postgresql/](../../../runbooks/postgresql/)

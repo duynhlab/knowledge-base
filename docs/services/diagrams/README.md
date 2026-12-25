@@ -25,7 +25,7 @@ Source: [`platform-api.drawio`](platform-api.drawio) · [PNG](img/platform-api.p
 One public product read that misses Valkey and wins the stampede lock, told in
 message order: the tiers it crosses and the five phases of the read. The first
 sequence view drawn with the skill. Explained in
-[`api/caching.md` § single product](../../databases/valkey/application-caching.md#get-productv1publicproductsid--single-product).
+[`api/caching.md` § single product](../../databases/valkey/application-caching.md#get-productv1publicproductsid-single-product).
 
 [![Sequence of a product read that misses Valkey and wins the stampede lock: browser, Envoy Gateway, product-service, Valkey, PgDog and product-db, in five phases](product-cache-miss.svg)](product-cache-miss.svg)
 Source: [`product-cache-miss.drawio`](product-cache-miss.drawio) · [PNG](img/product-cache-miss.png)

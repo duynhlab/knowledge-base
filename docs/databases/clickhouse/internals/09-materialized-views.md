@@ -139,7 +139,7 @@ which time range must I scan `otel_traces` for this ID?", takes
 `min(Start)`/`max(End)` across the rows (or lets the primary key
 `(TraceId, Start)` narrow the scan), and background merges of the target may
 collapse rows without being required to. The lookup query pattern itself is
-owned by [the platform page](../materialized-views.md#3-lookup-then-explain-both-tables).
+owned by [the platform page](../materialized-views.md#lookup-then-explain-both-tables).
 
 ## On this platform
 

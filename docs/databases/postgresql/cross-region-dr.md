@@ -1,16 +1,20 @@
 ---
+type: explanation
 summary: "The recovery playbook examines how to separate PostgreSQL recovery infrastructure across zones or regions."
+verified: ""
 ---
 
 # Cross-region and cross-zone DR
 
-Child playbook of the [PostgreSQL Disaster Recovery Plan](./disaster-recovery.md). It makes
+Child playbook of the [PostgreSQL disaster recovery plan](./disaster-recovery.md). It makes
 the DRP's "separate failure domain" production baseline concrete: where the DR
 replica and object store run **today**, why that is not yet real DR, and the
-staged path to cross-zone and cross-region redundancy. This is a **roadmap** doc
-(⏳) — it documents a target, not the current as-built state.
+staged path to cross-zone and cross-region redundancy. This is a **roadmap** page
+(planned): it documents a target, not the current as-built state.
 
-## Current reality — co-located
+## Why it exists
+
+### Current reality: co-located
 
 The DR replica, the primary, and the RustFS object store all live in **one Kind
 cluster on one host**. `product-db-replica` is even in the same `product` namespace
@@ -33,30 +37,32 @@ flowchart TB
   class host risk;
 ```
 
-## Why this is not production DR
+### Why this is not production DR
 
 DR is about **independent failure domains**. Co-location defeats it: a single host
 failure, a cluster-wide event, or a RustFS outage takes out the primary, the DR
-replica, **and** the backups it would recover from — all at once. The object store
+replica, **and** the backups it would recover from, all at once. The object store
 is a single point of failure for the entire recovery story.
 
-The mechanism, however, is already DR-ready: `product-db-replica` bootstraps and
+## How it works
+
+The mechanism is already DR-ready: `product-db-replica` bootstraps and
 follows purely from the object store (`bootstrap.recovery` +
 `replica.enabled: true` against the `product-db-primary` external cluster). Nothing
-about that wiring assumes co-location — only the **placement** does. The work is
+about that wiring assumes co-location. Only the **placement** does. The work is
 moving the failure domains apart, not rebuilding the pattern.
 
-## Target topology
+### Target topology
 
 Two stages, smallest blast-radius reduction first.
 
-### Planned stage 1 — cross-zone (within one region)
+#### Planned stage 1: cross-zone (within one region)
 
 Spread the primary's instances and the DR replica across availability zones, with
 pod anti-affinity and topology spread so no single node/zone hosts all of them.
 Cheap, low latency, survives a zone failure.
 
-### Planned stage 2 — cross-region
+#### Planned stage 2: cross-region
 
 Run the DR replica in a **separate cluster in another region**, following a
 **replicated** object-store bucket. The primary writes backups/WAL to its regional
@@ -81,8 +87,8 @@ flowchart LR
 ```
 
 Failover to region B is the same DR promotion as today
-([Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c-dr-promotion-rehearsal-quarterly)) —
-`replica.enabled: false` — only the replica now lives elsewhere.
+([Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c-dr-promotion-rehearsal-quarterly)):
+`replica.enabled: false`. Only the replica now lives elsewhere.
 
 ## Trade-offs
 
@@ -94,7 +100,7 @@ Failover to region B is the same DR promotion as today
 | Cost | Lowest | Low | Egress + second-region storage/compute |
 | Operational complexity | Lowest | Low | Cross-region IAM, bucket replication, second cluster |
 
-Cross-region DR is **asynchronous** by design — the remote replica must never sit
+Cross-region DR is **asynchronous** by design: the remote replica must never sit
 on the synchronous commit path, or a region's network blip would stall every
 write. RPO in region B is therefore bounded by object-replication lag on top of
 `archive_timeout`.
@@ -105,16 +111,21 @@ write. RPO in region B is therefore bounded by object-replication lag on top of
    `product-db-replica` to a different zone/node.
 2. **Harden the object store:** independent durable backend with **versioning +
    object-lock/immutability**, and split **backup-writer vs restore-reader**
-   credentials (today both share the RustFS credential — a
+   credentials (today both share the RustFS credential, a
    [disaster-recovery.md known gap](./disaster-recovery.md#known-gaps-and-next-improvements)).
 3. **Stage 2:** stand up a second-region bucket with replication, then a second
    cluster hosting `product-db-replica` that recovers from it.
 4. **Prove it:** run a [Drill C](../../runbooks/postgresql/restore-and-failover-drills.md#drill-c-dr-promotion-rehearsal-quarterly)
    promotion against the remote replica and record the measured RTO/RPO.
 
-## References
+## On this platform
 
-- [disaster-recovery.md](./disaster-recovery.md) — parent DRP, "separate failure domain" baseline.
-- [Disaster recovery plan](./disaster-recovery.md) — current recovery topology and decision paths.
-- [Replication and slots](./internals/12-replication-and-slots.md) — sync vs async replication and slot behavior.
-- [runbooks/restore-and-failover-drills.md](../../runbooks/postgresql/restore-and-failover-drills.md) — the promotion drill that validates this.
+None of the target topology is deployed: this page documents a target, not the
+current as-built state. What runs today is the co-located placement in
+[Current reality: co-located](#current-reality-co-located).
+
+## Related
+
+- [Disaster recovery plan](./disaster-recovery.md): parent DRP, "separate failure domain" baseline, current recovery topology and decision paths.
+- [Replication and slots](./internals/12-replication-and-slots.md): sync vs async replication and slot behavior.
+- [Restore and failover drills](../../runbooks/postgresql/restore-and-failover-drills.md): the promotion drill that validates this.

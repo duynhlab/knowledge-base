@@ -1,21 +1,20 @@
 ---
+type: explanation
 summary: "CloudNativePG manages the cluster lifecycle while PostgreSQL handles storage and queries inside each instance."
+verified: ""
 ---
 
 # CloudNativePG
 
-CloudNativePG is the repository's PostgreSQL control plane; PostgreSQL remains
-the storage and query engine inside every operand pod.
+CloudNativePG is the platform's PostgreSQL control plane; PostgreSQL remains
+the storage and query engine inside every operand pod. This page is for anyone
+who needs to know how CNPG bootstraps, reconciles and handles failure. The
+upgrade sequence is in
+[maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md).
 
-| Item | Current state |
-|---|---|
-| **Operator image** | `ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1` |
-| **Helm chart** | `cloudnative-pg` 0.29.0 |
-| **Controller namespace** | `cloudnative-pg` |
-| **Operand image** | `ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie` |
-| **Backup plugin** | Barman Cloud plugin (chart `plugin-barman-cloud` 0.8.1) |
+## How it works
 
-## Control-plane boundary
+### Control-plane boundary
 
 The operator reconciles desired Kubernetes resources into PostgreSQL instances,
 stable services, storage, roles, databases, poolers, and backup operations. Each
@@ -48,7 +47,7 @@ The diagram answers how desired resources reach the database runtime. It does no
 operator owns application schemas, tables, migrations, or disaster-cutover
 decisions.
 
-## Resource model in this platform
+### Resource model in this platform
 
 | Resource | Responsibility |
 |---|---|
@@ -65,7 +64,7 @@ updates generated services. It does not change application-level DNS outside
 those services or decide whether a separate DR cluster should become the new
 system of record.
 
-## Bootstrap and ownership
+### Bootstrap and ownership
 
 CNPG uses its own pod controller, not a StatefulSet. The operator reconciles
 resources and orchestrates transitions; the instance manager starts PostgreSQL,
@@ -84,7 +83,7 @@ roles/databases/extensions, but a restore and a fresh initialization need the
 same ownership checks before applications resume. See
 [declarative management](./declarative-role-management.md).
 
-## Replication and failure behavior
+### Replication and failure behavior
 
 Both operational clusters configure `synchronous.method: any`, `number: 1`,
 and `dataDurability: required`. With synchronous commits enabled, the primary
@@ -119,12 +118,12 @@ editing. A stable `-rw` Service redirects new connections after a role change;
 it does not transfer an existing transaction to the new primary. Clients need
 bounded reconnection and a deliberate policy for ambiguous commit outcomes.
 
-The repository pins 1.30.1. Its release notes include fixes to primary Lease
+The platform pins 1.30.1. Its release notes include fixes to primary Lease
 startup gating, fencing-related failover stalls and pending failovers. When
 investigating an older incident, record the actual operator version rather
 than applying today's behavior to historical 1.30.0 evidence.
 
-## Reconciliation behavior
+### Reconciliation behavior
 
 Declarative resources are not continuous SQL migration engines:
 
@@ -141,7 +140,7 @@ Declarative resources are not continuous SQL migration engines:
 Edit source manifests and let Flux and CNPG reconcile. Do not modify generated
 services, pods, credentials, or instance-manager configuration directly.
 
-## Backup and DR boundary
+### Backup and DR boundary
 
 The Barman plugin is attached through `Cluster.spec.plugins` and is the WAL
 archiver for the operational clusters. `ObjectStore` resources define the
@@ -149,10 +148,10 @@ archive destination and retention. `product-db-replica` consumes the primary's
 object-store stream in continuous recovery.
 
 CNPG provides the mechanisms for backup, recovery, replica following, promotion,
-and fencing. The repository's DR policy and runbooks own incident classification,
+and fencing. The platform's DR policy and runbooks own incident classification,
 promotion authorization, connection cutover, service validation, and rollback.
 
-## Security and lifecycle
+### Security and lifecycle
 
 The controller runs non-root with a read-only root filesystem and dropped Linux
 capabilities. Admission webhooks use `failurePolicy: Fail`; an unhealthy
@@ -166,6 +165,11 @@ blocked database admission, leaving eight dependent Kustomizations not ready
 and ten services crash-looping. This motivates CPU headroom, not a universal
 500m sizing guarantee.
 
+Transport/authentication boundaries live in [security and access](./security-and-access.md);
+resource sizing lives in [storage and capacity](./storage-and-capacity.md).
+
+## Upgrade order
+
 Operator, chart, CRDs, operand images, PostgreSQL major version, and backup
 plugin form one compatibility surface. Upgrade them as an ordered change:
 
@@ -178,10 +182,20 @@ plugin form one compatibility surface. Upgrade them as an ordered change:
 
 The exact sequence and stop conditions live in
 [maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md).
-Transport/authentication boundaries live in [security and access](./security-and-access.md);
-resource sizing lives in [storage and capacity](./storage-and-capacity.md).
 
-## Operations
+## On this platform
+
+| Item | Current state |
+|---|---|
+| Operator image | `ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1` |
+| Helm chart | `cloudnative-pg` 0.29.0 |
+| Controller namespace | `cloudnative-pg` |
+| Operand image | `ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie` |
+| Backup plugin | Barman Cloud plugin (chart `plugin-barman-cloud` 0.8.1) |
+
+## Related
+
+### On this site
 
 - [Architecture and inventory](./architecture.md)
 - [Declarative database and role management](./declarative-role-management.md)
@@ -191,7 +205,7 @@ resource sizing lives in [storage and capacity](./storage-and-capacity.md).
 - [Disaster recovery](./disaster-recovery.md)
 - [Runbooks](../../runbooks/postgresql/procedures.md)
 
-## References
+### External references
 
 - [CloudNativePG 1.30 documentation](https://cloudnative-pg.io/docs/1.30/)
 - [CloudNativePG 1.30 architecture](https://cloudnative-pg.io/docs/1.30/architecture/)

@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "The platform runs three data stores: PostgreSQL for service data, ClickHouse for telemetry and analytics, and Valkey for the catalog cache."
+verified: ""
 ---
 
 # Databases
@@ -16,3 +18,4 @@ catalog reads for the product service.
 | Follow rows from PostgreSQL into ClickHouse | [CDC](postgresql/cdc/README.md) |
 | Understand the catalog cache | [Valkey](valkey/README.md) |
 | Handle a database alert | [PostgreSQL](../runbooks/postgresql/), [ClickHouse](../runbooks/clickhouse/) and [Valkey](../runbooks/valkey/) runbooks |
+| See which statements are still in doubt | [Open questions](open-questions.md) |

@@ -16,7 +16,7 @@ bounded-eventual and never handles commands.
 | Consumer | [Backoffice portal](./admin.md) `/analytics` (eighth navigation item) |
 | Storage access | Native ClickHouse, restricted `analytics_reader`, reviewed `analytics.*_live` views only |
 | Design | [RFC-0030](../../decisions/rfc/RFC-0030/), [ADR-069](../../decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/) |
-| Verification | compose rows A25 / B11 / C23 ([runbook](repo:homelab/local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23-analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-8-9), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../databases/postgresql/cdc/README.md#operations)) and the compose release audit of 2026-10-24 |
+| Verification | compose rows A25 / B11 / C23 ([runbook](repo:homelab/local-stack/docs/e2e-audit.md)); Kind rows K3.12, K4.12–K4.14, K5.11 ([run 2026-10-23](../../reliability/kind-e2e-audit.md#2026-10-23-analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-8-9), fixture era); on real CDC: the G7 drills and a cold bring-up on Kind ([Commerce CDC](../../databases/postgresql/cdc/operations.md#drills)) and the compose release audit of 2026-10-24 |
 
 This diagram answers one question: **which path does a staff read take, and
 where does each check happen?** Where the data comes from is a separate

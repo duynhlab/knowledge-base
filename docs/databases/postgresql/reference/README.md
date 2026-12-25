@@ -1,5 +1,7 @@
 ---
+type: hub
 summary: "The reference collection compares database tools and preserves material on the retired Zalando operator."
+verified: ""
 ---
 
 # Database reference

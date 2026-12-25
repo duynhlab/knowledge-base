@@ -1,4 +1,5 @@
 ---
+type: audit
 summary: "The RFC-0030 audit examines analytics telemetry in source code and unit tests."
 ---
 
@@ -13,12 +14,12 @@ naming/sampling defaults.
 ## Frozen scope
 
 Analytics before this change: `198e1ff60b93fcbb3302539bd5d87ba905aa4677`.
-Registry PR: [pkg#130](https://github.com/duynhlab/pkg/pull/130).
+Registry PR: pkg#130.
 
 Registry/shared package source: `fd56ffb68c7fbce4bcff18c2d555df36cf57874b`.
 Homelab baseline: `79dfba9226ee1892785a484e397cf0c291262c2d`.
 The final implementation SHAs and check results are recorded in the linked PRs
-and [Linux handoff #1266](https://github.com/duynhlab/homelab/issues/1266).
+and Linux handoff #1266.
 
 The ten service remote-main snapshots below all pin `obsx v0.48.0`,
 `httpmw v0.4.0`, `logger/slogx v0.4.0`, and `dbx v0.40.1`.
@@ -58,7 +59,7 @@ The fleet shutdown finding is reproducible from the frozen source: telemetry
 shutdown call sites are user:314, product:446, inventory:415, cart:364,
 order:887, review:298, shipping:353, notification:365, payment:659 and
 checkout:535 in each `cmd/main.go`. Follow the pinned source links above, not
-moving line numbers on main. [Issue #1359](https://github.com/duynhlab/homelab/issues/1359) tracks the remediation and
+moving line numbers on main. Issue #1359 tracks the remediation and
 failure-path runtime tests; no fleet code changes are included here.
 
 ## Shared-contract review
