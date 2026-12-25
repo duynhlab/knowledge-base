@@ -1,7 +1,6 @@
 ---
 type: template
 summary: "{concrete question or consequence}"
-page_type: explanation-first learning chapter
 audience: "{Foundation / practitioner / operator / mastery entry point}"
 prerequisites: "{Previous chapter names or specific concepts}"
 deployment_status: "{Deployed / Reference — not deployed / Planned — owning accepted record}"

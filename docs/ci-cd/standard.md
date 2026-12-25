@@ -1,5 +1,6 @@
 ---
 type: reference
+normative: true
 summary: "Application repositories follow shared GitHub Actions requirements for producing release images."
 page_type_note: "(normative)"
 applies_to: "The 13 application repositories listed in the [CI/CD hub](README.md)"

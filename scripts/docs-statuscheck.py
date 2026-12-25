@@ -3,6 +3,7 @@
 
     scripts/docs-statuscheck.py            # every page under docs/
     scripts/docs-statuscheck.py FILE...    # the given pages
+    scripts/docs-statuscheck.py --stale OLD NEW [NAME]
 
 `status` is one value from the set of the page's `type`; the detail goes in
 `status_note`. A superseded page names its successor in `superseded_by`: one
@@ -10,6 +11,12 @@ or more Markdown links, relative to the page, separated by commas. `verified`
 is empty until the page has been checked against the platform, then
 `YYYY-MM-DD <repo>@<commit>` with a repository of knowledge/repos.json.
 Templates are skipped. Prints `file:line rule message` and exits 1 on a finding.
+
+`--stale` compares two versions of one page: OLD as it was at the merge base
+and NEW as it is now. When the body (everything after the frontmatter) differs
+and `verified` is non-empty and unchanged, the check is out of date: one
+`verified` finding, printed under NAME (default NEW). scripts/docs-check.sh
+calls it for each changed page that exists at the merge base.
 """
 import datetime
 import json
@@ -97,7 +104,33 @@ def check(path):
     return found
 
 
+def body(path):
+    """The text after the frontmatter block."""
+    with open(path, encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    if lines and lines[0] == "---" and "---" in lines[1:]:
+        return lines[lines.index("---", 1) + 1:]
+    return lines
+
+
+def stale(old, new, name):
+    """A page whose body changed while its `verified` value stayed."""
+    line, value = frontmatter(new).get("verified", (0, ""))
+    was = frontmatter(old).get("verified", (0, ""))[1]
+    if not value.strip() or value != was or body(old) == body(new):
+        return []
+    return [f"{name}:{line} verified the page changed since it was checked; check it again and "
+            'update the value, or set verified: ""']
+
+
 def main(argv):
+    if argv[:1] == ["--stale"]:
+        if len(argv) not in (3, 4):
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+        found = stale(argv[1], argv[2], argv[-1])
+        print("\n".join(found)) if found else None
+        return 1 if found else 0
     files = argv
     if not files:
         files = [os.path.join(d, n) for d, _, names in os.walk("docs") for n in names if n.endswith(".md")]

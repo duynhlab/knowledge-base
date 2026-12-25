@@ -39,6 +39,14 @@ verified: ""
 
 {Two or three sentences, with a link to the explanation page that owns the topic.}
 
+## Where it lives
+
+<!-- Optional. The only place for links to files. A path may still appear as plain code in a step or a command. -->
+
+| Object | File |
+|---|---|
+| {Object} | [`{file}`](repo:{name}/{path}) |
+
 ## Check your work
 
 <!-- The result from a second angle: a metric after a change, a row after a request. -->

@@ -25,19 +25,20 @@ A page that belongs to a series or an area uses that template, not the generic o
 - Frontmatter with `type: template`, a `summary` placeholder and an empty `verified`.
 - The H1, then a lead placeholder with no heading.
 - The sections of the type, in order, each with a short comment for the author.
+- Links to files only in "On this platform" (`explanation`, `chapter`) or "Where it lives" (the other types).
 - Placeholders in braces.
 
 A template may hold HTML comments. A published page holds none.
 
 ## Executable examples
 
-[ADR-083](../decisions/adr/ADR-083-documentation-steward/README.md) classifies a fenced command with a marker on the line before the fence:
+A command that changes state is announced in the sentence before its fence. The sentence says what the command changes and where it is safe to run. A command that only reads needs no such sentence.
 
 ```markdown
-<!-- example-policy: ci-safe -->
+The next command deletes the Kind cluster and its volumes. Run it only on a local machine.
 ```
 
-The values are `ci-safe`, `ephemeral` and `review-only`. A missing marker means `review-only`. No check runs the examples yet, so the marker records intent.
+A published page holds no HTML, so no comment marker classifies a fence.
 
 ## Before publishing
 

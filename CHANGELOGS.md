@@ -4,6 +4,14 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- Frontmatter keys are declared: `knowledge/page-types.json` lists the keys of every page and the extra keys of each type, and the shape check has a `key` rule. The guide types carry no chapter keys and no `page_type`; the two chapter templates lose `page_type`. Pages that still carry an undeclared key are in the baseline.
+- "Where it lives" is an optional fixed section of `how-to`, `reference` and `tutorial`, and "Why it exists" of `explanation`. Links to files sit only in "On this platform" or "Where it lives"; a path may still be plain code in a step.
+- A `reference` page may opt in to `MUST`, `SHOULD` and `MAY` with `normative: true` in its frontmatter (`"normative": "page"` on the type). The CI/CD standard does, and leaves the baseline for that rule.
+- Links to official product documentation go in "Related" under an H3 "External references".
+- `npm run docs:check` has a `verified` rule: a page whose body changed against the merge base while its non-empty `verified` value stayed is reported.
+- A command that changes state is announced in the sentence before its fence. The `example-policy` HTML comment is gone from the template index.
+- The conventions page is in the Guides sidebar, above the domains, and its breadcrumb reads Guides / Docs conventions. Any guide directly under `docs/` is listed the same way.
+
 - Service contracts and internals chapters follow the page standard: 12 contracts and 26 chapters share one section list each in `knowledge/page-types.json` ("Known gaps" is Limits, "Code map" is Where it lives, "How homelab uses it" is On this platform, "Related documentation" and "References" are one Related section). Every contract ends with a Revision history.
 - Every link from a page into the platform repository is written `repo:homelab/<path>` (461 links in 193 pages).
 

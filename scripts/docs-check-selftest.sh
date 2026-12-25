@@ -45,14 +45,21 @@ expect "repo link no copy" 1 "$(HOMELAB="$repo_tmp/none" python3 -I scripts/docs
 rm -rf "$repo_tmp"
 expect "verified pass" 0 "$(python3 -I scripts/docs-statuscheck.py "$platform"/verified/pass-*.md || true)"
 expect "verified fail" 4 "$(python3 -I scripts/docs-statuscheck.py "$platform"/verified/fail-*.md || true)"
+# A changed body under an unchanged `verified` value: scripts/docs-check.sh
+# hands the helper the page at the merge base and the page as it is now.
+stale() { python3 -I scripts/docs-statuscheck.py --stale "$platform/verified/stale-$1.md" "$platform/verified/stale-$2.md" || true; }
+expect "verified stale" 1 "$(stale old body)"
+expect "verified stale pass" 0 "$(stale old rechecked; stale old cleared; stale old frontmatter; stale old-unchecked cleared)"
 
-# Page shape: a clean page of each guide type passes, each rule fires on its
-# own fixture, and the baseline tolerates, shrinks and refuses to grow.
+# Page shape: a clean page of each guide type passes (one of them a reference
+# page that opts in to normative words), each rule fires on its own fixture,
+# and the baseline tolerates, shrinks and refuses to grow.
 shape="$root/shape"
 shapecheck() { python3 -I scripts/docs-shapecheck.py --root "$shape" "$@" || true; }
 expect "shape pass" 0 "$(shapecheck "$shape"/docs/*/pass-*.md)"
 expect "shape type" 3 "$(shapecheck "$shape"/docs/*/fail-type-*.md)"
-expect "shape section" 5 "$(shapecheck "$shape"/docs/guide/fail-section*.md)"
+expect "shape key" 2 "$(shapecheck "$shape/docs/guide/fail-key.md")"
+expect "shape section" 6 "$(shapecheck "$shape"/docs/guide/fail-section*.md)"
 expect "shape lead" 1 "$(shapecheck "$shape/docs/guide/fail-lead.md")"
 expect "shape heading" 4 "$(shapecheck "$shape/docs/guide/fail-heading.md")"
 expect "shape html" 3 "$(shapecheck "$shape/docs/guide/fail-html.md")"
@@ -60,6 +67,8 @@ expect "shape metatable" 1 "$(shapecheck "$shape/docs/guide/fail-metatable.md")"
 expect "shape toc" 1 "$(shapecheck "$shape/docs/guide/fail-toc.md")"
 expect "shape callout" 4 "$(shapecheck "$shape/docs/guide/fail-callout.md")"
 expect "shape normative" 2 "$(shapecheck "$shape/docs/guide/fail-normative.md")"
+# A page opts in only where its type sets normative: "page".
+expect "shape normative per page" 3 "$(shapecheck "$shape"/docs/guide/fail-normative-*.md)"
 expect "shape outlink" 2 "$(shapecheck "$shape/docs/guide/fail-outlink.md")"
 expect "shape baseline tolerates" 0 "$(shapecheck --baseline "$shape/baseline-equal.json" "$shape/docs/guide/fail-callout.md")"
 expect "shape baseline shrinks" 1 "$(shapecheck --baseline "$shape/baseline-stale.json" "$shape/docs/guide/fail-callout.md")"

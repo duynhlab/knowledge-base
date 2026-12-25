@@ -10,10 +10,16 @@ verified: ""
 
 {Lead, one to three sentences: what the page explains, who it is for, and what it leaves out.}
 
+## Why it exists
+
+<!-- Optional. The problem the mechanism solves, and what breaks without it. -->
+
+{The need, in two or three sentences.}
+
 ## How it works
 
 <!-- The mechanism in causal order: what always holds, then what happens at each step.
-     No file paths. The text must stay true if a repository is reorganised. -->
+     No links to files. The text must stay true if a repository is reorganised. -->
 
 {Walk through the mechanism. Define each **term** once, in bold.}
 
@@ -30,7 +36,8 @@ flowchart LR
 
 ## On this platform
 
-<!-- The deployed objects and the files that define them. One row for each object. -->
+<!-- The deployed objects and the files that define them. One row for each object.
+     The only place for links to files. -->
 
 | Object | File |
 |---|---|

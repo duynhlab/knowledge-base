@@ -20,10 +20,14 @@
 #            pages need none)
 #   alertexpr  a runbook quotes an alert expression that differs from the rule
 #            of that name under kubernetes/ (scripts/docs-alertcheck.py)
+#   verified a page under docs/ differs from the merge base in its body and
+#            keeps the non-empty `verified` value it had there (a new page, or
+#            one the merge base does not hold, is skipped)
 # Page shape, for pages under docs/ (scripts/docs-shapecheck.py, which reads
 # the types in knowledge/page-types.json and tolerates the counts in
 # knowledge/shape-baseline.json):
 #   type       no `type`, an unknown type, or a type on the wrong shelf
+#   key        a frontmatter key that the page's type does not declare
 #   section    an H2 the type does not allow there, a required one missing,
 #              fixed sections out of order, or a title in the wrong case
 #   lead       the first block after the H1 is not a plain paragraph
@@ -32,7 +36,8 @@
 #   metatable  a two-column table of bold keys between the H1 and the first H2
 #   toc        a hand-written table of contents
 #   callout    an admonition that is not a paragraph starting `**Note:**`
-#   normative  MUST, SHOULD or MAY on a type without `normative: true`
+#   normative  MUST, SHOULD or MAY on a type without `normative: true`, or on
+#              a page that has not opted in where its type allows it
 #   outlink    a relative link that leaves docs/ (write repo:<name>/<path>)
 #   baseline   a page has fewer findings than the baseline records
 # CHANGELOG.md is skipped: released sections are append-only history whose
@@ -54,8 +59,8 @@ for arg in "$@"; do
   esac
 done
 
+base=$(git merge-base HEAD origin/main 2>/dev/null || echo origin/main)
 if [ ${#files[@]} -eq 0 ]; then
-  base=$(git merge-base HEAD origin/main 2>/dev/null || echo origin/main)
   while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(
     { git diff --name-only --diff-filter=AM "$base" -- '*.md'
       git ls-files --others --exclude-standard -- '*.md'; } | sort -u
@@ -151,6 +156,11 @@ for f in "${files[@]}"; do
               else if (NR > 1 && !summary && !exempt) print file ":1 frontmatter no summary" }
       ' "$f" >> "$findings"
       python3 -I scripts/docs-statuscheck.py "$f" >> "$findings" || true
+      # A body that changed under a `verified` value that did not.
+      if git cat-file -e "$base:$f" 2>/dev/null; then
+        git show "$base:$f" > "$tmp/before.md"
+        python3 -I scripts/docs-statuscheck.py --stale "$tmp/before.md" "$f" >> "$findings" || true
+      fi
       ;;
   esac
 

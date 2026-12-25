@@ -123,11 +123,36 @@ test('Navigation gives every shelf its topics and every page one place', () => {
         assert.ok(fs.existsSync('dist/client' + p.url + 'index.html'), p.file)
       }
     }
-  // A page the sidebar does not list has no way in but search.
+  // A guide beside the domains is listed above them, and only on its shelf.
+  const [guides, ...others] = shelves
+  assert.deepEqual(
+    guides.pages.map((p) => [p.file, p.url, p.label]),
+    [['docs/conventions.md', '/docs/conventions/', 'Docs conventions']],
+  )
+  assert.ok(others.every((s) => !('pages' in s)))
+  for (const p of guides.pages) {
+    assert.ok(!seen.has(p.file), 'listed twice: ' + p.file)
+    seen.add(p.file)
+  }
+  const html = fs.readFileSync(
+    'dist/client/docs/conventions/index.html',
+    'utf8',
+  )
+  assert.match(html, /class="crumb"[^>]*>.*?Guides<\/a> \/ Docs conventions</s)
+  assert.match(
+    html,
+    /<a href="\/docs\/conventions\/" class="selected"[^>]*aria-current="page"/,
+  )
+  // A page the sidebar does not list has no way in but search. The index of
+  // a shelf is the link at the top of its sidebar.
   const catalog = JSON.parse(fs.readFileSync('.generated/catalog.json'))
+  const hubs = shelves.map((s) =>
+    s.key === 'guides' ? 'docs/README.md' : `docs/${s.key}/README.md`,
+  )
   const unlisted = catalog
-    .filter((p) => p.topic && !seen.has(p.file))
+    .filter((p) => p.shelf !== 'templates' && !seen.has(p.file))
     .map((p) => p.file)
+    .filter((file) => !hubs.includes(file))
   assert.deepEqual(unlisted, [])
 })
 test('A page outside every topic stops the build, and an old address moves on', () => {
