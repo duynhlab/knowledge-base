@@ -615,7 +615,7 @@ operator-generated Services carry only the native, HTTP and interserver ports.
 ### Alerts
 
 Rules live in the ClickHouse alerts file (see [On this platform](#on-this-platform)),
-catalogued in [alert-catalog § 8b](../../observability/alerting/alert-catalog.md#8b-clickhouse-otel-olap-engine).
+catalogued in [alert-catalog § ClickHouse (OTel OLAP engine)](../../observability/alerting/alert-catalog.md#clickhouse-otel-olap-engine).
 Do not preserve a hand-maintained count as architecture. The canonical command
 is:
 

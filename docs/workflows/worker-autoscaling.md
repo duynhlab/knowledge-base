@@ -211,8 +211,8 @@ Labels to expect on `keda_*` series: KEDA stamps its own `namespace` (the namesp
 | Where | What |
 |---|---|
 | Dashboard | Workflows / Async → **KEDA — Worker Autoscaling** (`uid: keda`) |
-| The health of KEDA itself | [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#8c-keda-autoscaling): 4 rules, with [runbooks](../runbooks/keda/README.md) |
-| Whether scaling is *working* | `TemporalTaskQueueBacklogGrowing` and `TemporalScheduleToStartLatencyHigh`, in the [Temporal alerts](../observability/alerting/alert-catalog.md#8-temporal--pyroscope--watchdog). These fire when the scaler is at its ceiling, not rendered, or failing its poll |
+| The health of KEDA itself | [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#keda-autoscaling): 4 rules, with [runbooks](../runbooks/keda/README.md) |
+| Whether scaling is *working* | `TemporalTaskQueueBacklogGrowing` and `TemporalScheduleToStartLatencyHigh`, in the [Temporal alerts](../observability/alerting/alert-catalog.md#temporal--pyroscope--watchdog). These fire when the scaler is at its ceiling, not rendered, or failing its poll |
 | The only proof an alert can fire | Break the thing and watch ([A scrape target that disappeared](#a-scrape-target-that-disappeared)) |
 
 ## On this platform
@@ -224,7 +224,7 @@ Labels to expect on `keda_*` series: KEDA stamps its own `namespace` (the namesp
 | Who renders the scaler | Temporal Worker Controller `v1.9.0`: one `ScaledObject` per *worker version*, from a `WorkerResourceTemplate` |
 | Bounds | `minReplicaCount: 1`, `maxReplicaCount: 3`, `targetQueueSize: 5`, `cooldownPeriod: 120` |
 | Who owns `replicas` | The autoscaler. `spec.replicas` is **absent** from both `WorkerDeployment` objects |
-| Alerts | The [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#8c-keda-autoscaling) and the two Temporal capacity rules in the [Temporal alerts](../observability/alerting/alert-catalog.md#8-temporal--pyroscope--watchdog) |
+| Alerts | The [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#keda-autoscaling) and the two Temporal capacity rules in the [Temporal alerts](../observability/alerting/alert-catalog.md#temporal--pyroscope--watchdog) |
 
 | Object | File |
 |---|---|
@@ -238,7 +238,7 @@ Labels to expect on `keda_*` series: KEDA stamps its own `namespace` (the namesp
 - [Operate worker autoscaling](worker-autoscaling-operations.md): add a scaler, verify it, tune it, pause it and upgrade KEDA.
 - [ADR-055: KEDA worker autoscaling](../decisions/adr/ADR-055-keda-worker-autoscaling/): the decision, and the drill results in § As-built.
 - [ADR-054: Temporal Worker Controller](../decisions/adr/ADR-054-temporal-worker-controller/): who owns the version lifecycle.
-- [Alert catalog, KEDA autoscaling](../observability/alerting/alert-catalog.md#8c-keda-autoscaling) and the [KEDA runbooks](../runbooks/keda/README.md).
+- [Alert catalog, KEDA autoscaling](../observability/alerting/alert-catalog.md#keda-autoscaling) and the [KEDA runbooks](../runbooks/keda/README.md).
 - [RFC-0026](../decisions/rfc/RFC-0026/) and its [`research.md`](../decisions/rfc/RFC-0026/research.md): the proposal this page is distilled from. This page is the domain spin-off of that RFC (§ Observability & SLO impact, and § Autoscaling mechanics of the research, which is the `WorkerResourceTemplate` deep dive), plus what the Kind drill added.
 - [Temporal workflows](temporal.md): worker versioning from the application side.
 

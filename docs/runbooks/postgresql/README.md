@@ -12,7 +12,7 @@ alerts, and operator health. One file per alert name — each file covers both
 | Quick facts | |
 |---|---|
 | Alert rules | [`prometheusrules/postgres/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/) |
-| Alert catalog | [§4 / §4b](../../observability/alerting/alert-catalog.md#4-postgresql--cloudnativepg) |
+| Alert catalog | [PostgreSQL (CloudNativePG)](../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
 | Metrics reference | [postgresql/custom-metrics.md](../../databases/postgresql/monitoring/custom-metrics.md) |
 | Emergency triage | [runbooks/emergency-recovery.md](emergency-recovery.md) |
 | Pooler ops | [pooler-operations.md](pooler-operations.md) |

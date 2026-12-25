@@ -13,7 +13,7 @@ Which traffic NetworkPolicy allows, and which hops are encrypted and verified.
 
 Which namespace may call which service over :8080 / :9090, caller → callee; the
 gateway's twelve allows drawn as one arrow into the fenced frame. Explained in
-[`security/network-policies.md` § 3](../network-policies.md#allowed-ingress).
+[`networking/network-policies.md` § Allowed ingress](../network-policies.md#allowed-ingress).
 
 [![Allowed app-to-app ingress between namespaces over :8080 and :9090](app-mesh.svg)](app-mesh.svg)
 Source: [`app-mesh.drawio`](app-mesh.drawio) · [PNG](img/app-mesh.png)

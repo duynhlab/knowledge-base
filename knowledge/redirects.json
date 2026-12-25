@@ -677,10 +677,18 @@
       "references": "related"
     },
     "docs/observability/instrumentation/logs.md": {
-      "overview": "shared-logging-through-slogx"
+      "overview": "related",
+      "shared-logging-through-slogx": "related",
+      "the-slogx-logger": "related",
+      "opentelemetry-integration": "related",
+      "migration-history": "related",
+      "references": "related"
     },
     "docs/observability/instrumentation/README.md": {
-      "overview": "service-and-worker-instrumentation-through-obsx"
+      "overview": "service-and-worker-instrumentation-through-obsx",
+      "platform-instrumentation-policy-rfc-0014--normative": "platform-instrumentation-policy-rfc-0014",
+      "cross-signal-telemetry-standard-rfc-0031--normative": "cross-signal-telemetry-standard-rfc-0031",
+      "references": "related"
     },
     "docs/services/pkg.md": {
       "overview": "why-it-exists",
@@ -692,7 +700,8 @@
       "references": "related"
     },
     "docs/observability/instrumentation/profiling.md": {
-      "overview": "go-profiling-with-pyroscope"
+      "overview": "go-profiling-with-pyroscope",
+      "references": "related"
     },
     "docs/workflows/temporal.md": {
       "part-2--as-built": "the-three-workflows",
@@ -742,7 +751,14 @@
       "related-documentation": "index-counts-and-scope"
     },
     "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
-      "overview": "from-rule-evaluation-to-incident-response"
+      "overview": "from-rule-evaluation-to-incident-response",
+      "1-start-from-impact": "start-from-impact",
+      "2-define-the-signal-contract": "define-the-signal-contract",
+      "3-test-the-query-in-layers": "test-the-query-in-layers",
+      "4-choose-severity-and-for": "choose-severity-and-for",
+      "5-design-missing-signal-behaviour": "design-missing-signal-behaviour",
+      "domain-entry-points": "on-this-site",
+      "references": "external-references"
     },
     "docs/databases/clickhouse/README.md": {
       "overview": "why-clickhouse-stores-logs-and-traces",
@@ -816,13 +832,18 @@
       "references": "external-references"
     },
     "docs/observability/logging/README.md": {
-      "overview": "application-and-infrastructure-log-paths"
+      "overview": "application-and-infrastructure-log-paths",
+      "references": "related"
     },
     "docs/observability/metrics/README.md": {
-      "overview": "three-layers-of-metrics-coverage"
+      "overview": "three-layers-of-metrics-coverage",
+      "documentation-map": "on-this-site",
+      "references": "related"
     },
     "docs/observability/metrics/metrics-infra.md": {
-      "overview": "infrastructure-utilization-saturation-and-errors"
+      "overview": "infrastructure-utilization-saturation-and-errors",
+      "manifest-index": "where-it-lives",
+      "references": "related"
     },
     "docs/databases/postgresql/monitoring/builtin-metrics.md": {
       "overview": "sources-of-built-in-cnpg-metrics",
@@ -833,13 +854,30 @@
       "related-documentation": "related"
     },
     "docs/observability/metrics/streaming-aggregation.md": {
-      "overview": "time-series-cost-and-cardinality"
+      "overview": "time-series-cost-and-cardinality",
+      "how-streaming-aggregation-works": "how-it-works",
+      "architecture-at-scale--the-two-tier-pattern": "the-two-tier-pattern-at-scale",
+      "references": "related"
     },
     "docs/observability/opentelemetry/collector.md": {
-      "overview": "how-the-collector-processes-telemetry"
+      "overview": "how-the-collector-processes-telemetry",
+      "deployment-patterns--and-which-one-this-platform-runs": "deployment-patterns-and-which-one-this-platform-runs",
+      "startup-coupling--removed-and-worth-knowing-why": "startup-coupling-removed-and-worth-knowing-why",
+      "runbook--common-failures": "runbook-common-failures",
+      "references": "related"
     },
     "docs/observability/profiling/README.md": {
-      "overview": "what-continuous-profiling-measures"
+      "overview": "what-continuous-profiling-measures",
+      "one-click-from-a-span": "on-this-site",
+      "manual-pivot-temporal-non-cpu-types": "on-this-site",
+      "comparison": "alternatives",
+      "benefits": "purpose",
+      "operations": "on-this-site",
+      "enable--disable-in-a-service": "on-this-platform",
+      "viewing-profiles": "on-this-site",
+      "investigations--which-profile-answers-what": "on-this-site",
+      "runbook--profiles-not-appearing": "on-this-site",
+      "references": "related"
     },
     "docs/runbooks/clickhouse/ClickHouseOtelTTLLagging.md": {
       "meaning-and-impact": "meaning"
@@ -939,7 +977,13 @@
       "next-steps": "related"
     },
     "docs/observability/tracing/architecture.md": {
-      "overview": "trace-fan-out-to-victoriatraces-and-clickhouse"
+      "overview": "how-it-works",
+      "trace-fan-out-to-victoriatraces-and-clickhouse": "how-it-works",
+      "architecture": "how-it-works",
+      "data-flow": "trace-lifecycle",
+      "production-considerations": "limits",
+      "related-documentation": "related",
+      "references": "external-references"
     },
     "docs/platform/README.md": {
       "overview": "delivery-facts"
@@ -1423,6 +1467,198 @@
     },
     "docs/databases/postgresql/reliability-targets.md": {
       "references": "related"
+    },
+    "docs/observability/alerting/README.md": {
+      "related-documentation": "related"
+    },
+    "docs/observability/alerting/alert-catalog.md": {
+      "how-to-read-this-page": "conventions",
+      "1-microservices-red-metrics": "microservices-red-metrics",
+      "2-envoy-gateway-edge": "envoy-gateway-edge",
+      "2b-keycloak-identity": "keycloak-identity",
+      "3-valkey-cache": "valkey-cache",
+      "4-postgresql--cloudnativepg": "postgresql-cloudnativepg",
+      "4a-pgdog-pooler-product-db": "pgdog-pooler-product-db",
+      "4b-deep-signal-alerts-hand-authored": "deep-signal-alerts-hand-authored",
+      "4c-role-membership-guard-adr-086": "role-membership-guard-adr-086",
+      "4d-cdc-and-analytics-rfc-0030": "cdc-and-analytics-rfc-0030",
+      "5-kubernetes": "kubernetes",
+      "6-gitops-flux--cert-manager": "gitops-flux--cert-manager",
+      "6b-kyverno-admission": "kyverno-admission",
+      "7-victoriametrics-self-health": "victoriametrics-self-health",
+      "8-temporal--pyroscope--watchdog": "temporal--pyroscope--watchdog",
+      "8b-clickhouse-otel-olap-engine": "clickhouse-otel-olap-engine",
+      "8c-keda-autoscaling": "keda-autoscaling",
+      "9-rfc-0021-order-side-stock": "rfc-0021-order-side-stock",
+      "9b-rfc-0021-phase-6-payment-doubt": "rfc-0021-phase-6-payment-doubt"
+    },
+    "docs/observability/alerting/dashboard-comparison.md": {
+      "references": "external-references"
+    },
+    "docs/observability/alerting/slo-burn-rate-alerts.md": {
+      "1-the-method-multi-window-multi-burn-rate": "the-method-multi-window-multi-burn-rate",
+      "2-what-sloth-generates-per-slo": "what-sloth-generates-per-slo",
+      "3-configuration--per-service-overrides": "per-service-overrides",
+      "4-where-to-see-firing-alerts": "where-to-see-firing-alerts",
+      "5-on-call-handling": "on-call-handling",
+      "page-alert-severitypage--wake-up": "page-alert-severitypage-wake-up",
+      "ticket-alert-severityticket--next-business-hours": "ticket-alert-severityticket-next-business-hours",
+      "6-testing--verification": "testing-and-verification",
+      "7-known-limitations--gotchas": "limits",
+      "8-references": "related"
+    },
+    "docs/observability/grafana/README.md": {
+      "manifest-locations": "on-this-platform",
+      "related-documentation": "related"
+    },
+    "docs/observability/grafana/dashboards-v2.md": {
+      "1-the-two-version-axes": "the-two-version-axes",
+      "2-why-the-classic-resource-cannot-carry-a-v2-board": "why-the-classic-resource-cannot-carry-a-v2-board",
+      "3-the-resource-that-does-work": "the-resource-that-does-work",
+      "4-choosing-between-the-two": "choosing-between-the-two",
+      "5-oci-is-still-in-the-picture-one-layer-up": "oci-is-still-in-the-picture-one-layer-up",
+      "6-ordering-the-folder-must-exist-first": "ordering-the-folder-must-exist-first",
+      "7-the-specoci-boards-and-why-they-are-gone": "the-specoci-boards-and-why-they-are-gone",
+      "8-the-query-variable-defects-and-what-correct-looks-like": "the-query-variable-defects-and-what-correct-looks-like",
+      "9-current-state-the-cutover-is-done": "current-state-the-cutover-is-done",
+      "10-reproducing-any-of-this": "reproducing-any-of-this",
+      "see-also": "related"
+    },
+    "docs/observability/grafana/datasources.md": {
+      "context": "why-it-exists",
+      "interview-reference": "why-it-exists",
+      "related-documentation": "related"
+    },
+    "docs/observability/grafana/rbac-multi-team.md": {
+      "this-repository-homelab-defaults": "on-this-platform",
+      "diagrams": "how-it-works",
+      "references": "related"
+    },
+    "docs/observability/grafana/variables.md": {
+      "quick-summary": "grafana-dashboard-variables-and-regex-patterns",
+      "-dashboard-variables-overview": "dashboard-variables-overview",
+      "-common-regex-patterns": "common-regex-patterns",
+      "1-exclude-patterns-negative-lookahead": "exclude-patterns-negative-lookahead",
+      "2-include-patterns": "include-patterns",
+      "3-extract-patterns": "extract-patterns",
+      "4-complex-combinations": "complex-combinations",
+      "-best-practices": "best-practices",
+      "-do": "do",
+      "-dont": "dont",
+      "-variable-dependencies": "variable-dependencies",
+      "-references": "related",
+      "-quick-copy-paste-patterns": "quick-copy-paste-patterns",
+      "1️⃣-ds_prometheus-datasource": "ds_prometheus-datasource",
+      "2️⃣-app-application-filter": "app-application-filter",
+      "3️⃣-namespace-namespace-filter": "namespace-namespace-filter",
+      "4️⃣-rate-rate-interval": "rate-rate-interval",
+      "️-troubleshooting": "troubleshooting"
+    },
+    "docs/observability/instrumentation/implement-in-go.md": {
+      "before-editing": "before-you-start",
+      "1-bootstrap-each-process-once": "bootstrap-each-process-once",
+      "2-install-boundary-instrumentation": "install-boundary-instrumentation",
+      "3-instrument-the-business-decision": "instrument-the-business-decision",
+      "4-drain-log-the-stop-then-shut-down-telemetry": "drain-log-the-stop-then-shut-down-telemetry",
+      "5-prove-behavior-then-delivery": "prove-behavior-then-delivery"
+    },
+    "docs/observability/instrumentation/metrics.md": {
+      "bucket-semantics": "related",
+      "temporality": "related",
+      "instrumentation": "related",
+      "two-red-sources-two-jobs": "related",
+      "correlation-metrics--traces--logs": "related",
+      "references": "related"
+    },
+    "docs/observability/instrumentation/tracing.md": {
+      "references": "related"
+    },
+    "docs/observability/logging/logsql-guide.md": {
+      "time--_time": "time-_time",
+      "app-services-otlp-path--severity_text-not-level": "app-services-otlp-path-severity_text-not-level",
+      "references": "related"
+    },
+    "docs/observability/logging/vector.md": {
+      "references": "related"
+    },
+    "docs/observability/logging/victorialogs.md": {
+      "troubleshooting--logs-ingested-but-blank-in-grafana": "troubleshooting-logs-ingested-but-blank-in-grafana",
+      "references": "related"
+    },
+    "docs/observability/metrics/histograms.md": {
+      "references": "related"
+    },
+    "docs/observability/metrics/metrics-apps.md": {
+      "availability--the-heartbeat-not-up": "availability-the-heartbeat-not-up",
+      "troubleshooting--cardinality": "troubleshooting-cardinality",
+      "manifest-index": "where-it-lives",
+      "references": "related"
+    },
+    "docs/observability/metrics/metrics-catalog.md": {
+      "business-metrics--per-service-catalog": "business-metrics-per-service-catalog",
+      "review-3--all-label-less": "review-3-all-label-less",
+      "conventions-why-the-tables-look-like-this": "conventions",
+      "references": "related"
+    },
+    "docs/observability/metrics/promql-guide.md": {
+      "solution-1--rate": "solution-1-rate",
+      "solution-2--increase": "solution-2-increase",
+      "references": "related"
+    },
+    "docs/observability/metrics/victoriametrics.md": {
+      "components": "on-this-platform",
+      "homelab-fit": "platform-fit",
+      "mapping-to-this-repository": "mapping-to-this-platform",
+      "verification-and-operations": "on-this-site",
+      "check-operator-status": "on-this-site",
+      "check-prometheus-crds": "on-this-site",
+      "check-scrape-targets": "on-this-site",
+      "check-alerting-rules": "on-this-site",
+      "query-metrics": "on-this-site",
+      "quick-access": "on-this-site",
+      "troubleshooting": "on-this-site",
+      "no-matches-for-kind-servicemonitor": "on-this-site",
+      "dependency-victoria-metrics-operator-is-not-ready": "on-this-site",
+      "auto-converted-resources-not-appearing": "on-this-site",
+      "vmagent-not-scraping-targets": "on-this-site",
+      "controllers-local-stuck-in-reconciliation-in-progress": "on-this-site",
+      "references": "related"
+    },
+    "docs/observability/opentelemetry/README.md": {
+      "the-building-blocks--and-who-imports-what": "the-building-blocks-and-who-imports-what",
+      "platform-instrumentation-policy-rfc-0014--normative": "platform-instrumentation-policy-rfc-0014",
+      "references": "related"
+    },
+    "docs/observability/opentelemetry/fundamentals.md": {
+      "signals--and-how-to-choose-one": "signals-and-how-to-choose-one",
+      "correlation--the-fields-that-stitch-signals": "correlation-the-fields-that-stitch-signals",
+      "how-this-platform-got-here--rfc-0014-in-pictures": "how-this-platform-got-here-rfc-0014-in-pictures",
+      "metrics--pull-vs-push": "metrics-pull-vs-push",
+      "logs--vector-only-vs-otlp-tee": "logs-vector-only-vs-otlp-tee",
+      "push-vs-pull--the-tradeoffs": "push-vs-pull-the-tradeoffs",
+      "references": "related"
+    },
+    "docs/observability/tracing/README.md": {
+      "quick-summary": "why-it-exists",
+      "why-distributed-tracing": "why-it-exists",
+      "external-resources": "external-references",
+      "1-debugging-cross-service-issues-": "debugging-cross-service-issues",
+      "2-performance-optimization-": "performance-optimization",
+      "3-error-budget-investigation-": "error-budget-investigation",
+      "4-service-dependency-mapping-️": "service-dependency-mapping"
+    },
+    "docs/observability/tracing/backends-comparison.md": {
+      "storage-footprint--still-unmeasured": "limits",
+      "references": "related"
+    },
+    "docs/observability/tracing/service-graph.md": {
+      "the-topology-half--victoriatraces-dependency-api": "the-topology-half-victoriatraces-dependency-api",
+      "the-per-edge-half--the-clickhouse-self-join": "the-per-edge-half-the-clickhouse-self-join",
+      "cost": "limits",
+      "references": "related"
+    },
+    "docs/observability/tracing/victoriatraces.md": {
+      "deployment--vtsingle-operator-managed": "deployment-vtsingle-operator-managed"
     }
   }
 }

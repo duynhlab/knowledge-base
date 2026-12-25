@@ -112,7 +112,7 @@ bottleneck.
 - [EdgeLatencyP95](EdgeLatencyP95.md) — edge-wide latency; this alert is the
   per-route version.
 - [EdgeUpstreamUnhealthy](EdgeUpstreamUnhealthy.md) — slow endpoints get ejected.
-- `KubePodCPUThrottlingHigh` (§5 of the catalog) — the cause, seen from kubelet.
+- `KubePodCPUThrottlingHigh` ([Alert catalog § Kubernetes](../../observability/alerting/alert-catalog.md#kubernetes)) — the cause, seen from kubelet.
 
 ```bash
 git log --oneline -5 -- kubernetes/infra/configs/envoy-gateway/policies/btp-api.yaml

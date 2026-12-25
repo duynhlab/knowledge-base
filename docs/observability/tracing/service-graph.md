@@ -1,23 +1,17 @@
 ---
+type: explanation
 summary: "Two telemetry sources reveal which services call each other and how those calls perform."
+verified: ""
 ---
 
 # Service graph
 
-Who calls whom on this platform, and how each of those calls is doing — from two
-sources, because no single one carries both halves.
+Who calls whom on this platform, and how each of those calls is doing. The answer comes from two
+sources, because no single one carries both halves. The backend itself is in [VictoriaTraces](victoriatraces.md), and how spans reach both stores is in [Tracing architecture](architecture.md).
 
-| Fact | Value |
-|------|-------|
-| **Status** | Deployed |
-| **Topology source** | VictoriaTraces dependency API — `/select/jaeger/api/dependencies` |
-| **Per-edge RED source** | ClickHouse self-join over `otel.otel_traces` |
-| **Dashboard** | **Service Graph** (`uid: service-graph`), folder *Microservices / Golden Signals* |
-| **Manifests** | [`grafana-dashboard-service-graph.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-service-graph.yaml), [`service-graph.json`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json) |
-| **Decision record** | [ADR-059](../../decisions/adr/ADR-059-retire-tempo/README.md) |
-| **Measured** | 34 dependency-API edges, 24 ClickHouse service→service edges (2026-08-25, Kind) |
+## Why it exists
 
-## Why there are two sources
+### Why there are two sources
 
 Tempo produced a service map from per-edge **metrics**: a `service_graph`
 processor paired client and server spans and emitted `callCount`, failure and
@@ -26,15 +20,17 @@ retired that producer, and the replacement splits in two:
 
 | Question | Answer comes from | What it cannot tell you |
 |----------|-------------------|-------------------------|
-| What is the shape of the system right now? | VictoriaTraces dependency API | Nothing about failure or latency — the API returns `callCount` only |
-| How is one specific edge doing? | ClickHouse self-join | Nothing in PromQL — it is a query, not a series, so it cannot back an alert |
+| What is the shape of the system right now? | VictoriaTraces dependency API | Nothing about failure or latency: the API returns `callCount` only |
+| How is one specific edge doing? | ClickHouse self-join | Nothing in PromQL: it is a query, not a series, so it cannot back an alert |
 
 That split is the deliberate trade recorded in the ADR: no new component on the
 collector's hot path, at the cost of per-edge alerting. If per-edge alerting ever
 becomes a real requirement rather than a hypothetical, the ADR names the
 `service_graph` connector as the thing to adopt.
 
-## Architecture
+## How it works
+
+### Architecture
 
 ```mermaid
 flowchart LR
@@ -66,11 +62,11 @@ flowchart LR
   class GRAF platform
 ```
 
-## The topology half — VictoriaTraces dependency API
+### The topology half: VictoriaTraces dependency API
 
 Grafana's Jaeger datasource type has a native **Dependency graph** query
 (`queryType: dependencyGraph`); the Service Graph board's Node Graph panel uses
-it against the `victoriatraces` datasource. Nothing else is configured — the
+it against the `victoriatraces` datasource. Nothing else is configured: the
 datasource already carries `nodeGraph.enabled: true`.
 
 Three properties matter in practice:
@@ -78,7 +74,7 @@ Three properties matter in practice:
 - **It is derived, not stored.** VictoriaTraces recomputes edges from spans in a
   background task on a **1-minute** interval.
 - **It is therefore not retroactive.** A freshly rebuilt cluster shows an empty
-  graph until traffic flows — during the 2026-08-24 rebuild it returned **0
+  graph until traffic flows: during the 2026-08-24 rebuild it returned **0
   edges for eleven minutes** before the first task run. An empty map is not
   evidence of a broken map.
 - **It includes database edges.** `checkout -> checkout:postgresql`,
@@ -86,7 +82,7 @@ Three properties matter in practice:
   spans that carry `db.system`. This is why the API reports more edges (34) than
   the service→service SQL below (24).
 
-## The per-edge half — the ClickHouse self-join
+### The per-edge half: the ClickHouse self-join
 
 An edge is a parent span and its child: the caller's `Client` span and the
 callee's `Server` span, joined on `TraceId` plus `ParentSpanId → SpanId`.
@@ -129,13 +125,14 @@ Result on the Kind cluster, 2026-08-25, immediately after the K0–K6 gate:
 │ payment                │ mockpay         │         5 │      0 │ 165.46 │
 └────────────────────────┴─────────────────┴───────────┴────────┴────────┘
 ```
+
 (24 rows; the seven largest shown.)
 
-### Four things to know before trusting a number here
+#### Four things to know before trusting a number here
 
 - **`failed` reads 0 across every edge today, and that is a measurement, not a
   bug.** It counts spans whose status is `Error`. Verified on this cluster:
-  **zero** `Server`-kind spans have *ever* carried `StatusCode = 'Error'` — the
+  **zero** `Server`-kind spans have *ever* carried `StatusCode = 'Error'`. The
   services record HTTP status as an attribute and leave span status `Unset`, even
   for a 4xx. The only Error spans on the platform are `Client`-kind: the edge's
   egress to Grafana returning 401 during its own login flow, and one Valkey
@@ -154,30 +151,25 @@ Result on the Kind cluster, 2026-08-25, immediately after the K0–K6 gate:
   call to Grafana or Temporal UI is invisible here even though the gateway
   recorded the `Client` span.
 
-### Cost
-
-The join scans `otel.otel_traces` twice with no materialized columns or skip
-indexes for it. That is acceptable for an interactive deep dive over hours;
-it is *not* something to point a 30-second dashboard refresh at over 90 days.
-Keep the time picker tight.
-
 ## Operations
 
 **Open it:** Grafana → *Microservices / Golden Signals* → **Service Graph**.
 
 **The map is empty.**
 
-1. Confirm traffic exists at all — the Node Graph is derived from spans, so no
+1. Confirm traffic exists at all. The Node Graph is derived from spans, so no
    spans means no map.
 2. Wait one minute. The background task interval is 1 minute and it is not
    retroactive.
 3. Query the API directly to separate a data problem from a panel problem:
+
    ```bash
    kubectl port-forward -n monitoring svc/grafana-service 3000:3000
    curl -s -u admin:<pw> \
      "http://localhost:3000/api/datasources/proxy/uid/victoriatraces/api/dependencies?endTs=$(date +%s000)&lookback=86400000" \
      | jq '.data | length'
    ```
+
    A number greater than zero here with an empty panel is a panel problem.
 
 **The table is empty or slow.** Narrow the time range first. To run the query
@@ -189,13 +181,30 @@ kubectl port-forward -n monitoring svc/clickhouse-clickhouse 8123:8123
 curl -s "http://<user>:<pw>@localhost:8123/" --data-binary @query.sql
 ```
 
-Note the cluster's ClickHouse user is **not** the local-stack one — compose uses
+The cluster's ClickHouse user is **not** the local-stack one: compose uses
 `default:otel`, the cluster reads `secret/clickhouse-credentials`.
 
-## References
+## On this platform
 
-- [ADR-059 — Retire Tempo](../../decisions/adr/ADR-059-retire-tempo/README.md) — the decision, its trade, and when to re-open it
-- [VictoriaTraces](victoriatraces.md) — the backend and its Jaeger-API surface
-- [Tracing architecture](architecture.md) — how spans reach both stores
-- [ClickHouse](../../databases/clickhouse/README.md) — the OTel schema and retention ([schema-and-queries](../../databases/clickhouse/schema-and-queries.md))
-- [Grafana](../grafana/README.md) — datasources, dashboards and how they are provisioned
+The service graph is deployed. The dashboard is **Service Graph** (`uid: service-graph`), in the folder *Microservices / Golden Signals*.
+Its topology source is the VictoriaTraces dependency API, `/select/jaeger/api/dependencies`. Its per-edge RED source is the ClickHouse self-join over `otel.otel_traces`.
+Measured: 34 dependency-API edges, 24 ClickHouse service→service edges (2026-08-25, Kind).
+
+| Object | File |
+|---|---|
+| Dashboard manifest | [`kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-service-graph.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-service-graph.yaml) |
+| Dashboard JSON | [`kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json) |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Cost of the self-join | The join scans `otel.otel_traces` twice with no materialized columns or skip indexes for it. That is acceptable for an interactive deep dive over hours; it is *not* something to point a 30-second dashboard refresh at over 90 days. Keep the time picker tight. |
+
+## Related
+
+- [ADR-059: Retire Tempo](../../decisions/adr/ADR-059-retire-tempo/README.md): the decision, its trade, and when to re-open it
+- [VictoriaTraces](victoriatraces.md): the backend and its Jaeger-API surface
+- [Tracing architecture](architecture.md): how spans reach both stores
+- [ClickHouse](../../databases/clickhouse/README.md): the OTel schema and retention ([schema-and-queries](../../databases/clickhouse/schema-and-queries.md))
+- [Grafana](../grafana/README.md): datasources, dashboards and how they are provisioned

@@ -10,7 +10,7 @@ manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/m
 Goroutine count exceeds 1,000 AND is steadily increasing for 15 minutes.
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Diagnosis
 ### Possible causes

@@ -11,7 +11,7 @@ keys, or other values that are still not dynamic.
 | Rotation type | Current status |
 |---|---|
 | KV v2 static secret | Deployed today |
-| Database static role (ADR-025, ADR-089) | Deployed for all ten service runtime logins — not a KV secret; rotate with `bao write -f database/rotate-role/<svc>-runtime` per the [service password rotation runbook](../postgresql/rotate-cnpg-service-password.md). Migrator, `db_authz`, Temporal and Keycloak passwords stay KV static and follow this page. See [OpenBAO architecture §5.2](../../security/openbao.md#static-roles-and-planned-dynamic-credentials) |
+| Database static role (ADR-025, ADR-089) | Deployed for all ten service runtime logins — not a KV secret; rotate with `bao write -f database/rotate-role/<svc>-runtime` per the [service password rotation runbook](../postgresql/rotate-cnpg-service-password.md). Migrator, `db_authz`, Temporal and Keycloak passwords stay KV static and follow this page. See [OpenBAO architecture § Static roles and planned dynamic credentials](../../security/openbao.md#static-roles-and-planned-dynamic-credentials) |
 
 ## Generic rotation flow
 

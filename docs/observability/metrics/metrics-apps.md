@@ -1,5 +1,7 @@
 ---
+type: reference
 summary: "Request rate, error and duration metrics describe the behavior of deployed Go services."
+verified: ""
 ---
 
 # Application metrics (RED)
@@ -11,26 +13,40 @@ cutover these metrics are **pushed over OTLP** (no `/metrics` scrape); names and
 labels follow OpenTelemetry semantic conventions. For methodology theory, the
 stack, and the other layers, start at the [metrics hub](README.md).
 
-| | |
-|---|---|
-| **Source** | OTLP push — each service's OTel SDK (`pkg/obsx`) exports to `otel-collector`; **no app `/metrics` scrape** |
-| **Core metric** | `http_server_request_duration_seconds` (histogram) — single source of RED |
-| **East-west** | gRPC RED on the *same* OTLP stream via `pkg/obsx` / `pkg/grpcx` |
-| **App labels** | `http_request_method`, `http_route`, `http_response_status_code` |
-| **Provenance** | `app` / `namespace` from OTLP resource attributes + vmagent relabel |
-| **Correlation** | `trace_id` field in VictoriaLogs + VictoriaTraces (exemplars lost — [D-14](../../decisions/rfc/RFC-0014/README.md)) |
-| **Dashboard** | Microservices dashboard (see [§ Dashboard](#dashboard)) |
-| **Runbooks** | [`../runbooks/microservices/README.md`](../../runbooks/services/README.md) (one file per alert + workflows & tuning) |
+## Sources and labels
 
----
+| Item | Value |
+|---|---|
+| Source | OTLP push: each service's OTel SDK (`pkg/obsx`) exports to `otel-collector`; **no app `/metrics` scrape** |
+| Core metric | `http_server_request_duration_seconds` (histogram), the single source of RED |
+| East-west | gRPC RED on the *same* OTLP stream via `pkg/obsx` / `pkg/grpcx` |
+| App labels | `http_request_method`, `http_route`, `http_response_status_code` |
+| Provenance | `app` / `namespace` from OTLP resource attributes + vmagent relabel |
+| Correlation | `trace_id` field in VictoriaLogs + VictoriaTraces (exemplars lost: [D-14](../../decisions/rfc/RFC-0014/README.md)) |
+| Dashboard | Microservices dashboard (see [Dashboard](#dashboard)) |
+| Runbooks | [Service runbooks](../../runbooks/services/README.md) (one file per alert + workflows & tuning) |
+
+**Note:** For service authors, instrument names, cardinality rules, business
+metric authoring, and middleware wiring are canonical in
+[**Application metrics**](../instrumentation/metrics.md). This page keeps the
+**platform view**: alert map, dashboards, troubleshooting, and manifest paths.
+
+Microservices are measured with the **RED method** on a single OTLP-exported
+histogram (`http_server_request_duration_seconds`). East-west gRPC follows the
+same model on `rpc_*` instruments. For the full authoring reference (HTTP RED,
+labels, DB client metrics, gRPC, business metrics, instrumentation wiring, and
+correlation workflow), see [**Application metrics**](../instrumentation/metrics.md).
+
+Per-service business instrument catalog (all 34 shipped metrics):
+[Application metrics catalog](metrics-catalog.md).
 
 ## Learning path
 
-1. **RED on one histogram** — read [Application metrics](../instrumentation/metrics.md) (authoring), then this doc for alerts/dashboards.
-2. **East-west gRPC** — [Application metrics § gRPC](../instrumentation/metrics.md) (authoring); alert map below for on-call.
-3. **Runtime USE** — [Availability heartbeat](#availability--the-heartbeat-not-up) + [Memory leak & GC](#memory-leak--gc-diagnosis) (platform ops).
-4. **App-side DB** — [Application metrics § Database client](../instrumentation/metrics.md); server-side [PostgreSQL runbooks](../../runbooks/postgresql/README.md).
-5. **When an alert fires** — open the matching file in [`runbooks/microservices/`](../../runbooks/services/README.md); use its [investigation workflows](../../runbooks/services/README.md#investigation-workflows) for cross-signal triage.
+1. **RED on one histogram**: read [Application metrics](../instrumentation/metrics.md) (authoring), then this page for alerts/dashboards.
+2. **East-west gRPC**: [Application metrics, gRPC](../instrumentation/metrics.md) (authoring); alert map below for on-call.
+3. **Runtime USE**: [Availability heartbeat](#availability-the-heartbeat-not-up) + [Memory leak & GC](#memory-leak--gc-diagnosis) (platform ops).
+4. **App-side DB**: [Application metrics, database client](../instrumentation/metrics.md); server-side [PostgreSQL runbooks](../../runbooks/postgresql/README.md).
+5. **When an alert fires**: open the matching file in the [service runbooks](../../runbooks/services/README.md); use its [investigation workflows](../../runbooks/services/README.md#investigation-workflows) for cross-signal triage.
 
 ## Signal → alert map
 
@@ -54,23 +70,7 @@ stack, and the other layers, start at the [metrics hub](README.md).
 | Pool waits | `pgxpool_empty_acquire_total` | `PgxPoolAcquireWaitHigh` | [PgxPoolAcquireWaitHigh](../../runbooks/services/PgxPoolAcquireWaitHigh.md) |
 | Connect failures | `pgx_pool_connect_failures_total` | `PgxPoolConnectFailures` | [PgxPoolConnectFailures](../../runbooks/services/PgxPoolConnectFailures.md) |
 
-Full catalog: [alert-catalog §1](../alerting/alert-catalog.md#1-microservices-red-metrics).
-
----
-
-> **Service authors:** instrument names, cardinality rules, business metric
-> authoring, and middleware wiring are canonical in
-> [**Application metrics**](../instrumentation/metrics.md). This doc keeps the **platform
-> view** — alert map, dashboards, troubleshooting, and manifest paths.
-
-Microservices are measured with the **RED method** on a single OTLP-exported
-histogram (`http_server_request_duration_seconds`). East-west gRPC follows the
-same model on `rpc_*` instruments. For the full authoring reference (HTTP RED,
-labels, DB client metrics, gRPC, business metrics, instrumentation wiring, and
-correlation workflow), see [**Application metrics**](../instrumentation/metrics.md).
-
-Per-service business instrument catalog (all 34 shipped metrics):
-[metrics-catalog.md](metrics-catalog.md).
+Full catalog: [Alert catalog, microservices](../alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Memory leak & GC diagnosis
 
@@ -80,18 +80,18 @@ The Go Runtime row of the dashboard supports systematic diagnosis:
 |--------|------------|-------------|-----------|--------|
 | ↑↑↑ | → | used ≈ goal | **Heap leak** | Caches without eviction, global maps, unclosed resources |
 | →/↑ | ↑↑↑ | → | **Goroutine leak** | Forgotten `defer cancel()`, unclosed channels, blocking ops |
-| ↑↓ | ↑↓ | used ≈ goal | **High load** (OK) | Traffic up, app coping — not a leak |
+| ↑↓ | ↑↓ | used ≈ goal | **High load** (OK) | Traffic up, app coping (not a leak) |
 | → | → | headroom | **Healthy** | No action |
 
 Workflow: watch `go_memory_used_bytes` and cAdvisor
-`container_memory_working_set_bytes` — sustained climb ⇒ heap leak; watch
-`go_goroutine_count` — steady climb ⇒ goroutine leak; confirm GC pressure by
+`container_memory_working_set_bytes` (sustained climb ⇒ heap leak); watch
+`go_goroutine_count` (steady climb ⇒ goroutine leak); confirm GC pressure by
 comparing `go_memory_used_bytes` against `go_memory_gc_goal_bytes` (persistently
 within a few percent means the collector is running back-to-back). The
 `MicroserviceGCThrash` alert encodes exactly this used-vs-goal comparison, since
 no GC-pause metric exists.
 
-## Availability — the heartbeat, not `up`
+## Availability: the heartbeat, not `up`
 
 Under OTLP push there is **no `up{job="microservices"}`** (that series was a
 scrape artifact). Liveness is derived from the runtime heartbeat: `go_goroutine_count`
@@ -105,7 +105,7 @@ count by (app, namespace, k8s_pod_name) (go_goroutine_count{app!=""})
 ```
 
 VictoriaMetrics keeps returning the last sample for ~5 m (staleness window), so
-detection **lags a pod kill by about 5 minutes** — accepted in RFC-0014 D-4 and
+detection **lags a pod kill by about 5 minutes**. This is accepted in RFC-0014 D-4 and
 verified by the P3 pod-kill test in local-stack; the live-cluster pod-kill
 drill is still pending on the RFC-0014 tracker. The push pipeline itself is now an availability
 dependency, so a collector export-failure alert
@@ -118,11 +118,11 @@ Two dashboards consume this layer. The **Microservices dashboard** (RED + Golden
 Signals) groups panels into: Overview & key metrics, Traffic & requests, Errors
 & performance, Go runtime & HTTP I/O, and **gRPC East-West (RED)** (server/client
 RPS, error rate, P95 by `rpc_method`). The **Business KPIs dashboard**
-(`business-otel-local`, RFC-0017) adds one collapsible **row per domain** —
-Payments, Orders/Saga, Product, Cart, Shipping, User, Review, Notification,
-Checkout — built from the hand-declared Business instruments (decline
+(`business-otel-local`, RFC-0017) adds one collapsible **row per domain**
+(Payments, Orders/Saga, Product, Cart, Shipping, User, Review, Notification,
+Checkout), built from the hand-declared Business instruments (decline
 rate, saga outcomes, AOV, cache hit-ratio, promo redemptions, …). The
-local-stack ships both under `local-stack/observability/grafana/dashboards/`;
+local-stack ships both (the folder is in [Where it lives](#where-it-lives));
 the cluster twins render from the `mop`/helm charts.
 
 Which metric powers which panels:
@@ -140,9 +140,9 @@ Variables: `$DS_PROMETHEUS`, `$namespace`, `$app` (cascades from `$namespace`,
 keyed off `go_goroutine_count`), `$rate`. See
 [Grafana Dashboard Guide](../grafana/dashboard-reference.md) and
 [Variables & Regex Guide](../grafana/variables.md). For `$rate` vs `$__range` and
-counter-reset handling, see the [PromQL Guide](promql-guide.md).
+counter-reset handling, see the [PromQL guide](promql-guide.md).
 
-## Troubleshooting — cardinality
+## Troubleshooting cardinality
 
 Symptoms: slow PromQL, high-cardinality warnings, high VictoriaMetrics memory.
 
@@ -157,36 +157,43 @@ routes bounded; the vmagent resource-attr allowlist blocks
 `service.instance.id` / `process.pid` re-minting; never put raw IDs, emails, or
 IPs in labels.
 
-## Manifest index
+## Where it lives
 
 The app metrics now arrive by **OTLP push**, so this layer owns the ingest and
 consumer config, not a scrape config. The alert and recording rules that consume
 these metrics are catalogued (with counts and production impact) in the
 [Alert Catalog](../alerting/alert-catalog.md).
 
-| Manifest (under `kubernetes/infra/configs/observability/`) | Purpose |
+| Object | File |
 |------|---------|
-| `victoriametrics/vmagent.yaml` | OTLP ingest args (`usePrometheusNaming`, resource-attr allowlist) + `service_name→app` / `k8s_namespace_name→namespace` relabel |
-| `prometheusrules/microservices/recording-rules.yaml` | RED/latency/Apdex/bandwidth + gRPC pre-aggregation under the `app:` / `app_route:` prefixes |
-| `prometheusrules/microservices/alerts.yaml` | RED/Golden + runtime + D-4 heartbeat-absence + collector-pipeline alerts |
+| OTLP ingest args (`usePrometheusNaming`, resource-attr allowlist) + `service_name→app` / `k8s_namespace_name→namespace` relabel | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml) |
+| RED/latency/Apdex/bandwidth + gRPC pre-aggregation under the `app:` / `app_route:` prefixes | [`kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/recording-rules.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/recording-rules.yaml) |
+| RED/Golden + runtime + D-4 heartbeat-absence + collector-pipeline alerts | [`kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml) |
+| The local-stack copies of the Microservices dashboard and the Business KPIs dashboard | [`local-stack/observability/grafana/dashboards/`](repo:homelab/local-stack/observability/grafana/dashboards/) |
 
 The `otel-collector` deployment (metrics pipeline) and the SDK exporter config
 live with the [OpenTelemetry](../opentelemetry/README.md) setup. There is no app
-`ServiceMonitor` — scrape configs remain only for infra exporters.
+`ServiceMonitor`: scrape configs remain only for infra exporters.
 
-- **Alerts + recording rules** — see
-  [Alert Catalog → Microservices](../alerting/alert-catalog.md#1-microservices-red-metrics)
+- **Alerts + recording rules**: see
+  [Alert Catalog → Microservices](../alerting/alert-catalog.md#microservices-red-metrics)
   and [Alerting Strategy](../alerting/README.md#layer-1-threshold-alerts-immediate-detection).
-- **SLOs** — rendered per service by the `slo` chart (a `<service>-slo`
+- **SLOs**: rendered per service by the `slo` chart (a `<service>-slo`
   HelmRelease, not a repo path) and expanded by Sloth into recording rules; the
   chart's own `PrometheusRule` carries the burn-rate alerts. See [SLO docs](../../reliability/slo/README.md).
 
-Runbooks: [`runbooks/microservices/README.md`](../../runbooks/services/README.md) (per alert, plus workflows & tuning).
+Runbooks: [service runbooks](../../runbooks/services/README.md) (per alert, plus workflows & tuning).
 
-## References
+## Related
 
-- [Metrics hub](README.md) · [Infrastructure metrics (USE)](metrics-infra.md) · [Database metrics](../../databases/postgresql/monitoring/README.md)
-- [OpenTelemetry setup](../opentelemetry/README.md) · [RFC-0014: full OpenTelemetry adoption](../../decisions/rfc/RFC-0014/README.md)
-- [API → gRPC runtime model](../../services/communication.md#grpc-runtime-model) · [API reference](../../services/communication.md)
-- [PromQL Guide](promql-guide.md) · [SLO Documentation](../../reliability/slo/README.md)
-- [Grafana Dashboard Guide](../grafana/dashboard-reference.md) · [Variables & Regex Guide](../grafana/variables.md)
+- [Metrics hub](README.md)
+- [Infrastructure metrics (USE)](metrics-infra.md)
+- [Database metrics](../../databases/postgresql/monitoring/README.md)
+- [OpenTelemetry setup](../opentelemetry/README.md)
+- [RFC-0014: full OpenTelemetry adoption](../../decisions/rfc/RFC-0014/README.md)
+- [API → gRPC runtime model](../../services/communication.md#grpc-runtime-model)
+- [API reference](../../services/communication.md)
+- [PromQL guide](promql-guide.md)
+- [SLO Documentation](../../reliability/slo/README.md)
+- [Grafana Dashboard Guide](../grafana/dashboard-reference.md)
+- [Variables & Regex Guide](../grafana/variables.md)

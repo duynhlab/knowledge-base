@@ -212,7 +212,7 @@ Rollout guidance for `failurePolicy`:
   folder. No vendored JSON, so nothing to drift: the same reasoning as
   cert-manager's chart-native ServiceMonitor.
 - **Alerts**: 4, in `prometheusrules/kyverno/alerts.yaml`,
-  catalogued at [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission)
+  catalogued at [`alert-catalog.md` § Kyverno admission](../observability/alerting/alert-catalog.md#kyverno-admission)
   with one runbook each under [`runbooks/kyverno/`](../runbooks/kyverno/README.md).
 - **Logs**: nothing to wire. Vector tails every pod that does not carry
   `platform.duynhlab.dev/otlp-logs=true`, so Kyverno's stdout is already in
@@ -626,7 +626,7 @@ and `monitoring-local`) so they can be re-pushed without restarting Kyverno.
 - Exception registry and workflow: [`docs/security/policy-exceptions.md`](policy-exceptions.md)
 - The operative manifest contract every change must satisfy: `AGENTS.md` § Kyverno admission rules
 - Security area hub: [`docs/security/README.md`](README.md)
-- Alert rows and runbooks: [`alert-catalog.md` § 6b](../observability/alerting/alert-catalog.md#6b-kyverno-admission) · [`runbooks/kyverno/`](../runbooks/kyverno/README.md)
+- Alert rows and runbooks: [`alert-catalog.md` § Kyverno admission](../observability/alerting/alert-catalog.md#kyverno-admission) · [`runbooks/kyverno/`](../runbooks/kyverno/README.md)
 
 ### External references
 

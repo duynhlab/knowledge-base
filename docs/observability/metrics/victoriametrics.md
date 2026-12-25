@@ -1,21 +1,20 @@
 ---
-summary: "The VictoriaMetrics Operator manages the platform's metrics stack through Kubernetes custom resources."
+type: explanation
+summary: "Explains how the VictoriaMetrics Operator runs the metrics stack, why two CRD sets are required, and what is deployed."
+verified: ""
 ---
 
 # VictoriaMetrics operator stack
 
-This platform uses the **VictoriaMetrics Operator** to manage the metrics stack (and related VM CRs such as VLSingle) via Kubernetes CRDs. It replaces the previous `kube-prometheus-stack` (Prometheus server + Prometheus Operator) with a fully operator-managed setup that provides lower resource usage, Prometheus API compatibility, and consistent configuration across environments.
+This platform uses the **VictoriaMetrics Operator** to manage the metrics stack (and related VM CRs such as VLSingle) via Kubernetes CRDs. This page explains the architecture, the two CRD sets and the deployed components. The commands that check the stack, and the fixes for known errors, are in [Check the VictoriaMetrics operator stack](victoriametrics-checks.md).
 
-| | |
-|---|---|
-| **Operator** | `victoria-metrics-operator` (namespace `monitoring`) |
-| **Metrics** | VMSingle `:8428`, VMAgent `:8429` |
-| **Alerting** | VMAlert + VMAlertmanager |
-| **Logs** | VLSingle `:9428` — ops: [logging/victorialogs.md](../logging/victorialogs.md) (not duplicated here) |
-| **Access control** | None (Kind) — [VMAuth planned](#vmauth--vmauth-planned) |
-| **Dual CRDs** | `prometheus-operator-crds` + VM Operator auto-converter |
+## Why it exists
 
-## Architecture
+The operator stack replaces the previous `kube-prometheus-stack` (Prometheus server + Prometheus Operator) with a fully operator-managed setup that provides lower resource usage, Prometheus API compatibility, and consistent configuration across environments.
+
+## How it works
+
+### Architecture
 
 ```mermaid
 flowchart TD
@@ -104,13 +103,11 @@ flowchart TD
     class VLSingle log;
 ```
 
----
-
-## Understanding the Two CRD Sets
+### Understanding the two CRD sets
 
 This is the most important concept to understand. The cluster runs **two separate sets of CRDs** from two different organizations, and both are required.
 
-### Set 1: Prometheus CRDs (`monitoring.coreos.com/v1`)
+#### Set 1: Prometheus CRDs (`monitoring.coreos.com/v1`)
 
 **Installed by**: `prometheus-operator-crds` Helm chart (from `prometheus-community`)
 
@@ -125,27 +122,27 @@ This is the most important concept to understand. The cluster runs **two separat
 | `scrapeconfigs.monitoring.coreos.com` | ScrapeConfig | Declares custom scrape configurations |
 | `alertmanagerconfigs.monitoring.coreos.com` | AlertmanagerConfig | Declares alert routing configuration |
 
-**Who creates resources using these CRDs** (12+ files in this repo):
+**Who creates resources using these CRDs** (12+ files):
 
-| Resource | File | Creator |
-|----------|------|---------|
-| `ServiceMonitor/external-secrets` | `configs/observability/metrics/servicemonitors/external-secrets.yaml` | Manual (platform team) |
-| `ServiceMonitor/otel-collector` | `configs/observability/metrics/servicemonitors/otel-collector.yaml` | Manual (platform team) — the collector's self-metrics on `:8888` |
-| `ServiceMonitor/envoy-gateway-controller` | `configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml` | Manual (platform team) — control-plane metrics on the `metrics` port `:19001` |
-| `PodMonitor/envoy-gateway-proxy` | `configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml` | Manual (platform team) — data-plane `envoy_*` stats on `:19001` `/stats/prometheus` |
-| `ServiceMonitor/kube-apiserver` | `configs/observability/metrics/servicemonitors/kube-apiserver.yaml` | Manual (platform team) |
-| `PrometheusRule` (PostgreSQL, many) | `configs/observability/metrics/prometheusrules/postgres/` (`cnpg/`, `cnpg-platform-db/`) | Manual (platform team) |
-| `PrometheusRule/postgres-backup-alerts` | `configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml` | Manual (platform team) |
-| `ServiceMonitor` (valkey) | Created at runtime by Helm chart | Valkey chart (`serviceMonitor.enabled: true`) |
-| `PodMonitor` (CNPG per cluster) | `configs/databases/clusters/{platform-db,product-db}/monitoring/podmonitor.yaml` | Manual (platform team) |
-| `PrometheusRule` (SLO rules) | Created at runtime by Sloth | Sloth Operator (from PrometheusServiceLevel) |
+| Resource | Creator |
+|---|---|
+| `ServiceMonitor/external-secrets` | Manual (platform team) |
+| `ServiceMonitor/otel-collector` | Manual (platform team): the collector's self-metrics on `:8888` |
+| `ServiceMonitor/envoy-gateway-controller` | Manual (platform team): control-plane metrics on the `metrics` port `:19001` |
+| `PodMonitor/envoy-gateway-proxy` | Manual (platform team): data-plane `envoy_*` stats on `:19001` `/stats/prometheus` |
+| `ServiceMonitor/kube-apiserver` | Manual (platform team) |
+| `PrometheusRule` (PostgreSQL, many) | Manual (platform team) |
+| `PrometheusRule/postgres-backup-alerts` | Manual (platform team) |
+| `ServiceMonitor` (valkey) | Valkey chart (`serviceMonitor.enabled: true`). Created at runtime by Helm chart |
+| `PodMonitor` (CNPG per cluster) | Manual (platform team) |
+| `PrometheusRule` (SLO rules) | Sloth Operator (from PrometheusServiceLevel). Created at runtime by Sloth |
 
 **Why these CRDs are required**:
 1. Third-party Helm charts (Valkey, CloudNativePG, etc.) only know how to create `ServiceMonitor` resources. They have no concept of VictoriaMetrics CRDs.
 2. The Sloth SLO operator generates `PrometheusRule` resources. It does not support VMRule.
 3. These are the de-facto standard for Kubernetes monitoring. Keeping them means compatibility with thousands of Helm charts.
 
-### Set 2: VictoriaMetrics CRDs (`operator.victoriametrics.com/v1beta1` and `v1`)
+#### Set 2: VictoriaMetrics CRDs (`operator.victoriametrics.com/v1beta1` and `v1`)
 
 **Installed by**: `victoria-metrics-operator` Helm chart (from VictoriaMetrics OCI registry)
 
@@ -167,19 +164,19 @@ This is the most important concept to understand. The cluster runs **two separat
 | `vmauths.operator.victoriametrics.com` | VMAuth | Authentication/routing proxy |
 | `vmusers.operator.victoriametrics.com` | VMUser | User access definitions |
 
-**Who creates resources using these CRDs** (7 files in this repo):
+**Who creates resources using these CRDs** (7 files):
 
-| Resource | File | Purpose |
-|----------|------|---------|
-| `VMSingle/victoria-metrics` | `configs/observability/metrics/victoriametrics/vmsingle.yaml` | Metrics storage |
-| `VMAgent/victoria-metrics` | `configs/observability/metrics/victoriametrics/vmagent.yaml` | Metrics scraping |
-| `VMAlert/victoria-metrics` | `configs/observability/metrics/victoriametrics/vmalert.yaml` | Rule evaluation |
-| `VMAlertmanager/victoria-metrics` | `configs/observability/metrics/victoriametrics/vmalertmanager.yaml` | Alert routing |
-| `VLSingle/victoria-logs` | `configs/observability/logging/victorialogs/vlsingle.yaml` | Log storage |
-| `VTSingle/victoria-traces` | `configs/observability/tracing/victoriatraces/vtsingle.yaml` | Trace storage (pilot) |
-| `VMNodeScrape/kubelet-{cadvisor,volume-stats}` | `configs/observability/metrics/victoriametrics/vmnodescrape-kubelet.yaml` | Kubelet cAdvisor + volume-stats scraping (2 CRs) |
+| Resource | Purpose |
+|---|---|
+| `VMSingle/victoria-metrics` | Metrics storage |
+| `VMAgent/victoria-metrics` | Metrics scraping |
+| `VMAlert/victoria-metrics` | Rule evaluation |
+| `VMAlertmanager/victoria-metrics` | Alert routing |
+| `VLSingle/victoria-logs` | Log storage |
+| `VTSingle/victoria-traces` | Trace storage (pilot) |
+| `VMNodeScrape/kubelet-{cadvisor,volume-stats}` | Kubelet cAdvisor + volume-stats scraping (2 CRs) |
 
-**VLSingle** (log storage) uses the same Operator but is documented in [VictoriaLogs (logging)](../logging/victorialogs.md) — ingest paths, [Vector](../logging/vector.md), endpoints, and troubleshooting are not duplicated here.
+**VLSingle** (log storage) uses the same Operator but is documented in [VictoriaLogs (logging)](../logging/victorialogs.md): ingest paths, [Vector](../logging/vector.md), endpoints, and troubleshooting are not duplicated here.
 
 Additionally, the VM Operator **auto-creates** VM resources by converting Prometheus CRDs:
 
@@ -190,7 +187,7 @@ Additionally, the VM Operator **auto-creates** VM resources by converting Promet
 | `PrometheusRule` under `postgres/cnpg/`, `cnpg-platform-db/` | Corresponding `VMRule` per resource |
 | ...all other Prometheus resources | ...corresponding VM resources |
 
-### Auto-Conversion Flow
+#### Auto-conversion flow
 
 ```mermaid
 flowchart LR
@@ -228,7 +225,7 @@ flowchart LR
     class VMAgent metric;
 ```
 
-**Operator configuration** controlling this behavior (from `victoria-metrics-operator.yaml`):
+**Operator configuration** controlling this behavior (from the `victoria-metrics-operator` HelmRelease):
 
 ```yaml
 operator:
@@ -238,36 +235,307 @@ operator:
   enable_converter_ownership: true
 ```
 
-### Why You Cannot Remove Either Set
+#### Why you cannot remove either set
 
 | If you remove... | What breaks |
 |------------------|-------------|
 | Prometheus CRDs | Valkey chart fails (`no matches for kind "ServiceMonitor"`), Sloth fails, all your ServiceMonitor/PodMonitor/PrometheusRule YAML files fail to apply |
 | VictoriaMetrics CRDs | VMSingle, VMAgent, VMAlert, VMAlertmanager, VLSingle all disappear. No metrics storage, no scraping, no alerting, no logs |
 
----
+### Data flow
 
-## Components
+#### Metrics flow
+
+```mermaid
+flowchart LR
+    subgraph sources ["Metric Sources"]
+        Apps["Microservices<br/>OTLP push (RFC-0014)"]
+        PG["PostgreSQL<br/>CNPG built-in :9187"]
+        ESO["External Secrets<br/>/metrics"]
+        OTelSvc["OTel Collector<br/>/metrics :8888"]
+    end
+
+    subgraph promCRD ["Prometheus CRDs (your YAML)"]
+        PM1["PodMonitor<br/>CNPG per cluster"]
+        SM2["ServiceMonitor<br/>otel-collector"]
+    end
+
+    subgraph autoConv ["VM Operator auto-converts"]
+        VMPS1["VMPodScrape<br/>CNPG per cluster"]
+        VMSS2["VMServiceScrape<br/>otel-collector"]
+    end
+
+    subgraph vmStack ["VM Stack"]
+        VMAgent_f["VMAgent"]
+        VMSingle_f["VMSingle<br/>:8428"]
+    end
+
+    subgraph viz ["Visualization"]
+        Grafana_f["Grafana<br/>:3000"]
+    end
+
+    PM1 --> VMPS1
+    SM2 --> VMSS2
+
+    VMPS1 --> VMAgent_f
+    VMSS2 --> VMAgent_f
+
+    VMAgent_f -->|"remote write"| VMSingle_f
+    VMSingle_f -->|"PromQL / MetricsQL"| Grafana_f
+
+    Apps -->|"OTLP push :8429"| VMAgent_f
+    PG -->|scrape| VMAgent_f
+    ESO -->|scrape| VMAgent_f
+    OTelSvc -->|scrape| VMAgent_f
+
+    classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
+    classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
+    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
+    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
+    classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
+    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
+    classDef log fill:#d3f9d8,color:#111,stroke:#2f9e44;
+    classDef trace fill:#c5f6fa,color:#111,stroke:#0c8599;
+    classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
+    class Apps service;
+    class PG,ESO,OTelSvc external;
+    class PM1,SM2,VMPS1,VMSS2 data;
+    class VMAgent_f,VMSingle_f metric;
+    class Grafana_f platform;
+```
+
+#### Alerting flow
+
+```mermaid
+flowchart LR
+    subgraph rules ["Rule Sources"]
+        PR1["PrometheusRule<br/>postgres/* (all CNPG)"]
+        PR2["PrometheusRule<br/>postgres-backup-alerts"]
+        PR3["PrometheusRule<br/>microservices/alerts + recording-rules"]
+        SlothPR["PrometheusRule<br/>SLO rules from Sloth"]
+    end
+
+    subgraph autoConv2 ["VM Operator auto-converts"]
+        VMR1["VMRule<br/>postgres/* (all CNPG)"]
+        VMR2["VMRule<br/>postgres-backup-alerts"]
+        VMR3["VMRule<br/>microservices"]
+        VMR4["VMRule<br/>SLO rules"]
+    end
+
+    subgraph eval ["Evaluation"]
+        VMAlert_f["VMAlert<br/>evaluates every 15s"]
+        VMSingle_f2["VMSingle<br/>datasource"]
+    end
+
+    subgraph notify ["Notification"]
+        VMAMgr_f["VMAlertmanager<br/>routes alerts"]
+    end
+
+    PR1 --> VMR1
+    PR2 --> VMR2
+    PR3 --> VMR3
+    SlothPR --> VMR4
+
+    VMR1 --> VMAlert_f
+    VMR2 --> VMAlert_f
+    VMR3 --> VMAlert_f
+    VMR4 --> VMAlert_f
+
+    VMAlert_f <-->|"query metrics"| VMSingle_f2
+    VMAlert_f -->|"firing alerts"| VMAMgr_f
+
+    classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
+    classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
+    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
+    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
+    classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
+    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
+    classDef log fill:#d3f9d8,color:#111,stroke:#2f9e44;
+    classDef trace fill:#c5f6fa,color:#111,stroke:#0c8599;
+    classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
+    class PR1,PR2,PR3,SlothPR,VMR1,VMR2,VMR3,VMR4 data;
+    class VMSingle_f2 metric;
+    class VMAlert_f,VMAMgr_f platform;
+```
+
+Log ingest and query paths: [VictoriaLogs (logging)](../logging/victorialogs.md).
+
+## VMAuth / vmauth (planned)
+
+**Status:** CRDs are installed by the VictoriaMetrics Operator Helm chart; the platform does **not** ship `VMAuth` or `VMUser` manifests yet. Planned for production external API access (see [Multi-environment strategy](#multi-environment-strategy)).
+
+**vmauth** is an HTTP reverse proxy from the VictoriaMetrics ecosystem. It **authorizes**, **routes**, and **load-balances** requests to VMSingle, VMAgent, VMCluster, VictoriaLogs, or any HTTP backend.
+
+| Property | Typical value |
+|----------|----------------|
+| Default listen port | `8427` (override with `-httpListenAddr`) |
+| Config | `-auth.config=/path/to/auth/config.yml` |
+| Reload | `SIGHUP`, `/-/reload` (protect with `-reloadAuthKey` in production) |
+
+### Binary vs Operator CR
+
+| Aspect | vmauth (process) | VMAuth + VMUser (Kubernetes CRs) |
+|--------|------------------|----------------------------------|
+| What it is | Single binary / container | CRs managed by VictoriaMetrics Operator |
+| Config | YAML `auth.config` on disk or URL | Operator renders config from `VMAuth` + `VMUser` |
+| Ingress | You wire Ingress to the Service yourself | Recommended: Ingress → **VMAuth** Service |
+| When to use | VMs, bare metal, custom Helm | GitOps-first clusters (this platform) |
+
+### Platform fit
+
+- **Kind dev:** not deployed; Grafana datasources point at VMSingle/VLSingle ClusterIP directly.
+- **Production (planned):** basic/bearer auth for external PromQL and remote-write; `url_map` routing to vminsert/vmselect when using **VMCluster** (Kind uses **VMSingle** today).
+- **Skip in-cluster Grafana path:** adding VMAuth between Grafana and VMSingle only makes sense if you intentionally change datasource URLs (usually unnecessary for internal dev).
+
+### auth.config (minimal example)
+
+```yaml
+unauthorized_user:
+  url_prefix: "http://vmsingle-victoria-metrics.monitoring.svc:8428/"
+```
+
+Production: protect `/-/reload`, `/metrics`, `/flags`, `/debug/pprof`.
+
+### VMAuth + VMUser on Kubernetes
+
+1. **VMAuth** selects **VMUser** objects (selectors) and can define **Ingress** to expose vmauth.
+2. **VMUser** defines credentials and **targetRefs** (`static` `url:` or **crd** reference to `VMSingle`, `VMAgent`, VMCluster sub-resources).
+3. The operator generates Secrets and builds the vmauth configuration.
+
+### Mapping to this platform
+
+| Component | Role if VMAuth added later |
+|-----------|----------------------------|
+| VMSingle | PromQL `/api/v1/*` backend |
+| VMAgent | Scrape UI `/targets`, remote-write paths |
+| VLSingle | Logs HTTP API `:9428` |
+| Grafana | Not replaced by VMAuth for in-cluster datasource URLs by default |
+| Datasources | Point to in-cluster Services (e.g. `vmsingle-victoria-metrics:8428`) |
+
+### Grafana vs VMAuth (two security layers)
+
+| Layer | What it protects | This platform (typical) |
+|-------|------------------|---------------------|
+| **Grafana** (org roles, Teams, folders) | **Grafana UI**, dashboards, datasource access | [rbac-multi-team.md](../grafana/rbac-multi-team.md) |
+| **VMAuth / vmauth** | **HTTP APIs** (PromQL, remote write, VictoriaLogs) outside the Grafana→ClusterIP path | Ingress or direct API clients (planned) |
+
+[VMAuth does not fence the Grafana UI: the staff SSO from ADR-062 does](../grafana/rbac-multi-team.md).
+
+### Access paths
+
+```mermaid
+flowchart LR
+    subgraph current ["Current — in-cluster Grafana"]
+        browser["Browser<br/>port-forward"]
+        grafana["Grafana pod"]
+        vmSingleCur[("VMSingle ClusterIP")]
+        browser --> grafana
+        grafana -->|"datasource proxy"| vmSingleCur
+    end
+
+    subgraph planned ["Planned — external API client"]
+        client["External client"]
+        vmAuth["VMAuth :8427<br/>(planned)"]
+        vmSinglePlanned[("VMSingle :8428")]
+        client -.->|"planned: HTTPS + auth"| vmAuth
+        vmAuth -.->|"planned: PromQL proxy"| vmSinglePlanned
+    end
+
+    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
+    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
+    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
+    classDef planned fill:#fff,color:#475569,stroke:#64748b,stroke-dasharray:5 5;
+    class browser,client external;
+    class grafana platform;
+    class vmSingleCur,vmSinglePlanned metric;
+    class vmAuth planned;
+```
+
+- Grafana secures the **UI**; VMAuth secures **direct HTTP access** (scripts, other clusters, public Ingress).
+- Point Grafana datasources at VMAuth only if you want unified audit/extra auth. For Kind dev, direct VMSingle is simpler.
+
+## Multi-environment strategy
+
+The operator-managed approach scales cleanly across environments using the same CRD kinds with different values:
+
+| Area | Local (Kind) | Staging | Production |
+|---|---|---|---|
+| **Metrics storage** | VMSingle (7d, 20Gi) | VMSingle (30d, 50Gi) | VMCluster (90d, 200Gi, HA) |
+| **Scraping** | VMAgent (1 replica) | VMAgent (1 replica) | VMAgent (2 replicas) |
+| **Alerting** | VMAlert + VMAlertmanager | VMAlert + VMAlertmanager | VMAlert + VMAlertmanager |
+| **Access control** | None (local dev) | Basic | [VMAuth + VMUser](#vmauth--vmauth-planned) (RBAC + Ingress) |
+| **Logs** | VLSingle (7d, 20Gi) | VLSingle (14d, 50Gi) | VLSingle (30d, 100Gi) |
+| **Config method** | Kustomize base | Kustomize overlay | Kustomize overlay |
+
+For production, `VMCluster` replaces `VMSingle` for horizontal scaling with separate `vminsert`, `vmselect`, and `vmstorage` components.
+
+## On this platform
+
+| Area | Deployed |
+|---|---|
+| Operator | `victoria-metrics-operator` (namespace `monitoring`) |
+| Metrics | VMSingle `:8428`, VMAgent `:8429` |
+| Alerting | VMAlert + VMAlertmanager |
+| Logs | VLSingle `:9428`. Operations: [VictoriaLogs](../logging/victorialogs.md) (not duplicated here) |
+| Access control | None (Kind). [VMAuth planned](#vmauth--vmauth-planned) |
+| Dual CRDs | `prometheus-operator-crds` + VM Operator auto-converter |
+
+### File locations
+
+| Object | File |
+|---|---|
+| OCI source for the VM Operator chart | [`kubernetes/clusters/local/sources/oci/victoria-metrics-operator-oci.yaml`](repo:homelab/kubernetes/clusters/local/sources/oci/victoria-metrics-operator-oci.yaml) |
+| Helm repo for the Prometheus CRDs chart | [`kubernetes/clusters/local/sources/helm/prometheus-community.yaml`](repo:homelab/kubernetes/clusters/local/sources/helm/prometheus-community.yaml) |
+| Flux health checks (CRDs + operators) | [`kubernetes/clusters/local/controllers.yaml`](repo:homelab/kubernetes/clusters/local/controllers.yaml) |
+| Kustomization that includes all metrics controllers | [`kubernetes/infra/controllers/metrics/kustomization.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/kustomization.yaml) |
+| HelmRelease `prometheus-operator-crds`: Prometheus CRDs only | [`kubernetes/infra/controllers/metrics/prometheus-operator-crds.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/prometheus-operator-crds.yaml) |
+| HelmRelease `victoria-metrics-operator`: VM Operator (depends on CRDs) | [`kubernetes/infra/controllers/metrics/victoria-metrics-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/victoria-metrics-operator.yaml) |
+| HelmRelease: Grafana Operator | [`kubernetes/infra/controllers/metrics/grafana-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/grafana-operator.yaml) |
+| HelmRelease: Kubernetes Metrics Server | [`kubernetes/infra/controllers/metrics/metrics-server.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/metrics-server.yaml) |
+| HelmRelease: Sloth SLO Operator | [`kubernetes/infra/controllers/metrics/sloth-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/sloth-operator.yaml) |
+| Kustomization that includes `victoriametrics/` + all monitors | [`kubernetes/infra/configs/observability/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/kustomization.yaml) |
+| Kustomization of the VM custom resources | [`kubernetes/infra/configs/observability/metrics/victoriametrics/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/kustomization.yaml) |
+| `VMSingle/victoria-metrics` (metrics storage) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml) |
+| `VMAgent/victoria-metrics` (scraping) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml) |
+| `VMAlert/victoria-metrics` (rule evaluation) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmalert.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmalert.yaml) |
+| `VMAlertmanager/victoria-metrics` (alert routing) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml) |
+| `VMNodeScrape/kubelet-{cadvisor,volume-stats}` (kubelet cAdvisor) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmnodescrape-kubelet.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmnodescrape-kubelet.yaml) |
+| `VLSingle/victoria-logs` (log storage) | [`kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml) |
+| `VTSingle/victoria-traces` (trace storage, pilot) | [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml) |
+| Prometheus ServiceMonitor resources | [`kubernetes/infra/configs/observability/metrics/servicemonitors/`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/) |
+| `ServiceMonitor/external-secrets` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/external-secrets.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/external-secrets.yaml) |
+| `ServiceMonitor/otel-collector` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/otel-collector.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/otel-collector.yaml) |
+| `ServiceMonitor/envoy-gateway-controller` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml) |
+| `ServiceMonitor/kube-apiserver` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/kube-apiserver.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/kube-apiserver.yaml) |
+| Prometheus PodMonitor resources | [`kubernetes/infra/configs/observability/metrics/podmonitors/`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/) |
+| `PodMonitor/envoy-gateway-proxy` | [`kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml) |
+| Prometheus PrometheusRule resources | [`kubernetes/infra/configs/observability/metrics/prometheusrules/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/) |
+| `PrometheusRule` (PostgreSQL, many) | [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/) (`cnpg/`, `cnpg-platform-db/`) |
+| `PrometheusRule/postgres-backup-alerts` | [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml) |
+| `PodMonitor` (CNPG per cluster) | [`kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml), [`kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml) |
+| Grafana | [`kubernetes/infra/configs/observability/grafana/grafana.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana.yaml) |
+| Grafana datasources | `kubernetes/infra/configs/observability/grafana/datasource-*.yaml` |
+| Per-database PodMonitors/ServiceMonitors | `kubernetes/infra/configs/databases/clusters/*/monitoring/` |
+| Grafana metrics datasource: VM plugin → VMSingle `:8428` | [`kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml) |
+| GrafanaDashboard CRDs + JSON | [`kubernetes/infra/configs/observability/grafana/dashboards/`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/) |
 
 ### prometheus-operator-crds
 
 | Property | Value |
 |----------|-------|
-| **Chart** | `prometheus-community/prometheus-operator-crds` |
-| **HelmRelease** | `kubernetes/infra/controllers/metrics/prometheus-operator-crds.yaml` |
-| **Namespace** | monitoring |
-| **What it installs** | Prometheus CRD definitions only (no operator, no pods) |
-| **Depends on** | Nothing (deployed first) |
+| Chart | `prometheus-community/prometheus-operator-crds` |
+| Namespace | monitoring |
+| What it installs | Prometheus CRD definitions only (no operator, no pods) |
+| Depends on | Nothing (deployed first) |
 
 ### victoria-metrics-operator
 
 | Property | Value |
 |----------|-------|
-| **Chart** | `oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator` |
-| **HelmRelease** | `kubernetes/infra/controllers/metrics/victoria-metrics-operator.yaml` |
-| **Namespace** | monitoring |
-| **What it installs** | VM Operator pod + VM CRD definitions |
-| **Depends on** | `prometheus-operator-crds` (needs Prometheus CRDs to enable auto-conversion) |
+| Chart | `oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-operator` |
+| Namespace | monitoring |
+| What it installs | VM Operator pod + VM CRD definitions |
+| Depends on | `prometheus-operator-crds` (needs Prometheus CRDs to enable auto-conversion) |
 
 Key configuration:
 
@@ -279,16 +547,15 @@ admissionWebhooks:
   enabled: false                         # Disabled for local dev simplicity
 ```
 
-### VMSingle (Metrics Storage)
+### VMSingle (metrics storage)
 
 | Property | Value |
 |----------|-------|
-| **CRD** | `operator.victoriametrics.com/v1beta1 / VMSingle` |
-| **Manifest** | `kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml` |
-| **Service** | `vmsingle-victoria-metrics.monitoring.svc:8428` |
-| **VMUI** | `http://vmsingle-victoria-metrics.monitoring.svc:8428/vmui` |
-| **Prometheus API** | `http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/query` |
-| **Write API** | `http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/write` |
+| CRD | `operator.victoriametrics.com/v1beta1 / VMSingle` |
+| Service | `vmsingle-victoria-metrics.monitoring.svc:8428` |
+| VMUI | `http://vmsingle-victoria-metrics.monitoring.svc:8428/vmui` |
+| Prometheus API | `http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/query` |
+| Write API | `http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/write` |
 
 Configuration:
 
@@ -309,16 +576,15 @@ spec:
     dedup.minScrapeInterval: "15s"
 ```
 
-VMSingle is fully Prometheus API compatible. Grafana, PromQL, and any tool that queries Prometheus can query VMSingle without changes. VictoriaMetrics also supports [MetricsQL](https://docs.victoriametrics.com/metricsql/), a superset of PromQL with additional functions.
+VMSingle is fully Prometheus API compatible. Grafana, PromQL, and any tool that queries Prometheus can query VMSingle without changes. VictoriaMetrics also supports MetricsQL, a superset of PromQL with additional functions.
 
-### VMAgent (Scraping)
+### VMAgent (scraping)
 
 | Property | Value |
 |----------|-------|
-| **CRD** | `operator.victoriametrics.com/v1beta1 / VMAgent` |
-| **Manifest** | `kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml` |
-| **Service** | `vmagent-victoria-metrics.monitoring.svc:8429` |
-| **Targets UI** | `http://vmagent-victoria-metrics.monitoring.svc:8429/targets` |
+| CRD | `operator.victoriametrics.com/v1beta1 / VMAgent` |
+| Service | `vmagent-victoria-metrics.monitoring.svc:8429` |
+| Targets UI | `http://vmagent-victoria-metrics.monitoring.svc:8429/targets` |
 
 Configuration:
 
@@ -334,14 +600,13 @@ spec:
 
 VMAgent reads `VMServiceScrape` and `VMPodScrape` resources (including those auto-converted from Prometheus CRDs) and scrapes the targets. `selectAllByDefault: true` means it watches all namespaces without requiring specific label selectors.
 
-### VMAlert (Rule Evaluation)
+### VMAlert (rule evaluation)
 
 | Property | Value |
 |----------|-------|
-| **CRD** | `operator.victoriametrics.com/v1beta1 / VMAlert` |
-| **Manifest** | `kubernetes/infra/configs/observability/metrics/victoriametrics/vmalert.yaml` |
-| **Service** | `vmalert-victoria-metrics.monitoring.svc:8080` |
-| **Rules UI** | `http://vmalert-victoria-metrics.monitoring.svc:8080/vmalert/groups` |
+| CRD | `operator.victoriametrics.com/v1beta1 / VMAlert` |
+| Service | `vmalert-victoria-metrics.monitoring.svc:8080` |
+| Rules UI | `http://vmalert-victoria-metrics.monitoring.svc:8080/vmalert/groups` |
 
 Configuration:
 
@@ -360,18 +625,18 @@ spec:
 ```
 
 VMAlert reads `VMRule` resources (including those auto-converted from `PrometheusRule`) and evaluates them against VMSingle. This means:
-- PostgreSQL alerts (`prometheusrules/postgres/` — `cnpg/`, `cnpg-platform-db/`, `backup-alerts.yaml`)
+
+- PostgreSQL alerts (`prometheusrules/postgres/`: `cnpg/`, `cnpg-platform-db/`, `backup-alerts.yaml`)
 - Sloth-generated SLO rules
 
 All continue to work without any changes to the original `PrometheusRule` YAML files.
 
-### VMAlertmanager (Alert Routing)
+### VMAlertmanager (alert routing)
 
 | Property | Value |
 |----------|-------|
-| **CRD** | `operator.victoriametrics.com/v1beta1 / VMAlertmanager` |
-| **Manifest** | `kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml` |
-| **Service** | `vmalertmanager-victoria-metrics.monitoring.svc:9093` |
+| CRD | `operator.victoriametrics.com/v1beta1 / VMAlertmanager` |
+| Service | `vmalertmanager-victoria-metrics.monitoring.svc:9093` |
 
 Configuration:
 
@@ -420,110 +685,9 @@ sends `severity="critical"` alerts to `#alerts-critical`, and a null receiver th
 swallows the always-firing `Watchdog`. Three `inhibit_rules` suppress warning-level
 noise once a related critical fires. The `slack_api_url` committed here is a
 non-delivering **dev placeholder**; the real webhook is injected out-of-band into
-OpenBAO (never committed to this public repo).
+OpenBAO (never committed to the public platform repository).
 
-### VMAuth / vmauth (planned)
-
-**Status:** CRDs are installed by the VictoriaMetrics Operator Helm chart; this repo does **not** ship `VMAuth` or `VMUser` manifests yet. Planned for production external API access (see [Multi-Environment Strategy](#multi-environment-strategy)).
-
-**vmauth** is an HTTP reverse proxy from the VictoriaMetrics ecosystem. It **authorizes**, **routes**, and **load-balances** requests to VMSingle, VMAgent, VMCluster, VictoriaLogs, or any HTTP backend.
-
-| Property | Typical value |
-|----------|----------------|
-| Default listen port | `8427` (override with `-httpListenAddr`) |
-| Config | `-auth.config=/path/to/auth/config.yml` |
-| Reload | `SIGHUP`, `/-/reload` (protect with `-reloadAuthKey` in production) |
-
-Official docs: [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) · [Operator auth](https://docs.victoriametrics.com/operator/auth/).
-
-#### Binary vs Operator CR
-
-| Aspect | vmauth (process) | VMAuth + VMUser (Kubernetes CRs) |
-|--------|------------------|----------------------------------|
-| What it is | Single binary / container | CRs managed by VictoriaMetrics Operator |
-| Config | YAML `auth.config` on disk or URL | Operator renders config from `VMAuth` + `VMUser` |
-| Ingress | You wire Ingress to the Service yourself | Recommended: Ingress → **VMAuth** Service |
-| When to use | VMs, bare metal, custom Helm | GitOps-first clusters (this repo) |
-
-#### Homelab fit
-
-- **Kind dev:** not deployed; Grafana datasources point at VMSingle/VLSingle ClusterIP directly.
-- **Production (planned):** basic/bearer auth for external PromQL and remote-write; `url_map` routing to vminsert/vmselect when using **VMCluster** (Kind uses **VMSingle** today).
-- **Skip in-cluster Grafana path:** adding VMAuth between Grafana and VMSingle only makes sense if you intentionally change datasource URLs — usually unnecessary for internal dev.
-- Full upstream use cases: [vmauth use cases](https://docs.victoriametrics.com/victoriametrics/vmauth/#use-cases).
-
-#### auth.config (minimal example)
-
-```yaml
-unauthorized_user:
-  url_prefix: "http://vmsingle-victoria-metrics.monitoring.svc:8428/"
-```
-
-Production: protect `/-/reload`, `/metrics`, `/flags`, `/debug/pprof` — see [vmauth security](https://docs.victoriametrics.com/victoriametrics/vmauth/#security).
-
-#### VMAuth + VMUser on Kubernetes
-
-1. **VMAuth** selects **VMUser** objects (selectors) and can define **Ingress** to expose vmauth.
-2. **VMUser** defines credentials and **targetRefs** (`static` `url:` or **crd** reference to `VMSingle`, `VMAgent`, VMCluster sub-resources).
-3. The operator generates Secrets and builds the vmauth configuration.
-
-CR fields: [VMAuth](https://docs.victoriametrics.com/operator/resources/vmauth/) · [VMUser](https://docs.victoriametrics.com/operator/resources/vmuser/).
-
-#### Mapping to this repository
-
-| Component | Manifest | Role if VMAuth added later |
-|-----------|----------|----------------------------|
-| VMSingle | `kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml` | PromQL `/api/v1/*` backend |
-| VMAgent | `.../vmagent.yaml` | Scrape UI `/targets`, remote-write paths |
-| VLSingle | `kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml` | Logs HTTP API `:9428` |
-| Grafana | `kubernetes/infra/configs/observability/grafana/grafana.yaml` | Not replaced by VMAuth for in-cluster datasource URLs by default |
-| Datasources | `.../grafana/datasource-*.yaml` | Point to in-cluster Services (e.g. `vmsingle-victoria-metrics:8428`) |
-
-#### Grafana vs VMAuth (two security layers)
-
-| Layer | What it protects | This repo (typical) |
-|-------|------------------|---------------------|
-| **Grafana** (org roles, Teams, folders) | **Grafana UI**, dashboards, datasource access | [rbac-multi-team.md](../grafana/rbac-multi-team.md) |
-| **VMAuth / vmauth** | **HTTP APIs** (PromQL, remote write, VictoriaLogs) outside the Grafana→ClusterIP path | Ingress or direct API clients (planned) |
-
-[VMAuth does not fence the Grafana UI — the staff SSO from ADR-062 does](../grafana/rbac-multi-team.md).
-
-#### Access paths
-
-```mermaid
-flowchart LR
-    subgraph current ["Current — in-cluster Grafana"]
-        browser["Browser<br/>port-forward"]
-        grafana["Grafana pod"]
-        vmSingleCur[("VMSingle ClusterIP")]
-        browser --> grafana
-        grafana -->|"datasource proxy"| vmSingleCur
-    end
-
-    subgraph planned ["Planned — external API client"]
-        client["External client"]
-        vmAuth["VMAuth :8427<br/>(planned)"]
-        vmSinglePlanned[("VMSingle :8428")]
-        client -.->|"planned: HTTPS + auth"| vmAuth
-        vmAuth -.->|"planned: PromQL proxy"| vmSinglePlanned
-    end
-
-    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
-    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
-    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
-    classDef planned fill:#fff,color:#475569,stroke:#64748b,stroke-dasharray:5 5;
-    class browser,client external;
-    class grafana platform;
-    class vmSingleCur,vmSinglePlanned metric;
-    class vmAuth planned;
-```
-
-- Grafana secures the **UI**; VMAuth secures **direct HTTP access** (scripts, other clusters, public Ingress).
-- Point Grafana datasources at VMAuth only if you want unified audit/extra auth — for Kind dev, direct VMSingle is simpler.
-
----
-
-## Flux Deployment Order
+### Flux deployment order
 
 The dependency chain ensures components are installed in the correct order:
 
@@ -596,131 +760,9 @@ healthChecks:
 | `opentelemetry-collector` | `victoria-metrics-operator`, `grafana-operator` | Monitoring namespace dependency |
 | `vector` | `victoria-metrics-operator` | Ships logs to VLSingle |
 
----
+### Grafana integration
 
-## Data Flow
-
-### Metrics Flow
-
-```mermaid
-flowchart LR
-    subgraph sources ["Metric Sources"]
-        Apps["Microservices<br/>OTLP push (RFC-0014)"]
-        PG["PostgreSQL<br/>CNPG built-in :9187"]
-        ESO["External Secrets<br/>/metrics"]
-        OTelSvc["OTel Collector<br/>/metrics :8888"]
-    end
-
-    subgraph promCRD ["Prometheus CRDs (your YAML)"]
-        PM1["PodMonitor<br/>CNPG per cluster"]
-        SM2["ServiceMonitor<br/>otel-collector"]
-    end
-
-    subgraph autoConv ["VM Operator auto-converts"]
-        VMPS1["VMPodScrape<br/>CNPG per cluster"]
-        VMSS2["VMServiceScrape<br/>otel-collector"]
-    end
-
-    subgraph vmStack ["VM Stack"]
-        VMAgent_f["VMAgent"]
-        VMSingle_f["VMSingle<br/>:8428"]
-    end
-
-    subgraph viz ["Visualization"]
-        Grafana_f["Grafana<br/>:3000"]
-    end
-
-    PM1 --> VMPS1
-    SM2 --> VMSS2
-
-    VMPS1 --> VMAgent_f
-    VMSS2 --> VMAgent_f
-
-    VMAgent_f -->|"remote write"| VMSingle_f
-    VMSingle_f -->|"PromQL / MetricsQL"| Grafana_f
-
-    Apps -->|"OTLP push :8429"| VMAgent_f
-    PG -->|scrape| VMAgent_f
-    ESO -->|scrape| VMAgent_f
-    OTelSvc -->|scrape| VMAgent_f
-
-    classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
-    classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
-    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
-    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
-    classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
-    classDef log fill:#d3f9d8,color:#111,stroke:#2f9e44;
-    classDef trace fill:#c5f6fa,color:#111,stroke:#0c8599;
-    classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
-    class Apps service;
-    class PG,ESO,OTelSvc external;
-    class PM1,SM2,VMPS1,VMSS2 data;
-    class VMAgent_f,VMSingle_f metric;
-    class Grafana_f platform;
-```
-
-### Alerting Flow
-
-```mermaid
-flowchart LR
-    subgraph rules ["Rule Sources"]
-        PR1["PrometheusRule<br/>postgres/* (all CNPG)"]
-        PR2["PrometheusRule<br/>postgres-backup-alerts"]
-        PR3["PrometheusRule<br/>microservices/alerts + recording-rules"]
-        SlothPR["PrometheusRule<br/>SLO rules from Sloth"]
-    end
-
-    subgraph autoConv2 ["VM Operator auto-converts"]
-        VMR1["VMRule<br/>postgres/* (all CNPG)"]
-        VMR2["VMRule<br/>postgres-backup-alerts"]
-        VMR3["VMRule<br/>microservices"]
-        VMR4["VMRule<br/>SLO rules"]
-    end
-
-    subgraph eval ["Evaluation"]
-        VMAlert_f["VMAlert<br/>evaluates every 15s"]
-        VMSingle_f2["VMSingle<br/>datasource"]
-    end
-
-    subgraph notify ["Notification"]
-        VMAMgr_f["VMAlertmanager<br/>routes alerts"]
-    end
-
-    PR1 --> VMR1
-    PR2 --> VMR2
-    PR3 --> VMR3
-    SlothPR --> VMR4
-
-    VMR1 --> VMAlert_f
-    VMR2 --> VMAlert_f
-    VMR3 --> VMAlert_f
-    VMR4 --> VMAlert_f
-
-    VMAlert_f <-->|"query metrics"| VMSingle_f2
-    VMAlert_f -->|"firing alerts"| VMAMgr_f
-
-    classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
-    classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
-    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
-    classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
-    classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-    classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
-    classDef log fill:#d3f9d8,color:#111,stroke:#2f9e44;
-    classDef trace fill:#c5f6fa,color:#111,stroke:#0c8599;
-    classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
-    class PR1,PR2,PR3,SlothPR,VMR1,VMR2,VMR3,VMR4 data;
-    class VMSingle_f2 metric;
-    class VMAlert_f,VMAMgr_f platform;
-```
-
-Log ingest and query paths: [VictoriaLogs (logging)](../logging/victorialogs.md).
-
----
-
-## Grafana Integration
-
-The Grafana metrics datasource ([`datasource-victoriametrics.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml)) uses the **VictoriaMetrics plugin** (`victoriametrics-metrics-datasource`) and points to VMSingle:
+The Grafana metrics datasource uses the **VictoriaMetrics plugin** (`victoriametrics-metrics-datasource`) and points to VMSingle:
 
 ```yaml
 spec:
@@ -732,219 +774,28 @@ spec:
 ```
 
 Key points:
+
 - VMSingle exposes a Prometheus-compatible HTTP API; the plugin adds MetricsQL and VMUI integration from Grafana.
 - Dashboards may still use the variable name `DS_PROMETHEUS` mapped to this datasource in `GrafanaDashboard` CRDs.
 - PromQL-compatible queries work; MetricsQL extensions are available. See [Grafana datasources](../grafana/datasources.md).
 
----
+## Related
 
-## File Locations
+### On this site
 
-```text
-kubernetes/
-├── clusters/local/
-│   ├── sources/
-│   │   ├── oci/victoria-metrics-operator-oci.yaml  # OCI source for VM Operator chart
-│   │   └── helm/prometheus-community.yaml          # Helm repo for Prometheus CRDs chart
-│   └── controllers.yaml                            # Flux health checks (CRDs + operators)
-│
-├── infra/controllers/metrics/
-│   ├── kustomization.yaml                          # Includes all metrics controllers
-│   ├── prometheus-operator-crds.yaml               # HelmRelease: Prometheus CRDs only
-│   ├── victoria-metrics-operator.yaml              # HelmRelease: VM Operator (depends on CRDs)
-│   ├── grafana-operator.yaml                       # HelmRelease: Grafana Operator
-│   ├── metrics-server.yaml                         # HelmRelease: Kubernetes Metrics Server
-│   └── sloth-operator.yaml                         # HelmRelease: Sloth SLO Operator
-│
-├── infra/configs/observability/
-│   ├── kustomization.yaml                          # Includes victoriametrics/ + all monitors
-│   ├── victoriametrics/
-│   │   ├── kustomization.yaml
-│   │   ├── vmsingle.yaml                           # VMSingle CRD (metrics storage)
-│   │   ├── vmagent.yaml                            # VMAgent CRD (scraping)
-│   │   ├── vmalert.yaml                            # VMAlert CRD (rule evaluation)
-│   │   ├── vmalertmanager.yaml                     # VMAlertmanager CRD (alert routing)
-│   │   └── vmnodescrape-kubelet.yaml               # VMNodeScrape (kubelet cAdvisor)
-│   ├── logging/victorialogs/
-│   │   └── vlsingle.yaml                           # VLSingle CRD (log storage)
-│   ├── servicemonitors/                            # Prometheus ServiceMonitor resources
-│   ├── podmonitors/                                # Prometheus PodMonitor resources
-│   ├── prometheusrules/                            # Prometheus PrometheusRule resources
-│   └── grafana/
-│       ├── datasource-victoriametrics.yaml         # VM plugin → VMSingle :8428
-│       └── dashboards/                             # GrafanaDashboard CRDs + JSON
-│
-└── infra/configs/databases/clusters/*/monitoring/  # Per-database PodMonitors/ServiceMonitors
-```
-
----
-
-## Verification and Operations
-
-### Check Operator Status
-
-```bash
-# VM Operator pod
-kubectl get pods -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator
-
-# All VM custom resources
-kubectl get vmsingles,vmagents,vmalerts,vmalertmanagers,vlsingles -n monitoring
-
-# Auto-converted resources (created by VM Operator from Prometheus CRDs)
-kubectl get vmservicescrapes -A
-kubectl get vmpodscrapes -A
-kubectl get vmrules -A
-```
-
-### Check Prometheus CRDs
-
-```bash
-# Verify Prometheus CRDs are registered
-kubectl api-resources --api-group=monitoring.coreos.com
-
-# List all Prometheus resources
-kubectl get servicemonitors -A
-kubectl get podmonitors -A
-kubectl get prometheusrules -A
-```
-
-### Check Scrape Targets
-
-```bash
-# Port-forward to VMAgent and open targets UI
-kubectl port-forward -n monitoring svc/vmagent-victoria-metrics 8429:8429
-# Open http://localhost:8429/targets
-```
-
-### Check Alerting Rules
-
-```bash
-# Port-forward to VMAlert and open rules UI
-kubectl port-forward -n monitoring svc/vmalert-victoria-metrics 8080:8080
-# Open http://localhost:8080/vmalert/groups
-```
-
-### Query Metrics
-
-```bash
-# Port-forward to VMSingle
-kubectl port-forward -n monitoring svc/vmsingle-victoria-metrics 8428:8428
-
-# Open VMUI (built-in query UI)
-# http://localhost:8428/vmui
-
-# Query via curl
-curl -s 'http://localhost:8428/api/v1/query' \
-  --data-urlencode 'query=go_goroutine_count{app!=""}' | jq .   # app liveness: OTLP push has no up{}; see D-4 heartbeat
-```
-
-Log queries and VLSingle verification: [logging/victorialogs.md#verification](../logging/victorialogs.md#verification).
-
-### Quick Access
-
-Every UI is an HTTPRoute on the edge; `make hosts` maps the names (fallback
-port-forwards: [setup.md § Prerequisites](../../platform/setup.md#before-you-start)).
-
-| Component | URL |
-|-----------|-----|
-| Grafana | https://grafana.duynh.me |
-| VictoriaMetrics VMUI | https://vmui.duynh.me |
-| VictoriaLogs | https://logs.duynh.me — query/ops: [logging/victorialogs.md](../logging/victorialogs.md) |
-| VictoriaTraces | https://victoriatraces.duynh.me — Jaeger query API under `/select/jaeger` |
-
----
-
-## Multi-Environment Strategy
-
-The operator-managed approach scales cleanly across environments using the same CRD kinds with different values:
-
-| | Local (Kind) | Staging | Production |
-|--|--|--|--|
-| **Metrics storage** | VMSingle (7d, 20Gi) | VMSingle (30d, 50Gi) | VMCluster (90d, 200Gi, HA) |
-| **Scraping** | VMAgent (1 replica) | VMAgent (1 replica) | VMAgent (2 replicas) |
-| **Alerting** | VMAlert + VMAlertmanager | VMAlert + VMAlertmanager | VMAlert + VMAlertmanager |
-| **Access control** | None (local dev) | Basic | [VMAuth + VMUser](#vmauth--vmauth-planned) (RBAC + Ingress) |
-| **Logs** | VLSingle (7d, 20Gi) | VLSingle (14d, 50Gi) | VLSingle (30d, 100Gi) |
-| **Config method** | Kustomize base | Kustomize overlay | Kustomize overlay |
-
-For production, `VMCluster` replaces `VMSingle` for horizontal scaling with separate `vminsert`, `vmselect`, and `vmstorage` components.
-
----
-
-## Troubleshooting
-
-### "no matches for kind ServiceMonitor"
-
-**Symptom**: A HelmRelease (e.g., Valkey) fails with:
-```text
-no matches for kind "ServiceMonitor" in version "monitoring.coreos.com/v1"
-ensure CRDs are installed first
-```
-
-**Cause**: The `prometheus-operator-crds` chart is not installed or not yet ready.
-
-**Fix**: Verify the CRDs HelmRelease:
-```bash
-kubectl get helmrelease -n monitoring prometheus-operator-crds
-kubectl api-resources --api-group=monitoring.coreos.com
-```
-
-### "dependency victoria-metrics-operator is not ready"
-
-**Symptom**: HelmReleases (Sloth, OTel Collector, Vector) are stuck waiting.
-
-**Cause**: The VM Operator HelmRelease is still installing or failed.
-
-**Fix**: Check the operator status:
-```bash
-kubectl get helmrelease -n monitoring victoria-metrics-operator
-kubectl get pods -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator
-kubectl logs -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator
-```
-
-### Auto-converted resources not appearing
-
-**Symptom**: You created a `ServiceMonitor` but no `VMServiceScrape` was auto-created.
-
-**Cause**: The VM Operator converter might be disabled or the operator hasn't reconciled yet.
-
-**Fix**:
-```bash
-# Check operator logs for conversion activity
-kubectl logs -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator | grep -i convert
-
-# Verify converter is enabled
-kubectl get deployment -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator \
-  -o jsonpath='{.items[0].spec.template.spec.containers[0].env}' | jq .
-```
-
-### VMAgent not scraping targets
-
-**Symptom**: Metrics are missing in Grafana.
-
-**Fix**: Check VMAgent targets UI:
-```bash
-kubectl port-forward -n monitoring svc/vmagent-victoria-metrics 8429:8429
-# Open http://localhost:8429/targets to see discovered targets and errors
-```
-
-### controllers-local stuck in "Reconciliation in progress"
-
-**Symptom**: The Flux `controllers-local` Kustomization never becomes Ready.
-
-**Cause**: One of the health checks is failing. Check which HelmRelease is not ready:
-```bash
-flux get helmreleases -A
-kubectl get helmreleases -A -o wide
-```
-
----
-
-## References
-
-- [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/) · [Operator auth](https://docs.victoriametrics.com/operator/auth/) · [VMAuth CRD](https://docs.victoriametrics.com/operator/resources/vmauth/) · [VMUser CRD](https://docs.victoriametrics.com/operator/resources/vmuser/)
-- [VictoriaLogs (logging)](../logging/victorialogs.md) — VLSingle ingest contracts; [Vector](../logging/vector.md) · [LogsQL guide](../logging/logsql-guide.md) (not duplicated here)
+- [Check the VictoriaMetrics operator stack](victoriametrics-checks.md): commands, UI addresses and troubleshooting.
+- [VictoriaLogs (logging)](../logging/victorialogs.md): VLSingle ingest contracts (not duplicated here).
+- [Vector](../logging/vector.md) and the [LogsQL guide](../logging/logsql-guide.md) (not duplicated here).
 - [Grafana multi-team RBAC](../grafana/rbac-multi-team.md)
+
+### External references
+
+- [vmauth](https://docs.victoriametrics.com/victoriametrics/vmauth/)
+- [vmauth use cases](https://docs.victoriametrics.com/victoriametrics/vmauth/#use-cases)
+- [vmauth security](https://docs.victoriametrics.com/victoriametrics/vmauth/#security)
+- [Operator auth](https://docs.victoriametrics.com/operator/auth/)
+- [VMAuth CRD](https://docs.victoriametrics.com/operator/resources/vmauth/)
+- [VMUser CRD](https://docs.victoriametrics.com/operator/resources/vmuser/)
 - [VictoriaMetrics Operator Documentation](https://docs.victoriametrics.com/operator/)
 - [VM Operator Quick Start](https://docs.victoriametrics.com/operator/quick-start/)
 - [VM Operator Resources (all CRDs)](https://docs.victoriametrics.com/operator/resources/)

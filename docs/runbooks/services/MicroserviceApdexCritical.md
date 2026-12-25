@@ -10,7 +10,7 @@ manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/m
 Apdex score drops below 0.5 for 10 minutes.
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 **Fires when**: Apdex score drops below 0.5 for 10 minutes.
 

@@ -10,7 +10,7 @@ manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/m
 For 10 minutes, the service has had traffic but zero 2xx responses in each rolling 10-minute window.
 
 ## Impact
-See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#1-microservices-red-metrics).
+See alert summary in [alert catalog](../../observability/alerting/alert-catalog.md#microservices-red-metrics).
 
 ## Meaning after 2026-08-24: this one is not benign
 If this fires, **requests are arriving and none of them are succeeding.** It no

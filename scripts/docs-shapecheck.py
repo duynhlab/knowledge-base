@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Check the shape of docs pages against knowledge/page-types.json.
 
-    scripts/docs-shapecheck.py [--all] [--stats] [file ...]
-    scripts/docs-shapecheck.py --update-baseline [--allow-growth] [file ...]
+    scripts/docs-shapecheck.py [--all] [--stats] [--baseline FILE] [file ...]
 
 With files, checks those pages; `--all` checks every page under docs/. Each
 page names its `type` in the frontmatter; the type gives the fixed H2 sections,
@@ -25,16 +24,14 @@ links that leave docs/) hold for every page. Rules, one finding line each as
   normative  MUST, SHOULD or MAY on a type without `normative: true`, or on a
              page that has not opted in where its type sets `normative: "page"`
   outlink    a relative link that leaves docs/ (write repo:<name>/<path>)
-  baseline   a page has fewer findings than the baseline records
+  baseline   a page has fewer findings than the file of --baseline records
 
-knowledge/shape-baseline.json maps file -> {rule: count} for the findings that
-are tolerated while pages adopt the standard one by one. A page fails when a
-rule finds more than its baseline; fewer (or a page that is gone) is a
-`baseline` finding, so the file only shrinks. `--update-baseline` rewrites the
-entries of the pages checked (every page when no file is given) and refuses to
-raise a count unless `--allow-growth` is passed. `--stats` prints findings per
-rule and shelf and exits 0. `--root DIR` and `--baseline FILE` point at
-another tree: the fixtures that scripts/docs-check-selftest.sh runs.
+Every page follows the standard, so no finding is tolerated. `--baseline FILE`
+names a JSON file that maps page -> {rule: count} of tolerated findings, for a
+rule that is new: a page fails when a rule finds more than its count, and fewer
+(or a page that is gone) is a `baseline` finding, so the file only shrinks.
+`--stats` prints findings per rule and shelf and exits 0. `--root DIR` points
+at another tree: the fixtures that scripts/docs-check-selftest.sh runs.
 Fenced and inline code is never checked. CHANGELOG and generated pages are
 skipped. Exits 1 on a finding.
 """
@@ -53,7 +50,6 @@ DECLARED = COMMON.union(*(t["keys"] for t in TYPES.values() if isinstance(t.get(
 SHELVES = ("runbooks", "decisions", "_templates")
 # These types keep the headings of their own house shape.
 FREE_HEADINGS = {"adr", "rfc", "research", "audit", "template"}
-UPDATE = "scripts/docs-shapecheck.py --update-baseline"
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
@@ -484,27 +480,6 @@ def stats(results):
         print(f"{rule:<10} {shelf:<11} {pages:>5}  {n:>8}")
 
 
-def update(results, baseline, path, whole, growth):
-    """Rewrite the entries of the pages checked; refuse a higher count."""
-    new = {} if whole else dict(baseline)
-    grown = []
-    for rel, found in results.items():
-        now, old = counts(found), baseline.get(rel, {})
-        grown += [f"{rel}:1 baseline {rule} would rise from {old.get(rule, 0)} to {n}; fix the "
-                  "page (--allow-growth is for the first baseline only)"
-                  for rule, n in sorted(now.items()) if n > old.get(rule, 0)]
-        new.pop(rel, None)
-        if now:
-            new[rel] = dict(sorted(now.items()))
-    if grown and not growth:
-        print("\n".join(grown))
-        return 1
-    path.write_text(json.dumps(dict(sorted(new.items())), indent=2) + "\n", encoding="utf-8")
-    print(f"docs-shapecheck: baseline has {len(new)} page(s), "
-          f"{sum(sum(v.values()) for v in new.values())} finding(s)", file=sys.stderr)
-    return 0
-
-
 def report(results, shown, baseline, whole):
     """Findings above the baseline, and baseline entries that can shrink."""
     out = []
@@ -515,23 +490,23 @@ def report(results, shown, baseline, whole):
                 note = f" ({now[rule]} found, the baseline tolerates {old[rule]})" if rule in old else ""
                 out.append(f"{shown[rel]}:{line} {rule} {message}{note}")
         out += [f"{shown[rel]}:1 baseline {rule} has {now.get(rule, 0)} finding(s), the baseline "
-                f"records {n}: run {UPDATE} {rel}"
+                f"records {n}: lower it"
                 for rule, n in sorted(old.items()) if now.get(rule, 0) < n]
     if whole:
-        out += [f"{rel}:1 baseline the page is gone but the baseline lists it: run {UPDATE}"
+        out += [f"{rel}:1 baseline the page is gone but the baseline lists it: remove it"
                 for rel in sorted(baseline) if rel not in results]
     return out
 
 
 def main(argv):
     flags, values, files = options(argv)
-    unknown = flags - {"--all", "--stats", "--update-baseline", "--allow-growth"}
-    if unknown or (not files and not flags & {"--all", "--update-baseline", "--stats"}):
+    unknown = flags - {"--all", "--stats"}
+    if unknown or (not files and not flags):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     root = Path(values.get("--root") or HERE).resolve()
-    base_path = Path(values.get("--baseline") or root / "knowledge" / "shape-baseline.json")
-    baseline = json.loads(base_path.read_text(encoding="utf-8")) if base_path.is_file() else {}
+    base_path = values.get("--baseline")
+    baseline = json.loads(Path(base_path).read_text(encoding="utf-8")) if base_path else {}
     whole = not files
     if whole:
         files = sorted(str(p) for p in (root / "docs").rglob("*.md"))
@@ -545,25 +520,17 @@ def main(argv):
         if skipped(rel):
             continue
         if not path.is_file():
-            # A page that was deleted: its baseline entry goes with it.
-            if rel in baseline and "--update-baseline" in flags:
-                results[rel] = []
             continue
         results[rel] = check(path, rel, str(root), default_repo())
         shown[rel] = rel if whole else file
     if "--stats" in flags:
         stats(results)
         return 0
-    if "--update-baseline" in flags:
-        return update(results, baseline, base_path, whole, "--allow-growth" in flags)
     out = report(results, shown, baseline, whole)
     if out:
         print("\n".join(out))
-    total = sum(len(f) for f in results.values())
     if whole:
-        print(f"docs-shapecheck: {len(results)} page(s), {len(out)} finding(s), "
-              f"{total} in the pages ({sum(sum(v.values()) for v in baseline.values())} in the "
-              "baseline)", file=sys.stderr)
+        print(f"docs-shapecheck: {len(results)} page(s), {len(out)} finding(s)", file=sys.stderr)
     return 1 if out else 0
 
 
