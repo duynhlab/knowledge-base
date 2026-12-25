@@ -1,0 +1,85 @@
+{
+  "about": "The shape of every page type. scripts/docs-shapecheck reads it; the templates in docs/_templates/ and docs/conventions.md describe it. Add a type: one entry here and one template.",
+  "lead": "After the H1, a page opens with one to three sentences and no heading: what the page is, who it is for, and what it leaves out.",
+  "style": {
+    "headings": "sentence case; no number, emoji or dash clause",
+    "callout": "one form only: a paragraph that starts with **Note:**",
+    "html": "none",
+    "normative_words": "MUST, SHOULD and MAY only on pages whose type sets normative: true"
+  },
+  "types": {
+    "explanation": {
+      "question": "Why does it work this way?",
+      "template": "explanation.md",
+      "shelves": ["guides"],
+      "sections": [
+        { "title": "How it works", "required": true },
+        { "free": true },
+        { "title": "On this platform", "required": true },
+        { "title": "Limits" },
+        { "title": "Alternatives" },
+        { "title": "Related", "required": true }
+      ]
+    },
+    "how-to": {
+      "question": "How do I do this task?",
+      "template": "how-to.md",
+      "shelves": ["guides"],
+      "sections": [
+        { "title": "Before you start" },
+        { "title": "Steps", "required": true },
+        { "free": true },
+        { "title": "Verify", "required": true },
+        { "title": "Roll back" },
+        { "title": "Troubleshooting" },
+        { "title": "Related", "required": true }
+      ]
+    },
+    "reference": {
+      "question": "What is the exact value or contract?",
+      "template": "reference.md",
+      "shelves": ["guides"],
+      "sections": [
+        { "title": "Conventions" },
+        { "free": true, "required": true },
+        { "title": "Limits" },
+        { "title": "Related", "required": true }
+      ]
+    },
+    "tutorial": {
+      "question": "Can you walk me to a first success?",
+      "template": "tutorial.md",
+      "shelves": ["guides"],
+      "sections": [
+        { "title": "Before you start", "required": true },
+        { "title": "Steps", "required": true },
+        { "free": true },
+        { "title": "Check your work", "required": true },
+        { "title": "Clean up" },
+        { "title": "Next steps", "required": true }
+      ]
+    },
+    "service-api": {
+      "question": "What does this service promise its callers?",
+      "template": "service-api.md",
+      "shelves": ["guides"],
+      "normative": true,
+      "revisions": true,
+      "sections": null
+    },
+    "chapter": {
+      "question": "How does this mechanism work inside?",
+      "template": "postgresql-chapter.md",
+      "shelves": ["guides"],
+      "sections": null
+    },
+    "hub": { "question": "What is in this folder?", "shelves": ["guides", "runbooks", "decisions"], "lead": false, "sections": null },
+    "diagrams": { "question": "What does it look like?", "shelves": ["guides", "decisions"], "sections": null },
+    "audit": { "question": "Did the gate pass, and on what evidence?", "shelves": ["guides"], "sections": null },
+    "runbook": { "question": "This alert fired. What now?", "template": "runbook.md", "shelves": ["runbooks"], "lead": false, "sections": null },
+    "adr": { "question": "What was decided, and why?", "shelves": ["decisions"], "lead": false, "sections": null },
+    "rfc": { "question": "What is proposed?", "shelves": ["decisions"], "lead": false, "sections": null },
+    "research": { "question": "What do we know before deciding?", "shelves": ["decisions"], "lead": false, "sections": null },
+    "template": { "question": "What shape does a new page start from?", "shelves": ["_templates", "decisions"], "lead": false, "sections": null }
+  }
+}

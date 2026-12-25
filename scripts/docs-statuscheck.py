@@ -6,9 +6,13 @@
 
 `status` is one value from the set of the page's `type`; the detail goes in
 `status_note`. A superseded page names its successor in `superseded_by`: one
-or more Markdown links, relative to the page, separated by commas. Templates
-are skipped. Prints `file:line rule message` and exits 1 on a finding.
+or more Markdown links, relative to the page, separated by commas. `verified`
+is empty until the page has been checked against the platform, then
+`YYYY-MM-DD <repo>@<commit>` with a repository of knowledge/repos.json.
+Templates are skipped. Prints `file:line rule message` and exits 1 on a finding.
 """
+import datetime
+import json
 import os
 import re
 import sys
@@ -23,6 +27,24 @@ SETS = {
 }
 OTHER = {"active", "archived", "not deployed", "as-executed"}
 LINK = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
+VERIFIED = re.compile(r"(\d{4}-\d{2}-\d{2}) ([^@\s]+)@[0-9a-f]{7,40}")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "knowledge", "repos.json"),
+          encoding="utf-8") as fh:
+    REPOS = set(json.load(fh)["repos"])
+
+
+def verified(value):
+    """Why a non-empty `verified` value is wrong, or None."""
+    m = VERIFIED.fullmatch(value)
+    if not m:
+        return f"`{value}` is not `YYYY-MM-DD <repo>@<commit>` (7 to 40 hex digits)"
+    try:
+        datetime.date.fromisoformat(m.group(1))
+    except ValueError:
+        return f"`{m.group(1)}` is not a date"
+    if m.group(2) not in REPOS:
+        return f"`{m.group(2)}` is not a repository in knowledge/repos.json: {', '.join(sorted(REPOS))}"
+    return None
 
 
 def frontmatter(path):
@@ -68,6 +90,10 @@ def check(path):
             where = os.path.normpath(os.path.join(os.path.dirname(path), link.split("#")[0]))
             if not os.path.exists(where):
                 found.append(f"{path}:{line} status superseded_by target does not exist: {link}")
+    line, value = meta.get("verified", (0, ""))
+    problem = verified(value.strip()) if value.strip() else None
+    if problem:
+        found.append(f"{path}:{line} verified {problem}")
     return found
 
 

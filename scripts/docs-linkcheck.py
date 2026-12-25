@@ -5,7 +5,12 @@ Called by scripts/docs-check.sh. Prints one line per finding as
 `<file>:<line> link <message>` and exits 1 when any link is broken.
 Anchors follow the GitHub slug rules: lower-case, punctuation dropped, spaces
 to hyphens. A link to a directory resolves to its README.md.
+
+`repo:<name>/<path>` names a file of a repository in knowledge/repos.json. The
+path is checked in that repository's local copy when there is one, and passes
+unchecked when there is none.
 """
+import json
 import os
 import re
 import sys
@@ -13,7 +18,9 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HOMELAB = Path(os.environ.get("HOMELAB") or ROOT.parent / "homelab").resolve()
+REPOS = json.loads((ROOT / "knowledge" / "repos.json").read_text(encoding="utf-8"))
+# The default repository's local copy: its `checkout`, or the directory HOMELAB names.
+HOMELAB = Path(os.environ.get("HOMELAB") or ROOT / REPOS["repos"][REPOS["default"]]["checkout"]).resolve()
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#{1,6} (.+)$")
@@ -81,6 +88,14 @@ def elsewhere(page: Path, dest: Path) -> Path:
     return HOMELAB / inside
 
 
+def checkout(name: str) -> Path | None:
+    """The local copy of a repository in knowledge/repos.json, or None for an unknown name."""
+    repo = REPOS["repos"].get(name)
+    if repo is None:
+        return None
+    return HOMELAB if name == REPOS["default"] else (ROOT / repo["checkout"]).resolve()
+
+
 def check(file: str) -> int:
     path = Path(file)
     broken = 0
@@ -96,8 +111,21 @@ def check(file: str) -> int:
             if target.startswith(("http://", "https://", "mailto:", "<")) or "{" in target:
                 continue  # external, or a template placeholder such as {link}
             rel, _, anchor = target.partition("#")
-            dest = (path.parent / rel).resolve() if rel else path.resolve()
-            dest = elsewhere(path.resolve(), dest)
+            if rel.startswith("repo:"):
+                name, _, inside = rel[5:].partition("/")
+                copy = checkout(name)
+                if copy is None:
+                    print(f"{file}:{lineno} link unknown repository `{name}`: {target}")
+                    broken += 1
+                    continue
+                if not copy.is_dir():
+                    continue  # no local copy to read, as in CI
+                dest = copy / inside
+                if re.fullmatch(r"L\d+(-L\d+)?", anchor):
+                    anchor = ""  # a line range is not checked
+            else:
+                dest = (path.parent / rel).resolve() if rel else path.resolve()
+                dest = elsewhere(path.resolve(), dest)
             if not dest.exists() or not exact_case(dest):
                 print(f"{file}:{lineno} link target missing: {target}")
                 broken += 1

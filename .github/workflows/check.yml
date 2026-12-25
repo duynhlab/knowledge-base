@@ -17,8 +17,8 @@ jobs:
       # A pull request only builds and tests: nothing is published.
       - run: npm run build
       - run: npm test
-  # The pages themselves: links, anchors, status sets, the alert expressions a
-  # runbook quotes, and the checkers against their fixtures. The manifests a
+  # The pages themselves: links, anchors, status sets, page shape, the alert
+  # expressions a runbook quotes, and the checkers against their fixtures. The manifests a
   # page links to and the alert rules live in the platform repository.
   docs:
     runs-on: ubuntu-latest
@@ -37,10 +37,11 @@ jobs:
       - name: Changed pages
         if: github.event_name == 'pull_request'
         run: ./scripts/docs-check.sh --no-mermaid
-      - name: Alert expressions, page status, event catalog and the checkers
+      - name: Alert expressions, page status, page shape, event catalog and the checkers
         run: |
           python3 -I scripts/docs-alertcheck.py
           python3 -I scripts/docs-statuscheck.py
+          python3 -I scripts/docs-shapecheck.py --all
           python3 scripts/semconv-catalog-check.py
           ./scripts/docs-check-selftest.sh
   # Draw.io diagrams: every IR still generates its committed .drawio byte for

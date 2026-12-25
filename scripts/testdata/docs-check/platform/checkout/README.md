@@ -1,0 +1,3 @@
+# Fixture checkout
+
+## A heading

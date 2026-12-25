@@ -329,3 +329,83 @@ test('search_docs filters by shelf and topic, and list_docs shows a folder', asy
     folder.pages.some((p) => p.file.endsWith('/KedaScaledObjectErrors.md')),
   )
 })
+test('verified filters search_docs and list_docs, and a repo: link reads as written', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-tree-'))
+  const page = (title, line, text = '') =>
+    '---\nsummary: "' +
+    title +
+    ' carries the quokka parade."\n' +
+    line +
+    '---\n\n# ' +
+    title +
+    '\n' +
+    text
+  const pages = {
+    'platform/legacy.md': page('Legacy', ''),
+    'platform/open.md': page(
+      'Open',
+      'verified: ""\n',
+      '\n[manifest](repo:homelab/kubernetes/x.yaml#L1-L2)\n',
+    ),
+    'platform/deep/done.md': page(
+      'Done',
+      'verified: "2026-12-25 homelab@6a999fe3"\n',
+    ),
+  }
+  for (const [file, text] of Object.entries(pages)) {
+    fs.mkdirSync(path.dirname(repo + '/docs/' + file), { recursive: true })
+    fs.writeFileSync(repo + '/docs/' + file, text)
+  }
+  const tree = new Client({ name: 'mcp-test', version: '1' })
+  await tree.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['scripts/mcp.mjs', '--docs', repo + '/docs'],
+      env: { ...process.env, DUYNHLAB_KB_HOME: repo + '/home' },
+    }),
+  )
+  const ask = async (name, args) =>
+    JSON.parse((await tree.callTool({ name, arguments: args })).content[0].text)
+  try {
+    assert.match(tree.getInstructions(), /working tree/)
+    const files = (hits) => hits.map((p) => p.file).sort()
+    const all = await ask('search_docs', { query: 'quokka parade' })
+    assert.equal(all.length, 3)
+    assert.ok(!('verified' in all.find((p) => p.file.endsWith('legacy.md'))))
+    const open = await ask('search_docs', {
+      query: 'quokka parade',
+      verified: 'no',
+    })
+    assert.deepEqual(files(open), ['docs/platform/open.md'])
+    assert.equal(open[0].verified, '')
+    const done = await ask('search_docs', {
+      query: 'quokka parade',
+      verified: 'yes',
+    })
+    assert.deepEqual(files(done), ['docs/platform/deep/done.md'])
+    assert.equal(done[0].verified, '2026-12-25 homelab@6a999fe3')
+    // Without the filter a folder lists its own pages and counts the rest.
+    const folder = await ask('list_docs', { path: 'platform' })
+    assert.deepEqual(files(folder.pages), [
+      'docs/platform/legacy.md',
+      'docs/platform/open.md',
+    ])
+    assert.deepEqual(folder.folders, [{ path: 'platform/deep', pages: 1 }])
+    // With it, every matching page under the path, whatever its depth.
+    const listed = await ask('list_docs', { verified: 'yes' })
+    assert.deepEqual(files(listed.pages), ['docs/platform/deep/done.md'])
+    assert.deepEqual(listed.folders, [])
+    const unchecked = await ask('list_docs', {
+      path: 'platform',
+      verified: 'no',
+    })
+    assert.deepEqual(files(unchecked.pages), ['docs/platform/open.md'])
+    assert.equal(unchecked.pages[0].verified, '')
+    const read = await ask('read_doc', { file: 'docs/platform/open.md' })
+    assert.ok(read.markdown.includes('(repo:homelab/kubernetes/x.yaml#L1-L2)'))
+    assert.equal(read.verified, '')
+  } finally {
+    await tree.close()
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
+})

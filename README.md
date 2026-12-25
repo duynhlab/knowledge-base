@@ -89,7 +89,9 @@ npm run docs:check
 npm run build && npm test
 ```
 
-`docs:check` reads the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter and inbound links. A page links to manifests, scripts and the platform's README by relative path; the checks resolve those in a homelab checkout beside this one, or in the directory `HOMELAB` names, and the site sends them to the repository in [knowledge/platform.json](knowledge/platform.json). When a heading is renamed or a page moves, record old to new in [knowledge/redirects.json](knowledge/redirects.json) so old links keep working.
+`docs:check` reads the Markdown changed against `origin/main`: links, anchors, fences, Mermaid, frontmatter and inbound links. A page links to a file of another repository with `repo:<name>/<path>` as the link target, where `<name>` is an entry of [knowledge/repos.json](knowledge/repos.json): `repo:homelab/kubernetes/infra/x.yaml`, with `#L10-L20` for lines. A path that ends in `/` or has no file extension is a folder. The site turns the link into the repository's address at its `ref`; the link check reads the path in the repository's `checkout`, a local copy beside this one, and passes it unchecked when there is no copy. An unknown name fails both. An older relative link that leaves `docs/` still goes to the `default` repository, whose local copy the directory `HOMELAB` can name instead. When a heading is renamed or a page moves, record old to new in [knowledge/redirects.json](knowledge/redirects.json) so old links keep working.
+
+A rewritten page carries `verified` in its frontmatter: `verified: ""` until someone has checked it against the platform, then `verified: "YYYY-MM-DD <repo>@<commit>"` with a repository of `knowledge/repos.json`, which `docs:status` checks. The page says which of the two it is above its title, `npm run index` counts the unchecked ones as `unverified`, and `/docs/?verified=no` lists them (`yes` lists the checked ones). The MCP tools `search_docs` and `list_docs` take the same `verified` filter. A page without the key is not marked.
 
 ## Build, test and deploy
 

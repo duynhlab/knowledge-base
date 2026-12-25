@@ -5,7 +5,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio'
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { body as strip } from './meta.mjs'
-import { search } from '../src/search.ts'
+import { search, allowed } from '../src/search.ts'
 // --docs <path> answers from that checkout's docs as they are on disk.
 // Without it, or when those docs do not index, the synced snapshot answers.
 // --here takes both from the directory the client started in, which a client
@@ -137,6 +137,12 @@ function build() {
     current: z.boolean(),
     historical: z.boolean(),
     severity: z.array(z.string()),
+    verified: z
+      .string()
+      .optional()
+      .describe(
+        'Only on a page that takes part: empty until it has been checked against the platform, then the date and commit.',
+      ),
     matchedSection: z
       .object({ id: z.string(), title: z.string() })
       .optional()
@@ -152,6 +158,12 @@ function build() {
     ),
     isError: true,
   })
+  const unchecked = z
+    .enum(['no', 'yes'])
+    .optional()
+    .describe(
+      'Only pages that record a check against the platform: no for those not yet checked, yes for those checked.',
+    )
   const page = z
     .string()
     .describe(
@@ -245,6 +257,7 @@ function build() {
           .describe(
             'Only pages in this status, such as active, inactive, accepted, superseded or archived.',
           ),
+        verified: unchecked,
       }),
       outputSchema: z.array(hit),
     },
@@ -257,6 +270,7 @@ function build() {
       part,
       severity,
       status,
+      verified,
     }) => {
       const top = search(
         index,
@@ -268,6 +282,7 @@ function build() {
           part,
           severity,
           status,
+          verified,
           scope: includeHistorical ? 'all' : 'live',
         },
         body,
@@ -349,12 +364,13 @@ function build() {
       title: 'List a folder of the docs',
       annotations: readOnly,
       description:
-        'List what a folder under docs/ holds: its pages with kind and summary, and its sub-folders with how many pages each has. Start with an empty path for the shelves and topics. Use it to see what exists before searching.',
+        'List what a folder under docs/ holds: its pages with kind and summary, and its sub-folders with how many pages each has. Start with an empty path for the shelves and topics. Use it to see what exists before searching. With verified it lists every matching page under the path, at any depth, and no folders.',
       inputSchema: z.object({
         path: z
           .string()
           .default('')
           .describe('A folder under docs/, such as runbooks/postgresql.'),
+        verified: unchecked,
       }),
       outputSchema: z.object({
         path: z.string(),
@@ -366,11 +382,12 @@ function build() {
             title: z.string(),
             kind: z.string(),
             summary: z.string(),
+            verified: z.string().optional(),
           }),
         ),
       }),
     },
-    async ({ path: asked }) => {
+    async ({ path: asked, verified }) => {
       const dir = (
         'docs/' + asked.replace(/^\/?(docs\/)?/, '').replace(/\/$/, '')
       ).replace(/\/$/, '')
@@ -380,13 +397,15 @@ function build() {
       const pages = []
       for (const p of inside) {
         const rest = p.file.slice(dir.length + 1).split('/')
-        if (rest.length === 1)
+        if (verified && !allowed(p, { verified, scope: 'all' })) continue
+        if (rest.length === 1 || verified)
           pages.push({
             file: p.file,
             url: site + p.url,
             title: p.title,
             kind: p.kind,
             summary: p.summary,
+            verified: p.verified,
           })
         else folders.set(rest[0], (folders.get(rest[0]) || 0) + 1)
       }

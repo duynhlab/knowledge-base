@@ -28,10 +28,22 @@ import { place, address, navigation } from './lib/place.mjs'
 const origin = fs.existsSync('knowledge/source.json')
   ? JSON.parse(fs.readFileSync('knowledge/source.json', 'utf8'))
   : revision('.')
-// Links that leave docs/ point at the platform repository.
-const { repository: github, ref } = JSON.parse(
-  fs.readFileSync('knowledge/platform.json', 'utf8'),
-)
+// The repositories a page may link into with repo:<name>/<path>. A relative
+// link that leaves docs/ points at the default one.
+const known = JSON.parse(fs.readFileSync('knowledge/repos.json', 'utf8'))
+const { url: github, ref } = known.repos[known.default]
+// The parser drops a scheme it does not know; repo: is ours to resolve.
+const urlTransform = (href, kind, safe) =>
+  kind === 'link' && /^repo:/i.test(href) ? href : safe
+// blob for a file, tree for a folder: a path that ends in / or has no extension.
+const hosted = (repo, dest, suffix = '') =>
+  repo.url +
+  (/\.[a-z0-9]+$/i.test(path.basename(dest)) && !dest.endsWith('/')
+    ? '/blob/'
+    : '/tree/') +
+  repo.ref +
+  (dest ? '/' + dest.replace(/\/+$/, '') : '') +
+  suffix
 const moved = JSON.parse(fs.readFileSync('knowledge/redirects.json', 'utf8'))
 // The site refuses a page with no home; a project's working tree is read as it is.
 const strict = origin.tree !== 'working tree'
@@ -139,7 +151,7 @@ const descriptions = new Map()
 const fulltext = {},
   words = {}
 const chips = ['type', 'status', 'category', 'audience', 'adoption']
-const hidden = new Set(['title', 'summary', ...chips])
+const hidden = new Set(['title', 'summary', 'verified', ...chips])
 const text = (n) => n.value ?? (n.children || []).map(text).join('')
 const escaped = (code) =>
   code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -151,6 +163,7 @@ for (const file of pages) {
   const slugger = new Slugger()
   const ast = parseMarkdown(source, {
     headingIds: (title) => slugger.slug(title),
+    urlTransform,
     extensions: [calloutsExtension()],
   })
   const headings = ast.children
@@ -166,6 +179,13 @@ for (const file of pages) {
   const links = new Set()
   function resolve(href) {
     if (href?.includes('{')) return ''
+    const named = href?.match(/^repo:([^/#?]*)\/?([^#?]*)(.*)$/i)
+    if (named) {
+      const repo = Object.hasOwn(known.repos, named[1]) && known.repos[named[1]]
+      if (repo) return hosted(repo, named[2], named[3])
+      unresolved.add(file + ' -> ' + href)
+      return ''
+    }
     if (!href || /^(?:#|[a-z][a-z0-9+.\-]*:|\/\/)/i.test(href)) return href
     const [, name, suffix] = href.match(/^([^?#]*)(.*)$/)
     let clean = name
@@ -193,8 +213,7 @@ for (const file of pages) {
     if (kept.has(dest)) {
     } else if (dest.startsWith('docs/')) unresolved.add(file + ' -> ' + href)
     else outside.add(file + ' -> ' + dest)
-    const kind = /\.[a-z0-9]+$/i.test(path.basename(dest)) ? 'blob' : 'tree'
-    return github + '/' + kind + '/' + ref + '/' + dest + suffix
+    return hosted({ url: github, ref }, dest, suffix)
   }
   function walk(node) {
     if (!node || typeof node !== 'object') return
@@ -249,7 +268,7 @@ for (const file of pages) {
       ? 'Generated reference. Change its generator, not this file.'
       : lead.summary
   const inline = (value) => {
-    const part = parseMarkdown(String(value))
+    const part = parseMarkdown(String(value), { urlTransform })
     walk(part)
     return renderHtml(part)
       .trim()
@@ -300,6 +319,9 @@ for (const file of pages) {
     current: kind.current,
     ...tags,
     metrics: meta.metrics || meta.metric,
+    // Present only on a page that carries the key: '' until someone has
+    // checked the page against the platform, then the date and commit.
+    verified: meta.verified?.trim(),
   }
   const page = {
     ...entry,
@@ -491,6 +513,7 @@ console.log({
   backlinks: [...incoming.values()].flat().length,
   outside: outside.size,
   unresolved: unresolved.size,
+  unverified: catalog.filter((p) => p.verified === '').length,
   diagramsFailed: failed.length,
   outlineDrift: drift.length,
   redirects: Object.keys(moved.pages).length,

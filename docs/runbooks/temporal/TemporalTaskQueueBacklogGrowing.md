@@ -167,7 +167,7 @@ version that may hold pinned workflows.
   the worker-side view of the same wait.
 - [TemporalWorkerTaskSlotsExhausted](TemporalWorkerTaskSlotsExhausted.md) — when
   the pollers exist but every slot is busy.
-- [k6 — Building a Temporal backlog](../../reliability/k6.md#building-a-temporal-backlog)
+- [k6 — Building a Temporal backlog](../../reliability/k6-run.md#build-a-temporal-backlog)
   — how to produce this condition on purpose and watch the scaler answer it.
 
 ```bash
