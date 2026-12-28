@@ -23,19 +23,19 @@ industry-standard methodologies, each answering a different question:
 | **USE** | Internal (resource) | **U**tilization, **S**aturation, **E**rrors | CPU, memory, disk, network, DB, cache | Brendan Gregg |
 | **Golden Signals** | Superset | Latency, Traffic, Errors, **Saturation** | Full-stack (RED + saturation) | Google SRE |
 
-**How they combine here:** the 10 Go microservices are request-driven, so they use
+**How they combine here:** the Go microservices are request-driven, so they use
 **RED**: all three signals come from a single `http_server_request_duration_seconds`
 histogram. (The scrape-era `requests_in_flight` saturation gauge has **no OTel
-equivalent**: otelgin v0.69 doesn't emit `http.server.active_requests`. The
-4th Golden Signal for apps is therefore now inferred from container working-set and GC
-pacing rather than an in-flight counter.) Infrastructure (pods, nodes, databases,
+equivalent**: `otelgin` doesn't emit `http.server.active_requests`. The
+4th Golden Signal for apps is therefore inferred from the container working set and
+the connection-pool metrics rather than an in-flight counter.) Infrastructure (pods, nodes, databases,
 cache) is resource-driven, so it uses **USE**. The Four Golden Signals are the
 umbrella that both roll up into.
 
 **SLOs** sit on top of the metrics. Service Level Objectives (e.g. "99% of
-requests < 500ms", "99.9% availability") are defined per service and compiled by
-the **Sloth** operator into multi-window burn-rate recording + alerting rules
-that run in VMAlert, so an alert fires on *error-budget burn*, not on a raw
+requests < 500ms", "99.9% availability") are defined per service. The **Sloth**
+operator compiles them into recording rules, and multi-window burn-rate alerts
+read those rules in VMAlert, so an alert fires on *error-budget burn*, not on a raw
 threshold. See [SLO docs](../../reliability/slo/README.md).
 
 ```mermaid
@@ -61,12 +61,13 @@ flowchart LR
 
 Two ingest paths feed one store:
 
-- The **10 Go services + 2 workers push OTLP**
+- The **Go services and Temporal workers push OTLP**
   (SDK → OTel Collector → VMAgent's OTLP ingest → VMSingle). There is **no
   `/metrics` scrape** for them.
 - **Infra exporters** (kube-state-metrics, cAdvisor,
   postgres/Valkey exporters) are still **scraped** by VMAgent via
-  `ServiceMonitor`/`PodMonitor` objects (converted to VM scrape CRDs) every 15s.
+  `ServiceMonitor`/`PodMonitor` objects (converted to VM scrape CRDs). Each
+  monitor sets its own interval, 15s or 30s in most of them.
 
 App series get their `app`/`namespace` labels from OTLP resource attributes plus
 VMAgent relabeling (`service_name→app`, `k8s_namespace_name→namespace`), not
@@ -77,7 +78,7 @@ VMAlertmanager.
 ```mermaid
 flowchart LR
     subgraph apps["Apps layer"]
-        SVC["10 Go services + 2 workers<br/>OTLP push · HTTP + gRPC + runtime"]
+        SVC["Go services + Temporal workers<br/>OTLP push · HTTP + gRPC + runtime"]
     end
     subgraph infra["Infra layer"]
         KSM["kube-state-metrics / cAdvisor<br/>restarts · USE"]
@@ -88,7 +89,7 @@ flowchart LR
 
     SVC -->|"OTLP push"| OTEL["OTel Collector"]
     OTEL -->|"OTLP export"| VMA["VMAgent<br/>(OTLP ingest + relabel)"]
-    KSM & PGE -->|"scrape /metrics 15s"| VMA
+    KSM & PGE -->|"scrape /metrics"| VMA
     VMA -->|remote write| VMS[("VMSingle :8428")]
     VMS --> GRAF["Grafana"]
     VMS --> VMAL["VMAlert"] --> AM["VMAlertmanager"]
@@ -128,7 +129,7 @@ runbooks:
 | Layer | What it covers | Methodology | Reference |
 |-------|----------------|-------------|-----------|
 | **Applications** | HTTP RED (`http_server_request_duration_seconds`), request/response body size, Go runtime, **gRPC east-west RED**, `trace_id` correlation, instrumentation | RED + Golden | [Application metrics (RED)](metrics-apps.md) |
-| **Catalog (lookup)** | Every emitted series: auto families + all **34 business instruments** per service, with label values + semantics | n/a | [Application metrics catalog](metrics-catalog.md) |
+| **Catalog (lookup)** | Every emitted series: auto families + the business instruments per service, with label values + semantics | n/a | [Application metrics catalog](metrics-catalog.md) |
 | **Infrastructure** | `up`, container restarts, pod/node/API-server resources, network | USE + Golden | [Infrastructure metrics (USE)](metrics-infra.md) |
 | **Databases** | PostgreSQL (all CloudNativePG), custom queries, PgDog pooler, Valkey | USE | [PostgreSQL metrics and monitoring](../../databases/postgresql/monitoring/README.md) |
 
@@ -138,14 +139,14 @@ Status of each methodology across the platform:
 
 | Signal | Scope | Status | Implementation |
 |--------|-------|:------:|----------------|
-| **RED** (Rate/Errors/Duration) | 10 microservices | Implemented | `http_server_request_duration_seconds` → recording rules + 16 alerts + Apdex |
+| **RED** (Rate/Errors/Duration) | Microservices | Implemented | `http_server_request_duration_seconds` → recording rules + alerts + Apdex |
 | **Latency** | API server | Implemented | `KubeAPIServerHighLatency` (P99 > 1s) |
 | **Traffic** | Microservices | Implemented | RPS recording rule + per-endpoint breakdown |
-| **Errors** | Infra / API server / PostgreSQL / Valkey | Implemented | OOMKill, CrashLoop, 5xx rate, ~25 PG alerts, Valkey down/rejected |
-| **Saturation** | Microservices / pods / nodes / API server / PG / Valkey | Implemented | CPU throttle, memory pressure, connections, evictions (app-level `requests_in_flight` retired: no OTel equivalent; apps saturate via container working-set + GC pacing) |
+| **Errors** | Infra / API server / PostgreSQL / Valkey | Implemented | OOMKill, CrashLoop, 5xx rate, PostgreSQL alerts, Valkey down/rejected |
+| **Saturation** | Microservices / pods / nodes / API server / PG / Valkey | Implemented | CPU throttle, memory pressure, connections, evictions (app-level `requests_in_flight` retired: no OTel equivalent; apps saturate via the container working set and the connection pools) |
 | **USE** | Pod CPU/mem, node, PVC, network, PostgreSQL, Valkey, workloads | Implemented | See [Infrastructure metrics (USE)](metrics-infra.md) + [databases](../../databases/postgresql/monitoring/README.md) |
-| **SLO** | Microservices + Keycloak | Implemented | 68 Sloth-generated burn-rate rules (34 SLOs × page + ticket) |
-| etcd / kubelet / ingress / node_exporter | Cluster | Scoped out | Scoped out for Kind. See [Infrastructure metrics (USE)](metrics-infra.md#not-covered-scoped-out-for-kind) |
+| **SLO** | Microservices + Keycloak | Implemented | Sloth recording rules + a page and a ticket burn-rate alert per SLO ([alert catalog](../alerting/alert-catalog.md#slo-burn-rate-alerts)) |
+| etcd / scheduler / controller-manager / node_exporter | Cluster | Scoped out | Scoped out for Kind. See [Infrastructure metrics (USE)](metrics-infra.md#not-covered-scoped-out-for-kind) |
 
 **Note:** Every deployed alert and recording rule (exact manifest files, counts, and
 production impact) is catalogued authoritatively in the
@@ -189,10 +190,10 @@ histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_
 
 | Item | Value |
 |---|---|
-| Collectors | OTel Collector receives **OTLP push** from 10 services + 2 workers; VMAgent scrapes **infra exporters'** `/metrics` every `15s` |
+| Collectors | OTel Collector receives **OTLP push** from the services and workers; VMAgent scrapes **infra exporters'** `/metrics` at the interval each monitor sets |
 | Storage | VMSingle `:8428`: single-binary TSDB + Prometheus-compatible PromQL/MetricsQL API |
 | CRDs | `prometheus-operator-crds` (definitions only) → auto-converted to VM CRDs by the VM Operator |
-| Rules / alerts | VMAlert (recording + alerting) → VMAlertmanager; SLO burn-rate via Sloth |
+| Rules / alerts | VMAlert (recording + alerting) → VMAlertmanager; SLO burn-rate alerts on Sloth recording rules |
 | Visualization | Grafana (VictoriaMetrics datasource) |
 | Correlation | Shared `trace_id` field pivots metrics↔logs↔traces (VictoriaLogs + VictoriaTraces traces↔logs) |
 
@@ -201,7 +202,7 @@ histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_
 | Item | Limit |
 |---|---|
 | Exemplars | VictoriaMetrics does **not** support exemplars. This is an accepted trade-off of the OTLP cutover (RFC-0014 D-14); correlation is via the shared `trace_id` field instead. |
-| etcd / kubelet / ingress / node_exporter | Scoped out for Kind |
+| etcd / scheduler / controller-manager / node_exporter | Scoped out for Kind |
 
 ## Alternatives
 

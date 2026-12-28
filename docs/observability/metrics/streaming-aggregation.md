@@ -1,17 +1,20 @@
 ---
 type: explanation
-summary: "Explains how streaming aggregation removes per-instance series before storage, when a platform needs it, and what the shadow pilot looks like here."
+summary: "Explains how streaming aggregation removes per-instance series before storage, when a platform needs it, and what a pilot would look like here. The platform does not run it."
 verified: ""
 ---
 
 # Streaming aggregation
+
+**Note:** Streaming aggregation is **not deployed** on this platform. No manifest
+sets `streamAggrConfig`. This page is a playbook and a pilot design.
 
 How a metrics pipeline survives 1000+ microservices: aggregate series **in
 flight** (before they ever become storage cardinality) instead of paying to
 store per-instance data nobody queries. This is the playbook layer above
 [app-side cardinality control](../instrumentation/metrics.md#app-side-cardinality-control):
 app hygiene bounds *what one replica emits*; streaming aggregation bounds *what
-the fleet costs*. It is **not** the default pipeline on this platform.
+the fleet costs*.
 
 ## Why it exists
 
@@ -29,16 +32,17 @@ App-side hygiene (route templates, bounded labels, no request-scoped IDs:
 see [metrics for applications](metrics-apps.md)) keeps *label-combinations* bounded.
 But two factors are **not** controllable in application code:
 
-1. **`instance` (and `pod`)**: injected by the scrape layer, one value per
+1. **The per-replica label**: `instance` and `pod` when the scrape layer adds it,
+   `k8s_pod_name` on this platform's OTLP push path. It has one value per
    replica. It multiplies every app series by the replica count, and every
    deploy/restart mints a fresh set (churn).
-2. **Fleet size**: 10 services + 2 workers today; a large platform runs hundreds to
+2. **Fleet size**: about a dozen services here; a large platform runs hundreds to
    thousands.
 
 At fleet scale, almost every operational question is asked at the
 service/route level ("which service is erroring", "which endpoint is slow"),
-not per pod. The per-instance dimension is paid for on **100% of series** and
-queried on **~1%** of them. Streaming aggregation removes that dimension in
+not per pod. The per-instance dimension is paid for on **every series** and
+queried on few of them. Streaming aggregation removes that dimension in
 the pipeline: the raw samples are aggregated in memory over fixed windows and
 only the aggregated series reach storage.
 
@@ -46,9 +50,10 @@ only the aggregated series reach storage.
 
 #### What one replica of this platform actually emits
 
-Measured from the running local-stack (Prometheus text endpoint, one replica
-each, real traffic; lazy label instantiation means these grow toward the
-worst-case bound as more route×status combinations are hit):
+Measured on 2026-07-06 from the running local-stack (Prometheus text endpoint, one replica
+each, real traffic). It is a snapshot of that day: auth is retired since, and the
+services now push OTLP. Lazy label instantiation means these grow toward the
+worst-case bound as more route×status combinations are hit:
 
 | Service | Series/replica (measured) | Notes |
 |---|---|---|
@@ -63,13 +68,14 @@ worst-case bound as more route×status combinations are hit):
 | payment | 49 | gRPC-only traffic → HTTP combos not yet materialized |
 | **Σ (apps, 1 replica each)** | **2,777** | n/a |
 
-Worst-case bound per replica for the fleet-standard middleware
+Worst-case bound per replica for the fleet-standard middleware, with the runtime
+series of the scrape era
 (~12 non-infra routes × ~4 status codes = ~48 combos):
 
 ```text
 http_server_request_duration_seconds       : 48 combos × (14 bucket lines + _sum + _count) ≈ 768
 http_server_(request|response)_body_size_bytes : 48 combos × (9 bucket lines + _sum + _count) × 2 ≈ 1,056
-(http_server_active_requests)               : not emitted — otelgin v0.69 has no in-flight gauge
+(http_server_active_requests)               : not emitted — otelgin has no in-flight gauge
 go_* / process_* runtime                    : ~250
                                             ≈ 2,100 series / replica worst-case
 ```
@@ -77,7 +83,7 @@ go_* / process_* runtime                    : ~250
 #### The same math at fleet scale
 
 Take a conservative production shape: 600 realized series per replica
-(between our measured ~400 median and the ~2,100 bound), 15s scrape:
+(between our measured median of 382 and the ~2,100 bound), 15s scrape:
 
 | Fleet | Replicas | Active series (raw) | Samples/s (raw) | Active series with `instance` stripped |
 |---|---|---|---|---|
@@ -94,8 +100,7 @@ Two things break first as the raw column grows:
 - **Query cost** scales with series touched: `sum by (app)` over 6M raw series
   fans in 6M points per step *at query time*, on every dashboard refresh.
 
-The insight behind in-flight aggregation, proven publicly at shops running
-100M+ samples/s: **do that `sum without (instance)` once, in the pipeline,
+The insight behind in-flight aggregation: **do that `sum without (instance)` once, in the pipeline,
 instead of on every query**, and never let the per-instance series reach the
 TSDB at all.
 
@@ -114,7 +119,9 @@ aggregation state; every `interval` the state flushes as new output series.
 
 Output naming is collision-proof by construction:
 `http_server_request_duration_seconds_bucket:1m_without_instance_pod_total`. The raw
-series (if kept) and the aggregate can coexist.
+series (if kept) and the aggregate can coexist. By default the matched raw samples
+are **dropped** and the unmatched ones are kept. `keepInput: true` keeps the matched
+samples too, and `dropInput: true` drops the unmatched ones.
 
 ### Choosing outputs by metric type
 
@@ -124,7 +131,7 @@ most common mistake:
 | Metric type | Correct outputs | Wrong (and why) |
 |---|---|---|
 | Counter (`*_total`, histogram `_bucket`/`_count`/`_sum`) | `total` (cumulative, counter-reset aware) or `increase` | `sum_samples`: sums raw cumulative values, produces garbage across resets/restarts |
-| Gauge (queue depth, active connections) | `avg`, `max`, `min`, `last` | `sum`/`total`: the sum of point-in-time gauges across replicas is meaningful only if you truly want fleet total; `total` treats them as counters |
+| Gauge (queue depth, active connections) | `avg`, `max`, `min`, `last` | `sum_samples`/`total`: the sum of point-in-time gauges across replicas is meaningful only if you truly want fleet total; `total` treats them as counters |
 | Latency distribution | aggregate the existing histogram series with `total`, or `quantiles(...)`/`histogram_bucket` on raw values | per-replica percentiles averaged together: percentiles don't average |
 
 ### Histogram invariants
@@ -166,7 +173,7 @@ flowchart LR
     ST[("VictoriaMetrics cluster<br/>(reference)")]
     A1 -.->|"reference: scrape / OTLP push"| R1 & R2
     R1 & R2 -.->|"reference: remote write + shardByURL<br/>ignoreLabels: instance, pod"| G1 & G2
-    G1 & G2 -.->|"reference: aggregated series only<br/>dropInput on matched raw"| ST
+    G1 & G2 -.->|"reference: aggregated series only<br/>matched raw samples dropped"| ST
 
     classDef planned fill:#fff,color:#475569,stroke:#64748b,stroke-dasharray:5 5;
     class A1,R1,R2,G1,G2,ST planned;
@@ -205,11 +212,14 @@ sequenceDiagram
 
 Consequences to design for:
 
-- **Restart = lost partial window** (and first window after start is skipped).
+- **Restart = lost partial window**: the first and the last window are not flushed by default.
   Acceptable for trends; why SLO-critical alerting should tolerate a
   one-interval gap, and why `flush_on_shutdown` exists for graceful restarts.
-- **Late samples** past `staleness_interval` are dropped from aggregation:
-  keep `interval ≥ 2× scrape interval` and watch the lag self-metrics.
+- **Late samples** count in the window in which they arrive, because aggregation
+  ignores sample timestamps by default. `ignore_old_samples` drops them instead.
+  Keep `interval ≥ 2× scrape interval` and watch the lag self-metrics.
+- **`staleness_interval`** resets the state of a series that stopped sending. The
+  default is one `interval`.
 - **Dedup before aggregation** (`dedup_interval`) is how HA scrape pairs avoid
   double-counting into the fold.
 
@@ -224,10 +234,10 @@ flowchart TD
     Q2 -->|no| F2["Different problem:<br/>drop unused metrics via relabeling,<br/>lengthen scrape interval, downsample"]
     Q2 -->|yes| Q3["Do you still need<br/>per-instance queries on these metrics?"]
     Q3 -->|"yes, routinely"| F3["Keep raw; pre-shape queries<br/>with recording rules; revisit later"]
-    Q3 -->|"rarely / debug-only"| F4["Streaming aggregation:<br/>1) shadow (keepInput)<br/>2) verify vs recording rules<br/>3) cut consumers over<br/>4) dropInput on matched raw"]
+    Q3 -->|"rarely / debug-only"| F4["Streaming aggregation:<br/>1) shadow (keepInput)<br/>2) verify vs recording rules<br/>3) cut consumers over<br/>4) remove keepInput"]
     F4 --> Q4["Single vmagent can't hold state /<br/>needs HA?"]
     Q4 -->|yes| F5["Two-tier: router shard tier +<br/>aggregator StatefulSet tier"]
-    Q4 -->|no| F6["Single vmagent streamAggr<br/>(this homelab's pilot shape)"]
+    Q4 -->|no| F6["Single vmagent streamAggr<br/>(the pilot shape for this platform)"]
 
     classDef metric fill:#ffe8cc,color:#111,stroke:#e8590c;
     classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
@@ -237,16 +247,16 @@ flowchart TD
     class N0,F1,F2,F3 platform;
 ```
 
-The platform today answers the *first* question with "no" (~3k app series,
-VMSingle idles), which is exactly why the pilot below is scoped as a
+The platform answered the *first* question with "no" when it was measured (~3k app
+series on 2026-07-06), which is exactly why the pilot below is scoped as a
 **learning shadow**, not a cost fix. The playbook exists for the day the
 answer flips, and for platforms where it is already "yes".
 
 ## On this platform
 
-Status: **at-scale playbook**. Shadow pilot per
-[RFC-0013](../../decisions/rfc/RFC-0013/README.md) P3; **not** the default
-pipeline on this platform.
+Status: **not deployed**. This is an at-scale playbook. The shadow pilot is the
+design from [RFC-0013](../../decisions/rfc/RFC-0013/README.md) P3, and no manifest
+carries it.
 
 | Aspect | Value |
 |---|---|
@@ -258,28 +268,29 @@ pipeline on this platform.
 
 | Object | File |
 |---|---|
-| `VMAgent` CR, which the pilot changes | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml) |
+| `VMAgent` CR, which the pilot would change (no `streamAggrConfig` today) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml) |
 
 ### How it works in this platform (pilot shape)
 
-The platform's app metrics now arrive by **OTLP push** (`obsx SDK →
+The platform's app metrics arrive by **OTLP push** (`obsx SDK →
 otel-collector → vmagent OTLP ingest → VMSingle`; the per-app `/metrics` scrape
 was retired in RFC-0014 P3). Streaming aggregation lives on vmagent's
 remote-write path, so it applies regardless of how samples enter. The VM
 Operator exposes it declaratively on the `VMAgent` CR, so
-the pilot is a GitOps-only change to
+the pilot would be a GitOps-only change to
 that object: no new components, no router tier (one vmagent = one aggregator = the
 sharding invariants hold trivially):
 
 ```yaml
-# kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml (pilot, RFC-0013 P3a)
+# The change the pilot would make to vmagent.yaml (RFC-0013 P3a). Not deployed.
 spec:
   remoteWrite:
     - url: "http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/write"
       # SHADOW mode: aggregated series are ADDED next to raw ones.
-      # keepInput default (true-equivalent: no dropInput) — Sloth SLOs,
-      # recording rules, dashboards keep reading raw series untouched.
+      # keepInput is required: without it vmagent drops the matched raw samples,
+      # and the Sloth SLOs, recording rules and dashboards lose their input.
       streamAggrConfig:
+        keepInput: true
         rules:
           # Fleet-level RED without per-replica identity. App series arrive
           # via OTLP push (no `job`/`instance` label; the per-replica label is
@@ -291,12 +302,9 @@ spec:
             interval: 1m
             without: [k8s_pod_name]
             outputs: [total]
-          # The in-flight gauge rule was dropped: otelgin (v0.69) emits no
-          # active-requests metric, so `requests_in_flight` no longer exists
-          # after the RFC-0014 P3 cutover.
 ```
 
-What this yields in VMSingle, next to the raw series:
+What this would yield in VMSingle, next to the raw series:
 
 ```text
 http_server_request_duration_seconds_bucket:1m_without_k8s_pod_name_total{app="cart", http_route="...", le="0.5"}
@@ -304,7 +312,7 @@ http_server_request_duration_seconds_count:1m_without_k8s_pod_name_total{app="ca
 ```
 
 These are the same shapes the `app:*` recording rules compute after
-ingestion, which is the point: the shadow phase compares the two for
+ingestion, which is the point: the shadow phase would compare the two for
 equivalence before any consumer is switched (RFC-0013 P3b).
 
 ### Operations
@@ -312,19 +320,20 @@ equivalence before any consumer is switched (RFC-0013 P3b).
 #### Enable / disable
 
 Enable: add `streamAggrConfig` to the remote-write entry in the `VMAgent` CR →
-`make flux-push && make flux-sync`. Disable: revert the commit. Raw series are
-never touched in shadow mode, so rollback has zero blast radius.
+`make flux-push && make flux-sync`. Disable: revert the commit. With
+`keepInput: true` the raw series stay as they are, so rollback has zero blast radius.
 
 #### Watch the aggregator itself
 
-vmagent exports self-metrics for the aggregation stage (already scraped via
-the flux-system/monitoring pipeline):
+vmagent exports self-metrics for the aggregation stage. The VM Operator creates the
+scrape for its own components, so they need no extra monitor:
 
 | Metric | Meaning / alarm condition |
 |---|---|
 | `vm_streamaggr_matched_samples_total` | Samples entering aggregation. Flat at 0 = rules match nothing |
-| `vm_streamaggr_flushed_samples_total` | Output samples per flush. Gaps = missed windows |
-| `vm_streamaggr_ignored_samples_total{reason="too_old"}` | Late samples dropped. Rising = pipeline lag vs `interval` |
+| `vm_streamaggr_output_samples_total` | Output samples. Gaps = missed windows |
+| `vm_streamaggr_flush_timeouts_total` | Flushes that did not finish within the interval |
+| `vm_streamaggr_ignored_samples_total{reason="too_old"}` | Late samples dropped, only with `ignore_old_samples`. Rising = pipeline lag vs `interval` |
 | `vm_streamaggr_dedup_dropped_samples_total` | Duplicates removed pre-fold |
 | `vm_streamaggr_samples_lag_seconds` (histogram) | Ingestion delay distribution. Keep p99 ≪ `interval` |
 
@@ -337,6 +346,7 @@ the flux-system/monitoring pipeline):
 | Sharding by `le` across aggregators | Hash only on kept labels (single aggregator: N/A) |
 | LB in front of aggregators | Individually addressed StatefulSet pods |
 | Restart loses window | `flush_on_shutdown: true` for graceful; alerts tolerate 1-interval gap |
+| Matched raw samples dropped by accident | `keepInput: true` for the whole shadow phase |
 | Aggregated output colliding with raw names | Never set `keep_metric_names` in shadow mode |
 | `dedup.minScrapeInterval` (storage) vs `dedup_interval` (aggregation) mismatch | Align both when HA-duplicating |
 | Catch-all `match` eating RAM | Match exact metric families only; budget state = active input series |

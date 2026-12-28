@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "OpenTelemetry histograms group observations into explicit or exponential buckets and report changes over time."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Histograms and temporality
@@ -41,15 +41,15 @@ platform's 13-bucket set clusters precision around the 500 ms SLO threshold
 
 The SDK keeps a **separate histogram stream for every unique attribute
 combination**: `{method=GET, route=/products/:id, status=200}` and the same
-route with `status=500` are two full sets of bucket series. With 13+2
-boundaries that is ~16 series *per combination*, which is why:
+route with `status=500` are two full sets of bucket series. With 13
+boundaries that is 14 buckets plus `_sum` and `_count`, 16 series *per combination*, which is why:
 
 - attribute values must be **bounded enumerations** (route templates, not raw
   paths; reasons, not IDs);
 - a single `user_id` attribute would multiply the whole bucket set per user,
   and the platform forbids it outright
   ([cross-signal data policy](../instrumentation/README.md#cross-signal-data-and-privacy-policy));
-- the fleet-wide series math (49–720 series per service today, bounded
+- the fleet-wide series math (49–720 series per service on 2026-07-06, and the
   worst case) is tracked in
   [Streaming aggregation, the cardinality math](streaming-aggregation.md#the-cardinality-math).
 
@@ -80,7 +80,7 @@ Every metric stream declares how its numbers relate to time:
 
 **Platform contract: cumulative.** It is the Go SDK default and what
 VictoriaMetrics' `rate()`/`increase()` assume (RFC-0017 D-7). The collector's
-`deltatocumulative` processor on the metrics pipeline is **defensive**: if any
+`delta_to_cumulative` processor on the metrics pipeline is **defensive**: if any
 future SDK or tool ever emitted delta points, they would be converted rather
 than silently stored. A delta sample in VictoriaMetrics doesn't error, it
 just makes `rate()` lie. Services never set
@@ -88,7 +88,7 @@ just makes `rate()` lie. Services never set
 
 ```mermaid
 flowchart LR
-    SDK["Go SDK<br/>cumulative totals<br/>13-bucket View"] -->|"OTLP/HTTP"| COL["otel-collector<br/>deltatocumulative (defensive)"]
+    SDK["Go SDK<br/>cumulative totals<br/>13-bucket View"] -->|"OTLP/HTTP"| COL["otel-collector<br/>delta_to_cumulative (defensive)"]
     COL --> VMA["vmagent<br/>usePrometheusNaming"]
     VMA --> VM[("VictoriaMetrics<br/>_bucket / _sum / _count")]
     VM --> Q["histogram_quantile()<br/>dashboards · SLO burn rates"]

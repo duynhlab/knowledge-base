@@ -4,6 +4,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The guides of `docs/observability/` are checked against the platform at homelab `958176b6`: 43 pages, of which 27 carry a `verified` value. The largest corrections: the `slo` chart and `slo-alerts.yaml` emit the burn-rate alerts and Sloth only the recording rules, there are 24 SLOs with 48 alerts, a 6× burn pages, metrics are kept for 7 days so a 30-day budget covers 7 at most, streaming aggregation is not deployed, and the alert and metrics catalogs match the rules and the instruments. `open-questions` keeps the statements that need a live cluster, a source or a decision. The renamed anchors are in `knowledge/redirects.json`.
 - The guides of `docs/databases/` are checked against the platform at homelab `958176b6`: 42 pages, of which 25 carry a `verified` value. The largest corrections: PostgreSQL role separation is deployed and not planned, the ClickHouse error-rate query matches the stored status, products are mutable and every protected write clears the cache, and Valkey sets no `maxmemory`, so it never evicts and its memory alerts cannot fire. `open-questions` keeps the statements that need a live cluster or a decision. The internals chapters were not part of the check.
 
 ## v0.6.0 · One standard for every page

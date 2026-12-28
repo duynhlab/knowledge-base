@@ -12,7 +12,7 @@ Distributed tracing tracks requests as they flow through multiple microservices 
 
 Key capabilities:
 
-- Track request journeys across all 10 microservices
+- Track request journeys across every Go service and worker
 - Identify slow services and bottlenecks
 - Debug cross-service errors with full context
 - Correlate traces with logs (via trace_id)
@@ -28,13 +28,13 @@ Key capabilities:
 
 **With Tracing**:
 
-- See the entire request flow: `Edge → Order → Shipping / Notification`
+- See the entire request flow: `Edge → Checkout → Order → Shipping`
 - Identify bottleneck: **Shipping service took 2000ms** (everything else < 100ms)
 - Jump to Shipping logs using `trace_id` to see exact error
 
 #### Performance optimization
 
-**Scenario**: Dashboard shows `/api/v1/orders` P95 latency = 800ms (SLO target: 500ms).
+**Scenario**: Dashboard shows `/order/v1/private/orders` P95 latency = 800ms (SLO target: 500ms).
 
 **With Tracing**:
 
@@ -48,7 +48,7 @@ Key capabilities:
 
 **With Tracing**:
 
-- Filter traces with `http.status_code=500`
+- Filter traces with `http.response.status_code=500`
 - See error pattern: `Order → Shipping → TIMEOUT`
 - Root cause: Shipping service timeout (30s → need circuit breaker)
 
@@ -58,7 +58,7 @@ Key capabilities:
 
 **With Tracing (Service Graph)**:
 
-- Visualize dependencies: `Order → Shipping`, `Order → Notification`, `Product → Review` (gRPC east-west)
+- Visualize dependencies: `Order → Shipping`, `order-worker → Notification`, `Product → Review` (gRPC east-west)
 - Plan deployment order: update `Shipping` before `Order`
 - Monitor impact with trace sampling
 
@@ -105,7 +105,7 @@ flowchart LR
 1. **Request arrives** at the **edge** (Envoy Gateway), which creates the **root span** with `trace_id` and propagates the W3C `traceparent`: native tracing (`EnvoyProxy.spec.telemetry.tracing`), no plugin required
 2. **W3C Trace Context** header (`traceparent`) propagated to the services and downstream
 3. Each service creates **child spans** for its operations (the edge propagates a W3C `traceparent` natively on every proxied request: see [edge→service linkage](architecture.md#edge--service-linkage))
-4. **Head sampling at the edge**: the root decides by ratio (`samplingRate: 50` in the cluster CR, **planned**: overridden everywhere it runs; `100` in local-stack and on Kind). Each service wraps its ratio in `ParentBased` (`ParentBased(TraceIDRatioBased(rate))`), so downstream hops honour the root's `sampled` flag and traces stay whole. A service's own ratio only applies when it is itself the root (see the [sampling note](architecture.md#edge--service-linkage))
+4. **Head sampling at the edge**: the root decides by ratio (`samplingRate: 50` in the cluster CR, **planned**: overridden everywhere it runs; `100` in local-stack and on Kind). Each service wraps its ratio in `ParentBased` (`ParentBased(TraceIDRatioBased(rate))`), so downstream hops honour the root's `sampled` flag. A service's own ratio only applies when it is itself the root (see the [sampling note](architecture.md#edge--service-linkage))
 5. Spans exported via OTLP HTTP (batch export every 5s) to the **OTel Collector**, which fans out to **two** sinks: **VictoriaTraces** (7d) and **ClickHouse** `otel_traces` (90d)
 6. **Grafana** queries VictoriaTraces through the **Jaeger datasource type**, and ClickHouse with SQL
 
@@ -116,7 +116,7 @@ authoritative list: it is the only place the real answer lives.
 
 | Sink | Store | Retention | Role |
 |---|---|---|---|
-| **VictoriaTraces** `v0.11.0` | PVC 10Gi | 7d | The fast path: open one trace mid-investigation. Queried via the Jaeger API (`/select/jaeger`), and via TraceQL at `/select/tempo`. The latter is upstream-**experimental**, see [victoriatraces.md](victoriatraces.md) |
+| **VictoriaTraces** `v0.13.0` | PVC 10Gi | 7d | The fast path: open one trace mid-investigation. Queried via the Jaeger API (`/select/jaeger`), and partly via TraceQL at `/select/tempo`. The latter is upstream-**experimental**, see [victoriatraces.md](victoriatraces.md) |
 | **ClickHouse** | `otel_traces` | **90d** | Long-retention SQL and a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/), [clickhouse](../../databases/clickhouse/README.md)) |
 
 It used to be five. Tempo ran twice and Jaeger kept traces in a memory ring, and three of
@@ -130,10 +130,10 @@ VictoriaTraces' own dependency endpoint; what the duplication taught is in
 
 | Feature | What It Does | Benefit |
 |---------|--------------|---------|
-| **Head sampling at the edge** | Cluster baseline traces 50% of requests; Kind traces 100% | One number governs the whole trace, because the edge is the root |
-| **Request Filtering** | Skip `/health`, `/metrics` | Reduces noise by 30-40% |
+| **Head sampling at the edge** | Cluster baseline traces 50% of requests; Kind traces 100% | One number governs every trace that starts at the edge |
+| **Request Filtering** | Skip health, readiness, `/metrics` and gRPC health/reflection calls | Probes create no spans |
 | **Service Identity** | `OTEL_SERVICE_NAME` env injected by the app ResourceSets | Stable `service.name`, no per-service config |
-| **Graceful Shutdown** | Flush pending spans on SIGTERM | Zero data loss during rollouts |
+| **Graceful Shutdown** | Flush pending spans on SIGTERM | A service rollout keeps the spans still queued in the SDK, if the Collector is reachable. A Collector restart still drops its in-memory queues |
 | **Error Recording** | Automatically mark error spans | Easy error filtering in Grafana |
 
 ### Accessing traces
@@ -145,12 +145,14 @@ kubectl port-forward -n monitoring svc/grafana-service 3000:3000
 # Open http://localhost:3000 → Explore → VictoriaTraces datasource (type: jaeger)
 ```
 
-**Search Options:**
+**Search options** (the Jaeger query form):
 
-- By service: `{resource.service.name="auth"}`
-- By trace ID: `trace_id` from logs
-- By status: `{status=error}`
-- By duration: `{duration > 500ms}`
+- By service: pick it in **Service Name**, for example `product`
+- By trace ID: paste the `trace_id` from a log line into the **TraceID** query
+- By attribute: `http.response.status_code=500` in **Tags**
+- By duration: **Min Duration** `500ms`
+
+TraceQL works only through the **VictoriaTraces (Tempo API)** datasource, for example `{resource.service.name="product" && duration > 500ms}`. That API is experimental and partial: an unsupported query can return an empty result instead of an error.
 
 ## Configuration, usage, and best practices
 
@@ -166,11 +168,13 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 
 **Possible Causes:**
 
-1. **Sampling too low** → Temporarily increase to 100% for debugging:
+1. **Sampling too low** → For a request that enters through the edge, the edge rate decides. Read the live value (Kind patches it to 100):
 
    ```bash
-   kubectl set env deployment/auth OTEL_SAMPLE_RATE=1.0 -n auth
+   kubectl get envoyproxy -n envoy-gateway -o yaml | grep samplingRate
    ```
+
+   `OTEL_SAMPLE_RATE` on a service matters only for traces that start in that service, such as background work. Change either value in git: Flux reverts a manual `kubectl set env`.
 
 2. **Trace store not running**:
 
@@ -184,19 +188,20 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 
    ```bash
    kubectl logs -n monitoring -l app.kubernetes.io/name=opentelemetry-collector | grep -i error
-   kubectl logs -n checkout -l app.kubernetes.io/name=checkout | grep -i trace
+   kubectl logs -n checkout -l app.kubernetes.io/name=checkout | grep -i 'traces export'
    ```
 
 ### Problem: Trace volume too low
 
-**Expected:** `trace_count ≈ request_count * sample_rate`
+**Expected:** for traffic through the edge, `trace_count ≈ request_count * samplingRate / 100`. An inbound `traceparent` that is already sampled is always kept.
 
 **Check:**
 
-1. **Verify sampling rate**:
+1. **Verify the sampling rates**, the edge first, then the ratio for traces that start in a service:
 
    ```bash
-   kubectl get deployment auth -n auth -o yaml | grep OTEL_SAMPLE_RATE
+   kubectl get envoyproxy -n envoy-gateway -o yaml | grep samplingRate
+   kubectl get deployment checkout -n checkout -o yaml | grep -A 1 OTEL_SAMPLE_RATE
    ```
 
 2. **Check request filtering** (health checks automatically skipped)
@@ -213,25 +218,21 @@ See [**Application tracing**](../instrumentation/tracing.md) for:
 
 **Solutions:**
 
-1. **Reduce sampling**: `OTEL_SAMPLE_RATE=0.05` (5%)
-2. **Verify no tracing in loops**: `grep -r "StartSpan.*for.*range" ~/Working/duynhlab/*-service`
-3. **Check batch timeout** (default 5s is optimal)
+1. **Reduce sampling**: lower `samplingRate` in the `EnvoyProxy` CR. `OTEL_SAMPLE_RATE` only reduces traces that start in the service
+2. **Verify no tracing in loops**: look for `obsx.StartSpan` calls inside a `for` body in the service repository
+3. **Check the batch settings**: the Go SDK exports every 5s by default and queues at most 2048 spans
 
 ### Problem: Missing traces during pod restarts
 
-**Solution:** Graceful shutdown is already configured (automatic span flushing). If still missing:
+**Solution:** Graceful shutdown is already configured (automatic span flushing). If spans are still missing:
 
 1. **Check shutdown logs**:
 
    ```bash
-   kubectl logs -n auth <pod> | grep -i shutdown
+   kubectl logs -n product <pod> --previous | grep -i shutdown
    ```
 
-2. **Increase shutdown timeout** (if needed):
-
-   ```go
-   shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-   ```
+2. **Check the flush budget**: the telemetry flush has its own 5s limit in each service (`otelShutdownTimeout` in `cmd/main.go`). `SHUTDOWN_TIMEOUT` (default 10s) covers the HTTP server only.
 
 ### Debugging commands
 
@@ -244,10 +245,10 @@ kubectl port-forward -n monitoring svc/vtsingle-victoria-traces 10428:10428
 curl -s http://localhost:10428/select/jaeger/api/services
 
 # View service logs with trace IDs
-kubectl logs -n checkout -l app.kubernetes.io/name=checkout | jq '.trace_id'
+kubectl logs -n checkout -l app.kubernetes.io/name=checkout | jq -R 'fromjson? | .trace_id'
 
 # Check sampling config
-kubectl describe deployment auth -n auth | grep -A 5 "Environment"
+kubectl describe deployment checkout -n checkout | grep OTEL_SAMPLE_RATE
 ```
 
 ## Reference
@@ -261,42 +262,43 @@ kubectl describe deployment auth -n auth | grep -A 5 "Environment"
 | **Trace ID** | Unique identifier for entire trace (128-bit) |
 | **Span ID** | Unique identifier for single span (64-bit) |
 | **W3C Trace Context** | Standard header format: `traceparent: 00-<trace-id>-<span-id>-<flags>` |
-| **Sampling** | Percentage of requests to trace, decided at the edge (50% = 1 in 2 requests in the cluster baseline; 100% on Kind) |
+| **Sampling** | Percentage of requests to trace, decided at the edge for edge traffic (50% = 1 in 2 requests in the cluster baseline; 100% on Kind) |
 
 ### Semantic conventions (OpenTelemetry)
 
 **HTTP Attributes:**
 
 ```go
-attribute.String("http.method", "POST")
-attribute.String("http.route", "/api/v1/orders")
-attribute.Int("http.status_code", 200)
+attribute.String("http.request.method", "POST")
+attribute.String("http.route", "/order/v1/private/orders")
+attribute.Int("http.response.status_code", 200)
 ```
 
 **Database Attributes:**
 
 ```go
-attribute.String("db.system", "postgresql")
-attribute.String("db.operation", "SELECT")
-attribute.String("db.table", "users")
+attribute.String("db.system.name", "postgresql")
+attribute.String("db.operation.name", "SELECT")
+attribute.String("db.collection.name", "users")
 ```
+
+Two producers still write older names: the edge sends `http.method`, and the Redis client library sends `db.system`.
 
 ### Performance characteristics
 
 | Metric | Value | Notes |
 |--------|-------|-------|
-| Sampling overhead | < 1% CPU | **Measured at 10% sampling**; not re-measured since the baseline moved to 50% |
-| Memory overhead | < 50MB | Per service |
-| Export latency | < 100ms P99 | To VictoriaTraces |
+| Sampling overhead | < 1% CPU | An undated figure for 10% sampling; not re-measured since the baseline moved to 50% |
+| Memory overhead | < 50MB | Per service. An estimate with no recorded measurement |
+| Export latency | < 100ms P99 | To VictoriaTraces. An estimate with no recorded measurement |
 | Trace volume reduction | 50% | vs 100% sampling, at the 50% edge baseline |
-| Request filtering reduction | 30-40% | Health/metrics skipped |
 
 ## On this platform
 
 Technologies:
 
 - **OpenTelemetry**: Industry-standard tracing instrumentation
-- **VictoriaTraces**: the fast trace path (`v0.11.0`, VM-operator-managed, VictoriaLogs engine). PVC-backed, **7-day** retention, queried through the Jaeger API and, experimentally, TraceQL; see [victoriatraces.md](victoriatraces.md)
+- **VictoriaTraces**: the fast trace path (`v0.13.0`, VM-operator-managed, VictoriaLogs engine). PVC-backed, **7-day** retention, queried through the Jaeger API and, experimentally, TraceQL; see [victoriatraces.md](victoriatraces.md)
 - **ClickHouse**: `otel_traces`, **90-day** SQL tier with a `trace_id` JOIN against `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)); see [clickhouse](../../databases/clickhouse/README.md), [schema-and-queries](../../databases/clickhouse/schema-and-queries.md), [materialized-views](../../databases/clickhouse/materialized-views.md)
 - **W3C Trace Context**: Standard for trace propagation between services
 - **Retired**: Tempo and Jaeger were removed under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) ([ADR-058](../../decisions/adr/ADR-058-retire-jaeger/), [ADR-059](../../decisions/adr/ADR-059-retire-tempo/)). Their manifests stay in the tree as `*.yaml.bak`, and the two decision records hold what running them taught

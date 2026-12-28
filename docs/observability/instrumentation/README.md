@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the shared instrumentation contract that every Go service and worker follows: wiring, middleware order, layer responsibilities, environment variables and correlation fields."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 normative: true
 ---
 
@@ -47,9 +47,9 @@ Current behavior and planned behavior must be labelled separately.
 
 Every service and worker shares one instrumentation stack wired through **`pkg/obsx`**. Services never build OTel providers, exporters, or resources by hand. Platform backends and the Collector fan-out are documented under
 [`docs/observability/`](../README.md). The full set the collector writes to
-today is **four**: VictoriaMetrics (metrics, including the `span_metrics` connector's
-output), VictoriaLogs and ClickHouse (logs), and VictoriaTraces and ClickHouse
-(traces). Pyroscope receives profiles directly from the SDK, not through the
+today is **four** stores: VictoriaMetrics (metrics, including the `span_metrics` connector's
+output), VictoriaLogs (logs), VictoriaTraces (traces), and ClickHouse, which takes
+both logs and traces. Pyroscope receives profiles directly from the SDK, not through the
 collector. Tempo and Jaeger were retired by
 [RFC-0027](../../decisions/rfc/RFC-0027/README.md).
 
@@ -63,8 +63,8 @@ observability responsibilities by layer.
 
 | Document | Owns | Does not own |
 |----------|------|--------------|
-| [api.md](../../services/communication.md) | Transport contracts and the `web/grpc → logic → core` dependency direction | Signal-specific authoring rules |
-| **observability.md** | Shared application instrumentation and PR compliance | Backend deployment and service-specific signals |
+| [communication.md](../../services/communication.md) | Transport contracts and the `web/grpc → logic → core` dependency direction | Signal-specific authoring rules |
+| **This page** | Shared application instrumentation and PR compliance | Backend deployment and service-specific signals |
 | [logs.md](./logs.md) | Structured-log schema, levels, fields, events, and redaction | Shared OTel bootstrap |
 | [metrics.md](./metrics.md) | Metric names, types, units, labels, lifecycle, and cardinality | Collector and storage operations |
 | [tracing.md](./tracing.md) | Propagation, sampling, spans, events, and error semantics | General service architecture |
@@ -73,7 +73,7 @@ observability responsibilities by layer.
 | Service contracts | Service-specific business signals and operational interpretation | Shared instrumentation wiring |
 
 Structural layer ownership remains defined in
-[api.md § Inside Each Service](../../services/communication.md#inside-each-service).
+[communication.md § Inside each service](../../services/communication.md#inside-each-service).
 
 ### Reading map
 
@@ -93,8 +93,9 @@ These rules apply to every service PR. Rationale: [RFC-0014](../../decisions/rfc
 
 1. **One wiring point.** Call `obsx.SetupObservability(ctx, cfg)` once per process.
    Services MUST NOT construct SDK providers or exporters. Setup failure is
-   non-fatal; keep the process logger available. Temporal processes use the
-   shared replay-safe provider factory at this same wiring point.
+   non-fatal; keep the process logger available. A Temporal process passes its
+   replay-safe tracer provider through `obsx.WithTracerProviderFactory` in this
+   same call.
 
    Follow [the implementation guide](implement-in-go.md) for bootstrap
    and shutdown excerpts. The consumed `pkg/obsx` tag owns API signatures;
@@ -105,21 +106,22 @@ These rules apply to every service PR. Rationale: [RFC-0014](../../decisions/rfc
    Shutdown MUST follow [the ordered lifecycle](../../services/graceful-shutdown.md), emit the
    process-stop record before telemetry shutdown, and supply a fresh bounded
    context after application drain. Do not reuse an exhausted HTTP shutdown
-   budget. The 2026-10-23 audit found this fixed on main but absent from the
-   configured release tags, including checkout worker's unbounded context
-   ([F06](../audits/2026-10-23-telemetry-implementation.md#f06--p2-configured-releases-lack-the-main-branch-shutdown-fix)).
+   budget. The 2026-10-23 audit found release tags without this rule
+   ([F06](../audits/2026-10-23-telemetry-implementation.md#f06--p2-configured-releases-lack-the-main-branch-shutdown-fix));
+   the images pinned now give telemetry its own five-second context in every
+   service and worker.
    Deadline handling by each dependency must be verified; a timeout argument
    alone does not bound the entire process lifecycle.
 
 2. **`client_golang` is retired.** No `prometheus.*`/`promauto` in app code: metrics use the OTel Meter API with semconv names. The `/metrics` scrape endpoint was removed at RFC-0014 P3.
 3. **Semconv v1.41 is pinned** in `pkg/obsx`; SDK/contrib/semconv triple bumps only as a deliberate `obsx` release ([pkg.md](../../services/pkg.md)).
 4. **Never set `OTEL_SEMCONV_STABILITY_OPT_IN`.** Any value containing `rpc` silently renames metrics and breaks consumers.
-5. **The Views are law.** HTTP duration uses the platform 13-bucket set `{0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 2, 5, 10}`; body-size histograms use byte buckets; `rpc.client.call.duration` drops `server.address`/`server.port`. Changing buckets is an RFC-level decision.
+5. **The Views are law.** HTTP duration uses the platform 13-bucket set `{0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 2, 5, 10}`; body-size histograms use byte buckets; `rpc.client.call.duration` and the `http.server.*` instruments drop `server.address`/`server.port`. Changing buckets is an RFC-level decision.
 6. **Rollout flags ON fleet-wide.** `OTEL_METRICS_ENABLED` / `OTEL_LOGS_ENABLED` are enabled fleet-wide (P3/P4 cutovers). They remain per-service kill switches.
 7. **Export interval is 15 s** (`OTEL_METRIC_EXPORT_INTERVAL_SECONDS`). It matches historical scrape interval for burn-rate math.
 8. **No secrets/PII in labels or resource attributes.**
 9. **Health and reflection RPCs are not telemetry.** `pkg/grpcx` filters them from spans and metrics.
-10. **Cardinality backstop:** SDK 2000-attribute-set limit per instrument; `otel.metric.overflow` is an alert.
+10. **Cardinality backstop:** the SDK keeps at most 2000 attribute sets per instrument and folds the rest into one series marked `otel.metric.overflow`. No alert rule watches that series yet.
 
 ### API vs SDK vs contrib
 
@@ -164,15 +166,17 @@ shared-only description: `redisotel` hooks for cache spans and
 attributes explicitly rather than treating it as an SDK bootstrap; the metric
 names and the `redis.client.*` attributes are declared in the platform registry.
 
-**Enforcement (blocking on all ten services).** `.github/lint/golangci-policy.yml`
+**Enforcement (blocking in every service).** `.github/lint/golangci-policy.yml`
 in the shared-workflows repository (merged 2026-09-18) carries the table above as
 `depguard` rules (SDK, exporters and bridges only in `obsx`; contrib instrumentation
 only through `httpmw`/`grpcx`; no `client_golang`, no `pyroscope-go`), plus `forbidigo`
 for the process-global profiler sampling calls. The shared `check.yml` runs it as a second,
 additive pass when a caller sets `policy-lint: true`, checking the file out at the
 workflow's own pinned SHA; `policy-lint-blocking` (default `false`) decides whether a
-finding fails the job. Each service opts in through its `check.yml`; all ten set
-`policy-lint: true` and `policy-lint-blocking: true`, so a forbidden import fails CI.
+finding fails the job. Each service opts in through its `check.yml`; every one sets
+`policy-lint: true` and `policy-lint-blocking: true`, so a finding fails CI. The
+policy does not name `zap`, `zerolog`, `otel/log` or a service's own `slog` handler:
+those entries of the table are review rules.
 The seconds-histogram-without-buckets check is **withdrawn**, not pending:
 a regex cannot tell a bucketed declaration from an unbucketed one, and it would never see an instrument a library builds. Task 1.3 closed the gap at its source
 instead: `obsx` v0.42.0 gives the fleet boundaries to every histogram whose unit is
@@ -183,8 +187,9 @@ mockpay callback still has a propagation gap; see audit F08.
 package's current release. Read actual versions from each service's `go.mod`;
 read the admission floor from the workflow revision pinned by its caller.
 The 2026-10-23 audit found the fleet aligned but the CI floor permitting two
-minor versions of lag (F10). This is an enforcement defect, not a relaxation
-of the one-minor rule. See [pkg adoption](../../services/pkg.md#adoption).
+minor versions of lag (F10). On 2026-12-28 the fleet is still aligned and the
+floor still trails: it admits `obsx` v0.46.0 while the current release is v0.49.0.
+This is an enforcement defect, not a relaxation of the one-minor rule. See [pkg adoption](../../services/pkg.md#adoption).
 
 **What each pillar changes**: the rule, its record, its state on 2026-09-24 and the
 file that owns the detail.
@@ -195,7 +200,7 @@ file that owns the detail.
 | Metrics | Seven-instrument selection rule; every seconds histogram declares the fleet bucket set; identifier denylist becomes a test; per-service series budget; replay never increments | [ADR-073](../../decisions/adr/ADR-073-application-metrics-contract/) (instruments, buckets, budget) | Seconds-bucket View in `obsx` (v0.42.0) and the business histograms are deployed; see the owner file for the rest | [metrics.md](./metrics.md) |
 | Traces | Edge-root sampling stated per environment; one span kind per layer, package-path scope; Error only on unexpected failure; application baggage default-deny | [ADR-075](../../decisions/adr/ADR-075-application-tracing-contract/) (sampling, spans, baggage) | As-built in `obsx` (`RecordError` / `RecordOutcome`, propagator always installed); no service sets application baggage | [tracing.md](./tracing.md) |
 | Profiles | Closed four-label identity derived from the shared resource; `goroutine_leak` excluded; central overhead budget; `mockpay` onboarded | [ADR-074](../../decisions/adr/ADR-074-continuous-profiling-contract/) (profile identity, labels) | As-built: all 13 identities (10 services, two workers, `mockpay`) carry the four labels on Kind | [profiling.md](./profiling.md) |
-| Names | Every platform-owned attribute, metric and event declared in a Weaver registry; bare namespaces (`order.*`, `payment.*`, …) kept as registered exceptions, new ones denied; catalog sections of this directory generated from it | [ADR-076](../../decisions/adr/ADR-076-semantic-convention-registry/) (Weaver registry) | **Planned**: RFC-0031 Task 4.5, not built | this file, [pkg.md](../../services/pkg.md) |
+| Names | Every platform-owned attribute, metric and event declared in a Weaver registry; bare namespaces (`order.*`, `payment.*`, …) kept as registered exceptions, new ones denied; catalog sections of this directory generated from it | [ADR-076](../../decisions/adr/ADR-076-semantic-convention-registry/) (Weaver registry) | Planned on that date, not built; it has landed since (see below) | this file, [pkg.md](../../services/pkg.md) |
 
 The table above records the 2026-09-24 rollout state. The registry and C22 gate
 have since landed; C22 validates a documented, sanitized producer subset rather
@@ -246,7 +251,7 @@ already measure duration. Field-level detail: [logs.md § Access-log policy](./l
 
 Sharing status (as-built): providers (`pkg/obsx`), gRPC (`pkg/grpcx`), DB
 (`pkg/dbx` + otelpgx), the logging facade (`pkg/logger/slogx`) and the HTTP
-middleware (`pkg/httpmw` v0.2.0) are shared libraries, with the `logic/v1` span
+middleware (`pkg/httpmw`) are shared libraries, with the `logic/v1` span
 helpers in **`pkg/obsx`**. `httpmw` is a module of its own because `gin` and
 `otelgin` are imported there and nowhere else in `pkg`: a gRPC-only caller takes
 the span helpers without pulling in a web framework, which is what the
@@ -254,8 +259,8 @@ the span helpers without pulling in a web framework, which is what the
 service name is a **parameter** of `httpmw.Tracing`, not package state written by
 a startup setter as the old per-service copies had it.
 
-The per-service `middleware/` copies are gone. The nine services with an HTTP
-API mount all three `httpmw` middleware. inventory-service, whose only HTTP
+The per-service `middleware/` copies are gone. Every service with a public HTTP
+API mounts all three `httpmw` middleware. inventory-service, whose only HTTP
 surface is the probe routes and the protected Backoffice group, mounts
 `httpmw.Logging` and `httpmw.Recovery` but not `httpmw.Tracing`, so its
 Backoffice HTTP requests produce an access record but no HTTP server span.
@@ -316,9 +321,10 @@ graph TD
     B --> C["Middleware chain"]
 
     C --> D["httpmw.Tracing (otelgin)<br/>root span + http.server.* metrics"]
-    D --> E["httpmw.Logging<br/>request log + trace_id"]
+    D --> E["httpmw.Logging<br/>access record + trace_id"]
+    E --> M["httpmw.Recovery<br/>panic → 500 + one record"]
 
-    E --> H["Web layer<br/>web/v1"]
+    M --> H["Web layer<br/>web/v1"]
     H --> J["Parse request<br/>validate input<br/>optional child span"]
     J --> L["Logic layer<br/>logic/v1"]
     L --> N["Business rules<br/>optional child span<br/>cache-aside"]
@@ -332,15 +338,14 @@ graph TD
     classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
     classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
     class A,R edge;
-    class B,C,D,E,H,J,L,N,P,Q service;
+    class B,C,D,E,M,H,J,L,N,P,Q service;
     class O data;
 ```
 
-The middleware pair is shared code: `httpmw.Tracing(serviceName)` and
-`httpmw.Logging(logger)` in **`pkg/httpmw`** (`httpmw/v0.1.0`), with the
-`logic/v1` span helpers in **`pkg/obsx`** (`obsx/v0.37.1`). Migration off the
-per-service `<svc>-service/middleware/` copies is **in progress**; the shared
-packages are the contract for new and migrated code. Details:
+The middleware is shared code: `httpmw.Tracing(serviceName)`,
+`httpmw.Logging(logger.Slog())` and `httpmw.Recovery(logger.Slog())` in
+**`pkg/httpmw`**, with the `logic/v1` span helpers in **`pkg/obsx`**. No service
+keeps a copy of its own. Details:
 [Application observability § Middleware and interceptors](#middleware-and-interceptors).
 
 ### End-to-end request with APM
@@ -358,6 +363,7 @@ sequenceDiagram
     participant OTel as OTel Collector
     participant VictoriaTraces
     participant VLogs as VictoriaLogs
+    participant CH as ClickHouse
     participant VMAgent
     participant VMSingle
     participant Pyro as Pyroscope
@@ -372,31 +378,29 @@ sequenceDiagram
     Note over MW: otelgin (in httpmw.Tracing) records http.server.* metrics on response
     MW->>OTel: Metrics (OTLP HTTP :4318)
 
-    Note over MW: httpmw.Logging
-    MW->>MW: Extract trace-id
-    MW->>OTel: Log record (zap OTLP tee, request)
-
+    Note over MW: httpmw.Logging, then httpmw.Recovery, wrap the handler
     MW->>Web: Call handler
     Web->>Web: Parse, validate, create web span
     Web->>OTel: Export span
-    Web->>OTel: Log record (OTLP tee, handler)
+    Web->>OTel: Log record (slogx OTLP sink, handler)
     Web->>Logic: Call business logic
 
     Logic->>Logic: Execute rules, create logic span
     Logic->>OTel: Export span
-    Logic->>OTel: Log record (OTLP tee, business)
+    Logic->>OTel: Log record (slogx OTLP sink, business)
     Logic->>Core: DB / cache via repository
     Core-->>Logic: Domain objects
 
     Logic-->>Web: Result
     Web-->>MW: Response
-    MW->>OTel: Log record (OTLP tee, response)
+    MW->>OTel: Access record (slogx OTLP sink, one per request)
     MW->>OTel: Complete root span
     Gin-->>Client: HTTP Response
 
-    Note over OTel,VictoriaTraces: OTel Collector fan-out
+    Note over OTel,CH: OTel Collector fan-out
     OTel->>VictoriaTraces: otlp_http/victoriatraces (10428)
     OTel->>VLogs: logs (VL-Stream-Fields: service.name)
+    OTel->>CH: traces and logs (otel_traces, otel_logs)
 
     Note over OTel,VMSingle: OTLP push metrics
     MW->>OTel: OTLP metrics (:4318)
@@ -410,7 +414,7 @@ sequenceDiagram
 ## Observability responsibilities by layer
 
 The structural dependency direction is defined in
-[api.md § Inside Each Service](../../services/communication.md#inside-each-service). This section
+[communication.md § Inside each service](../../services/communication.md#inside-each-service). This section
 defines only what each layer emits, which context it propagates, and which
 observability concerns it must not own.
 
@@ -419,7 +423,7 @@ observability concerns it must not own.
 | **HTTP transport: `web/v1`** | HTTP server span and `http.server.*` RED metrics | Validate input, propagate `context.Context`, map errors, and use the context logger | Create a duplicate generic request span; hand-write RED metrics; log raw bodies |
 | **gRPC transport: `grpc/v1`** | Server span, RPC RED metrics, and access log through `pkg/grpcx` | Validate protobuf input, propagate metadata/context, and map typed errors to gRPC status | Duplicate logic; hand-write RPC RED metrics |
 | **Application logic: `logic/v1`** | Inherited context only | Enrich the current span with business attributes; create meaningful domain spans/events and emit business metrics at the authoritative decision point | Depend on Gin/gRPC types; create spans for trivial functions; use IDs as metric labels |
-| **Core domain: `core/domain`** | None | Enforce pure aggregates, value objects, transitions, and invariants | Import OTel, zap, Gin, gRPC, DB clients, or environment configuration |
+| **Core domain: `core/domain`** | None | Enforce pure aggregates, value objects, transitions, and invariants | Import OTel, a logger (`slogx`, `log/slog`), Gin, gRPC, DB clients, or environment configuration |
 | **Core adapters / repositories** | DB/cache/client spans and metrics through shared adapters (`otelpgx`, `pkg/grpcx`) | Accept context, annotate meaningful failures, and return typed errors | Construct providers/exporters; hand-wrap driver calls in spans (the driver instrumentation already emits the CLIENT span); log the same error at every layer |
 | **Worker / activity entry point** | Shared process and supported activity instrumentation | Propagate correlation, emit lifecycle logs, and call `logic/v1` directly | Call HTTP handlers; use workflow/order IDs as metric labels |
 | **Temporal workflow code** | Temporal history and supported SDK instrumentation | Use deterministic workflow APIs and replay-safe logging | Perform arbitrary network I/O or telemetry export side effects directly |
@@ -561,7 +565,7 @@ own scope to its own package path.
 
 `core/domain` may contain pure aggregates, value objects, transitions, and
 invariants. It must not depend on Gin, gRPC transport types, OTel SDK/exporters,
-zap, environment configuration, or cross-service orchestration. Adapters under
+a logger, environment configuration, or cross-service orchestration. Adapters under
 `core/` accept context and return typed errors; DB/cache spans bubble up via
 shared instrumentation.
 
@@ -613,9 +617,12 @@ additional business layer and do not call HTTP or gRPC handlers.
 
 - Initialize the shared observability stack exactly once in each worker
   process.
-- Use the same `service.name`, namespace, environment, version, and exporter
-  policy as the corresponding API process, while keeping a distinct service
-  identity when the worker is deployed and operated separately.
+- Give a worker that is deployed separately its own `service.name`
+  (`order-worker`, `checkout-worker`). Keep the namespace, environment and
+  exporter policy of the corresponding API process.
+- Pass the replay-safe tracer provider that Temporal's interceptors need through
+  `obsx.WithTracerProviderFactory` when you call `obsx.SetupObservability`. The
+  order and checkout images do this for both their API and worker processes.
 - Emit lifecycle logs for startup, poller readiness, graceful shutdown, and
   terminal retry exhaustion.
 - Activities may create spans, events, logs, and bounded business metrics
@@ -706,7 +713,7 @@ Read by `obsx.ConfigFromEnv` (injected by app ResourceSets and workers; see [Whe
 |-----|-------------------|---------|
 | `OTEL_COLLECTOR_ENDPOINT` | Cluster DNS `:4318`; local `otel-collector:4318` | OTLP/HTTP target for all signals |
 | `OTEL_SERVICE_NAME` / `SERVICE_NAME` | n/a | Authoritative `service.name` |
-| `SERVICE_VERSION` | Unset fleet-wide; `service.version` rides in `OTEL_RESOURCE_ATTRIBUTES` instead (RFC-0031 Task 1.2, 2026-09-18): domain services take it from the same `image_tag` input that pins their container, the versioned workers from the controller's `temporal.io/build-id` pod label (ADR-030 → ADR-054), and `mockpay` from a hand-pinned value bumped with its image tag | semconv `service.version` |
+| `SERVICE_VERSION` | Set only for analytics; everywhere else `service.version` rides in `OTEL_RESOURCE_ATTRIBUTES` instead (RFC-0031 Task 1.2, 2026-09-18): domain services take it from the same `image_tag` input that pins their container, the versioned workers from the controller's `temporal.io/build-id` pod label (ADR-030 → ADR-054), and `mockpay` from a hand-pinned value that must be bumped with its image tag | semconv `service.version` |
 | `K8S_NAMESPACE_NAME`, `K8S_POD_NAME` | Downward API | k8s identity on Resource |
 | `DEPLOYMENT_ENVIRONMENT` | n/a | semconv `deployment.environment.name` |
 | `TRACING_ENABLED` | `true` | Traces kill switch |
@@ -727,17 +734,19 @@ Sampling details: [Application tracing](./tracing.md#sampling).
 The SDK resource carries only what the environment above states (service
 identity, `k8s.namespace.name`, `k8s.pod.name`, `deployment.environment.name`,
 plus `service.namespace`, `service.instance.id`, `service.version` and
-`k8s.container.name` from `OTEL_RESOURCE_ATTRIBUTES`; the container name is
-declared because every service pod also runs a `migrate` init container). Since
-RFC-0031 Task 4.4 the collector adds the rest **on the two log pipelines only**
+`k8s.container.name` from `OTEL_RESOURCE_ATTRIBUTES`; services declare the
+container name because a service pod can also run a `migrate` init container, and
+the workers and `mockpay` do not declare it). Since
+RFC-0031 Task 4.4 the collector adds the rest **on the two application log pipelines only**
 (`logs` → VictoriaLogs and `logs/clickhouse`): the `k8sattributes` processor fills
 `k8s.pod.uid`, `k8s.deployment.name` and `k8s.node.name` (pods matched by the
 SDK's `k8s.pod.name` + `k8s.namespace.name`, then by connection IP; its
 ClusterRole is `get`/`list`/`watch` on pods only), and `resource/cluster` inserts
 `k8s.cluster.name=homelab` without overriding a sender's value. Traces and
 metrics are not enriched by the collector, so the `span_metrics` connector gains
-no labels from it. The collector runs five pipelines: `traces`, `logs`,
-`logs/clickhouse`, `metrics` and `metrics/spanmetrics`. Operations detail:
+no labels from it. The collector's pipelines are `traces`, `logs`,
+`logs/clickhouse`, `logs/vector` (records from Vector to ClickHouse, with the
+cluster name but no `k8sattributes`), `metrics` and `metrics/spanmetrics`. Operations detail:
 [OpenTelemetry (platform)](../opentelemetry/README.md).
 
 ## Correlation fields
@@ -746,7 +755,7 @@ no labels from it. The collector runs five pipelines: `traces`, `logs`,
 |-------|--------|------|
 | `trace_id` | Logs, traces | VictoriaTraces links to logs (`tracesToLogsV2` → `victorialogs`) and logs link back to the trace (`derivedFields`). ClickHouse joins `otel_logs` ↔ `otel_traces` on this field in one query |
 | `span_id` | Logs | Span-scoped log lines |
-| `pyroscope.profile.id` | Traces, profiles | Set on the root server span for span-scoped CPU in 8 services (not order, order-worker, checkout or checkout-worker, where the replay-safe tracer provider is left unwrapped). Grafana's **Profiles for this span** on the `victoriatraces-tempo` datasource selects the profile by this id; the four Temporal identities need a manual pivot. See [profiling (platform) § Trace correlation](../profiling/README.md#trace-correlation-platform) |
+| `pyroscope.profile.id` | Traces, profiles | Set on the root server span for span-scoped CPU in every service except the four Temporal identities (order, order-worker, checkout and checkout-worker, where the replay-safe tracer provider is left unwrapped). Grafana's **Profiles for this span** on the `victoriatraces-tempo` datasource selects the profile by this id; the four Temporal identities need a manual pivot. See [profiling (platform) § Trace correlation](../profiling/README.md#trace-correlation-platform) |
 | `service.name` / `app` | Metrics, traces, logs, profiles | Fleet identity via `OTEL_SERVICE_NAME` |
 
 Exemplars are **not** available on this platform (VictoriaMetrics D-14). Correlation loop:
@@ -791,14 +800,14 @@ A checked box needs evidence for the candidate, not only a package import.
 | Context, status and outcomes | Real logic with in-memory span assertions | Shared tests exist; service gaps F01/F05 |
 | Cross-signal privacy | Synthetic secret absent from exported events/status and both log sinks | Log redaction exists; trace value gap F02 |
 | Metric meaning | Retry/replay/changed-row assertions | Checkout recovery gap F03 |
-| Propagation and lifecycle | Controlled receiver and shutdown tests | External baggage and release gaps F04/F06/F08 |
+| Propagation and lifecycle | Controlled receiver and shutdown tests | Shared tests exist for baggage and shutdown; mockpay callback gap F08 |
 | Required emissions and names | Registry checks plus producer-presence assertions | C22 has explicit exclusions (F14) |
 | Actual delivery | Same-candidate Compose evidence and pinned-image Kind evidence | Separate release gates, never inferred from unit tests |
 
 Review-only requirements remain requirements. Use the
 [implementation guide's verification recipe](implement-in-go.md#prove-behavior-then-delivery)
 and [Linux Kind checklist](../../runbooks/observability/telemetry-kind-verification.md)
-to collect evidence. No runtime verification is added by this documentation change.
+to collect evidence.
 
 ## Pillar deep-dives
 
@@ -823,14 +832,14 @@ Each row restates a gap that a section above records. The `F` numbers are findin
 | Item | Limit |
 |------|-------|
 | Exemplars | Not available on this platform (VictoriaMetrics D-14). |
-| Collector-side enrichment | On the two log pipelines only. Traces and metrics are not enriched by the collector. |
+| Collector-side enrichment | On the log pipelines only. Traces and metrics are not enriched by the collector. |
 | inventory-service HTTP | It does not mount `httpmw.Tracing`, so its Backoffice HTTP requests produce an access record but no HTTP server span. |
-| `pyroscope.profile.id` | Set in 8 services. The four Temporal identities need a manual pivot. |
-| Version floor in CI | The 2026-10-23 audit found the CI floor permitting two minor versions of lag (F10). |
+| `pyroscope.profile.id` | Not set on the four Temporal identities, which need a manual pivot. |
+| Metric overflow | No alert rule watches the `otel.metric.overflow` series. |
+| Version floor in CI | The CI floor permits more than the one minor version of lag that the rule allows (F10). |
 | Trace error values | The 2026-10-23 audit reproduced unsanitized exception/status text (F02). |
 | mockpay callback | The controlled mockpay callback still has a propagation gap (F08). |
 | C22 gate | It validates a documented, sanitized producer subset rather than every raw emission (F14). |
-| Configured release tags | The 2026-10-23 audit found the shutdown fix on main but absent from the configured release tags (F06). |
 
 ## Related
 

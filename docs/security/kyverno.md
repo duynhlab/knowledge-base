@@ -255,7 +255,7 @@ context into an admission request:
 |---|---|
 | Envoy Gateway (edge) | ✅ OTLP gRPC to the collector |
 | Keycloak | ✅ `KC_TRACING_ENABLED` |
-| The 10 Go services | ✅ via `pkg/obsx` |
+| The Go services | ✅ via `pkg/obsx` |
 | **Kubernetes API server** | ❌ no `TracingConfiguration` in `scripts/kind-up.sh` or `clusters/local/` |
 | **Flux / `kubectl`** | ❌ do not propagate trace context into admission |
 

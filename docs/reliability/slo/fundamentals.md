@@ -88,7 +88,7 @@ Because **error budgets need to add up**. If your SLI is "p95 right now", two co
 SLO = "X% of events should be good, measured over window W"
 ```
 
-For us: **99.5% of `auth` requests must be non-5xx, measured over a rolling 30-day window.**
+For us: **99.5% of `user` requests must be non-5xx, measured over a rolling 30-day window.**
 
 Two knobs:
 

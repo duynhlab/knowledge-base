@@ -1,13 +1,13 @@
 ---
 type: reference
 summary: "Request rate, error and duration metrics describe the behavior of deployed Go services."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application metrics (RED)
 
 The **application layer** of the metrics pillar: the RED signals (Rate, Errors,
-Duration) for the 10 currently cluster-deployed Go microservices and their gRPC east-west calls, plus Go
+Duration) for the Go microservices and their gRPC east-west calls, plus Go
 runtime health and the instrumentation that produces it. Since the RFC-0014 P3
 cutover these metrics are **pushed over OTLP** (no `/metrics` scrape); names and
 labels follow OpenTelemetry semantic conventions. For methodology theory, the
@@ -37,7 +37,7 @@ same model on `rpc_*` instruments. For the full authoring reference (HTTP RED,
 labels, DB client metrics, gRPC, business metrics, instrumentation wiring, and
 correlation workflow), see [**Application metrics**](../instrumentation/metrics.md).
 
-Per-service business instrument catalog (all 34 shipped metrics):
+Per-service business instrument catalog:
 [Application metrics catalog](metrics-catalog.md).
 
 ## Learning path
@@ -54,6 +54,7 @@ Per-service business instrument catalog (all 34 shipped metrics):
 |------------------|-----------------|------------------|---------|
 | Instance stopped reporting | `go_goroutine_count` heartbeat | `MicroserviceDown` | [MicroserviceDown](../../runbooks/services/MicroserviceDown.md) |
 | All pods silent | heartbeat per `(app,namespace)` | `MicroserviceAllInstancesDown` | [MicroserviceAllInstancesDown](../../runbooks/services/MicroserviceAllInstancesDown.md) |
+| kube-state-metrics silent, so `MicroserviceDown` cannot fire | `kube_pod_info` | `KubeStateMetricsAbsent` | [KubeStateMetricsAbsent](../../runbooks/services/KubeStateMetricsAbsent.md) |
 | Collector blind | `otelcol_exporter_send_failed_metric_points` | `OtelMetricsPipelineExportFailures` | [OtelMetricsPipelineExportFailures](../../runbooks/services/OtelMetricsPipelineExportFailures.md) |
 | HTTP 5xx spike | `http_server_request_duration_seconds_count` | `MicroserviceHighErrorRate` / `MicroserviceErrorRateCritical` | [HighErrorRate](../../runbooks/services/MicroserviceHighErrorRate.md) |
 | Zero 2xx | same + status filter | `MicroserviceNoSuccessfulRequests` | [NoSuccessfulRequests](../../runbooks/services/MicroserviceNoSuccessfulRequests.md) |
@@ -76,20 +77,21 @@ Full catalog: [Alert catalog, microservices](../alerting/alert-catalog.md#micros
 
 The Go Runtime row of the dashboard supports systematic diagnosis:
 
-| Memory | Goroutines | GC pressure | Diagnosis | Action |
+| Memory | Goroutines | GC goal | Diagnosis | Action |
 |--------|------------|-------------|-----------|--------|
-| ↑↑↑ | → | used ≈ goal | **Heap leak** | Caches without eviction, global maps, unclosed resources |
+| ↑↑↑ | → | climbs, never falls back | **Heap leak** | Caches without eviction, global maps, unclosed resources |
 | →/↑ | ↑↑↑ | → | **Goroutine leak** | Forgotten `defer cancel()`, unclosed channels, blocking ops |
-| ↑↓ | ↑↓ | used ≈ goal | **High load** (OK) | Traffic up, app coping (not a leak) |
-| → | → | headroom | **Healthy** | No action |
+| ↑↓ | ↑↓ | rises and falls with traffic | **High load** (OK) | Traffic up, app coping (not a leak) |
+| → | → | flat | **Healthy** | No action |
 
 Workflow: watch `go_memory_used_bytes` and cAdvisor
 `container_memory_working_set_bytes` (sustained climb ⇒ heap leak); watch
-`go_goroutine_count` (steady climb ⇒ goroutine leak); confirm GC pressure by
-comparing `go_memory_used_bytes` against `go_memory_gc_goal_bytes` (persistently
-within a few percent means the collector is running back-to-back). The
-`MicroserviceGCThrash` alert encodes exactly this used-vs-goal comparison, since
-no GC-pause metric exists.
+`go_goroutine_count` (steady climb ⇒ goroutine leak); then watch the trend of
+`go_memory_gc_goal_bytes`, the heap size at which the next collection ends. Do not
+divide used by goal: `go_memory_used_bytes` counts stack and all other runtime
+memory, the goal counts the heap only, so the ratio reads high on a healthy
+service. The `MicroserviceGCThrash` alert used that ratio and was retired on
+2026-07-17. No GC-pause metric exists, so no alert covers GC pressure.
 
 ## Availability: the heartbeat, not `up`
 
@@ -104,10 +106,18 @@ count by (app, namespace, k8s_pod_name) (last_over_time(go_goroutine_count{app!=
 count by (app, namespace, k8s_pod_name) (go_goroutine_count{app!=""})
 ```
 
+`MicroserviceDown` also joins the result with `kube_pod_info` and waits 2 minutes,
+so a pod that a rollout replaced does not page.
+
 VictoriaMetrics keeps returning the last sample for ~5 m (staleness window), so
-detection **lags a pod kill by about 5 minutes**. This is accepted in RFC-0014 D-4 and
-verified by the P3 pod-kill test in local-stack; the live-cluster pod-kill
-drill is still pending on the RFC-0014 tracker. The push pipeline itself is now an availability
+the heartbeat gap **lags a pod kill by about 5 minutes**, and the alert adds its
+2 minutes. This is accepted in RFC-0014 D-4.
+
+A killed or frozen pod does not fire `MicroserviceDown`: in the live drill on
+2026-08-07 the liveness probe restarted a frozen `cart` container in about 40
+seconds, before the heartbeat gap could show. The alert covers a lost node, a
+broken OTLP export path with a healthy app, or a service without a liveness probe
+([RFC-0014](../../decisions/rfc/RFC-0014/README.md)). The push pipeline itself is now an availability
 dependency, so a collector export-failure alert
 (`otelcol_exporter_send_failed_metric_points`) runs alongside to
 disambiguate "service down" from "pipeline broken".
@@ -115,15 +125,17 @@ disambiguate "service down" from "pipeline broken".
 ## Dashboard
 
 Two dashboards consume this layer. The **Microservices dashboard** (RED + Golden
-Signals) groups panels into: Overview & key metrics, Traffic & requests, Errors
-& performance, Go runtime & HTTP I/O, and **gRPC East-West (RED)** (server/client
-RPS, error rate, P95 by `rpc_method`). The **Business KPIs dashboard**
-(`business-otel-local`, RFC-0017) adds one collapsible **row per domain**
+Signals) groups panels into: Firing alerts, Overview & key metrics, Traffic & requests, Errors
+& performance, Go runtime & HTTP I/O, **gRPC East-West (RED)** (server/client
+RPS, error rate, P95 by `rpc_method`, then per callee) and Database (client). The **Business KPIs dashboard**
+(`business-otel`, RFC-0017) adds one collapsible **row per domain**
 (Payments, Orders/Saga, Product, Cart, Shipping, User, Review, Notification,
 Checkout), built from the hand-declared Business instruments (decline
 rate, saga outcomes, AOV, cache hit-ratio, promo redemptions, …). The
-local-stack ships both (the folder is in [Where it lives](#where-it-lives));
-the cluster twins render from the `mop`/helm charts.
+cluster boards are Go code in `duynhlab/grafana-dashboards` and arrive as an OCI
+artifact ([dashboards as code](../grafana/README.md#dashboards-as-code)). The
+local-stack ships its own JSON copies (the folder is in [Where it lives](#where-it-lives)),
+which have no Firing alerts row.
 
 Which metric powers which panels:
 
@@ -133,11 +145,12 @@ Which metric powers which panels:
 | `http_server_request_duration_seconds_bucket` | P50/P95/P99, Apdex |
 | `http_server_request_body_size_bytes_sum` / `http_server_response_body_size_bytes_sum` | Network RX / TX |
 | `rpc_{server,client}_call_duration_seconds_*` | gRPC East-West row |
-| `go_goroutine_count` / `go_memory_used_bytes` / `container_memory_working_set_bytes` | Runtime, memory, liveness heartbeat |
-| `kube_pod_container_status_restarts_total` | Restarts (kube-state-metrics) |
+| `go_goroutine_count` / `go_memory_used_bytes` / `go_memory_gc_goal_bytes` / `go_memory_allocations_total` | Go runtime row |
+| `db_client_operation_*` / `pgxpool_*` / `pgx_pool_*` | Database (client) row |
 
-Variables: `$DS_PROMETHEUS`, `$namespace`, `$app` (cascades from `$namespace`,
-keyed off `go_goroutine_count`), `$rate`. See
+Variables: the cluster board has only `$app`, read from `go_goroutine_count`, and
+its rate window is Grafana's `$__rate_interval`. The local-stack copy has
+`$DS_PROMETHEUS`, `$namespace`, `$app` and `$rate`. See
 [Grafana Dashboard Guide](../grafana/dashboard-reference.md) and
 [Variables & Regex Guide](../grafana/variables.md). For `$rate` vs `$__range` and
 counter-reset handling, see the [PromQL guide](promql-guide.md).

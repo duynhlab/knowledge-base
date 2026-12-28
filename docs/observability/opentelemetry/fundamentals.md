@@ -105,7 +105,7 @@ Two practical notes that cut through most gRPC-vs-HTTP debates:
 - OTLP export is a **unary request/response** (`Export`). gRPC streaming is not part of it, so "gRPC has streaming" is not an argument here.
 - Both transports compress with gzip and both carry protobuf; at this platform's volume the difference is operational, not performance.
 
-**Platform decision:** every Go process exports **OTLP/HTTP + protobuf + gzip to `:4318`** (`pkg/obsx`, all three signals, one code path). The collector also listens on gRPC `:4317`, which the edge's tracing provider uses (Envoy's tracing speaks gRPC only). The application path never uses it. Switching transports would be an exporter-config change in `pkg/obsx`, not a service change.
+**Platform decision:** every Go process exports **OTLP/HTTP + protobuf + gzip to `:4318`** (`pkg/obsx`, all three signals, one code path). The collector also listens on gRPC `:4317`, which the edge (Envoy's tracing speaks gRPC only) and Keycloak use. The Go application path never uses it. Switching transports would be an exporter-config change in `pkg/obsx`, not a service change.
 
 ### Context propagation and baggage on the wire
 
@@ -114,7 +114,7 @@ Two W3C headers carry the cross-service context:
 - **`traceparent`** (+ optional `tracestate`): trace ID, parent span ID, and the sampling flag. The edge propagates it **natively** (Envoy Gateway `telemetry.tracing`, no plugin config), so even header-less browser requests join one trace.
 - **`baggage`**: application key-value pairs that propagate on every hop. The composite propagator `obsx` installs handles both automatically.
 
-The `traceparent` thread in motion: a request enters at the edge, which starts the root span and propagates the header. Every hop (HTTP via `otelgin`, gRPC via `otelgrpc`) reads it, continues the same trace, and propagates it onward. The SDK uses **ParentBased** with the configured root ratio. Children follow the sampling decision; instrumentation gaps, export loss or missing propagation can still leave an incomplete trace. Kind and Compose use full sampling.
+The `traceparent` thread in motion: a request enters at the edge, which starts the root span and propagates the header. Every hop (HTTP via `otelgin`, gRPC via `otelgrpc`) reads it, continues the same trace, and propagates it onward. The SDK uses **ParentBased** with the configured root ratio. Children follow the sampling decision; instrumentation gaps, export loss or missing propagation can still leave an incomplete trace. Kind and Compose sample every trace that starts at the edge.
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ flowchart LR
     class vt,ch trace;
 ```
 
-Baggage is powerful and dangerous in equal measure: it rides *every* outbound call including third-party ones, and backends don't store it. The application contract (default: no baggage without review, never PII/secrets) is in [Application tracing § Baggage](../instrumentation/tracing.md#baggage).
+Baggage is powerful and dangerous in equal measure: by default it rides *every* outbound call, third-party ones included, and backends don't store it. The shared HTTP client transport (`httpmw.Transport`) strips it before the request leaves. The application contract (default: no baggage without review, never PII/secrets) is in [Application tracing § Baggage](../instrumentation/tracing.md#baggage).
 
 ### One request, end to end
 
@@ -177,7 +177,7 @@ Grafana wires the pivots on the VictoriaTraces datasource: `tracesToLogsV2` (tag
 
 ### Semantic conventions
 
-Semconv is the shared vocabulary: `http.request.method`, `http.route`, `db.system`, `service.name` mean the same thing from every language and library. That's what makes one Grafana dashboard work for every service, and why the platform pins **semconv v1.41** in `pkg/obsx` and treats SDK/semconv bumps as a deliberate `obsx` release. Never set `OTEL_SEMCONV_STABILITY_OPT_IN` ([Application observability](../instrumentation/README.md#platform-instrumentation-policy-rfc-0014)).
+Semconv is the shared vocabulary: `http.request.method`, `http.route`, `db.system.name`, `service.name` mean the same thing from every language and library. That's what makes one Grafana dashboard work for every service, and why the platform pins **semconv v1.41** in `pkg/obsx` and treats SDK/semconv bumps as a deliberate `obsx` release. Never set `OTEL_SEMCONV_STABILITY_OPT_IN` ([Application observability](../instrumentation/README.md#platform-instrumentation-policy-rfc-0014)).
 
 ## How this platform got here: RFC-0014 in pictures
 
@@ -312,7 +312,7 @@ Detail and the dual-path rationale: [logging/README.md](../logging/README.md).
 
 ### The governance pipeline at the cutover (historical)
 
-The Collector is where platform-wide policy lives: one config governs every service and worker. This is the pipeline **as shipped at the RFC-0014 cutover** (historical): the **current** deployed pipelines, including the ClickHouse fan-out on traces and logs, are walked in [collector.md](collector.md). Cluster RED metrics come from the applications' own SDK metrics, not from span derivation: the cluster config has no connectors. Local-stack intentionally keeps a spanmetrics connector as a compatibility path ([cluster vs local](README.md#cluster-and-local-stack-differences)).
+The Collector is where platform-wide policy lives: one config governs every service and worker. This is the pipeline **as shipped at the RFC-0014 cutover** (historical): the **current** deployed pipelines, including the ClickHouse fan-out on traces and logs, are walked in [collector.md](collector.md). Cluster RED metrics came from the applications' own SDK metrics, not from span derivation, and the cluster config had no connectors at that point. Today both environments also run the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)), while SLOs and alerts still read the SDK metrics ([cluster vs local](README.md#cluster-and-local-stack-differences)).
 
 ```mermaid
 flowchart LR
@@ -374,7 +374,7 @@ The big win isn't push for its own sake. It's **one instrumentation standard** f
 |------|-------|
 | What OTel is | A framework to **generate, collect, and export** telemetry. It is not a backend and not a UI |
 | Signals here | Traces, metrics, logs (+ continuous profiling via a separate SDK) |
-| Wire protocol | OTLP/HTTP + protobuf + gzip, `:4318` for apps (gRPC `:4317` for the edge's tracing provider) |
+| Wire protocol | OTLP/HTTP + protobuf + gzip, `:4318` for apps (gRPC `:4317` for the edge and Keycloak) |
 | Propagation | W3C `traceparent` + `baggage` (composite propagator in `pkg/obsx`) |
 | Who registers providers | `pkg/obsx.SetupObservability`, exactly once per process |
 | How we got here | RFC-0014 P0–P5 (2026-07): metrics pull→push at P3, logs Vector-only→OTLP tee at P4. See [the story](#how-this-platform-got-here-rfc-0014-in-pictures) |
@@ -388,7 +388,7 @@ The big win isn't push for its own sake. It's **one instrumentation standard** f
 | Log bridge | `slogx` → `otelslog` + stdout, after shared redaction. See [Application logging](../instrumentation/logs.md) |
 | Collector | [collector.md](collector.md): pipelines, processors, fan-out |
 | Metrics ingest | **vmagent** `:8429`: translates OTLP names to Prometheus style, relabels, remote-writes to VictoriaMetrics; also scrapes infra exporters |
-| Non-SDK logs | **Vector** DaemonSet: ships logs for everything without an OTel SDK (DBs, PG plans, frontend); skips app pods **and the edge** ([ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/)) |
+| Non-SDK logs | **Vector** DaemonSet: ships logs for everything without an OTel SDK (DBs, PG plans, frontend); skips app pods and the edge's **access log**, but ships the edge's runtime logs ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
 | Backends | VictoriaMetrics (PromQL) · VictoriaLogs (LogsQL, `trace_id` first-class) · VictoriaTraces · ClickHouse OLAP · Pyroscope |
 | UI | **Grafana**: one pane over all backends; pivots between signals via `trace_id` |
 | Sampling | `ParentBased(TraceIDRatioBased)`, `OTEL_SAMPLE_RATE`. See [README.md § Sampling](README.md#sampling) |

@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Wire the shared telemetry into a Go service, instrument a business operation and verify the resulting signals."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Implement telemetry in a Go service
@@ -58,9 +58,9 @@ if err != nil {
 ```
 
 Do not add an SDK provider in a service to repair a missing span or metric.
-Check the middleware and context first. For Temporal processes, use the
-[replay-safe provider factory](README.md#worker-and-temporal-instrumentation)
-at this same bootstrap point. Application readiness does not depend on an
+Check the middleware and context first. A Temporal process passes its replay-safe
+tracer provider to the same call with `obsx.WithTracerProviderFactory`
+([worker rules](README.md#worker-and-temporal-instrumentation)). Application readiness does not depend on an
 available telemetry backend.
 
 ### Install boundary instrumentation
@@ -69,7 +69,7 @@ available telemetry backend.
 |---|---|---|
 | Inbound HTTP | `gin.New()` then `httpmw.Tracing`, `Logging`, `Recovery` | Auth/route registration, forwarding request context, shared probe filters |
 | Inbound/outbound gRPC | `grpcx` server/client constructors | Pass context and avoid duplicate transport spans |
-| Outbound HTTP | `http.Client{Transport: httpmw.Transport(nil), Timeout: ...}` | Bounded timeout, request context and external baggage filtering |
+| Outbound HTTP | `http.Client{Transport: httpmw.Transport(nil), Timeout: ...}` | Bounded timeout and request context; the transport drops baggage for you |
 | PostgreSQL | Existing `dbx` construction | Pass the child context; never add SQL arguments or connection secrets to telemetry |
 | Worker/activity | `temporalx` integration | Replay-aware workflow signals, activity context and attempt/outcome distinction |
 | Profiling | Shared `obsx` setup | Approved identity labels and measured overhead; [profiling contract](profiling.md) |
@@ -87,9 +87,9 @@ Inventory's Backoffice router currently omits tracing and therefore HTTP RED;
 its gRPC surface is instrumented. This documented exception is F17 in the audit,
 not an example to copy into a new HTTP service.
 
-Build outbound requests with `http.NewRequestWithContext(ctx, ...)`. The current
-shared HTTP transport injects baggage from the context; it does **not** enforce
-the external-provider allowlist. Review that boundary explicitly (F04).
+Build outbound requests with `http.NewRequestWithContext(ctx, ...)`. Since `httpmw`
+v0.5.0 the shared HTTP transport sends `traceparent` and drops every baggage
+member, which closes F04. A client built without it must strip baggage itself.
 Asynchronous callbacks need a bounded lifetime and an intentional parent or
 span link; replacing the context with `Background()` discards causality.
 
@@ -145,8 +145,8 @@ if obs != nil {
 }
 ```
 
-This excerpt also imports `time`. The five-second telemetry budget matches the
-inspected main-branch lifecycle fix; configured release tags lag it (F06).
+This excerpt also imports `time`. Five seconds is the telemetry budget that every
+service and worker uses in its `cmd/` package.
 Budget the entire termination sequence against pod grace time. A deadline
 argument does not prove every profiler, pool or synchronous stop honors it.
 After shutdown, do not expect the error log's OTLP copy to be delivered.

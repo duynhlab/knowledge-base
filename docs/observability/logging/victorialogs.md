@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How VictoriaLogs stores the platform's logs: the streams model, the deployed VLSingle, every ingest contract, retention and the scale-out path."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # VictoriaLogs
@@ -24,21 +24,24 @@ That split is the whole design contract:
   lifetime: `namespace`, `service`, `pod_name`, `container_name` on the Vector
   path; `service.name` on the OTLP path. Filtering by stream
   (`_stream:{...}`) skips every non-matching stream without reading it.
-- **High-cardinality values stay in the record body**: `trace_id`, `user_id`,
-  `query_id`. They remain first-class queryable fields (`trace_id:abc123`), but
+- **High-cardinality values stay in the record body**: `trace_id`,
+  `user_id`. They remain first-class queryable fields (`trace_id:abc123`), but
   they never multiply the stream index. This is exactly the failure mode that
   forces label discipline on Loki; VictoriaLogs makes the safe layout the
   natural one.
 
 The rule to carry to any scale: **never promote a high-cardinality field to a
-stream field.**
+stream field.** One stream here breaks it on purpose: the PostgreSQL plans stream
+has `query_id` as a stream field, so that every plan of one query is one lookup.
+Only queries slower than 1s create a record there, which keeps the number of
+streams small.
 
 ### Ingestion endpoints
 
 | Endpoint | Purpose | Used by |
 |----------|---------|---------|
 | `/insert/jsonline` | JSON Lines ingest | Vector sinks (infra path) |
-| `/insert/opentelemetry/v1/logs` | OTLP logs ingest | OpenTelemetry Collector (app + edge path) |
+| `/insert/opentelemetry/v1/logs` | OTLP logs ingest | OpenTelemetry Collector (app path) |
 | `/insert/elasticsearch` | Elasticsearch-compatible bulk API | available, unused here |
 | `/select/logsql/query` | LogsQL query API | Grafana datasource, `curl` |
 
@@ -65,14 +68,14 @@ What actually lands in the store, by stream identity:
 
 | Stream | Fields | Content |
 |---|---|---|
-| **App services** | `service.name` = `product`, `cart`, `checkout`, … + workers `order-worker`, `checkout-worker` | zapx JSON via otelzap tee → Collector; `trace_id` a regular field |
-| **Edge runtime** | `namespace`, `service` (= proxy pod name), `pod_name`, `container_name` | Envoy *process* lines via the dedicated Vector source (ADR-061). The edge **access log is not in this store**: it is ClickHouse-only; see [hub § edge](README.md#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
-| **Infra / everything else** | `namespace`, `service`, `pod_name`, `container_name` | Vector-tailed stdout: databases, frontend, system pods. `service` comes from the pod's `app` label (pod name as fallback) |
+| **App services** | `service.name` = `product`, `cart`, `checkout`, … + workers `order-worker`, `checkout-worker` | `slogx` records via the otelslog bridge → Collector; `trace_id` a regular field |
+| **Edge runtime** | `namespace`, `service` (= `envoy`), `pod_name`, `container_name` | Envoy *process* lines via the dedicated Vector source (ADR-061). The edge **access log is not in this store**: it is ClickHouse-only; see [hub § edge](README.md#edge-logs-adr-061-access--clickhouse-runtime--victorialogs) |
+| **Infra / everything else** | `namespace`, `service`, `pod_name`, `container_name` | Vector-tailed stdout: databases, frontend, system pods. `service` comes from the pod's `app.kubernetes.io/name` label, else its `app` label, else the pod name |
 | **PG query plans** | `cluster_name`, `namespace`, `database`, `query_id` | Parsed `auto_explain` execution plans (`plan_json` as message); requires `auto_explain.log_format: "json"` on the CNPG cluster (set on platform-db/product-db). See [`vector.md § PostgreSQL pipeline`](vector.md#postgresql-pipeline) |
 | **PG parse failures** | `kubernetes.container_name`, `kubernetes.pod_name` | Records the plan parser dropped, for debugging the parser itself |
 
-**pgaudit** records ride the infra stream, not a dedicated one: all CNPG
-clusters enable `pgaudit` (`pgaudit.log = 'ddl, write'`), CNPG formats the rows
+**pgaudit** records ride the infra stream, not a dedicated one: `platform-db` and
+`product-db` enable `pgaudit` (`pgaudit.log = 'ddl, write'`), CNPG formats the rows
 as JSON, and they land via `victorialogs_all`. The whole CNPG envelope is the
 `_msg`, with `"logger":"pgaudit"` a key *inside* it (not a queryable field).
 Verified live for `platform-db` and `product-db`. Query with a word filter,
@@ -109,8 +112,9 @@ been clicked through on Kind.
 
 **VLSingle is single-node**: no replication, no HA; homelab-grade as deployed.
 When one node stops being enough, the upgrade path is the VictoriaLogs cluster
-topology (`vlinsert` / `vlstorage` / `vlselect`) for horizontal scale-out and
-replication. **Same LogsQL, same ingest contract, no sender changes**: the two
+topology (`vlinsert` / `vlstorage` / `vlselect`) for horizontal scale-out. The
+cluster does not replicate logs between its storage nodes; high availability needs
+two clusters that receive the same logs. **Same LogsQL, same ingest contract, no sender changes**: the two
 ingest endpoints above move behind `vlinsert`.
 
 ## Verification
@@ -137,7 +141,7 @@ Logs answer on VictoriaLogs' own API but Explore / a panel is empty:
 
 1. **Reachable from the Grafana pod?**
    ```bash
-   kubectl exec -n monitoring deploy/grafana -- \
+   kubectl exec -n monitoring deploy/grafana-deployment -- \
      wget -qO- --timeout=5 http://vlsingle-victoria-logs.monitoring.svc.cluster.local:9428/health
    ```
 2. **Datasource healthy?** Plugin `victoriametrics-logs-datasource`, UID
@@ -172,7 +176,7 @@ Pipeline-side failures (nothing ingested at all, PG plans missing) are
 The store is the **operator-managed `VLSingle` CRD**, not a Helm chart: the VM
 Operator (which also runs VMSingle/VMAgent, see
 [`../metrics/victoriametrics.md`](../metrics/victoriametrics.md)) reconciles it
-into a StatefulSet with a PVC.
+into a Deployment with a PVC.
 
 ```yaml
 apiVersion: operator.victoriametrics.com/v1
@@ -181,6 +185,9 @@ metadata:
   name: victoria-logs
   namespace: monitoring
 spec:
+  image:
+    repository: victoriametrics/victoria-logs
+    tag: v1.56.0
   retentionPeriod: "7d"
   storage:
     resources:
@@ -197,10 +204,11 @@ spec:
 
 Two settings carry history worth knowing:
 
-- **No `removePvcAfterDelete`.** The field looks plausible (VMSingle has it) but
-  `VLSingleSpec` v1 never defined it. The API server pruned it silently until
-  the CRDs-catalog schema check in `flux-validate.sh` caught it, and it was
-  removed from the manifest. Don't re-add it.
+- **No `removePvcAfterDelete`.** The field was removed from the manifest after the
+  CRDs-catalog schema check in `flux-validate.sh` reported that the `VLSingle`
+  schema did not define it and the API server pruned it silently. The CRD of the
+  deployed operator (v0.75.0) defines it. Without it the PVC stays when the
+  `VLSingle` is deleted.
 - **Memory limit is 768Mi, not the 128Mi it started at.** The fleet-wide CNPG
   postgres/pgaudit volume OOMKilled the store repeatedly (exit 137); every OOM
   restart dropped Vector's sink connection and lost in-flight records (sparse

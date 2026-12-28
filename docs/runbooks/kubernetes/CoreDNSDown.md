@@ -21,7 +21,7 @@ concluding DNS is down.
 ## Impact
 
 Cluster DNS is the substrate everything else assumes. Without it, every
-service-to-service call by name fails: the 10 Go services cannot reach each
+service-to-service call by name fails: the Go services cannot reach each
 other, Flux cannot resolve the registry, the OTel Collector cannot reach its
 backends, and CNPG cannot resolve its own pooler.
 

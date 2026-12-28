@@ -16,7 +16,7 @@ verified: ""
 
 The `duynhlab/pkg` repository holds **12** modules, one per package, each imported as `github.com/duynhlab/pkg/<module>` (counted with `find . -name go.mod`). There is **no root `go.mod`**, and one must never be re-created. `logger/zapx`, `logger/zerolog` and `logger/clog` left the tree on 2026-09-24 (pkg #108). Their tags still resolve: see [which logger each tag line belongs to](./pkg-releases.md#which-logger-each-tag-line-belongs-to).
 
-The consumers are the 10 Go services. The frontend SPA does not use `pkg`, and `auth-service` is archived.
+The consumers are the Go services. The frontend SPA does not use `pkg`, and `auth-service` is archived.
 
 Two rules shape the library:
 

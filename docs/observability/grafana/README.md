@@ -14,7 +14,7 @@ Grafana is the unified visualization layer for all 4 observability pillars. It c
 
 Grafana is deployed via the **Grafana Operator** using a `Grafana` CR:
 
-- **Image**: `grafana/grafana:13.2.2`
+- **Image**: `grafana/grafana:13.4.0`
 - **Namespace**: `monitoring`
 - **Access**: **staff SSO** ([ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)): "Sign in with Keycloak" at https://grafana.duynh.me; the staff realm's `groups` claim maps `infra-team`→Admin, `sre-team`→Editor, else Viewer. Anonymous access remains, as read-only **Viewer**; the user/password form is hidden.
 
@@ -27,7 +27,7 @@ kubectl port-forward svc/grafana-service -n monitoring 3000:3000
 
 ### Security and access control
 
-Humans authenticate through the staff realm (ADR-062): group membership in Keycloak decides the org role, no per-tool accounts. One machine identity exists besides that: a `GrafanaServiceAccount` with role **Viewer**, whose operator-minted token (Secret `grafana-mcp-token`) is consumed by the [Grafana MCP server](../../platform/mcp-servers.md#grafana-mcp-server). Since ADR-062 that token is an *equal* of anonymous access (both Viewer), not a narrowing of an anonymous Admin. The historical rationale is in the MCP doc.
+Humans authenticate through the staff realm (ADR-062): group membership in Keycloak decides the org role, no per-tool accounts. One machine identity is defined besides that: a `GrafanaServiceAccount` with role **Viewer**, whose operator-minted token (Secret `grafana-mcp-token`) serves the [Grafana MCP server](../../platform/mcp-servers.md#grafana-mcp-server). It is commented out of the kustomization while the MCP servers are off (since 2026-08-21). The token is an *equal* of anonymous access (both Viewer). The historical rationale is in the MCP doc.
 
 Grafana **organization roles**, **Teams**, and the group→role mapping are documented in [rbac-multi-team.md](rbac-multi-team.md), including the Team Sync (Enterprise) caveat and how this differs from **[VMAuth / vmauth](../metrics/victoriametrics.md#vmauth--vmauth-planned)** (HTTP proxy for VictoriaMetrics APIs, not the Grafana UI).
 
@@ -38,9 +38,11 @@ All datasources are managed as `GrafanaDatasource` CRDs (GitOps, no manual confi
 | Datasource | Type | Default | URL | Purpose |
 |------------|------|---------|-----|---------|
 | VictoriaMetrics | `victoriametrics-metrics-datasource` | Yes | `vmsingle-victoria-metrics:8428` | Metrics (PromQL/MetricsQL), dashboards, Explore |
-| VictoriaMetrics (Prometheus) | `prometheus` | No | same VMSingle URL | prometheus-TYPE alias: what `query: prometheus` datasource variables (Envoy Gateway, Temporal, cert-manager, VM self-boards) resolve against |
+| VictoriaMetrics (Prometheus) | `prometheus` | No | same VMSingle URL | prometheus-TYPE datasource, uid `victoriametrics-prometheus`: what `query: prometheus` datasource variables (Envoy Gateway, VM self-boards) resolve against, and what lists VMAlert's rules in the Alerting UI |
+| Prometheus | `prometheus` | No | same VMSingle URL | uid `prometheus`: the literal uid the as-code boards name |
 | VictoriaLogs | `victoriametrics-logs-datasource` | No | `vlsingle-victoria-logs:9428` | Log queries (LogsQL), trace correlation. The plugin is linked under [External references](#external-references) |
 | VictoriaTraces | `jaeger` | No | `vtsingle…:10428/select/jaeger` | Trace queries + node graph. The **type** stays `jaeger`: that is the query API VictoriaTraces serves, not a leftover deployment ([RFC-0027](../../decisions/rfc/RFC-0027/README.md)) |
+| VictoriaTraces (Tempo API) | `tempo` | No | `vtsingle…:10428/select/tempo` | Same trace store, added for the span → profile link to Pyroscope |
 | ClickHouse | `grafana-clickhouse-datasource` | No | `clickhouse…:9000` | SQL over `otel.otel_logs` / `otel.otel_traces` (RFC-0019). See the [ClickHouse Grafana chapter](../../databases/clickhouse/grafana.md), [schema-and-queries](../../databases/clickhouse/schema-and-queries.md) |
 | Pyroscope | `grafana-pyroscope-datasource` | No | `pyroscope:4040` | Flamegraphs |
 
@@ -56,17 +58,17 @@ Plugins are installed via the `GF_INSTALL_PLUGINS` environment variable in the G
 
 | Plugin | Version | Purpose |
 |--------|---------|---------|
-| `victoriametrics-metrics-datasource` | 0.26.1 | Native VictoriaMetrics datasource with MetricsQL support |
-| `victoriametrics-logs-datasource` | 0.32.0 | VictoriaLogs datasource with LogsQL in Explore and dashboards |
+| `victoriametrics-metrics-datasource` | 1.0.3 | Native VictoriaMetrics datasource with MetricsQL support |
+| `victoriametrics-logs-datasource` | 0.36.1 | VictoriaLogs datasource with LogsQL in Explore and dashboards |
+| `grafana-clickhouse-datasource` | 4.26.0 | ClickHouse datasource for SQL over logs and traces |
 
-The metrics plugin includes its Grafana 13 variable-editor fix. The logs plugin
-went back to a default of 1000 result lines in 0.31, so both stacks set
+The logs plugin went back to a default of 1000 result lines in 0.31, so both stacks set
 `jsonData.maxLines: "50"` on the VictoriaLogs datasource to keep heavy Explore
 queries from freezing the browser; a panel or user can still raise the limit.
 Renovate tracks all three plugins (`.renovaterc.json5`), so each bump arrives as
 one PR covering every pin.
 
-Both plugins must be listed in `allow_loading_unsigned_plugins` (comma-separated) since they are not signed by Grafana:
+Both VictoriaMetrics plugins must be listed in `allow_loading_unsigned_plugins` (comma-separated) since they are not signed by Grafana:
 
 ```yaml
 spec:
@@ -80,7 +82,7 @@ ships them as *preinstalled* plugins and by default updates them at startup when
 release exists. On this cluster that update cannot succeed: it unregisters the bundled
 copy first, then fails to replace it because the container's root filesystem is
 read-only. The plugin is then absent and every prometheus-type datasource breaks
-at once. That happened on 2026-09-25 (107 panels on 28 of 43 boards, vendored and
+at once. That happened on 2026-09-25 (107 panels on 28 of the 43 boards deployed that day, vendored and
 as-code alike). The CR therefore sets `preinstall_auto_update: "false"` (local-stack
 sets `GF_PLUGINS_PREINSTALL_AUTO_UPDATE` to match); a plugin upgrade is a Grafana image
 bump.
@@ -114,7 +116,7 @@ applies:
 Go builders -> dashboard.grafana.app/v2 spec -> GrafanaManifest -> OCI artifact
   -> OCIRepository grafana-dashboards-as-code-oci
   -> Kustomization ...-folders-local   (6 folders)
-  -> Kustomization ...-dashboards-local (19 boards + 2 alert rule groups, dependsOn the folders)
+  -> Kustomization ...-dashboards-local (19 boards, dependsOn the folders)
 ```
 
 Which boards: `kubernetes-cluster-overview`, `kubernetes-workloads`, `keda`, `pg-io-waits`,
@@ -143,7 +145,8 @@ Three things follow from that and are easy to get wrong:
 
 The boards that remain as in-repo JSON are the ones nothing has ported: the ClickHouse
 suite (the platform's own; the six datasource-plugin boards are fetched by `spec.url`, see the
-[ClickHouse hub](../../databases/clickhouse/grafana.md#plugin-bundled-dashboards-fetched-by-url-on-the-cluster)), the vendored Envoy Gateway set, `service-graph`, `cloudnative-pg`, `redis`, and the
+[ClickHouse hub](../../databases/clickhouse/grafana.md#plugin-bundled-dashboards-fetched-by-url-on-the-cluster)), the vendored Envoy Gateway set, `service-graph`, `cloudnative-pg`, `redis`, the
+OpenBao board (a ConfigMap its Helm release renders), and the
 grafana.com / flux2-monitoring-example boards fetched by `spec.url`.
 
 **Folders belong to the artifact.** The six folders (`api-gateway`, `databases`,
@@ -155,8 +158,9 @@ operator create a second folder of the same name next to the artifact's. The as-
 folders arrive one wave after `monitoring-local`; a board applied first answers
 "folder not found" and the operator retries on its own (about a minute, measured on
 Kind). The `GrafanaDashboard` carries no `Ready` condition, so `monitoring-local`'s
-`wait` does not block on it. Boards with no artifact folder (ClickHouse, Flux, SLO,
-VictoriaMetrics, Cache) keep a title.
+`wait` does not block on it. Boards with no artifact folder (ClickHouse, SLO,
+VictoriaMetrics, Cache, Secrets) keep a title. The Flux boards use `folderRef`, to a folder
+tree the operator owns.
 
 **On Kind the operator creates but cannot update.** The detail is in [Limits](#limits).
 
@@ -167,9 +171,9 @@ Grafana's **Alerting > Alert rules** page shows two types of rules:
 1. **Grafana-managed rules**: created in Grafana UI, stored in Grafana DB
 2. **Data source-managed rules (read-only)**: fetched from external systems via `/api/v1/rules`
 
-On the platform, **rule evaluation** is always **VMAlert** (from `PrometheusRule` / VMRule in GitOps). What varies is whether **Grafana’s UI** lists those rules as read-only: the default metrics datasource is **`victoriametrics-metrics-datasource`**, which is tuned for **queries**, not the same **ruler** integration path as Grafana’s native **`prometheus`** datasource type. So the Alerting page may show **few or no** external rule groups even though VMAlert is healthy.
+On the platform, **rule evaluation** is always **VMAlert** (from `PrometheusRule` / VMRule in GitOps). Grafana lists those rules as read-only through the `VictoriaMetrics (Prometheus)` datasource, which has type `prometheus` and `manageAlerts: true`. The default **`victoriametrics-metrics-datasource`** serves queries and does not take part in that list.
 
-See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-and-datasource-types)** for why this happens, optional **`type: prometheus`** (same VMSingle URL) for read-only listing, and fallbacks (VMAlert UI, Karma, `kubectl`, API).
+See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-and-datasource-types)** for why the type matters, and for the views that do not depend on Grafana (VMAlert UI, Karma, `kubectl`, API).
 
 ## On this platform
 
@@ -177,18 +181,21 @@ See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-an
 |---|---|
 | `Grafana` CR (operator-managed) | [`kubernetes/infra/configs/observability/grafana/grafana.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana.yaml) |
 | VictoriaMetrics plugin datasource (default metrics DS) | [`kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml) |
-| prometheus-TYPE alias datasource (dashboards with `query: prometheus` variables) | [`kubernetes/infra/configs/observability/grafana/datasource-victoriametrics-prometheus.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics-prometheus.yaml) |
+| prometheus-TYPE datasource (`query: prometheus` variables, Alerting rule list) | [`kubernetes/infra/configs/observability/grafana/datasource-victoriametrics-prometheus.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics-prometheus.yaml) |
+| `Prometheus` alias with uid `prometheus` (as-code boards) | [`kubernetes/infra/configs/observability/grafana/datasource-prometheus-alias.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-prometheus-alias.yaml) |
 | VictoriaLogs plugin datasource | [`kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victorialogs.yaml) |
 | VictoriaTraces datasource via the Jaeger query API (`type: jaeger`) | [`kubernetes/infra/configs/observability/grafana/datasource-victoriatraces.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriatraces.yaml) |
+| VictoriaTraces datasource via the Tempo API (span → profile link) | [`kubernetes/infra/configs/observability/grafana/datasource-victoriatraces-tempo.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriatraces-tempo.yaml) |
 | `grafana-clickhouse-datasource` (RFC-0019) | [`kubernetes/infra/configs/observability/grafana/datasource-clickhouse.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-clickhouse.yaml) |
 | Pyroscope datasource | [`kubernetes/infra/configs/observability/grafana/datasource-pyroscope.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-pyroscope.yaml) |
-| Viewer SA + token Secret for the Grafana MCP server | [`kubernetes/infra/configs/observability/grafana/grafana-service-account-mcp.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana-service-account-mcp.yaml) |
+| Keycloak client secret for the staff SSO (`ExternalSecret`) | [`kubernetes/infra/configs/observability/grafana/external-secret-oidc.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/external-secret-oidc.yaml) |
+| Viewer SA + token Secret for the Grafana MCP server (not applied) | [`kubernetes/infra/configs/observability/grafana/grafana-service-account-mcp.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana-service-account-mcp.yaml) |
 | Dashboard CR list + configMapGenerator entries (stable names, no hash) | [`kubernetes/infra/configs/observability/grafana/dashboards/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/kustomization.yaml) |
 | ClickHouse suite (configMapRef → `clickhouse-*.json`) | `kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-clickhouse*.yaml` |
-| Envoy Gateway boards: 4 CRs (configMapRef → `envoy-gateway/*.json`, vendored v1.9.0) | [`kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-envoy-gateway.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-envoy-gateway.yaml) |
+| Envoy Gateway boards: 4 CRs (configMapRef → `envoy-gateway/*.json`, vendored v1.10.0) | [`kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-envoy-gateway.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-envoy-gateway.yaml) |
 | Remaining boards (`spec.url` → grafana.com or legacy repo) | `kubernetes/infra/configs/observability/grafana/dashboards/grafana-dashboard-*.yaml` |
 | In-repo dashboard JSON | `kubernetes/infra/configs/observability/grafana/dashboards/clickhouse-*.json`, [`kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/service-graph.json) |
-| Vendored envoyproxy/gateway v1.9.0 dashboards | `kubernetes/infra/configs/observability/grafana/dashboards/envoy-gateway/*.json` |
+| Vendored envoyproxy/gateway v1.10.0 dashboards | `kubernetes/infra/configs/observability/grafana/dashboards/envoy-gateway/*.json` |
 | Pin of the dashboards-as-code OCI artifact (`OCIRepository grafana-dashboards-as-code-oci`) | [`kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml`](repo:homelab/kubernetes/clusters/local/sources/oci/grafana-dashboards-as-code-oci.yaml) |
 | Go builders of the as-code boards | [`duynhlab/grafana-dashboards`](https://github.com/duynhlab/grafana-dashboards) |
 
@@ -204,10 +211,10 @@ See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-an
 
 - [RBAC and multi-team access](rbac-multi-team.md): staff-SSO group→role mapping (ADR-062), Teams, folder permissions
 - [VMAuth and vmauth](../metrics/victoriametrics.md#vmauth--vmauth-planned): API-layer auth for VictoriaMetrics (separate from Grafana UI)
-- [Datasource Strategy](datasources.md): VictoriaMetrics plugin metrics DS
+- [Datasource Strategy](datasources.md): the VictoriaMetrics plugin and the two prometheus-type datasources
 - [Dashboard Reference](dashboard-reference.md): panel-by-panel reference, per-panel queries and what they measure. For the application board, use this current artifact reference.
 - [Dashboard V2](dashboards-v2.md): why the as-code boards arrive as `GrafanaManifest`
-- [Variables](variables.md): dashboard variable configuration, `$app`, `$namespace`, `$rate` and regex patterns
+- [Variables](variables.md): the variables of the local-stack microservices board, and regex patterns
 - [Alerting Strategy](../alerting/README.md): 2-layer alerting approach
 - [Metrics](../metrics/README.md): RED methodology and metric definitions
 

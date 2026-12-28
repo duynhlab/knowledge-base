@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Cluster metrics expose resource utilization, saturation and errors across Kubernetes infrastructure."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Infrastructure metrics (USE)
@@ -16,7 +16,7 @@ methodology theory, the stack, and the other layers, start at the
 
 | Item | Value |
 |---|---|
-| Source | kube-state-metrics, the `up` synthetic metric, control-plane endpoints |
+| Source | kube-state-metrics, kubelet cAdvisor, the `up` synthetic metric, the API server and CoreDNS endpoints |
 | Method | USE: Utilization, Saturation, Errors per resource |
 | Scope | Pods, nodes, PVC/disk, network, workloads, API server |
 | Rules | USE alerts + recording rules in VMAlert (see [Where it lives](#where-it-lives)) |
@@ -34,7 +34,10 @@ synthesizes per scrape target.
 | Metric | Type | Labels | Purpose |
 |--------|------|--------|---------|
 | `up` | Gauge | `job`, `app`, `namespace`, `instance` | Target reachability: `1` up / `0` down; `count()` for healthy instances |
-| `kube_pod_container_status_restarts_total` | Counter | `namespace`, `pod`, `container` | Container restarts: frequent restarts ⇒ OOM/crash |
+| `kube_pod_container_status_restarts_total` | Counter | `exported_namespace`, `exported_pod`, `exported_container` | Container restarts: frequent restarts ⇒ OOM/crash |
+
+The scrape sets `namespace`, `pod` and `container` to the kube-state-metrics pod
+itself. The workload that a series describes is in the `exported_*` labels.
 
 kube-state-metrics additionally exposes object-level series (pod phase, node
 conditions, PVC capacity, HPA status, job state, deployment replicas) consumed by
@@ -47,7 +50,7 @@ the USE alerts below.
 | **Pod CPU** | Yes: throttling % | Yes: CFS periods | Yes: OOMKill |
 | **Pod Memory** | Yes: near-limit % | Yes: working set vs limit | Yes: OOMKill |
 | **Node** | Yes: KSM conditions | Yes: pressure flags | Yes: NotReady |
-| **PVC / Disk** | Yes: available/capacity | Yes: filling up | Yes: < 5% critical |
+| **PVC / Disk** | Rules deployed, no data on Kind | Rules deployed, no data on Kind | Rules deployed, no data on Kind |
 | **Network** | Yes: RX/TX recording rules | n/a | Yes: error rate |
 | **K8s Workloads** | Yes: replica status | Yes: HPA maxed | Yes: job failures, mismatch |
 | **API Server** | Yes: CPU, memory | Yes: inflight requests | Yes: 5xx rate |
@@ -62,22 +65,22 @@ the [databases layer](../../databases/postgresql/monitoring/README.md).
 
 ## Go process vs container (cAdvisor) metrics
 
-The microservices dashboard's memory/CPU panels show **Go process** metrics
-(from the Go runtime), **not** Kubernetes container metrics. For container-level
+The microservices dashboard's memory panels show **Go process** metrics
+(from the Go runtime), **not** Kubernetes container metrics. It has no CPU panel. For container-level
 figures (full RSS, CPU vs limits, network, disk I/O), cAdvisor in the kubelet is
 the source.
 
 | Aspect | Go process metrics | Container metrics (cAdvisor) |
 |--------|-------------------|------------------------------|
-| **Source** | Go runtime (`runtime.MemStats`) | cAdvisor in kubelet |
+| **Source** | OpenTelemetry Go runtime instrumentation | cAdvisor in kubelet |
 | **Scope** | Go process only | Whole container (app + OS) |
-| **Memory** | Heap allocated | Container RSS, cache, buffers |
-| **CPU** | Go process CPU time | Container CPU vs limits |
+| **Memory** | All memory the Go runtime manages: heap, stacks and its own structures | Container RSS, cache, buffers |
+| **CPU** | Not available | Container CPU vs limits |
 | **Network / Disk I/O** | Not available | TX/RX, read/write bytes |
 
 The "Total Network Traffic per Service" panel therefore measures HTTP body size
 only (via `http_server_request_body_size_bytes` / `http_server_response_body_size_bytes`), missing TCP/HTTP
-headers, TLS overhead, and health-check traffic.
+headers and TLS overhead.
 
 ## Where it lives
 
@@ -105,17 +108,20 @@ Database manifests are indexed in the
 
 | Item | Limit |
 |----------|--------|
-| **etcd** | Metrics endpoint not accessible in Kind without host networking |
-| **scheduler / controller-manager** | Not exposed via Services in Kind |
-| **Ingress controller** | No ingress controller deployed |
+| **etcd** | kubeadm binds its metrics to `127.0.0.1` on the node, so vmagent cannot reach them |
+| **scheduler / controller-manager** | kubeadm binds both to `127.0.0.1` on the node, so vmagent cannot reach them |
 | **node_exporter** | Kind nodes are Docker containers; KSM conditions used instead |
+| **PVC usage** | The kubelet reports no volume statistics for Kind's local-path volumes, so the PVC alerts have no data |
 
 These are tracked for a production cluster: node_exporter (real node CPU/mem/disk
-I/O), etcd (leader elections, proposal latency, DB size), ingress controller
-metrics, scheduler/controller-manager, and CoreDNS (DNS latency, NXDOMAIN).
-(The kubelet **is** already scraped here via `VMNodeScrape`: cAdvisor container
-metrics plus volume-stats gauges; and cert-manager expiry alerts **are** deployed.
-See the [Alert Catalog](../alerting/alert-catalog.md).)
+I/O), etcd (leader elections, proposal latency, DB size) and
+scheduler/controller-manager. The etcd alert rules are already deployed and have no
+data here.
+
+These are covered here: the kubelet through `VMNodeScrape` (cAdvisor container
+metrics plus the volume-stats scrape), CoreDNS, the Envoy Gateway edge, and
+cert-manager certificate expiry.
+See the [Alert Catalog](../alerting/alert-catalog.md).
 
 ## Related
 

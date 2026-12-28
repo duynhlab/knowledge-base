@@ -44,7 +44,7 @@ disable them (RFC-0028 / ADR-065).
 
 ## Collector fan-out and direct paths
 
-Since RFC-0014 the 10 Go services plus order-worker and checkout-worker
+Since RFC-0014 the Go services plus order-worker and checkout-worker
 **push** all three signals over OTLP to one OpenTelemetry Collector, which fans
 each out to its backend. Vector
 is the side path for everything without an OTel SDK (databases,
@@ -54,7 +54,7 @@ Postgres query plans, the frontend). Profiles push straight to Pyroscope.
 flowchart TB
     subgraph Cluster["Kind cluster · homelab"]
         subgraph workloads["Instrumented workloads"]
-            Services["10 Go services<br/>HTTP + gRPC"]
+            Services["11 Go services<br/>HTTP + gRPC"]
             Workers["order-worker<br/>checkout-worker"]
         end
 

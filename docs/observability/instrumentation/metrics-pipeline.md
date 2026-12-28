@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Understand how application metrics travel over OTLP to VictoriaMetrics, what buckets, units and temporality decide, and how a metric leads to a trace."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Metrics pipeline
@@ -90,7 +90,7 @@ Every OTel metric stream has an **aggregation temporality**:
 | **Delta** | Only the change since the previous export | Backends that re-aggregate server-side |
 
 The platform contract is **cumulative**: the Go SDK default, and what
-VictoriaMetrics expects (RFC-0017 D-7). The collector's `deltatocumulative`
+VictoriaMetrics expects (RFC-0017 D-7). The collector's `delta_to_cumulative`
 processor is purely defensive: a delta sample stored in VictoriaMetrics would
 silently break `rate()`. Services never override temporality.
 
@@ -112,18 +112,19 @@ extraArgs:
   opentelemetry.promoteResourceAttributes: "service.name,service.version,k8s.namespace.name,k8s.pod.name,deployment.environment.name"
   opentelemetry.promoteScopeMetadata: "false"        # otel_scope_* labels have no consumer
 inlineRelabelConfig:
-  - { action: replace, source_labels: [service_name],        regex: "(.+)", target_label: app }
-  - { action: replace, source_labels: [k8s_namespace_name], regex: "(.+)", target_label: namespace }
+  - { action: replace, source_labels: [service_name],                  regex: "(.+)",  target_label: app }
+  - { action: replace, source_labels: [namespace, k8s_namespace_name], regex: ";(.+)", target_label: namespace }
 ```
 
-The `regex: "(.+)"` guard means the relabel only fires on OTLP-pushed series
-(empty `service_name` never matches), so scraped infra series keep their own
-`app`/`namespace`. New services need **no** registration: they inherit the
+Both rules fire only on OTLP-pushed series, because an empty source label never
+matches, so scraped infra series keep their own `app`/`namespace`. The second rule
+also needs `namespace` to be empty (`;(.+)`): the Temporal SDK stamps its own
+`namespace` label, the Temporal namespace, and that value must survive. New services need **no** registration: they inherit the
 pipeline the moment their SDK points at the collector.
 
 ```mermaid
 flowchart TD
-    SDK["OTel SDK (pkg/obsx)<br/>instrumented services and workers<br/>otelgin · otelgrpc · runtime.Start"] -->|"OTLP/HTTP :4318"| COL["otel-collector<br/>(memory_limiter → deltatocumulative → batch)"]
+    SDK["OTel SDK (pkg/obsx)<br/>instrumented services and workers<br/>otelgin · otelgrpc · runtime.Start"] -->|"OTLP/HTTP :4318"| COL["otel-collector<br/>(memory_limiter → delta_to_cumulative → batch)"]
     COL -->|"otlphttp proto"| VMA["vmagent :8429 OTLP ingest<br/>usePrometheusNaming + resource-attr allowlist<br/>relabel service_name→app, k8s_namespace_name→namespace"]
     VMA -->|remote write| VMS[("VictoriaMetrics")]
 
@@ -146,8 +147,8 @@ flowchart TD
 retired at the P3 cutover. vmagent scraping / ServiceMonitors remain **only
 for infra exporters** (the CNPG postgres exporter, kube-state-metrics, cAdvisor,
 collector self-telemetry). Those legitimately stay on pull. The RFC once
-designed a `legacy-checkout` scrape fence; checkout-service was never deployed
-and ADR-016 dropped the fence at landing.
+designed a `legacy-checkout` scrape fence; checkout-service had not been deployed at
+that time, and ADR-016 dropped the fence at landing.
 
 ### Two RED sources, two jobs
 
@@ -157,7 +158,7 @@ together:
 
 | Source | Produced by | Read by | Why this one |
 |---|---|---|---|
-| **App metrics**: `http_server_request_duration_seconds_*`, `rpc_server_call_duration_seconds_*` | the SDK in each process (`httpmw.Tracing`, `grpcx`), exported over OTLP | Sloth SLOs for the Go services, the alert rules (`alerts.yaml`, `recording-rules.yaml`, `rfc0021-baseline.yaml`, `inventory.yaml`), the per-service boards | measured on 100% of requests, independent of trace sampling |
+| **App metrics**: `http_server_request_duration_seconds_*`, `rpc_server_call_duration_seconds_*` | the SDK in each process (`httpmw.Tracing`, `grpcx`), exported over OTLP | Sloth SLOs for the Go services, the microservice alert and recording rules, the per-service boards | measured on 100% of requests, independent of trace sampling |
 | **Span metrics**: `spanmetrics_calls_total`, `spanmetrics_duration_milliseconds_*` | the Collector's `span_metrics` connector, from sampled spans ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) | the **RED Span Metrics** board (gate rows K5.5 and C19 only prove the leg exists) | covers identities outside the Go SDK (the edge, Keycloak) on one board, and keeps both methods (`http_method` for the edge, `http_request_method` for services) |
 
 **Nothing alerts on span metrics.** They follow the sampling rate, and a second
@@ -183,7 +184,7 @@ metric → exemplar → trace.
 
 ## On this platform
 
-Applications export by OTLP push via `obsx.SetupObservability`, with no app `/metrics` scrape. The core histogram `http_server_request_duration_seconds` is the single source of RED.
+Applications export by OTLP push via `obsx.SetupObservability`, with no app `/metrics` scrape. The core histogram `http_server_request_duration_seconds` is the RED source for SLOs, alerts and the per-service boards; span metrics feed one extra board ([Two RED sources, two jobs](#two-red-sources-two-jobs)).
 
 | Object | File |
 |---|---|
@@ -194,7 +195,7 @@ Applications export by OTLP push via `obsx.SetupObservability`, with no app `/me
 instruments, buckets and budget. Everything on this page is as-built.
 
 **A histogram declared with UCUM unit `s` receives the fleet bucket set from the
-shared View** (`obsx` v0.42.0 onward; all ten services pin `obsx` v0.45.0). The SDK
+shared View** (`obsx` v0.42.0 onward; every service pins `obsx` v0.49.0). The SDK
 default is millisecond-shaped and collapses sub-second quantiles to zero, so the
 unit, not a list of thirteen numbers at each call site, is what makes a new
 instrument correct. The `forbidigo` rule once planned is withdrawn: a regex over
@@ -213,5 +214,5 @@ Temporal SDK and gRPC latencies it never would.
 - [Application metrics (platform view)](../metrics/metrics-apps.md): alerts, dashboards, troubleshooting
 - [Application observability](./README.md)
 - Design records: [RFC-0014](../../decisions/rfc/RFC-0014/), [RFC-0017](../../decisions/rfc/RFC-0017/), [RFC-0013](../../decisions/rfc/RFC-0013/), [ADR-016](../../decisions/adr/ADR-016-otel-metrics-cutover/)
-- [RFC-0031](../../decisions/rfc/RFC-0031/) (Accepted 2026-09-17; as-built 2026-09-24)
+- [RFC-0031](../../decisions/rfc/RFC-0031/) (accepted 2026-09-17, deployed 2026-09-24, `Implemented` 2026-09-25)
 - [ADR-073](../../decisions/adr/ADR-073-application-metrics-contract/): instruments, buckets, budget

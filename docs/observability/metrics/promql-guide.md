@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The PromQL guide explains how to query counters with rate() and increase(), and how the dashboard time range and rate interval change the result."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PromQL guide
@@ -39,7 +39,7 @@ xychart-beta
 ### The problem: querying a raw counter
 
 ```promql
-http_server_request_duration_seconds_count{app="auth"}
+http_server_request_duration_seconds_count{app="cart"}
 ```
 
 When the pod restarts the value drops to `0`, so the graph shows a cliff and the
@@ -51,7 +51,7 @@ panel "loses" history:
 - It is an instant value: it reflects neither rate nor trend.
 
 The fix is to wrap counters in `rate()` or `increase()`, which detect resets and
-extrapolate across them.
+correct for them.
 
 ### Solution 1: `rate()`
 
@@ -59,15 +59,16 @@ extrapolate across them.
 automatically handles counter resets.
 
 ```text
-rate(counter[window]) = (value_end - value_start) / window_seconds
+rate(counter[window]) = (value_end - value_start) / window_seconds   # resets corrected
 ```
 
 ```promql
-rate(http_server_request_duration_seconds_count{app="auth"}[5m])
+rate(http_server_request_duration_seconds_count{app="cart"}[5m])
 ```
 
-How resets are handled: a negative delta is treated as a reset and ignored,
-leaving a single small dip that recovers:
+How resets are handled: a drop in value is treated as a restart from 0, so the
+value after the drop counts as new increase. Only the requests between the last
+sample and the restart are lost, which leaves a single dip that recovers:
 
 ```mermaid
 xychart-beta
@@ -82,13 +83,12 @@ xychart-beta
 | 10:00 | 5,000 | n/a |
 | 10:05 | 5,500 | (5,500 − 5,000) / 300s = 1.67 req/s |
 | 10:10 | 6,000 | (6,000 − 5,500) / 300s = 1.67 req/s |
-| 10:15 | 0 | 0 (negative delta ignored) |
+| 10:15 | 0 | 0 (reset: 0 counted since the restart) |
 | 10:20 | 300 | 300 / 300s = 1.0 req/s |
 | 10:25 | 600 | (600 − 300) / 300s = 1.0 req/s |
 
 Characteristics: auto-detects resets, leaves only a single small dip at the
-restart, returns an easy-to-read per-second value, and extrapolates the first/last
-points of the window. Use it for RPS, error rate, CPU rate, and network
+restart, and returns an easy-to-read per-second value. Use it for RPS, error rate, CPU rate, and network
 throughput.
 
 ### Solution 2: `increase()`
@@ -101,7 +101,7 @@ increase(counter[window]) = rate(counter[window]) * window_seconds
 ```
 
 ```promql
-increase(http_server_request_duration_seconds_count{app="auth"}[$__range])
+increase(http_server_request_duration_seconds_count{app="cart"}[$__range])
 ```
 
 ```mermaid
@@ -117,7 +117,7 @@ xychart-beta
 | 10:00 | 5,000 | n/a |
 | 10:05 | 5,500 | 500 |
 | 10:10 | 6,000 | 500 |
-| 10:15 | 0 | 0 (reset ignored) |
+| 10:15 | 0 | 0 (reset: 0 counted since the restart) |
 | 10:20 | 300 | 300 |
 | 10:25 | 600 | 300 |
 
@@ -140,9 +140,9 @@ distribution pie charts, and SLO totals.
 Example queries:
 
 ```promql
-sum(http_server_request_duration_seconds_count{app="auth"})                       # raw — avoid
-sum(rate(http_server_request_duration_seconds_count{app="auth"}[5m]))             # RPS
-sum(increase(http_server_request_duration_seconds_count{app="auth"}[$__range]))   # total in range
+sum(http_server_request_duration_seconds_count{app="cart"})                       # raw — avoid
+sum(rate(http_server_request_duration_seconds_count{app="cart"}[5m]))             # RPS
+sum(increase(http_server_request_duration_seconds_count{app="cart"}[$__range]))   # total in range
 ```
 
 ### Time Range vs Rate Interval
@@ -168,8 +168,10 @@ variable, `increase()` results, and the time-series X-axis.
 
 #### Rate Interval (`$rate`)
 
-The window used to compute **rate** in PromQL, set from the `$rate` dashboard
-variable. It affects `rate()` results and the smoothness of time-series graphs.
+The window used to compute **rate** in PromQL. On the local-stack dashboards it is
+the `$rate` variable. The cluster boards use Grafana's own `$__rate_interval`,
+which follows the Time Range and the scrape interval, so there is nothing to pick.
+The window affects `rate()` results and the smoothness of time-series graphs.
 
 | Common value | Effect |
 |--------------|--------|
@@ -180,7 +182,7 @@ variable. It affects `rate()` results and the smoothness of time-series graphs.
 
 ### Counter-reset detection (how it works)
 
-Prometheus/VictoriaMetrics scrape continuously and compare consecutive samples:
+The query engine compares consecutive samples of the counter:
 
 | Sample | Value | Delta | Result |
 |--------|------:|------:|---|
@@ -190,11 +192,18 @@ Prometheus/VictoriaMetrics scrape continuously and compare consecutive samples:
 | t4 | 0 | −6,000 | **reset detected** |
 | t5 | 300 | +300 | ok |
 
-On a negative delta the engine assumes a reset, skips that step, and continues
-from the new value. It also extrapolates the first/last points of the window,
-assuming the counter started at 0 when there is no prior data.
+On a negative delta the engine assumes that the counter restarted from 0, and adds
+the values that follow to the total from before the reset.
+
+VictoriaMetrics and Prometheus differ at the edges of the window. Prometheus
+extrapolates the first and last samples to the window's edges, so `increase()` can
+return a fraction. VictoriaMetrics uses the last sample before the window instead
+and does not extrapolate, so an integer counter gives an integer.
 
 ## Worked examples
+
+These examples follow the panels of the local-stack dashboard. The panels select on
+`service_name`; the queries here use the equal `app` label.
 
 **"Total Request": does NOT change with `$rate`** (depends only on Time Range):
 
@@ -221,11 +230,12 @@ $rate = 5m  → RPS = 65 (5-minute average, more sensitive)
 ```
 
 **"Success Rate %": both numerator and denominator use `$rate`** for
-consistency:
+consistency. A 4xx counts as a success here, because the service answered
+correctly:
 
 ```promql
 (
-  sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace", http_response_status_code=~"2.."}[$rate]))
+  sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace", http_response_status_code!~"5.."}[$rate]))
   /
   sum(rate(http_server_request_duration_seconds_count{app=~"$app", namespace=~"$namespace"}[$rate]))
 ) * 100
@@ -238,7 +248,8 @@ consistency:
 | Success Rate % | `rate($rate)` | No | Yes | Yes |
 | Error Rate % | `rate($rate)` | No | Yes | Yes |
 | Response Time P95 | `rate($rate)` | No | Yes | Yes |
-| Memory / CPU usage | `rate($rate)` | No | Yes | Yes |
+| Memory In-Use | none: a gauge, read as it is | No | No | No |
+| Memory Allocation Rate | `rate($rate)` | No | Yes | Yes |
 
 ## Best practices
 
@@ -259,7 +270,7 @@ window `[$__range]`.
 | Last 30 minutes | 5m | Recent activity |
 | Last 6 hours | 30m | Normal monitoring |
 | Last 24 hours | 1h | Daily trends |
-| Last 7 days | 6h | Weekly patterns |
+| Last 7 days | 8h | Weekly patterns |
 
 ## Scenarios
 
@@ -267,7 +278,7 @@ window `[$__range]`.
 |------|-----------|---------|--------|
 | Troubleshoot a spike | Last 1 hour | 5m | Pinpoints when the spike occurred; RPS panels stay sensitive; totals remain correct |
 | Daily review | Last 24 hours | 1h | Peak hours visible; smooth, low-noise trends |
-| Capacity planning | Last 7–30 days | 6h–1d | Growth trends and weekly/monthly patterns |
+| Capacity planning | Last 7–30 days | 8h–1d | Growth trends and weekly/monthly patterns |
 
 ## Performance notes
 
@@ -317,7 +328,7 @@ more sensitive.
 |---|---|
 | Datasource | VictoriaMetrics (VMSingle `:8428`), PromQL/MetricsQL |
 | Core functions | `rate()`, `increase()`: both auto-handle counter resets |
-| Dashboard knobs | Time Range (`$__range`) vs Rate Interval (`$rate`) |
+| Dashboard knobs | Time Range (`$__range`) vs Rate Interval (`$rate` on local-stack, `$__rate_interval` on the cluster boards) |
 | Golden rule | Never query a raw counter in a panel |
 
 ## Related

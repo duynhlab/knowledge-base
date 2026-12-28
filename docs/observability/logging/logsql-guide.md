@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The streams, severity fields, filters, pipes and ready-made LogsQL queries for the platform's logs in VictoriaLogs."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # LogsQL guide
@@ -18,12 +18,13 @@ This page shows how to query VictoriaLogs correctly here: which **stream** to ad
 | **Trap #2** | App records carry `severity_text` (OTLP model); only Vector-path records carry `level` |
 
 **Note:** Both the cluster and local-stack run VictoriaLogs
-`v1.52.0`+, which accepts *bare filter pipes* (`| host:*foo*`). This guide
+`v1.56.0`, which accepts *bare filter pipes* (`| host:*foo*`). This guide
 still writes the explicit `filter` keyword because it reads unambiguously
 and survives older versions ([component inventory](../README.md#component-inventory)).
 
-The queries in the 2026-08-25 version of this guide
-were executed against the live cluster that day.
+The queries were executed against the live cluster on 2026-08-25. The services
+moved to `slogx` after that run, so the severity values here follow the code and
+not that run.
 
 ## The mental model: streams, then fields
 
@@ -38,9 +39,10 @@ _stream:{namespace="product"}   level:error   _time:15m
 
 Filters on the same line are implicitly `AND`ed. The `_stream` filter is the
 cheap one (it skips whole streams without reading them), so lead with it
-whenever you know the workload. High-cardinality values (`trace_id`,
-`query_id`) are deliberately **not** stream fields ([why](victorialogs.md#the-streams-model));
-they are regular fields you filter directly: `trace_id:abc123`.
+whenever you know the workload. High-cardinality values such as `trace_id`
+are deliberately **not** stream fields ([why](victorialogs.md#the-streams-model));
+they are regular fields you filter directly: `trace_id:abc123`. The exception is
+`query_id`, which is a stream field on the PostgreSQL plans stream only.
 
 ## Know your streams
 
@@ -50,8 +52,8 @@ record's *shape* differs too:
 
 | You want logs from… | Path | Query by | Severity field |
 |---|---|---|---|
-| A Go service (`product`, `cart`, `checkout`, …) or worker (`order-worker`, `checkout-worker`) | OTLP (otelzap → Collector) | `_stream:{"service.name"="checkout"}` | `severity_text` (`error`, `warn`, …) |
-| The Envoy edge: **runtime lines** (access logs are ClickHouse-only, [ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) | Vector (dedicated source) | `_stream:{pod_name=~"envoy-envoy-gateway.*"}` | `level` (when the line parses) |
+| A Go service (`product`, `cart`, `checkout`, …) or worker (`order-worker`, `checkout-worker`) | OTLP (otelslog → Collector) | `_stream:{"service.name"="checkout"}` | `severity_text` (`ERROR`, `WARN`, `INFO`, `DEBUG`) |
+| The Envoy edge: **runtime lines** (access logs are ClickHouse-only, [ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) | Vector (dedicated source) | `_stream:{pod_name=~"envoy-envoy-gateway.*"}` | None: the lines are plain text, so filter `_msg` ([recipe](#edge-adr-061-access-logs-in-clickhouse-runtime-lines-here)) |
 | A database, the frontend, a system pod | Vector | `_stream:{namespace="product"}` or `_stream:{service="frontend"}` (`service` = the pod's `app.kubernetes.io/name` label, else its `app` label, else the pod name) | `level` (lifted from the JSON message when present) |
 | PostgreSQL `auto_explain` plans | Vector (PG pipeline) | `_stream:{cluster_name="product-db"}`. Fields: `cluster_name`, `namespace`, `database`, `query_id` | None: these are plans, not messages |
 
@@ -61,11 +63,12 @@ quoted inside the stream filter.
 
 **App records follow the OTel LogRecord model**
 ([Application logging § OTel log data model](../instrumentation/logs.md#otel-log-data-model)):
-the zap message becomes `_msg`, the zap level becomes `severity_text` /
+the log message becomes `_msg`, the level becomes `severity_text` /
 `severity_number`, and every structured field becomes an attribute, alongside
 resource attributes like `k8s.pod.name`, `service.instance.id`,
 `code.function.name`. There is **no `level` field on this path**;
-`level:error` silently matches nothing.
+`level:error` silently matches nothing. The severity text is in capitals and
+word filters are case-sensitive, so `severity_text:error` matches nothing too.
 
 ## Filters
 
@@ -93,14 +96,14 @@ _msg:~"connection.*refused"             # regex (RE2) — the heaviest filter, s
 
 ```logsql
 level:error                             # word match in a field (Vector path)
-severity_text:error                     # the same thing on the app path
+severity_text:ERROR                     # the same thing on the app path, in capitals
 level:in(error, warn)                   # value-set match
 level:="error"                          # exact value
-uri:="/api/v1/products"*                # exact prefix
+query_text:="select"*                   # exact prefix
 trace_id:abc123def456                   # high-cardinality regular field — no _stream needed
 trace_id:*                              # field is present and non-empty
 duration_ms:>100                        # numeric range (also range(100, Inf), range[a, b])
-status:429                              # numbers are matched as values too
+severity_number:17                      # numbers are matched as values too
 ```
 
 ### Boolean logic
@@ -121,10 +124,10 @@ Pipes post-process the filtered records: the LogsQL analogue of SQL's
 | `stats by (f) …` | aggregate per group | `\| stats by (namespace) count() as n` |
 | `sort by (f desc)` | order | `\| sort by (n desc)` |
 | `limit N` | cap results | `\| limit 10` |
-| `top N (f)` | shortcut: most frequent values | `\| top 5 (route_name)` |
+| `top N (f)` | shortcut: most frequent values | `\| top 5 (service)` |
 | `first N by (f)` | first/latest records | `\| first 10 by (_time desc)` |
 | `uniq by (f) with hits` | distinct values + counts | `\| uniq by (severity_text) with hits` |
-| `fields a, b` | project columns | `\| fields _time, status, uri` |
+| `fields a, b` | project columns | `\| fields _time, namespace, _msg` |
 | `unpack_json` | lift JSON in `_msg` to fields | `\| unpack_json \| filter logger:=pgaudit` |
 | `extract "…<f>…"` | parse fields out of text | `\| extract "duration: <dur> ms"` |
 | `math expr as f` | compute derived fields | `\| math duration / 1000 as duration_s` |
@@ -142,7 +145,8 @@ _time:5m | stats
 
 ## Recipes
 
-All runnable here: each was executed against this cluster on 2026-08-25.
+Each recipe was executed against this cluster on 2026-08-25, with the severity
+values of that time.
 
 ### Cross-cutting
 
@@ -182,19 +186,19 @@ _time:1h level:error | first 10 by (_time desc)
 **One service's errors:**
 
 ```logsql
-_stream:{"service.name"="checkout"} severity_text:error _time:15m
+_stream:{"service.name"="checkout"} severity_text:ERROR _time:15m
 ```
 
-**Error leaderboard across the fleet** (found `order-worker` leading on this
-cluster):
+**Error leaderboard across the fleet** (on 2026-08-25
+`order-worker` led it):
 
 ```logsql
-_stream:{"service.name"!=""} severity_text:error _time:6h
+_stream:{"service.name"!=""} severity_text:ERROR _time:6h
   | stats by ("service.name") count() as errors | sort by (errors desc)
 ```
 
 **What severities a service actually emits** (most app records are
-info-level; the edge's access-log records read `Unspecified`):
+`INFO`):
 
 ```logsql
 _stream:{"service.name"!=""} _time:6h | uniq by (severity_text) with hits
@@ -218,15 +222,15 @@ One representative SQL (Grafana → ClickHouse datasource / otel-logs-explorer):
 ```sql
 SELECT LogAttributes['status'] AS status, count() AS hits
 FROM otel.otel_logs
-WHERE ServiceName = 'platform.envoy-gateway' AND TimestampTime > now() - INTERVAL 1 HOUR
+WHERE ServiceName = 'platform.envoy-gateway' AND Timestamp > now() - INTERVAL 1 HOUR
 GROUP BY status ORDER BY hits DESC
 ```
 
 What VictoriaLogs **does** hold for the edge (both on the Vector path):
 
 **Proxy runtime lines**: Envoy process warnings/errors (startup, config
-rejects, upstream trouble), collected since ADR-061; `service` falls back to
-the pod name:
+rejects, upstream trouble), collected since ADR-061; `service` is `envoy` on
+every proxy pod, so address one pod by `pod_name`:
 
 ```logsql
 _stream:{pod_name=~"envoy-envoy-gateway.*"} _time:1h
@@ -308,7 +312,7 @@ _stream:{namespace="platform"} "pgaudit" _time:30m
   | fields _time, record.audit.command, record.audit.statement
 ```
 
-(Verified live: the unpacked records carry `record.audit.command` = `DELETE` /
+(From the 2026-08-25 run: the unpacked records carry `record.audit.command` = `DELETE` /
 `INSERT` / DDL and the full statement text.)
 
 ### Direct API (no Grafana)
@@ -316,7 +320,7 @@ _stream:{namespace="platform"} "pgaudit" _time:30m
 ```bash
 kubectl port-forward -n monitoring svc/vlsingle-victoria-logs 9428:9428
 curl -G 'http://localhost:9428/select/logsql/query' \
-  --data-urlencode 'query=_stream:{"service.name"="checkout"} severity_text:error _time:15m' \
+  --data-urlencode 'query=_stream:{"service.name"="checkout"} severity_text:ERROR _time:15m' \
   --data-urlencode 'limit=20'
 ```
 
@@ -327,7 +331,7 @@ curl -G 'http://localhost:9428/select/logsql/query' \
    excluded from Vector, which is what populates `service`). The reverse holds
    for Vector-shipped pods.
 2. **Wrong severity field = silent zero results.** App records (OTLP) carry
-   `severity_text`; only Vector-path records carry `level`. Filtering
+   `severity_text`, in capitals; only Vector-path records carry `level`. Filtering
    `level:error` on an app stream returns nothing, and vice versa.
 3. **Only stream fields belong inside `_stream:{...}`.** A regular field there
    (e.g. `_stream:{level="error"}`) matches nothing. Filter it outside:
@@ -344,8 +348,8 @@ curl -G 'http://localhost:9428/select/logsql/query' \
 7. **Empty panel ≠ broken pipeline.** Retention is 7d and quiet windows are
    real: widen the time range before debugging
    ([checklist](victorialogs.md#troubleshooting-logs-ingested-but-blank-in-grafana)).
-8. **`log→trace` is not clickable.** Copy the `trace_id` from the log line into
-   the trace store; only the trace→log direction is wired
+8. **Trace links work both ways.** Expand a record that has a `trace_id` and use
+   its **View trace** link; **Logs for this trace** goes the other way
    ([details](victorialogs.md#grafana-datasource--trace-correlation)).
 
 ## Limits

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How Vector collects the infrastructure logs, parses PostgreSQL plans into their own stream, and reports its own health."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Vector
@@ -12,9 +12,9 @@ Vector is the **collection agent** of the logs pillar's infra path: one cluster-
 
 ### Why Vector still runs (and what it must not read)
 
-Since RFC-0014 P4 the 10 Go services + 2 workers tee their logs to OTLP, and
+Since RFC-0014 P4 the Go services and Temporal workers send their logs over OTLP, and
 since ADR-060 the Envoy edge does too. Vector remains the agent for everything
-that *can't* do that. Two configuration decisions make the split safe:
+that *can't* do that. Three configuration decisions make the split safe:
 
 - **The exclusion label is the double-ingest guard.** Every OTLP-shipping pod
   carries `platform.duynhlab.dev/otlp-logs=true`, and Vector's `kubernetes_logs`
@@ -24,12 +24,9 @@ that *can't* do that. Two configuration decisions make the split safe:
   so flipping a service's `otel_logs_enabled` to `"false"` flips the label with
   it and Vector resumes tailing instantly. That is the RFC's rollback path.
 - **Tolerations cover the control plane.** A log collector must run on every
-  node. Without the control-plane toleration the DaemonSet skipped the tainted
-  control-plane node, which on Kind is exactly where the edge lives
-  (`kind-up.sh` labels it `ingress-ready=true` and both Envoy proxy replicas are
-  pinned there). The gateway access log (the first thing you reach for when a
-  route misbehaves) never reached VictoriaLogs, while the Envoy *control-plane*
-  pod on a worker was collected normally and masked the gap.
+  node. Without the control-plane toleration the DaemonSet skips the tainted
+  control-plane node, and nothing from that node is collected: neither the logs of
+  the control-plane pods nor the runtime lines of an Envoy proxy that runs there.
 - **The edge-runtime carve-out (ADR-061).** The label exclusion silenced Envoy's
   *runtime* logs along with the access log. But only the access log has an
   OTLP sink, so runtime warnings were collected nowhere. A second
@@ -72,7 +69,7 @@ flowchart LR
 
 | Transform | Type | What it does |
 |---|---|---|
-| `add_labels` | remap | Builds the stream fields: `service` from the pod's `app` label (pod name as fallback, `"system"` last resort), `namespace`, `pod_name`, `container_name`; keeps `stream` (stdout/stderr) as a regular field; parses the message as JSON to lift `level` when present |
+| `add_labels` | remap | Builds the stream fields: `service` from the pod's `app.kubernetes.io/name` label, else its `app` label, else the pod name (`"system"` last resort), `namespace`, `pod_name`, `container_name`; keeps `stream` (stdout/stderr) as a regular field; parses the message as JSON to lift `level` when present |
 | `to_otlp` | remap | The `add_labels` output again, reshaped as OTLP `resourceLogs` for the opentelemetry sink: `service.name` from `app.kubernetes.io/name` → `app` → container name, `k8s.*` resource attributes, body = the raw line, `log.source=vector`. OpenBao audit lines (JSON, `type` request/response) also get `event.name=openbao.audit.<type>` and `openbao.request.path`, `.operation`, `.mount_type`, `openbao.auth.display_name`, `openbao.error` |
 | `filter_envoy_runtime` | filter | ADR-061: from the `envoy_proxy_logs` source, keeps only Envoy *runtime* lines (`!starts_with(.message, "{")`). The access-log JSON travels OTLP → ClickHouse instead |
 | `parse_pg_json` | remap | For CNPG `postgres` containers (label `cnpg.io/cluster`): parses the CloudNativePG JSON wrapper into `.log` |
@@ -199,11 +196,11 @@ carries no `message` field, which is why failure-sink records render as
 **Hop 2: `filter_pg_auto_explain`.** Keeps only events whose
 `.log.record.message` contains `plan:`, the auto_explain signature. Everything
 else from the postgres container (startup chatter, **pgaudit** rows)
-doesn't enter this pipeline; it still reaches VictoriaLogs via `add_labels` →
-`victorialogs_all`, because both transforms read from the same source.
+doesn't enter this pipeline. Every line of the container, plan lines included,
+also reaches VictoriaLogs and ClickHouse in its raw form via `add_labels`,
+because both transforms read from the same source.
 
-**Hop 3: `parse_pg_auto_explain`**, the parser, condensed from its 10 VRL
-steps:
+**Hop 3: `parse_pg_auto_explain`**, the parser, condensed:
 
 1. Read `.log.record.message`; abort (→ failure sink) if missing.
 2. Split it at `plan:`. The left half holds `duration: X ms`, the right half
@@ -250,7 +247,7 @@ a 100-char `json_preview`. So "plans are missing" is always diagnosable from
 Grafana: **read the failure stream first**. If plans are landing there, the
 parser is telling you which contract broke.
 
-**pgaudit** rows (`pgaudit.log = 'ddl, write'`, enabled on all CNPG clusters)
+**pgaudit** rows (`pgaudit.log = 'ddl, write'`, enabled on `platform-db` and `product-db`)
 take the ordinary path instead: they are CNPG-JSON like everything else from the
 `postgres` container but contain no `plan:`, so they flow through `add_labels` →
 `victorialogs_all` **unparsed**. The CNPG envelope (with its
@@ -269,14 +266,15 @@ queryable like any other workload.
 
 ```promql
 up{job="vector"}                                                   # agent health
-rate(vector_events_processed_total[5m])                            # events/sec by component
+rate(vector_component_sent_events_total[5m])                       # events/sec by component
 rate(vector_component_errors_total[5m])                            # error rate
-rate(vector_component_sent_bytes_total{component_name=~"victorialogs.*"}[5m])  # sink throughput
+rate(vector_component_sent_bytes_total{component_id=~"victorialogs.*"}[5m])  # sink throughput
 vector_buffer_size_events                                          # buffer depth
+rate(vector_buffer_discarded_events_total[5m])                     # events shed by drop_newest
 ```
 
 The **Vector dashboard (Grafana.com ID `21954`) is provisioned by GitOps**
-(`grafana-dashboard-vector.yaml`, folder *Platform / Infrastructure*),
+(`grafana-dashboard-vector.yaml`, folder *Observability*),
 covering events/sec, error rates, buffer
 utilization, and throughput. Known gap since Vector 0.58: the board is the
 upstream revision, and its buffer-bytes panel still reads the removed
@@ -284,8 +282,9 @@ upstream revision, and its buffer-bytes panel still reads the removed
 `vector_buffer_size_bytes`. No Vector-specific alert rules are deployed;
 suggested starting points if the pipeline earns them: error rate
 (`rate(vector_component_errors_total[5m]) > 10`), buffer overflow
-(`vector_buffer_size_events > 10000`), low throughput
-(`rate(vector_events_processed_total[5m]) < 100`).
+(`rate(vector_buffer_discarded_events_total[5m]) > 0`; the depth itself cannot
+pass `max_events`), low throughput
+(`rate(vector_component_sent_events_total[5m]) < 100`).
 
 ## Troubleshooting
 
@@ -350,10 +349,10 @@ Query-side symptoms (logs ingested but blank in Grafana) are
 
 | Item | Value |
 |---|---|
-| **Deployment** | Helm chart `vector` `0.60.0` (Vector 0.60.0), `role: Agent` (DaemonSet), ns `kube-system` |
+| **Deployment** | Helm chart `vector` `0.63.0` (Vector 0.63.0), `role: Agent` (DaemonSet), ns `kube-system` |
 | **Sources** | `kubernetes_logs` (`extra_label_selector: platform.duynhlab.dev/otlp-logs!=true`) + `envoy_proxy_logs` (ADR-061: proxy pods only, runtime lines only) |
 | **Sinks** | 3 × VictoriaLogs jsonline (`all`, `pg_plans`, `pg_parse_failures`) + `otel_clickhouse` (OTLP → collector `:4319` → ClickHouse `otel_logs`) + `prometheus_exporter` `:9090` |
-| **Resources** | requests `20m` / `32Mi`, limits `200m` / `256Mi` |
+| **Resources** | requests `20m` / `64Mi`, limits `200m` / `512Mi` |
 | **Self-monitoring** | `podMonitor` → VMPodScrape → VMAgent; Grafana dashboard `21954` (provisioned) |
 
 | Object | File |
