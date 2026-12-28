@@ -70,7 +70,7 @@ Making `otel_*` queries cheap: **[schema-and-queries.md](schema-and-queries.md)*
 | **Table engine** | Storage semantics. **MergeTree** is the analytics default |
 | **Part** | Immutable on-disk chunk produced by an insert batch |
 | **Granule** | ~8192-row read unit; the sparse index points at the first row of each granule |
-| **Materialized view** | Incremental `TO` table `otel_traces_trace_id_ts`: [materialized-views.md](materialized-views.md) |
+| **Materialized view** | Insert trigger that fills a `TO` table; in the `otel` database, `otel_traces_trace_id_ts`: [materialized-views.md](materialized-views.md) |
 
 MergeTree parts, sparse granules, and skipping indexes: [fundamentals](fundamentals.md).
 Prove prune on the live tables: [Playground](playground.md).
@@ -194,9 +194,9 @@ would cost a RustFS round-trip per lookup for no space gain.
 | Disks `s3`, `s3_cache`; policy `hot_cold` | CHI `spec.configuration.files` `03-storage-rustfs.xml` | `move_factor 0` (only TTL moves: the hot disk is the quota-less node filesystem, so free-space-driven moves would fire at node <10 % and write to that same filesystem); `perform_ttl_move_on_insert false` (an INSERT never waits on RustFS); zero-copy replication explicitly off |
 | Credentials | `clickhouse-rustfs-credentials` (ClusterExternalSecret from the OpenBAO RustFS keys) → container env `CLICKHOUSE_S3_*` → `from_env` in the XML | Never written into the manifest; not named `AWS_*` so the SDK's default chain cannot pick them up for unrelated `s3()` calls |
 | Bucket | `clickhouse-otel`, created by the RustFS `mc` Job and 30-minute CronJob (two lists, `make validate` keeps them equal) | `clickhouse-local` `dependsOn: storage-local` because the `s3` disk runs an access check at server start |
-| DDL | `images/clickhouse-ddl/sql/` (duynhlab/images) (tiered CREATEs, in the server's normalised form) | Fresh `make up` creates the tiered form directly; no migration path by decision. The schema Job refuses to start until every replica has the policy and verifies two tiered tables plus both S3 disks |
+| DDL | `images/clickhouse-ddl/sql/` (duynhlab/images) (tiered CREATEs, in the server's normalised form) | Fresh `make up` creates the tiered form directly; no migration path by decision. The schema Job refuses to start until every replica has the policy, and it verifies the tiered tables plus both S3 disks |
 
-**How a part moves.** TTL is applied by background merges, so a part crosses to
+**How a part moves.** A background mover checks the move TTL per part, so a part crosses to
 cold once *every* row in it is older than 7 days (with daily partitions that is
 the day after its partition turns a week old), and each of the three replicas
 uploads its own copy (no zero-copy). The object names are random; what ties them
@@ -260,6 +260,7 @@ different places, two of which this platform does not own.
 | `trace_log` | daily (`event_date`) | **7 d** | operator sets 30 d; **the platform overrides it**: `02-` loads after `01-`, see below |
 | `processors_profile_log`, `aggregated_zookeeper_log`, `zookeeper_connection_log`, `blob_storage_log` | **daily** (`event_date`) | 30 d | upstream ships the TTL and a **monthly** partition; **the platform** re-partitions them by merging `partition_by` / `ttl` / `settings` into upstream's block (no `replace`, no `<engine>`, so the sorting key and intervals stay upstream's) |
 | `metric_log`, `asynchronous_metric_log`, `text_log`, `error_log`, `background_schedule_pool_log`, `query_views_log` | **daily** | **7 d** | **the platform**: `configuration.files` on the `ClickHouseInstallation` |
+| `opentelemetry_span_log` | **daily** (`finish_date`) | **7 d** | upstream ships it with no TTL; **the platform** merges `partition_by` / `ttl` / `settings` into upstream's block |
 | `query_metric_log` | n/a | n/a | **removed** by the platform (`<query_metric_log remove="1"/>`, 2026-09-07): upstream ships it with no TTL, 1,391 columns, and nothing here reads it |
 
 Every platform-managed engine string also carries `SETTINGS ttl_only_drop_parts = 1`
@@ -268,19 +269,22 @@ expires at the same instant, so expiry is a whole-part drop instead of a rewrite
 that reads the part to produce an empty one. `query_log` and `part_log` are the
 exception: operator-owned, still at the default `0`, a follow-up once their
 operator XML has been read off a pod. `text_log` runs at `level` **information**
-since the same date: at `trace` it was the largest `system.*` table (~60 k
-rows/hour, measured flat after the merge retry storm ended, so the storm was not
+since the same date: at `trace` it was the largest `system.*` table on
+2026-09-07 (~60 k rows/hour, measured flat after the merge retry storm ended, so the storm was not
 the cause). `metric_log` uses `schema_type` **`transposed_with_wide_view`**: one
 row per metric instead of ~1,900 columns. On ClickHouse 26.7 this mode does not
 expose the old wide columns through a compatibility view; that is safe here
 because nothing on the platform queries `system.metric_log`. Merge memory scales
-with column count, and one merge peaked at 1.27 GiB of a 1.80 GiB self-cap.
+with column count, and before the change one merge peaked at 1.27 GiB. The
+server caps itself at 0.9 of the container's memory limit: about 1.80 GiB with the
+2 Gi limit in force since 2026-09-06.
 
-Before the last row existed, those five had **no expiry at all** and grew for the
-life of the cluster: ~59 % of all system-log bytes at 46 minutes uptime.
-`metric_log` is the one that matters: roughly 1,900 columns and one row per
-second whether or not anything is querying, a fixed cost that does not scale down
-when idle. `system.*` tables are ordinary local `MergeTree`, not replicated, so
+Before the platform set a TTL, `metric_log`, `asynchronous_metric_log`,
+`text_log`, `error_log` and `background_schedule_pool_log` had **no expiry at
+all** and grew for the life of the cluster: ~59 % of all system-log bytes at 46
+minutes uptime. `metric_log` was the one that mattered: roughly 1,900 columns and
+one row per second whether or not anything was querying, a fixed cost that does
+not scale down when idle. The platform now collects it every 15 seconds. `system.*` tables are ordinary local `MergeTree`, not replicated, so
 that growth is **per replica**, on each node's own filesystem.
 
 `query_thread_log` is absent by design: the same operator config removes it.
@@ -312,8 +316,8 @@ whether or not anyone queries it.
 
 The platform therefore overrides the operator and sets `trace_log` to **7 days**
 (≈1.7 GiB per replica). Disabling the profiler was the alternative and was
-rejected: this cluster runs a 1.12 GiB self-cap that has already refused ad-hoc
-admin queries, so memory samples are worth keeping, though not for a month. The
+rejected: on that date the cluster ran a 1.12 GiB self-cap (a 1280 Mi limit) that
+had already refused ad-hoc admin queries, so memory samples are worth keeping, though not for a month. The
 override works because `config.d` loads lexicographically and the platform's file is
 `02-system-log-retention.xml` against the operator's
 `01-clickhouse-05-trace_log.xml`; everything but the TTL is copied verbatim,
@@ -325,7 +329,7 @@ What those seven days of samples are good for (CPU and memory flame graphs of
 one query or of the merges, built with `flameGraph()` and `flamegraph.pl` from
 nothing but SQL) is in [Draw a ClickHouse flame graph](profiling-flame-graphs.md).
 
-**Why the partition key moves with the TTL.** All five shipped monthly
+**Why the partition key moves with the TTL.** The platform-owned tables ship monthly
 (`toYYYYMM`). A 7-day TTL on a monthly partition is the misaligned case in
 [Partitions and TTL](fundamentals.md#the-alignment-rule): at the default
 `ttl_only_drop_parts = 0` expiry deletes rows, which means rewriting
@@ -345,10 +349,10 @@ upstream manages, and which the platform manages.
 arrivals carry "upstream defaults", which quietly assumes a default *exists*.
 For `asynchronous_insert_log` (3 d) and `blob_storage_log` (30 d) it does. For
 **`query_views_log` it does not**: upstream ships that one with no TTL at all,
-and on this platform it is written by our own materialized view
-(`otel.otel_traces_trace_id_ts_mv`), one row per trace-insert batch, so it grows
-with ingestion for the life of the cluster. It is now the sixth table in the
-platform-owned row above. The lesson generalises past ClickHouse: **an audit that
+and on this platform it is written by our own materialized views
+(`otel.otel_traces_trace_id_ts_mv` and the ones in `pg_stat_ch`), one row per
+view per insert batch, so without a TTL it grows with ingestion for the life of
+the cluster. It is the sixth table in the platform-owned row above. The lesson generalises past ClickHouse: **an audit that
 enumerates what exists cannot see what has not been created yet.** Enumerate
 the declaration, not the instance.
 
@@ -439,9 +443,9 @@ Rollback is `ALTER TABLE … DROP INDEX <name>`, which is instant.
 
 `idx_log_attr_kv` was added this way on Kind on 2026-10-05 (clickhouse-ddl
 1.1.0). The materialize finished in about 17s for 42 parts and 34M rows, the
-index is 3.0 MiB, and memory stayed near 350 MiB per replica. It answers only
-`LogAttributes['k'] = 'v'`; `!=`, `IN`, `LIKE` and `mapContainsKey` still use
-the key/value indexes or a scan. Its gain shows when the value also appears
+index is 3.0 MiB, and memory stayed near 350 MiB per replica. On the deployed
+26.11 it answers `LogAttributes['k'] = 'v'`, `IN` and `mapContainsKeyValue`;
+`!=`, `LIKE` and `mapContainsKey` still use the key/value indexes or a scan. Its gain shows when the value also appears
 under other keys. Measured on Kind with the index ignored vs used:
 
 | Predicate | Rows read without | Rows read with |
@@ -498,8 +502,7 @@ later config edit found **`trace_log_1` holding 153 MiB at the original 30-day
 TTL** on one replica, plus `query_views_log_0`, `_1` and `_2`: three
 generations of the same table. Across the three replicas **~430 MiB** was still
 there. Every engine change mints another generation, so match the number, not
-the digit zero: `match(name, '_log_[0-9]+$')`, which is what the query below
-already did and the drop example below did not.
+the digit zero: `match(name, '_log_[0-9]+$')`, as the query below does.
 
 Changing the engine definition does **not** ALTER the table. ClickHouse renames
 the old one to `<name>_N` and creates a fresh one. The renamed copy keeps its old
@@ -532,7 +535,7 @@ Run from Grafana Explore (datasource **ClickHouse**) or `clickhouse-client`:
 ```sql
 -- Error rate by service, last 7 days (SQL the ops primaries can't express)
 SELECT ServiceName,
-       100.0 * countIf(StatusCode = 'STATUS_CODE_ERROR') / count() AS err_pct
+       100.0 * countIf(StatusCode = 'Error') / count() AS err_pct
 FROM otel.otel_traces
 WHERE Timestamp > now() - INTERVAL 7 DAY
 GROUP BY ServiceName ORDER BY err_pct DESC;
@@ -554,7 +557,7 @@ WHERE t.TraceId != '' GROUP BY service ORDER BY traces DESC;
 
 1. **Drive traffic**, then wait **~30–45s** (OTLP export + batch lag).
 2. Collector export errors: `otelcol_exporter_send_failed_*` for the `clickhouse`
-   exporter, or `kubectl logs -n monitoring deploy/otel-collector | grep -i clickhouse`.
+   exporter, or `kubectl logs -n monitoring deploy/otel-collector-opentelemetry-collector | grep -i clickhouse`.
 3. ClickHouse reachable? `SELECT 1` (see [Playground](playground.md)).
 4. Tables exist? `SHOW TABLES FROM otel`. They are created by the `clickhouse-schema`
    Job, not by the exporter. If they are missing, read
@@ -566,21 +569,23 @@ WHERE t.TraceId != '' GROUP BY service ORDER BY traces DESC;
 ## Grafana
 
 Grafana turns the `otel` tables into an explorable logs/traces UI and a SQL
-dashboard surface. All five provisioned dashboards are documented in
+dashboard surface. The provisioned dashboards are documented in
 [ClickHouse in Grafana](grafana.md): the standard suite (Overview → Logs →
 Traces), the service deep dive, and the platform-wide *OTel logs+traces SQL*
-board. The same page holds the datasource, the panel grammar and the query
+board. The cluster and the local-stack do not carry the same set: on the cluster
+the plugin's own boards stand in for our explorers and deep dive. The same page holds the datasource, the panel grammar and the query
 performance rules.
 
 ## Metrics & alerting
 
 **Deployed and audited.** The 2026-09-10 Kind audit observed all three server
 scrapes, all four ClickHouse engine metric-producer paths, and all 22 rules then
-deployed loaded with `health=ok` (23 are deployed today). See the [dated evidence](audits/2026-09-10-kind.md). The
+deployed loaded with `health=ok`. The group has grown since: [Alerts](#alerts) has
+the command that counts it. See the [dated evidence](audits/2026-09-10-kind.md). The
 local-stack does not run the operator, so operator and replication rules are
 cluster-only.
 
-The five dashboards in [ClickHouse in Grafana](grafana.md) watch the **data** (OTel rows over the SQL
+The dashboards in [ClickHouse in Grafana](grafana.md) watch the **data** (OTel rows over the SQL
 datasource). This section is the **engine**: is the server up, is the disk
 filling, are merges keeping pace with inserts. Before this landed the engine
 view was blind: no scrape, no alert. A dead ClickHouse used to surface in the
@@ -593,15 +598,15 @@ else.
 
 | Endpoint | Producer | Families | Use |
 |---|---|---|---|
-| operator Service `:8888/metrics` | Altinity operator | `clickhouse_operator_chi_reconciles_*`, `clickhouse_operator_host_reconciles_*`, pod events | Control-plane health |
-| operator Service `:8888/chi` | metrics-exporter sidecar | `chi_clickhouse_metric_*` (system.metrics), `chi_clickhouse_event_*` (system.events), `chi_clickhouse_async_metric_*`, disks, parts, `chi_clickhouse_system_errors_*` | Engine health per CHI |
+| operator Service `:9999/metrics` (port `op-metrics`) | Altinity operator | `clickhouse_operator_chi_reconciles_*`, `clickhouse_operator_host_reconciles_*`, pod events | Control-plane health |
+| operator Service `:8888/metrics` (port `ch-metrics`) | metrics-exporter sidecar | `chi_clickhouse_metric_*` (system.metrics), `chi_clickhouse_event_*` (system.events), `chi_clickhouse_async_metric_*`, disks, parts, `chi_clickhouse_system_errors_*` | Engine health per CHI |
 | CHI pod `:9363/metrics` (`settings.prometheus/*`) | `clickhouse-server` itself | `ClickHouseMetrics_*`, `ClickHouseProfileEvents_*`, `ClickHouseAsyncMetrics_*`, `ClickHouseErrorMetric_*` | Per-replica granularity |
 
 Both operator endpoints are scraped by the **chart's ServiceMonitor**
 (`serviceMonitor.enabled` in the operator HelmRelease).
 
 **The third source was enabled with replication** ([RFC-0028](../../decisions/rfc/RFC-0028/)),
-and the reason is worth keeping: at 1×1 the exporter's `/chi` carried every
+and the reason is worth keeping: at 1×1 the exporter's endpoint carried every
 engine signal the alerts needed and a per-pod scrape would only have duplicated
 it. Three replicas change the question the metrics have to answer. The exporter
 aggregates by CHI, so it cannot say *which* replica is sick, and
@@ -656,8 +661,8 @@ data to a third of Grafana queries with no error anywhere),
 `ClickHouseKeeperSessionLost` (the gauge that drops the instant a Keeper session
 goes, unlike the exceptions rate or the readonly end state) and
 `ClickHouseReplicatedDataLoss` (critical at the first increment). It also added
-`ClickHouseServerNotScraped`, the `absent()` guard on the `:9363` PodMonitor
-that ten of these rules depend on and would have gone silent with.
+`ClickHouseServerNotScraped`, the `absent()` guard on the `:9363` PodMonitor:
+every rule built on a `ClickHouse*_` server metric goes silent without that scrape.
 
 ### Dashboard
 
@@ -696,7 +701,7 @@ response; the Collector runs `create_schema: false` and cannot rebuild it.
 | **Granule** | Default ~8192-row read block |
 | **Sparse index** | Index of first-row keys per granule (from `ORDER BY`) |
 | **Skipping index** | Extra prune aid (minmax / set / bloom) |
-| **Materialized view** | Incremental `TO` table (here: `trace_id` time range): [materialized-views.md](materialized-views.md) |
+| **Materialized view** | Insert trigger with a `TO` table (in `otel`: the `trace_id` time range): [materialized-views.md](materialized-views.md) |
 | **TTL** | Time-based expiry; here drops whole day-partitions |
 | **CHI** | `ClickHouseInstallation`, the Altinity operator's CR |
 | **Keeper** | ClickHouse Keeper quorum: replica metadata; lost session → replica read-only |
@@ -735,7 +740,7 @@ dev password in local-stack.
 | PodMonitor `clickhouse-server` | [`kubernetes/infra/configs/observability/metrics/podmonitors/clickhouse-server.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/clickhouse-server.yaml) |
 | Alert rules, group `observability-clickhouse` | [`kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml) |
 | Validation script that parses `configuration.files` | [`scripts/flux-validate.sh`](repo:homelab/scripts/flux-validate.sh) |
-| Schema DDL for the `clickhouse-schema` Job | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/) |
+| Schema DDL for the `clickhouse-schema` Job | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/sql/) |
 
 ### Deployment summary
 
@@ -743,34 +748,34 @@ dev password in local-stack.
 |---|---|
 | Status | **Deployed**: local-stack + cluster (RFC-0019 Phase B) |
 | Role | **Supplementary** OLAP for logs+traces SQL. Runs **alongside** VictoriaLogs / VictoriaTraces (day-to-day ops primaries), which are **unchanged** |
-| Engine | `clickhouse/clickhouse-server:26.8` (LTS), ReplicatedMergeTree, **1 shard × 3 replicas** on a 3-node ClickHouse Keeper quorum |
+| Engine | `clickhouse/clickhouse-server:26.11`, ReplicatedMergeTree, **1 shard × 3 replicas** on a 3-node ClickHouse Keeper quorum |
 | Operator | Altinity `clickhouse-operator` `0.27.4` + a `ClickHouseInstallation` CR and a `ClickHouseKeeperInstallation` CR |
 | Ingest | OTel Collector contrib `clickhouse` exporter: fan-out on the **traces + logs** pipelines (metrics stay on VictoriaMetrics, **never** here) |
-| Tables | `otel.otel_logs`, `otel.otel_traces` (+ `otel_traces_trace_id_ts` MV), created by the **`clickhouse-schema` Job** from DDL committed in git; the exporter only INSERTs. A second database, `pg_stat_ch` (`events_raw` + three rollups), holds PostgreSQL per-execution events written by the CNPG clusters' pg_stat_ch extension as an INSERT-only user: [query-telemetry.md](../postgresql/monitoring/query-telemetry.md). A third, `analytics` (a Replicated database: raw tables written by PeerDB CDC + ten `*_live` serving views), is created by `clickhouse-schema` and filled by the `cdc-local` wave ([Commerce CDC](../postgresql/cdc/README.md)); the CHI declares `analytics_reader`, SELECT on those ten views only, for analytics-service: [Commerce analytics](#commerce-analytics) |
-| Retention | `otel.*` and `pg_stat_ch.events_raw`: **TTL 90 days** (`ttl_only_drop_parts`) vs 7d on the ops primaries (the long-retention payoff); parts older than **7 days move to the RustFS cold tier** first ([details](#cold-tier-on-rustfs)). The engine's own `system.*` log tables run [7–30 days from three different owners](#the-engines-own-log-tables) |
+| Tables | `otel.otel_logs`, `otel.otel_traces` (+ `otel_traces_trace_id_ts` MV), created by the **`clickhouse-schema` Job** from DDL committed in git; the exporter only INSERTs. A second database, `pg_stat_ch` (`events_raw`, two rollups and `errors_recent`), holds PostgreSQL per-execution events written by the CNPG clusters' pg_stat_ch extension as an INSERT-only user: [query-telemetry.md](../postgresql/monitoring/query-telemetry.md). A third, `analytics` (a Replicated database: raw tables written by PeerDB CDC + ten `*_live` serving views), is created by `clickhouse-schema` and filled by the `cdc-local` wave ([Commerce CDC](../postgresql/cdc/README.md)); the CHI declares `analytics_reader`, SELECT on those ten views only, for analytics-service: [Commerce analytics](#commerce-analytics) |
+| Retention | `otel.*` and `pg_stat_ch.events_raw`: **TTL 90 days** (`ttl_only_drop_parts`) vs 7d on the ops primaries (the long-retention payoff); parts older than **7 days move to the RustFS cold tier** first ([details](#cold-tier-on-rustfs)). The `pg_stat_ch` rollups move after 30 days and also expire at 90; `errors_recent` expires at 30. The engine's own `system.*` log tables run [7–30 days from three different owners](#the-engines-own-log-tables) |
 | Storage | hot: local PVC `standard` `10Gi` **per replica** (cluster) + small keeper PVCs; cold: RustFS bucket `clickhouse-otel/{replica}/` behind a 1Gi local cache (policy `hot_cold`); a named `clickhouse-data` volume and no tier (local-stack, which stays single-node) |
-| Query | Grafana `grafana-clickhouse-datasource` **4.22.0** (`uid: clickhouse`, native `:9000`) + 5 provisioned dashboards in the **ClickHouse** folder (suite Overview→Logs→Traces, service deep dive, platform SQL) |
+| Query | Grafana `grafana-clickhouse-datasource` **4.26.0** (`uid: clickhouse`, native `:9000`) + the provisioned dashboards in the **ClickHouse** folder ([which boards run where](grafana.md)) |
 | App code | **Unchanged**: `pkg/obsx` / `pkg/grpcx` untouched; adding ClickHouse is a Collector-exporter change |
 
 ### How it works in this platform
 
 | Aspect | Detail |
 |--------|--------|
-| **Engine** | `clickhouse/clickhouse-server:26.8` (LTS), ReplicatedMergeTree, 1 shard × 3 replicas ([ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/)) |
+| **Engine** | `clickhouse/clickhouse-server:26.11`, ReplicatedMergeTree, 1 shard × 3 replicas ([ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/)) |
 | **Operator** | Altinity `altinity-clickhouse-operator` `0.27.4` (HelmRelease in the `controllers` wave, ns `monitoring`); CRDs health-checked before the CHI applies (`kubernetes/infra/controllers/clickhouse-operator/`) |
-| **Instance** | `ClickHouseInstallation` `clickhouse` (cluster `otel`) → StatefulSets `chi-clickhouse-otel-0-{0,1,2}`, one per node (host anti-affinity); own Flux Kustomization `clickhouse-local` `dependsOn [controllers-local, secrets-local]`, health-checking **all three** (`kubernetes/infra/configs/clickhouse/`) |
+| **Instance** | `ClickHouseInstallation` `clickhouse` (cluster `otel`) → StatefulSets `chi-clickhouse-otel-0-{0,1,2}`, one per node (host anti-affinity); own Flux Kustomization `clickhouse-local` `dependsOn [controllers-local, secrets-local, clickhouse-keeper-local, storage-local]`, health-checking **all three** (`kubernetes/infra/configs/clickhouse/`) |
 | **Coordination** | `ClickHouseKeeperInstallation` `keeper`, 3 replicas, referenced by name (`zookeeper.keeper.name`); holds the replication metadata. A replica that loses its Keeper session serves reads and refuses writes |
 | **Storage** | PVC `standard` `10Gi` per replica (`volumeClaimTemplates`) + keeper data `2Gi` (no log PVC: the operator's keeper logs to console); S3 disk `s3` on RustFS + cache disk `s3_cache` + policy `hot_cold` from `03-storage-rustfs.xml` on the CHI, credentials via `from_env` from `clickhouse-rustfs-credentials`; local-stack uses a named `clickhouse-data` volume |
 | **Credentials** | `default` user password from OpenBAO `secret/local/infra/clickhouse/admin` via the `clickhouse-credentials` `ClusterExternalSecret` → Secret in `monitoring` (selector label `platform.duynhlab/clickhouse`); local-stack uses an inline dev password |
 | **Ingest** | Collector contrib `clickhouse` exporter on the `traces`, `logs/clickhouse` and `logs/vector` pipelines (the last fed only by Vector's pod logs on the `otlp/vector` receiver, `:4319`; rows carry `LogAttributes['log.source']='vector'`), **INSERT-only** (`create_schema: false`); `async_insert`, `sending_queue`, `retry_on_failure`; password via `${env:CLICKHOUSE_PASSWORD}` (`extraEnvs` secretKeyRef) |
-| **Schema owner** | The `clickhouse-schema` **Job**, SQL in `images/clickhouse-ddl/sql/` (duynhlab/images), mounted as an image volume ([ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/)). It creates the `otel` and `pg_stat_ch` databases with `ENGINE = Replicated` on each replica, then each database's tables once; the database's Keeper log propagates them. TTL 90d and the 7-day `TO VOLUME 'cold'` move live in that DDL. Fresh-only: there is no migration path, a pre-tier cluster is rebuilt by `make up`; a new index on a live table is added by hand ([Adding an index to a live table](#adding-an-index-to-a-live-table)) |
+| **Schema owner** | The `clickhouse-schema` **Job**, SQL in `images/clickhouse-ddl/sql/` (duynhlab/images), mounted as an image volume ([ADR-077](../../decisions/adr/ADR-077-image-volume-schema-delivery/)). It creates the `otel`, `pg_stat_ch` and `analytics` databases with `ENGINE = Replicated` on each replica, then the tables of the first two once; the database's Keeper log propagates them. TTL 90d and the 7-day `TO VOLUME 'cold'` move live in that DDL. Fresh-only: there is no migration path, a pre-tier cluster is rebuilt by `make up`; a new index on a live table is added by hand ([Adding an index to a live table](#adding-an-index-to-a-live-table)) |
 | **Security** | `runAsNonRoot`, `runAsUser: 101`, `fsGroup: 101`, `allowPrivilegeEscalation: false`, drop `ALL` caps, `seccompProfile: RuntimeDefault`; `/ping` liveness+readiness; pinned image (PSS-baseline + no-latest) |
 | **Access** | Grafana datasource `uid: clickhouse` (`clickhouse-clickhouse.monitoring.svc.cluster.local:9000`, native, password via `valuesFrom`); **not** on any public Ingress; the `default` password is the access control (no NetworkPolicy: `monitoring` has no default-deny and netpol is inert on kindnet; a `:9000`/`:8123` NetworkPolicy is a follow-up for an enforcing CNI) |
-| **Startup ordering** | `clickhouse-local` → `clickhouse-schema-local` (the Job, `wait: true`) → `tracing-local`. The collector runs no DDL, so it must not start before the schema exists: it can no longer create what it is missing. In local-stack, which is single-node, the exporter still creates its own schema via `depends_on: service_healthy` |
-| **Why the store's wave has no `wait`** | `wait` and `healthChecks` are mutually exclusive in Flux and `wait` wins. `configs/clickhouse` applies only custom resources, whose status kstatus cannot assess, so `wait: true` made that wave report Ready in **371ms with zero pods** and released downstream early. It gates on the six operator-created StatefulSets instead. The schema wave is the opposite case: it applies a Job, which kstatus does assess, so it uses `wait: true` |
+| **Startup ordering** | `clickhouse-keeper-local` → `clickhouse-local` → `clickhouse-schema-local` (the Job, `wait: true`) → `tracing-local`. The collector runs no DDL, so it must not start before the schema exists: it can no longer create what it is missing. In local-stack, which is single-node, the exporter still creates its own schema via `depends_on: service_healthy` |
+| **Why the store's wave has no `wait`** | `wait` and `healthChecks` are mutually exclusive in Flux and `wait` wins. `configs/clickhouse` applies only custom resources, whose status kstatus cannot assess, so `wait: true` made that wave report Ready in **371ms with zero pods** and released downstream early. It gates on the three operator-created ClickHouse StatefulSets instead, and `clickhouse-keeper-local` gates on Keeper's three the same way. The schema wave is the opposite case: it applies a Job, which kstatus does assess, so it uses `wait: true` |
 | **Why the Job, not the exporter** | Exporter-owned `ON CLUSTER` DDL cannot reach a replica that joins the distributed-DDL queue later, and `IF NOT EXISTS` blocks every repair. Measured twice: schema on 1 of 3, then 2 of 3 replicas after the ordering fix. The Job sidesteps the queue entirely: database per replica, tables once inside a `Replicated` database |
-| **Dashboards** | 5 provisioned boards in the **ClickHouse** Grafana folder: see [ClickHouse in Grafana](grafana.md); local-stack via file provider, cluster via `configMapGenerator` → `GrafanaDashboard` CRs |
-| **local-stack** | `clickhouse` compose service (`:8123` HTTP, `:9000` native), collector `clickhouse` exporter, Grafana plugin + provisioned datasource; e2e audit check **C6** (`SELECT count() FROM otel.otel_traces/otel_logs`) |
+| **Dashboards** | The **ClickHouse** Grafana folder: see [ClickHouse in Grafana](grafana.md). local-stack uses the file provider; the cluster uses `GrafanaDashboard` CRs, fed by `configMapGenerator` for our own boards and by URL for the plugin's |
+| **local-stack** | `clickhouse` compose service (`:8123` HTTP, `:9000` native), collector `clickhouse` exporter, Grafana plugin + provisioned datasource; e2e audit check **C5** (`SELECT count() FROM otel.otel_traces/otel_logs`) |
 
 The Collector's other sinks are untouched: VictoriaLogs and VictoriaTraces
 keep receiving, and the metrics pipeline never routes to ClickHouse.
@@ -786,7 +791,9 @@ authoritative.
 Deployed today: the `analytics` database with PeerDB-shaped
 `ReplacingMergeTree(_peerdb_version)` raw tables and ten `*_live` views read
 with `FINAL`, and the `analytics_reader` user (native `:9000`, no TLS
-listener: password plus NetworkPolicy fence) that analytics-service uses. On
+listener) that analytics-service uses. Its password is the access control: the
+NetworkPolicy in the `analytics` namespace limits who can call
+analytics-service, and nothing fences ClickHouse's `:9000`. On
 Kind the raw tables are written by PeerDB's three mirrors as `analytics_ingest`
 (`ReplicatedReplacingMergeTree`) and the views are owned by the non-login
 `analytics_view_owner` ([docs/databases/postgresql/cdc](../postgresql/cdc/README.md)); in

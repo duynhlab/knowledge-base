@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Every service database has an owner, a migrator and a runtime role, and the platform decides what each may do."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Database authorization
@@ -59,7 +59,7 @@ flowchart TB
         subgraph shared["cluster-wide clients"]
             pgr["pgroles operator · pgroles-system<br/>as db_authz → authz_admin"]:::platform
             bao["OpenBAO database engine<br/>as each cluster's vault_rotator"]:::platform
-            other["Temporal · Keycloak<br/>long-lived sessions (ADR-041)"]:::service
+            other["Temporal · Keycloak<br/>direct (ADR-026, ADR-041)"]:::service
         end
         subgraph pside["platform-db"]
             subgraph papps["app namespaces"]
@@ -174,7 +174,7 @@ not appear here because they write no authorization.
 | Runtime `DatabaseRole` | `<cluster>-role-<svc>-runtime` | `platform-db-role-review-runtime` |
 | `Database` object | `<svc>-database`, `spec.owner: <svc>_owner` | `review-database` |
 | Secrets (cluster and app namespace, same name) | `<cluster>-<svc>-runtime-secret`, `<cluster>-<svc>-migrator-secret`; the owner has none | `platform-db-review-migrator-secret` |
-| OpenBAO KV | `secret/local/databases/<cluster>/<svc>-runtime`, `…/<svc>-migrator` | `secret/local/databases/platform-db/review-runtime` |
+| OpenBAO | Runtime: `database/static-creds/<svc>-runtime` (rotated, not in KV). Migrator: KV `secret/local/databases/<cluster>/<svc>-migrator` | `database/static-creds/review-runtime`, `secret/local/databases/platform-db/review-migrator` |
 | `pg_hba` | `hostssl <svc> <svc>_runtime …`, `hostssl <svc> <svc>_migrator …`, `hostssl <svc> db_authz …`. No line for the owner | n/a |
 | Executor | `authz_admin` (NOLOGIN, CREATEROLE) and `db_authz` (LOGIN, member of `authz_admin`), one pair per CNPG cluster | KV `…/platform-db/db-authz` |
 
@@ -276,8 +276,9 @@ finished, and K3.8 read the table as `review_runtime`.
 
 ### The pgroles policies
 
-`platform-db/authz/policies/<svc>.yaml` owns the in-database grants for `user`,
-`shipping` and `notification`: one `PostgresPolicy` per database, `mode: apply`,
+`<cluster>/authz/policies/<svc>.yaml` owns the in-database grants for `user`,
+`shipping` and `notification` on `platform-db` and for all six service databases
+on `product-db`: one `PostgresPolicy` per database, `mode: apply`,
 `reconciliation_mode: adopt`, every 5 minutes. It connects as `db_authz` with
 `setRole: authz_admin`, declares the three roles `external` (pgroles never
 creates or alters a role, ADR-088), and states the same set as `grants.sql`:
@@ -286,8 +287,8 @@ and sequence defaults, the global `REVOKE EXECUTE` from `PUBLIC`, and `"*"`
 grants on the tables and sequences that exist.
 
 One difference is accepted by decision (owner, 2026-10-15): **the runtime of a
-pgroles-owned database holds CRUD on `schema_migrations`**. pgroles 0.13.0
-rejects a table wildcard combined with `ensure: absent` on one table ("declare
+pgroles-owned database holds CRUD on `schema_migrations`**. pgroles (measured on
+0.13.0) rejects a table wildcard combined with `ensure: absent` on one table ("declare
 privilege SELECT as present for one object selector and absent for another …
 could never converge", PGR-10), and without the wildcard `adopt` revokes the
 runtime's grants on every table a migration adds. The Job-owned `review` keeps
@@ -298,19 +299,21 @@ the stricter shape. K3.8 encodes both (`scripts/db-authz-check.sh`).
 OpenBAO's database engine rotates the password of every service runtime login
 on both clusters (static roles `<svc>-runtime`, ADR-025, ADR-089) through each
 cluster's `vault_rotator`, which holds `ADMIN` on its cluster's runtimes
-(`t/f/f`, guarded by ADR-086). The roles and those edges are bootstrap SQL in
+(admin/inherit/set `t/f/f`, guarded by ADR-086). The roles and those edges are bootstrap SQL in
 each `instance.yaml`, because CNPG cannot express the edges' options;
 `vault_rotator`'s `DatabaseRole` lists them in `inRoles` so CNPG does not
 revoke them. The runtimes' `DatabaseRole`s have no `passwordSecret`, and ESO
 reads `database/static-creds/<svc>-runtime` every 15 seconds. On product-db,
 `vault_rotator` logs in through `hostssl product vault_rotator`; on platform-db
-through `host notification vault_rotator` (#1296). On a cluster created before
+through `host notification vault_rotator` (#1296). `ALTER ROLE` works on the
+whole cluster, so one database per cluster is enough for every runtime. On a cluster created before
 this change, the edges are granted once by hand (rotator credential runbook).
 
 ### The bootstrap database
 
-`initdb` creates a neutral `platform` database owned by a `platform` role that
-nothing uses (no `pg_hba` line). Every service database is a `Database` CR owned
+On `platform-db`, `initdb` creates a neutral `platform` database owned by a
+`platform` role that nothing uses (no `pg_hba` line). `product-db` bootstraps
+`product` instead ([connection paths](#connection-paths)). Every service database is a `Database` CR owned
 by `<svc>_owner`; an initdb-created owner would be made by the superuser, which
 `authz_admin` cannot administer.
 
@@ -342,14 +345,14 @@ Poolers carry only `<svc>_runtime`.
 
 | Signal | Where | What it proves |
 |---|---|---|
-| `CNPGRoleMembershipDrift` (critical) | [runbook](../../runbooks/postgresql/CNPGRoleMembershipDrift.md) | Every guarded edge (`vault_rotator → notification_runtime`, each `<svc>_migrator → <svc>_owner`, `db_authz → authz_admin`) has its specified options |
+| `CNPGRoleMembershipDrift` (critical) | [runbook](../../runbooks/postgresql/CNPGRoleMembershipDrift.md) | Every guarded edge (`vault_rotator` → every `<svc>_runtime` of its cluster, each `<svc>_migrator → <svc>_owner`, `db_authz → authz_admin`) has its specified options |
 | `CNPGRoleConfigDrift` (critical, 15 m) | [runbook](../../runbooks/postgresql/CNPGRoleConfigDrift.md) | The migrator's `rolconfig` is exactly `role=<svc>_owner` |
 | `CNPGDefaultPrivilegesDrift` (critical, 15 m) | [runbook](../../runbooks/postgresql/CNPGDefaultPrivilegesDrift.md) | The owner's table, sequence and function defaults are exactly the declared set |
 | `KubeJobFailed` | the catalog CronJob | The last run could not converge (drift outside the executor's reach, a missing role, a missing database) |
-| Kind gate K3.4 | `scripts/db-isolation-sweep.sh` | Each login reaches only its own database; only `db_authz` reaches `postgres` |
+| Kind gate K3.4 | `scripts/db-isolation-sweep.sh` | Each service login reaches only its own database; of the logins in the sweep, only `db_authz` reaches `postgres`. The sweep leaves out `keycloak`, `peerdb_catalog`, the CDC roles and `analytics_heartbeat` |
 | Kind gate K3.7 | `smoke.js` against VictoriaMetrics | Every guard reports and nothing has drifted |
 | Kind gate K3.8 | `scripts/db-authz-check.sh`, as `<svc>_runtime` | The runtime cannot `CREATE`, `ALTER`, `DROP` or become the owner; `schema_migrations` is refused for Job-owned databases and readable for pgroles-owned ones (PGR-10) |
-| Kind gate K3.9 | `scripts/db-authz-check.sh`, as `<svc>_migrator` | The migrator is the owner at login and after `RESET ROLE`, its `rolconfig` is `role=<svc>_owner`, and its membership is `f/f/t` |
+| Kind gate K3.9 | `scripts/db-authz-check.sh`, as `<svc>_migrator` | The migrator is the owner at login and after `RESET ROLE`, its `rolconfig` is `role=<svc>_owner`, and its membership (admin/inherit/set) is `f/f/t` |
 | Kind gate K3.10 | `kubectl` | The catalog Job completed and the CronJob's last run succeeded |
 
 A PR that converts a service adds its migrator edge, role config and database to
@@ -423,7 +426,8 @@ Expected for a converted service: every object owned by `<svc>_owner`, except
 the views extensions install (`pg_stat_statements`), which CNPG creates as
 `postgres`; the runtime has the four table rights and nothing else;
 `pg_default_acl` has the owner's three rows; the migrator is `rolinherit f` with
-`{role=<svc>_owner}`; `<svc>_migrator → <svc>_owner` is `f / f / t`; the only
+`{role=<svc>_owner}`; `<svc>_migrator → <svc>_owner` is `f / f / t`
+(admin/inherit/set, the column order of the query); the only
 other members of the owner and migrator are `authz_admin`'s creator edges.
 
 ### The lab
@@ -453,7 +457,7 @@ scripts/pg-authz-lab/run.sh cnpg   # Kind platform-db; lab_* objects only, remov
 | CNPG-04 | CNPG ignores membership options and recreates an edge with defaults | cnpg |
 | CNPG-05 | `retain` keeps the role; `delete` waits while the role owns objects | cnpg |
 | CNPG-06 | Manual drift survives until a spec change triggers a reconcile | cnpg |
-| CNPG-07 | With `inherit: false` on the member, CNPG creates and recreates the owner edge as `f/f/t` | cnpg |
+| CNPG-07 | With `inherit: false` on the member, CNPG creates and recreates the owner edge as `f/f/t` (admin/inherit/set) | cnpg |
 
 The ADR-088 lab (2026-10-12, Kind `platform-db`, CNPG 1.30.1, PostgreSQL 18.6,
 pgroles 0.13.0) added the rows that chose the executor shape and the
@@ -481,7 +485,7 @@ PG-04 still holds for a migrator without `role=`; the platform now sets it.
 |---|---|
 | Role catalog of `platform-db`: `apply.sh`, `roles.sql`, `grants.sql` | [`kubernetes/infra/configs/databases/clusters/platform-db/authz/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/), [`apply.sh`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/apply.sh), [`roles.sql`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/roles.sql), [`grants.sql`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/grants.sql) |
 | Role catalog of `product-db` | [`kubernetes/infra/configs/databases/clusters/product-db/authz/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/authz/) |
-| pgroles `PostgresPolicy` for `user`, `shipping` and `notification` | [`kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/) |
+| pgroles `PostgresPolicy` objects of each cluster | [`kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/authz/policies/), [`product-db/authz/policies/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/authz/policies/) |
 | Cluster `instance.yaml`: `pg_hba` and bootstrap SQL | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml), [`product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
 | Kind gate K3.4 sweep | [`scripts/db-isolation-sweep.sh`](repo:homelab/scripts/db-isolation-sweep.sh) |
 | Kind gate K3.8 and K3.9 check | [`scripts/db-authz-check.sh`](repo:homelab/scripts/db-authz-check.sh) |

@@ -24,7 +24,8 @@ log here too ([vector.md](../../observability/logging/vector.md)). Numbers will 
 run; the shapes and ratios are the point.
 
 **Note:** Safe to experiment, with one difference between the two stacks.
-local-stack storage is ephemeral: create, insert, `OPTIMIZE` and `DROP` freely.
+local-stack is disposable: create, insert, `OPTIMIZE` and `DROP` freely, and reset
+it with `docker compose down -v`, which also deletes the `clickhouse-data` volume.
 On the cluster the `otel` database is `ENGINE = Replicated`, so a `CREATE TABLE`
 there is replicated to all three hosts. Experiment in a scratch database of
 your own (`CREATE DATABASE scratch` on one replica is local to it) and drop it

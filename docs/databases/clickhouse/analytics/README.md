@@ -23,7 +23,7 @@ authorize an API response.
 |---|---|
 | Owner | analytics-service; shared HTTP instrumentation remains in `pkg/httpmw` |
 | Sources | `order`, `checkout`, `payment` |
-| Sampling | Immediate startup read, then every 30 s; 2 s timeout; no overlapping reads |
+| Sampling | Immediate startup read, then every 30 s; 5 s timeout; no overlapping reads |
 | Snapshot | One immutable three-source batch; expires after 65 s |
 | Collection | In-memory only; lag ages with the clock between samples |
 | Shutdown | Join sampler and unregister callbacks before database and telemetry cleanup |
@@ -47,11 +47,9 @@ Any malformed batch invalidates all three source observations until the next
 fully valid batch. Last-success time remains available after a later failure.
 Do not interpret an absent lag series as zero or healthy.
 
-The old request-driven `analytics.source.lag` histogram and
-`analytics.source.observations` counter are removed before first deployment.
-There is no dual publishing under one metric name. If a prototype has already
-written the histogram, restrict the dashboard to the new release and retire its
-old `_bucket`, `_sum`, and `_count` queries.
+Freshness is published only as these gauges. Requests publish no lag histogram and
+no observation counter, so `analytics.source.lag` has no `_bucket`, `_sum` or
+`_count` series to query.
 
 ### Trace and log ownership
 
@@ -148,8 +146,9 @@ use scrape `up` as the health signal for an OTLP push application.
    A `validation` reason needs serving-view/ledger investigation; `limits` needs
    a query-plan/cardinality review, not an automatic limit increase.
 5. After repair, require a valid sampler batch and two successive collections
-   with expected state. Re-run the API freshness boundary cases. Retain failure
-   and recovery evidence in #1266; do not mark G8/G10 complete from a unit test.
+   with expected state. Re-run the API freshness boundary cases. Keep the failure
+   and recovery evidence on the issue that tracks the incident; a unit test is not
+   that evidence.
 
 The one-minute dwell is a noise guard across two 30-second sampler cycles; the 120/300-second
 thresholds come from the API freshness contract. Validate delivery and tune the
@@ -162,7 +161,7 @@ SHAs before tagging:
 
 1. Run `bash scripts/test-integration.sh` in analytics-service with Docker.
    CI uses the existing pinned reusable integration job and its coverage artifact.
-2. Start the analytics dark-launch stack with the new registry mounted for C22;
+2. Start local-stack with the registry mounted for C22;
    verify the backend names/units, resource identity and trace/log correlation.
 3. With **zero API traffic**, advance heartbeat age through 120/300 s and assert
    the state matrix. Exact 120 is healthy; exact 300 is stale. Correct any gate
@@ -175,22 +174,22 @@ SHAs before tagging:
 6. Test SIGTERM with an in-flight sample/request and exporter failure. Verify
    bounded exit, process outcome and final log/trace delivery.
 7. Confirm real HTTP → overview → ClickHouse client ancestry and server-side
-   ClickHouse query-log trace correlation. C22, G8 performance, G9 browser and
+   trace correlation in `system.opentelemetry_span_log`. C22, G8 performance, G9 browser and
    G10 full A/B/C qualification remain independent runtime gates.
 
 ## On this platform
 
 **Status: the signals and the alert rules are deployed; the dashboard in this
 directory is still a candidate.** The sampler, its three gauges, the DB duration
-histogram and the ClickHouse client spans ship with `analytics-service`
-(`v0.1.0`) in local-stack (row C23) and on Kind (row K5.11, run
-2026-10-23). The five alerts in [Dashboard and alerts](#dashboard-and-alerts) load on Kind from
+histogram and the ClickHouse client spans ship with `analytics-service` in
+local-stack (audit row C23) and on Kind (audit row K5.11). The five alerts in [Dashboard and alerts](#dashboard-and-alerts) load on Kind from
 `analytics-alerts.yaml`.
 The CDC path under them has its own slot alerts in the
 [CDC operations](../../postgresql/cdc/operations.md#verify).
 
 | Object | File |
 |---|---|
+| Pinned `analytics-service` image | [`kubernetes/apps/services/analytics.yaml`](repo:homelab/kubernetes/apps/services/analytics.yaml) |
 | `PrometheusRule` with the five analytics alerts | [`kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/analytics-alerts.yaml) |
 
 ## Related

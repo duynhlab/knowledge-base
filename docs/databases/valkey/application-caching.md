@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Services using Valkey follow shared rules for cache keys, cache misses, stampede prevention and fallback on failure."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application caching
@@ -14,7 +14,7 @@ Valkey caching is integrated into the Product service to improve performance for
 
 ### Architecture integration
 
-The cache **abstraction** lives in the **Core Layer** (`internal/core/cache/`), following the same pattern as repository interfaces; the **cache-aside orchestration** (deciding when to read, populate, and invalidate) lives in the **Logic Layer**:
+The cache **abstraction** lives in the **Core Layer** (`internal/core/cache/`), following the same pattern as repository interfaces; the **cache-aside orchestration** of the reads (deciding when to read and populate) lives in the **Logic Layer**. The protected write handlers in the **Web Layer** call the invalidation:
 
 ```mermaid
 flowchart TD
@@ -56,7 +56,7 @@ flowchart TD
 
 #### Layer responsibilities
 
-- **Web Layer**: No changes. It handles HTTP requests/responses as before
+- **Web Layer**: Handles HTTP requests/responses. The protected catalog handlers (`protected.go`) also invalidate the cache after a write
 - **Logic Layer**: Implements Cache-Aside pattern
   - Check cache first via `ProductCache` interface
   - If cache hit → return cached data immediately
@@ -113,7 +113,7 @@ The product service mounts caching only on **read** endpoints below. Routes are 
 |---|---|---|---|
 | `GET` | `/product/v1/public/products` | public | list cache (`product:list:…`) |
 | `GET` | `/product/v1/public/products/:id` | public | detail cache (`product:{id}`) + stampede lock |
-| `GET` | `/product/v1/public/products/:id/details` | public | reuses detail cache (aggregates reviews) |
+| `GET` | `/product/v1/public/products/:id/details` | public | reuses detail cache (aggregates reviews, related products and availability) |
 
 #### `GET /product/v1/public/products`: list products
 
@@ -187,7 +187,7 @@ Source: [`api/product-cache-miss.drawio`](../../services/diagrams/product-cache-
 
 #### `GET /product/v1/public/products/:id/details`: aggregation
 
-Reuses the same single-product cache path (calls `ProductService.GetProduct` internally) and then aggregates review data from the review service. The product portion benefits from the detail cache and stampede lock; review aggregation is not cached at this layer.
+Reuses the same single-product cache path (calls `ProductService.GetProduct` internally) and then adds related products from PostgreSQL, reviews from the review service and availability from inventory-service. The product portion benefits from the detail cache and stampede lock; the other parts are not cached at this layer.
 
 #### Protected catalog writes: invalidation
 
@@ -202,12 +202,19 @@ entry expires on its own TTL.
 | Create a product (lands `DRAFT`) | the list cache |
 | Update, publish, archive or restore a product | that product's detail key and the list cache |
 | Update a category | the list cache |
+| Create a category | nothing: no cached product refers to it yet |
+
+A cached product carries its category name, and a category rename does not
+invalidate detail keys. `product:{id}` can therefore return the old name until its
+TTL expires.
 
 ## Resilience & failure modes
 
 The cache is a **performance optimization, not a system of record**. Both read paths
 **fail open**: any Valkey error (connection refused, timeout) is treated as a cache miss
 and the read is served from PostgreSQL. A cache outage degrades latency, never availability.
+If Valkey does not answer when the service starts, the service runs without a cache until
+its next restart.
 
 | Concern | Behavior / bound |
 |---|---|
@@ -219,31 +226,33 @@ and the read is served from PostgreSQL. A cache outage degrades latency, never a
 
 ### Cache-aside write race (bounded-stale)
 
-`CreateProduct` invalidates the list cache *after* the DB write. A concurrent `ListProducts`
-that read the DB *before* the create committed can still write its (pre-create) result back
+Every protected write invalidates *after* the DB write. A concurrent `ListProducts`
+that read the DB *before* the write committed can still write its (pre-write) result back
 *after* the invalidation, re-populating a stale list entry. This is the well-known cache-aside
 read-populate-vs-invalidate race. It is **bounded by `CACHE_TTL_PRODUCT_LIST` (5m)**: the stale
 entry self-heals on expiry. Likewise the `SCAN`-based `InvalidateProductList` is not atomic and
-can miss a list key created mid-scan; the same 5m bound applies. Do not rely on the list cache
-for read-your-write consistency.
+can miss a list key created mid-scan; the same 5m bound applies. The detail key has the same
+race on update, publish, archive and restore, bounded by `CACHE_TTL_PRODUCT_DETAIL` (10m). Each
+bound grows by the jitter of up to 10%. Do not rely on either cache for read-your-write
+consistency. Checkout does not: its price read goes straight to the database.
 
 ## Cache ownership & invalidation boundary
 
-**product-service is the sole owner of the product cache.** Two assumptions hold today and
+**product-service is the sole owner of the product cache.** Two rules hold today and
 must stay true, or the cache goes stale:
 
-1. **Products are effectively immutable after creation.** The service exposes only create +
-   read (no `Update`/`Delete`), so the detail cache (`product:{id}`) never needs single-key
-   invalidation. **If an update/delete path is ever added it must call `InvalidateProduct(ctx, id)`**
-   (and `InvalidateProductList`), or the detail cache serves stale data for up to
-   `CACHE_TTL_PRODUCT_DETAIL` (10m).
+1. **Every write path invalidates what it changes.** Products are mutable: the Backoffice
+   updates, publishes, archives and restores them, and those handlers call
+   `InvalidateProduct(ctx, id)` and `InvalidateProductList`. **A new write path must do the
+   same**, or the detail cache serves stale data for up to `CACHE_TTL_PRODUCT_DETAIL` (10m).
 2. **No other service writes product rows the cache reflects.** The `product-db` cluster is shared
    by product, cart, order, payment, checkout and inventory; if another service
-   mutates product data directly (e.g. decrements
-   stock), product-service has **no invalidation hook** and serves stale detail data bounded by
-   the 10m TTL. Today stock is not written this way; if it ever is, route the mutation through
-   product-service or publish an invalidation event. This is a deliberate, documented boundary.
-   Cross-service bust on reserve/release is tracked in [RFC-0004](../../decisions/rfc/RFC-0004/) (not yet implemented).
+   mutates product data directly, product-service has **no invalidation hook** and serves stale
+   detail data bounded by the 10m TTL. Stock does not cross this boundary: inventory-service owns
+   it, and cached products carry no stock. If another service ever needs to change product data,
+   route the mutation through product-service or publish an invalidation event. This is a
+   deliberate, documented boundary. A cross-service cache-bust is proposed in
+   [RFC-0004](../../decisions/rfc/RFC-0004/) (not implemented).
 
 ## Cache key structure
 
@@ -313,12 +322,18 @@ type CacheConfig struct {
 
 ## Observability (app instrumentation)
 
-Cache operations are traced via OpenTelemetry spans:
+The counter `product.cache.gets` (stored as `product_cache_gets_total`) counts every
+cache read by `result`: `hit`, `miss` or `error`. It covers the list and the detail cache.
+
+List reads also set attributes on the `product.list` span. The detail span `product.get`
+does not carry them:
 
 - `cache.hit`: Boolean attribute indicating cache hit/miss
 - `cache.error`: Boolean attribute indicating cache operation errors
 - `cache.write_error`: Boolean attribute indicating cache write failures
-- `cache.invalidation_error`: Boolean attribute indicating cache invalidation failures
+
+The protected handlers ignore an invalidation error and record nothing themselves. A failed
+invalidation shows only on the Valkey client's own command span and metrics.
 
 **Example trace:**
 
@@ -345,7 +360,9 @@ The reference implementation is product-service.
 | Item | Limit |
 |---|---|
 | **Negative caching** | **Not implemented**: repeated reads of a non-existent id always reach the DB (cache penetration). Acceptable today; revisit if hostile id-scanning appears. |
-| Cross-service bust on reserve/release | Tracked in [RFC-0004](../../decisions/rfc/RFC-0004/) (not yet implemented). |
+| Category rename | Detail keys keep the old category name until their TTL expires |
+| Failed invalidation | Ignored by the handler; the TTL is the only bound |
+| Cross-service cache-bust | Proposed in [RFC-0004](../../decisions/rfc/RFC-0004/) (not implemented). |
 
 ## Related
 

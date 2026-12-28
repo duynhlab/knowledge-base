@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Index size and scan counts from pg_stat_user_indexes help identify candidates for tuning."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Index hygiene signals
@@ -38,7 +38,7 @@ topk(20, cnpg_pg_stat_user_indexes_index_bytes{cnpg_io_cluster="product-db"})
 
 | Item | Limit |
 |---|---|
-| Statistics | Stats reset on restart. Confirm uptime before dropping. |
+| Statistics | Counters survive a clean restart and reset after a crash, a restore or `pg_stat_reset()`. Each instance counts its own scans, so check the primary and the standbys, and check `stats_reset` in `pg_stat_database`, before dropping. |
 | Partial indexes and FK indexes | May show low scan but are still required |
 
 ## Related

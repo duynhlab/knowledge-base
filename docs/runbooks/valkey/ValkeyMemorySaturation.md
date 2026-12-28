@@ -18,6 +18,8 @@ Fires when memory usage exceeds **90% of maxmemory** for **5 minutes**
 `redis_memory_max_bytes > 0`). The cache is approaching its configured ceiling;
 under `allkeys-lru` evictions may start soon.
 
+**Note:** The deployed Valkey sets no `maxmemory`, so `redis_memory_max_bytes` is 0 and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+
 ## Impact
 
 Not yet an outage — this is the early warning. Once evictions start, the

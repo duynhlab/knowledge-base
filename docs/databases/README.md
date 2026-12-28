@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "The platform runs three data stores: PostgreSQL for service data, ClickHouse for telemetry and analytics, and Valkey for the catalog cache."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Databases

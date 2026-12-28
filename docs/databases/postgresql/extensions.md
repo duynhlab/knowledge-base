@@ -54,7 +54,7 @@ CloudNativePG 1.30 mounts immutable extension OCI images through
 also enough for `shared_preload_libraries` to find a preload library (the
 CNPG catalog ships `pgaudit` and `timescaledb` this way). The requirements
 (PostgreSQL 18, an ImageVolume-capable runtime, Kubernetes 1.35) are all met
-here: the operand is 18.6 and the Kind baseline is 1.35.8
+here: the operands are 18.7 and 18.6, and the Kind baseline is 1.35.8
 ([RFC-0032](../../decisions/rfc/RFC-0032/)), where `ImageVolume` is enabled and
 already carries the ClickHouse DDL (ADR-077).
 
@@ -71,15 +71,15 @@ two rows and `pg_stat_ch` are deployed; the rest are reference.
 
 | Tool | How it collects | Keeps history over time? | Best at | Main limitation | Platform status |
 |---|---|---|---|---|---|
-| `pg_stat_statements` | Aggregates counters per normalised statement (`queryid`) inside PostgreSQL | No per-execution history; cumulative totals, reset on restart or `pg_stat_statements_reset()` | Ranking statements by total time, calls, buffers; cheap and built in | Totals + calls only: no percentiles, no timestamps, so "when did it get slow" is inferred from the exported rate | **Deployed** on `platform-db` and `product-db` (`track: all`, `max: 10000`); top-100 per database exported by the CNPG exporter |
+| `pg_stat_statements` | Aggregates counters per normalised statement (`queryid`) inside PostgreSQL | No per-execution history; cumulative totals. They survive a clean restart (`pg_stat_statements.save` is on by default) and are lost on a crash or on `pg_stat_statements_reset()` | Ranking statements by total time, calls, buffers; cheap and built in | Totals + calls only: no percentiles, no timestamps, so "when did it get slow" is inferred from the exported rate | **Deployed** on `platform-db` and `product-db` (`track: all`, `max: 10000`); top-100 per database exported by the CNPG exporter |
 | `auto_explain` | Logs the plan of executions above a duration threshold | Yes, as log lines: 7 days in VictoriaLogs via the Vector pipeline | Explaining a slow execution (plan shape, row estimates) | Only executions ≥ `log_min_duration` (1s here) are seen; fast executions of the same statement are invisible | **Deployed** (`log_analyze: on`, `log_format: json`); preload-only, never in `Database.spec.extensions` |
 | `pg_stat_monitor` (Percona) | Aggregates per statement **and per time bucket** in shared memory, with client IP, plan text and histogram buckets | Yes, bounded by the configured number of buckets (hours, not days) | Comparing a statement across recent windows without external storage | Shared-memory ring of buckets, so no long-term store; adds hash-table work on every execution | Reference: not in the operand image |
 | `pg_tracing` (DataDog) | Emits OpenTelemetry spans per execution, with child spans for plan nodes, triggers and parallel workers | Depends on the trace backend's retention | Explaining why *one* execution was slow across its plan nodes | Needs a tracing pipeline and sampling; expensive per execution; not a fleet-wide ranking tool | Reference: not in the operand image |
 | OTel Collector `postgresql` receiver | Scrapes `pg_stat_*` views on an interval from outside PostgreSQL | Yes, as metrics in the metrics backend | Health trends, dashboards, alerting and SLOs with no extension | Sees only counter deltas between scrapes, never individual executions | Reference: not deployed; CNPG's built-in exporter plus custom queries already covers this ground |
-| `pg_stat_ch` (ClickHouse) | Records one fixed-size event per execution into a shared-memory ring; a background worker ships batches to ClickHouse (native `:9000`) or, with `use_otel`, to an OTLP gRPC endpoint | Yes: raw events, bounded only by the ClickHouse TTL (180 days in the upstream schema) | Server-side p50/p95/p99 over time, errors with SQLSTATE, per-app/user load, "what changed between 14:00 and 15:00" | Another store to run; ~2% CPU and up to ~11% TPS on a lock-heavy pgbench; events wait in the ring while ClickHouse is unreachable and are dropped once it is full, and a batch the server rejects is discarded, never retried; query text truncated at 2 KB; no plan capture | **Deployed** (v0.4.0) as an image-volume extension on `platform-db` and `product-db`; guide: [query-telemetry.md](monitoring/query-telemetry.md) |
+| `pg_stat_ch` (ClickHouse) | Records one fixed-size event per execution into a shared-memory ring; a background worker ships batches to ClickHouse (native `:9000`) or, with `use_otel`, to an OTLP gRPC endpoint | Yes: raw events, bounded only by the ClickHouse TTL (180 days in the upstream schema) | Server-side p50/p95/p99 over time, errors with SQLSTATE, per-app/user load, "what changed between 14:00 and 15:00" | Another store to run; ~2% CPU and up to ~11% TPS on a lock-heavy pgbench; events wait in the ring while ClickHouse is unreachable and are dropped once it is full, and a batch the server rejects is discarded, never retried; query text truncated at 2 KB; no plan capture | **Deployed** (v0.4.3) as an image-volume extension on `platform-db` and `product-db`; guide: [query-telemetry.md](monitoring/query-telemetry.md) |
 
 What the table does not say about `pg_stat_ch`, verified against the v0.4.0
-release on 2026-10-13: it needs `shared_preload_libraries`, `compute_query_id`
+release on 2026-10-13 (the platform now runs v0.4.3): it needs `shared_preload_libraries`, `compute_query_id`
 and `track_io_timing` (`track_io_timing` is set `on`; `compute_query_id` is at
 its `auto` default, which is on because `pg_stat_statements` is preloaded); it
 supports PostgreSQL 16–18; its release binary links `libstdc++`, `libssl.so.3`
@@ -135,8 +135,8 @@ and `status.message`.
 
 | Item | Current state |
 |---|---|
-| Operator / PostgreSQL | CloudNativePG 1.30.1 / PostgreSQL 18.6 |
-| Operand image | `ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie`; `product-db` and its replica run `postgresql-cron` 1.0.0 (the same base plus pg_cron 1.6.8) through an `ImageCatalog` |
+| Operator / PostgreSQL | CloudNativePG 1.30.2 / PostgreSQL 18.7 on `platform-db`, 18.6 on `product-db` and its replica |
+| Operand image | `platform-db`: `ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie`; `product-db` and its replica: `postgresql-cron` 1.0.0 (the 18.6 operand plus pg_cron 1.6.8) through an `ImageCatalog` |
 | Artifact delivery | Extensions packaged in the system operand image, plus one image-volume extension (`pg_stat_ch`) |
 | Startup loading | `Cluster.spec.postgresql.shared_preload_libraries` |
 | Database activation | `Database.spec.extensions` |
@@ -202,7 +202,7 @@ Entries omit `ensure`, so the documented default `present` applies.
 | `product-db` | `cart`, `order`, `payment`, `checkout`, `inventory` | `pgaudit`, `pg_stat_statements` |
 | `platform-db` | `user` | `pgaudit`, `pg_stat_statements`, `pg_stat_ch` |
 | `platform-db` | `notification`, `shipping`, `review`, `keycloak` | `pgaudit`, `pg_stat_statements` |
-| `platform-db` | `temporal`, `temporal_visibility` | `pg_stat_statements` |
+| `platform-db` | `temporal`, `temporal_visibility`, `peerdb_catalog` | `pg_stat_statements` |
 
 `pg_cron` is not in this table: it is not a `Database` resource extension. CNPG's
 `postInitSQL` creates it once in product-db's `postgres` database, with the
@@ -224,10 +224,11 @@ The platform uses [ImageVolume extensions](#imagevolume-extensions) for exactly
 one extension, `pg_stat_ch`, built by
 `duynhlab/images` as `ghcr.io/duynhlab/images/pg-stat-ch` with the layout the
 operator expects (`/lib/pg_stat_ch.so`, `/share/extension/*`) and no path
-overrides. The image is built inside the pinned operand image and `ldd`-checked
-there, so operand and extension move together: a new operand digest means a
+overrides. The image is built and `ldd`-checked inside the 18.6 operand image. The
+rule is that operand and extension move together: a new operand digest means a
 new extension image, pinned on `product-db`, `platform-db` and
-`product-db-replica` in the same change. Changing the reference replaces the
+`product-db-replica` in the same change. `platform-db` is ahead of that rule
+today: it runs the 18.7 operand with the extension image checked on 18.6. Changing the reference replaces the
 pods (a CNPG rolling restart), so it follows the
 [change workflow](#change-workflow) and is
 proven on Kind first. Not in use: an extension-aware `ImageCatalog` /

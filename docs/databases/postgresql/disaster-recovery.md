@@ -169,8 +169,8 @@ A production DRP must define:
 | Control | Current platform state | Production baseline |
 |---------|-----------------------|---------------------|
 | Backup type | Physical backup + WAL archive | Same, plus immutable/versioned off-cluster object store |
-| Restore drills | Planned | Monthly or quarterly, with measured RTO evidence |
-| Object-store credentials | Shared RustFS credentials | Separate backup writer and restore reader identities |
+| Restore drills | Two recorded in August 2026: a `product-db` PITR and a planned switchover ([drill evidence](#known-gaps-and-next-improvements)); no recurring cadence yet | Monthly or quarterly, with measured RTO evidence |
+| Object-store credentials | One RustFS identity for backup writes and restore reads on all three clusters | Separate backup writer and restore reader identities |
 | DR location | Same Kubernetes cluster | Separate cluster/region/failure domain |
 | Change control | GitOps manifests | GitOps plus explicit incident/change approval |
 | Evidence | Manual command output | Stored drill record with backup ID, timestamps, validation, and final RTO/RPO |
@@ -179,11 +179,11 @@ A production DRP must define:
 
 | Scenario | Primary recovery path | Expected RPO | Expected RTO | Verification status |
 |----------|-----------------------|--------------|--------------|---------------------|
-| `product-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Seconds to under a minute | Estimated, not drill-recorded here |
+| `product-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Seconds to under a minute | Estimated. DR-2026-08-B measured a planned switchover (11.4 s, RPO 0), not a crash |
 | `product-db` replica failure | CNPG recreates or resyncs replica | 0 for primary writes | No app downtime expected | Estimated |
 | All `product-db` replicas unavailable | With `dataDurability: required`, synchronous commits can block until an eligible standby returns | Depends on sync availability | No failover capacity until repaired | Requires drill |
 | Entire `product-db` cluster lost | Promote `product-db-replica` or restore to new cluster | Bounded by WAL archive/replay lag | Minutes to hours | Requires drill |
-| Accidental `DROP TABLE` | PITR restore to timestamp before change | Depends on chosen target | Restore time plus validation | Requires drill |
+| Accidental `DROP TABLE` | PITR restore to timestamp before change | Depends on chosen target | Restore time plus validation | Recorded on `product-db`: DR-2026-08-A, 2 m 12 s to a validated throwaway cluster |
 | RustFS outage | Keep local primary running; archive backlog risk grows | Risk grows if WAL cannot archive | Depends on object-store recovery | Requires alerting |
 | `platform-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Seconds to under a minute | Estimated |
 | `platform-db` whole cluster lost | Barman restore-to-new-cluster | Since last WAL archive | Manual restore time | Requires drill |
@@ -390,6 +390,10 @@ spec:
     wal:
       compression: gzip
       maxParallel: 4
+    data:
+      compression: gzip
+      jobs: 4
+      immediateCheckpoint: false
 ```
 
 ```yaml
@@ -431,7 +435,7 @@ backup/restore identities.
 | Object store | RustFS runs inside the platform rather than in an independent object-store failure domain. It shares the platform's failure domain. |
 | DR re-clones | DR re-clones require an owner-approved GitOps rotation of the Barman write `serverName`; automatic safe lifecycle management for orphaned generations is not implemented. |
 | Drill evidence | Restore drills and DR promotions are not yet recorded as recurring evidence. **Partly closed**: two records exist: [DR-2026-08-B](../../decisions/rfc/RFC-0021/gameday.md#0102-evidence-record) (a planned `product-db` switchover) and [DR-2026-08-A](../../runbooks/postgresql/restore-and-failover-drills.md#dr-2026-08-a-drill-a-product-db-pitr-the-barman-acceptance-gate) (a `product-db` PITR restore, 2026-08-07, measured RTO 2 m 12 s). Still missing: a `platform-db` restore, a DR-promotion rehearsal, the cadence, and a cross-domain drill log. |
-| `kubectl cnpg` plugin | The recorded environment had `kubectl cnpg` v1.30.0; check the installed plugin version before using a procedure. It has no `switchover` verb: planned switchovers go through `kubectl cnpg promote <cluster> <instance>`. |
+| `kubectl cnpg` plugin | The recorded environment had `kubectl cnpg` v1.30.0; the operator is now 1.30.2, so check the installed plugin version before using a procedure. It has no `switchover` verb: planned switchovers go through `kubectl cnpg promote <cluster> <instance>`. |
 | `platform-db` DR replica | No separate **`platform-db-replica`** DR cluster: platform tier recovery is in-cluster HA + Barman PITR only (RFC-0018 follow-up). |
 
 ### Production-forward improvements

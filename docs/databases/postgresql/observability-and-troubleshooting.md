@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "A symptom index connects PostgreSQL metrics to database evidence and troubleshooting procedures."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL observability and troubleshooting

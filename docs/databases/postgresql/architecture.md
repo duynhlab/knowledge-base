@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Two CloudNativePG clusters serve workloads while a third continuously recovers a local copy of product-db."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Database architecture
@@ -17,7 +17,7 @@ topology, which is in the [cross-region DR roadmap](./cross-region-dr.md).
 
 | Cluster | Namespace | PostgreSQL | Instances | Purpose |
 |---|---|---:|---:|---|
-| `platform-db` | `platform` | 18.6 | 3 | Platform and supporting-service databases |
+| `platform-db` | `platform` | 18.7 | 3 | Platform and supporting-service databases |
 | `product-db` | `product` | 18.6 | 3 | Catalog and checkout-domain databases |
 | `product-db-replica` | `product` | 18.6 | 1 (3 on promotion) | Object-store-fed recovery copy of `product-db` |
 
@@ -30,7 +30,7 @@ cross-region topology.
 ```mermaid
 flowchart TB
     subgraph Kind["Kind cluster · homelab"]
-        CNPG["CloudNativePG 1.30.1"]
+        CNPG["CloudNativePG 1.30.2"]
 
         subgraph PlatformClients["Platform database clients"]
             PlatformApps["user / notification / shipping / review"]
@@ -78,7 +78,7 @@ leaves out:
 
 - the exact host each client group connects to;
 - the migration Jobs that always target the `-rw` services;
-- OpenBao rotating the ten runtime passwords on both clusters;
+- OpenBAO rotating the ten runtime passwords on both clusters;
 - the WAL and base backups in RustFS that the DR replica recovers from.
 
 [![Database connection and recovery paths: clients, poolers, CNPG clusters, RustFS backups and the DR replica](diagrams/topology.svg)](diagrams/topology.svg)
@@ -113,8 +113,9 @@ it shares the same Kubernetes environment and object-storage failure domain.
 
 - Platform services use the CNPG PgBouncer transaction pooler over client TLS
   and verify it (`sslmode=verify-full`); PgBouncer refuses plaintext. Temporal
-  and Keycloak connect directly because their session and prepared-statement
-  semantics are outside the pilot.
+  and Keycloak connect directly: ADR-026, the PgBouncer pilot, kept Temporal on
+  its direct path, and Keycloak relies on long-lived connections with prepared
+  statements (ADR-041). PeerDB also reaches its catalog, `peerdb_catalog`, directly.
 - Every product-db service uses PgDog as its `<svc>_runtime` login. PgDog
   sends reads and writes to `product-db-rw`. The `product` database also lists
   `product-db-ro` for connections that opt in (`-c pgdog.role=replica`); only
@@ -135,11 +136,10 @@ replication lag. That is why every other read stays on the primary.
 
 ## On this platform
 
-Version inventory comes from repository pins, reviewed at main `d421daf3` on
-2026-10-06: CNPG operator **1.30.1**, chart **0.29.0**, PostgreSQL **18.6** and
-Barman Cloud plugin chart **0.8.1**. Confirm running versions before operations;
-this review did not perform a new live-cluster audit. Historical evidence keeps
-the versions measured on its recorded date.
+The repository pins CNPG operator **1.30.2** (chart **0.29.2**), Barman Cloud
+plugin chart **0.9.0**, PostgreSQL **18.7** on `platform-db` and **18.6** on
+`product-db` and its replica. Confirm running versions before operations.
+Historical evidence keeps the versions measured on its recorded date.
 
 | Object | File |
 |---|---|
@@ -152,7 +152,7 @@ the versions measured on its recorded date.
 
 | Cluster | Databases declared or adopted by current manifests |
 |---|---|
-| `platform-db` | `user`, `notification`, `shipping`, `review`, `keycloak`, `temporal`, `temporal_visibility` |
+| `platform-db` | `user`, `notification`, `shipping`, `review`, `keycloak`, `temporal`, `temporal_visibility`, `peerdb_catalog` |
 | `product-db` | `product`, `cart`, `order`, `payment`, `checkout`, `inventory` |
 | `product-db-replica` | Physical recovery copy of `product-db` |
 

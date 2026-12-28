@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PostgreSQL sizing accounts for concurrent activity and recovery space alongside table storage."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL storage and capacity
@@ -75,7 +75,8 @@ throughput guarantee. See [poolers](./poolers.md) for connection ownership.
 All three clusters declare `max_wal_size=8GB` on 10Gi data volumes. That value
 is a checkpoint target, **not a hard cap**. Failed archiving, lagging slots and
 recovery requirements can retain more WAL. On `product-db` the CDC logical slots
-are the exception: `max_slot_wal_keep_size: 1GB` caps what they retain, and the
+are the exception: `max_slot_wal_keep_size: 1GB` caps what they retain. PostgreSQL
+applies the cap at checkpoints, so they can pass it for a while. The
 `CDCReplicationSlot*` alerts warn at 512 MiB and 900 MiB
 ([Commerce CDC](./cdc/README.md)). Tables, indexes, temporary files and
 maintenance also occupy the same filesystem.
@@ -121,8 +122,7 @@ Use [observability and troubleshooting](./observability-and-troubleshooting.md)
 to distinguish memory, I/O, pool and WAL pressure. Use
 [maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md) for changes.
 Record peak concurrency, growth rate, backup/restore duration and replica rebuild
-time before calling a size sufficient. No new capacity measurement was performed
-for this documentation review.
+time before calling a size sufficient.
 
 ## On this platform
 

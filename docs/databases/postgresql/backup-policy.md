@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PostgreSQL recovery depends on a compatible base backup, an unbroken WAL sequence and a tested restore procedure."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL backup policy
@@ -102,7 +102,7 @@ acceptance gate.
 
 | Item | Current state |
 |---|---|
-| Mechanism | CloudNativePG Barman Cloud plugin (chart `plugin-barman-cloud` 0.8.1) |
+| Mechanism | CloudNativePG Barman Cloud plugin (chart `plugin-barman-cloud` 0.9.0) |
 | Object storage | RustFS S3-compatible endpoint |
 | Operational schedules | Every six hours and daily at 02:00 |
 | Primary recovery window | 30 days |
@@ -113,6 +113,7 @@ acceptance gate.
 | Barman Cloud plugin HelmRelease | [`kubernetes/infra/controllers/databases/cnpg-barman-plugin/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/databases/cnpg-barman-plugin/helmrelease.yaml) |
 | `ObjectStore` of each cluster | [`kubernetes/infra/configs/databases/clusters/platform-db/objectstore.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/objectstore.yaml), [`product-db/objectstore.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/objectstore.yaml), [`product-db-replica/objectstore.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/objectstore.yaml) |
 | Backups of the operational clusters | [`kubernetes/infra/configs/databases/clusters/platform-db/backup/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/backup/), [`product-db/backup/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/backup/) |
+| Daily backup of the DR replica | [`kubernetes/infra/configs/databases/clusters/product-db-replica/backup/`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/backup/) |
 
 ## Limits
 

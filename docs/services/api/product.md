@@ -255,8 +255,8 @@ Pattern theory and full sequence diagrams live in
 
 | Read | Cached | Default TTL | Invalidation |
 |------|--------|-------------|--------------|
-| Product list (`product:list:*`) | Yes | 5 min (`CACHE_TTL_PRODUCT_LIST`) | All list keys busted on product create; price edits left to TTL expiry |
-| Single product (`product:{id}`) | Yes | 10 min (`CACHE_TTL_PRODUCT_DETAIL`) | **No hook today** — stale up to TTL after a catalog edit. No longer a stock concern: availability is fetched live from inventory on every `/details` call and is never cached |
+| Product list (`product:list:*`) | Yes | 5 min (`CACHE_TTL_PRODUCT_LIST`) | Every protected product write deletes all list keys |
+| Single product (`product:{id}`) | Yes | 10 min (`CACHE_TTL_PRODUCT_DETAIL`) | A protected write to the product deletes its key. A category rename does not, so the cached category name stays until the TTL. Availability is never cached: every `/details` call reads it live from inventory |
 | `/details` aggregation | Product row only | — | Reviews and related products are fetched fresh each call; only the underlying `product:{id}` entry is cached |
 | gRPC `BatchGetCurrentPrices` | **Never** | — | The money path reads the real DB row (ADR-020) |
 

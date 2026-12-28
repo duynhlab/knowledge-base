@@ -25,7 +25,7 @@ Two ideas carry everything below:
 
 ### The datasource, as deployed
 
-Plugin `grafana-clickhouse-datasource` **4.22.0** (pinned in the cluster
+Plugin `grafana-clickhouse-datasource` **4.26.0** (pinned in the cluster
 `GF_INSTALL_PLUGINS` and the local-stack compose). Both environments provision
 the same shape (cluster: `datasource-clickhouse.yaml`,
 password from the ESO-managed `clickhouse-credentials` Secret; local-stack:
@@ -47,18 +47,19 @@ and trace↔log navigation. Without it the datasource is a plain SQL connection.
 
 ### OTel schema versions
 
-The DDL is owned by the `clickhouse-schema` Job, but its *shape* still tracks
-**0.151.0** (the `TimestampTime` helper column left `otel_logs`):
+The DDL is owned by the `clickhouse-schema` Job. Its `otel_logs` shape is the one
+the exporter introduced in **0.151.0**, when the `TimestampTime` helper column
+left the table:
 
 | Schema | Exporter | `otel_logs` shape |
 |--------|----------|-------------------|
 | 1.2.9 | contrib < 0.151.0 | has `TimestampTime` |
-| **1.3.0** | contrib ≥ 0.151.0 | no `TimestampTime`: what both environments write (contrib `0.161.0`) |
+| **1.3.0** | contrib ≥ 0.151.0 | no `TimestampTime`: what both environments write (contrib `0.167.0`) |
 
 Plugin ≥ 4.20.0 **auto-detects the logs schema from the table's columns** when
 the version selector is on auto (latest); our provisioning deliberately does not
 pin a version. After any collector bump, `DESCRIBE otel.otel_logs` tells you
-which shape a table has: the Job's `CREATE TABLE IF NOT EXISTS` is create-if-absent, so an old table
+which shape a table has: `CREATE TABLE IF NOT EXISTS` is create-if-absent, so an old table
 keeps its old shape until dropped.
 
 ### Explore & trace↔log linking
@@ -103,7 +104,10 @@ error-rate % (`countIf(StatusCode = 'Error') / count()`), latency quantiles
 ## The standard dashboard suite
 
 Three dashboards (Overview → Logs → Traces), one navigation story. Each answers
-exactly one question:
+exactly one question. Our Overview runs in both environments. Our two explorers
+run only in local-stack; on the cluster the
+[plugin's own boards](#plugin-bundled-dashboards-fetched-by-url-on-the-cluster)
+replace them:
 
 | Tier | Dashboard (uid) | Question it answers |
 |------|-----------------|---------------------|
@@ -136,12 +140,12 @@ Design decisions, all verified against live data:
   `$__conditionalAll`.
 - **Duration heatmap**: raw `(time, duration_ms)` rows, panel-side bucketing,
   log₂ y-scale, `$sample_mod` constant (1 = no sampling; raise ~500 at volume).
-  Span `Events.*` are not populated here: error text comes from `StatusMessage`.
+  The boards do not read the span `Events.*` columns: error text comes from `StatusMessage`.
 
 ## The service deep-dive dashboard
 
-*ClickHouse — Service deep dive* (`clickhouse-service-deepdive`) applies the
-same machinery to **one service at a time**; the platform-wide view stays in
+*ClickHouse — Service Deep Dive* (`clickhouse-service-deepdive`, local-stack only) applies the
+same machinery to **one service at a time**; the platform-wide view, in both environments, stays in
 *ClickHouse — OTel logs+traces SQL* (`clickhouse-otel-sql`). Seven rows:
 
 | Row | Panels |
@@ -167,7 +171,7 @@ The datasource ships reference dashboards (datasource config page →
 grafana-operator straight from the plugin repository: each `GrafanaDashboard`
 in `grafana-dashboard-clickhouse-upstream.yaml`
 sets `spec.url` to `src/dashboards/<board>.json` at the **same tag as the
-plugin pin** (`v4.22.0`), with `contentCacheDuration: 24h`. The OTel boards map
+plugin pin** (`v4.26.0`), with `contentCacheDuration: 24h`. The OTel boards map
 their `DS_GRAFANA_CLICKHOUSE_DATASOURCE` input to the `ClickHouse` datasource.
 Renovate bumps the plugin pin and the URL tag in one PR. The boards keep the
 plugin's own uids, so a UI import of the same board is overwritten on the next
@@ -182,8 +186,9 @@ sync. Do not import them from the UI there.
 | OpenTelemetry Traces Explorer (`otel-traces-explorer`) | OTel | Trace search, duration and error panels |
 | OpenTelemetry Service Dashboard (`otel-service-dashboard`) | OTel | Per-service RED, operations, errors and correlated logs |
 
-**local-stack** does not provision them: it runs our own six boards, and the
-plugin ones are a UI import there. What the cluster delivery does not cover is
+**local-stack** does not provision them: it runs our own six boards (the three of
+the suite, the deep dive, the SQL board and the engine board), and the plugin
+ones are a UI import there. What the cluster delivery does not cover is
 in [Limits](#limits).
 
 ## Query performance rules
@@ -198,7 +203,7 @@ in [Limits](#limits).
    (`ResourceAttributes['k8s.pod.name']`).
 
 Integration checks: plugin version via `GET /api/plugins/grafana-clickhouse-datasource`
-(→ `4.22.0`); datasource health via *Save & test* or `SELECT 1` in Explore; data
+(→ `4.26.0`); datasource health via *Save & test* or `SELECT 1` in Explore; data
 not appearing → [Data not appearing](README.md#data-not-appearing).
 
 ## On this platform
@@ -211,13 +216,14 @@ not appearing → [Data not appearing](README.md#data-not-appearing).
 
 ## Limits
 
-These limits apply to the plugin-bundled dashboards on the cluster.
+These limits apply to the cluster.
 
 | Item | Limit |
 |---|---|
-| Unpatched, by choice (2026-10-01) | The URL serves upstream as-is, so the `toStartOfFiveMinutes(Timestamp)` sort-key bound that #1142 added to the `otel_logs` queries is gone: the Logs Explorer and the Service Dashboard's logs panel read every granule of the time range again (423/423 instead of 6/423 measured on 26.7). Accepted for now; the fix belongs upstream, or the two boards go back to a patched in-repo copy if they get slow. |
+| Unpatched, by choice (2026-10-01) | The URL serves upstream as-is, so the `toStartOfFiveMinutes(Timestamp)` sort-key bound that our own boards add to the `otel_logs` queries is missing: the Logs Explorer and the Service Dashboard's logs panel read every granule of the time range (423/423 instead of 6/423 measured on 26.7). Accepted for now; the fix belongs upstream, or the two boards go back to a patched in-repo copy if they get slow. |
+| Links from our Overview | They point at our own explorers and deep dive, which only local-stack provisions, so they find no board on the cluster. Open the plugin's boards instead. |
 | Runtime dependency | The operator fetches from `raw.githubusercontent.com` at most once a day per board. If GitHub is unreachable the last fetched content stays. |
-| Not delivered | `system-dashboards.json` (no uid, broken as shipped; our `clickhouse-server-engine` covers it) and **Advanced ClickHouse Monitoring** (UI import only). |
+| Not delivered | `system-dashboards.json` (no uid, broken as shipped; our `clickhouse-server-engine` covers it) and `otel-logs-explorer-json.json` (for the exporter's JSON schema, which this platform does not use). |
 
 ## Related
 

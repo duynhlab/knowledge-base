@@ -113,12 +113,14 @@ Source: vendor Figure 4 of the architecture overview.
 
 **Skipping indexes** (minmax, set, bloom, text) are extra prune aids on columns
 that are not the primary sort. **Projections** are an alternative extra
-`ORDER BY` stored beside the table. This platform uses skip indexes + one MV
-instead of projections.
+`ORDER BY` stored beside the table. The `otel` database uses skip indexes and one
+materialized view instead of projections.
 
 **Mutations / lightweight delete / AggregatingMergeTree rollups** are for
 workloads that rewrite or pre-aggregate in place. OTel ingest here is
-**append-only**; those engines are not this workload.
+**append-only**; those engines are not this workload. The `pg_stat_ch` database
+is the one that pre-aggregates: two of its three materialized views feed
+AggregatingMergeTree rollups of PostgreSQL query events.
 
 Hands-on: [Playground](playground.md) (`system.parts`,
 `EXPLAIN indexes = 1`).
@@ -177,7 +179,7 @@ flowchart TB
   Q["A row reaches its TTL"] --> A{"Does partition granularity<br/>match TTL granularity?"}
 
   A -->|"aligned — daily partition, day-multiple TTL"| D{"ttl_only_drop_parts"}
-  A -->|"misaligned — monthly partition, 30d TTL"| M{"ttl_only_drop_parts"}
+  A -->|"misaligned — monthly partition, 15-day TTL"| M{"ttl_only_drop_parts"}
 
   D -->|"1"| Drop["Whole part dropped<br/>directory delete, near-free"]
   D -->|"0"| Small["One day's part rewritten<br/>small and bounded"]
@@ -201,7 +203,7 @@ FROM system.parts
 WHERE database = 'system' AND active
 GROUP BY table ORDER BY table;
 -- trace_log   2026-09-04   <- daily
--- metric_log  202609       <- monthly
+-- metric_log  202609       <- monthly (upstream's default, before the platform's override)
 ```
 
 What the deployed tables use is in
@@ -323,7 +325,7 @@ bucket never expires.
 
 ### What this platform actually runs
 
-Measured on the deployed cluster:
+Declared by the DDL image, the `ClickHouseInstallation` and the operator chart:
 
 | Tables | `PARTITION BY` | TTL | `ttl_only_drop_parts` | Verdict |
 |---|---|---|---|---|
@@ -331,8 +333,9 @@ Measured on the deployed cluster:
 | `otel_traces_trace_id_ts` | `toDate(Start)`: **daily** | 90 d (on `Start`) | **`1`** | aligned; expiry is a part drop |
 | `query_log`, `part_log` | `event_date`: **daily** | 30 d | `0` | aligned; one day rewritten at a time (operator-owned; the setting is a follow-up) |
 | `trace_log` | `event_date`: **daily** | 7 d | **`1`** | aligned; operator table, TTL and setting overridden by the platform |
-| `processors_profile_log`, `aggregated_zookeeper_log`, `zookeeper_connection_log` | `event_date`: **daily** | 30 d | **`1`** | aligned since 2026-09-07; shipped `toYYYYMM`: the misaligned case, 30 `event_date`s per partition expiring on 30 different days |
+| `processors_profile_log`, `aggregated_zookeeper_log`, `zookeeper_connection_log`, `blob_storage_log` | `event_date`: **daily** | 30 d | **`1`** | aligned since 2026-09-07; shipped `toYYYYMM`: the misaligned case, 30 `event_date`s per partition expiring on 30 different days |
 | `metric_log`, `asynchronous_metric_log`, `text_log`, `error_log`, `background_schedule_pool_log`, `query_views_log` | `event_date`: **daily** | 7 d | **`1`** | aligned; set by the platform after they shipped monthly with no TTL at all; the setting joined 2026-09-07 |
+| `opentelemetry_span_log` | `finish_date`: **daily** | 7 d | **`1`** | aligned; set by the platform, upstream ships no TTL |
 | `query_metric_log` | n/a | n/a | n/a | **removed** 2026-09-07: no TTL upstream, 1,391 columns, no reader |
 
 Two things are worth reading twice.
@@ -344,14 +347,14 @@ delete per table per day.
 Second, the operator did the same homework. The Altinity operator ships config
 that **overrides** `query_log`, `part_log` and `trace_log` to
 `PARTITION BY event_date` at the same time as it gives them a 30-day TTL: it
-aligned them on purpose. The three tables that inherit an upstream 30-day TTL
-without that override are the ones left monthly, and they are the misaligned
-row above.
+aligned them on purpose. The platform then lowers `trace_log` from the operator's
+30 days to 7. The tables with an upstream 30-day TTL ship monthly, and the
+platform re-partitions them daily.
 
-The last row is this platform's own work, and it is the same lesson applied: the
-five tables shipped monthly-partitioned with no TTL, so giving them a 7-day
-expiry meant moving `PARTITION BY` to daily in the same change. Details and the
-`_0` cleanup it requires: [the engine's own log tables](README.md#the-engines-own-log-tables).
+The `metric_log` row is this platform's own work, and it is the same lesson
+applied: its six tables shipped monthly-partitioned with no TTL, so giving them a
+7-day expiry meant moving `PARTITION BY` to daily in the same change. Details and
+the `_N` cleanup it requires: [the engine's own log tables](README.md#the-engines-own-log-tables).
 
 ### Operations snippets
 
@@ -364,7 +367,7 @@ FROM system.parts WHERE database='otel' AND active GROUP BY table;
 
 -- prune proof — ServiceName is the first ORDER BY key on otel_traces
 EXPLAIN indexes = 1
-SELECT count() FROM otel.otel_traces WHERE ServiceName = 'platform.envoy-gateway-system';
+SELECT count() FROM otel.otel_traces WHERE ServiceName = 'platform.envoy-gateway';  -- local-stack: platform.envoy-gateway-system
 ```
 
 Connect commands: [Playground](playground.md#connect).

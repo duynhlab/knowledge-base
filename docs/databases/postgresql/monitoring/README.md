@@ -12,11 +12,11 @@ runbooks for the platform database layer.
 |---|---|
 | Clusters | `platform-db` (ns `platform`), `product-db` (ns `product`), DR `product-db-replica` |
 | Exporter | CNPG built-in `:9187` — prefix `cnpg_` (backup series: `barman_cloud_cloudnative_pg_io_*` from the Barman Cloud plugin) |
-| Custom queries | **12** SQL definitions per cluster ConfigMap |
+| Custom queries | One ConfigMap per operational cluster; the DR replica runs the default queries only ([list](custom-metrics.md)) |
 | Per-db scope | platform: user, notification, shipping, review · product: product, cart, order |
-| **Not in per-db queries** | platform: temporal, temporal_visibility · product: payment, checkout |
+| **Not in per-db queries** | platform: keycloak, temporal, temporal_visibility, peerdb_catalog · product: payment, checkout, inventory |
 | Query events | one per execution, in ClickHouse `pg_stat_ch` via the pg_stat_ch extension — [query-telemetry.md](query-telemetry.md) |
-| Alerts | 64 rules in `prometheusrules/postgres/` — [alert catalog § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
+| Alerts | The rules in `prometheusrules/postgres/` — [alert catalog § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
 | Runbooks | [postgresql/](../../../runbooks/postgresql/README.md) (one file per alert) |
 | Dashboards | pg-query-performance, pg-maintenance, pg-io-waits, CloudNativePG Cluster Overview, postgresql-query-telemetry |
 
@@ -28,11 +28,11 @@ runbooks for the platform database layer.
    built-in metrics [builtin-metrics.md](builtin-metrics.md), custom queries
    [custom-metrics.md](custom-metrics.md)
 3. **Runbooks** — per-alert Meaning / Impact / Diagnosis / Mitigation:
-   [../runbooks/postgresql/README.md](../../../runbooks/postgresql/README.md)
+   [PostgreSQL runbook index](../../../runbooks/postgresql/README.md)
 4. **Deep internals** — vendor-neutral PostgreSQL concepts:
-   [../../databases/fundamentals/README.md](../internals/README.md)
+   [PostgreSQL internals](../internals/README.md)
 5. **Emergency** — cluster down triage (before runbook detail):
-   [../../databases/runbooks/emergency-recovery.md](../../../runbooks/postgresql/emergency-recovery.md)
+   [emergency recovery](../../../runbooks/postgresql/emergency-recovery.md)
 
 ## Document map
 
@@ -50,7 +50,7 @@ runbooks for the platform database layer.
 |-------|---------|--------|
 | CNPG built-in | `cnpg_collector_*`, `cnpg_pg_replication_lag`, `cnpg_pg_settings_*` | Chart rules (HA, offline, connections, …) |
 | Barman Cloud plugin | `barman_cloud_cloudnative_pg_io_*` (backup timestamps, first recoverability point) | Backup rules (`backup-alerts.yaml`) |
-| Custom queries | `cnpg_pg_stat_statements_*`, `cnpg_pg_blocking_queries_*`, … | Deep-signal rules |
+| Custom queries | `cnpg_pg_stat_statements_*`, `cnpg_pg_blocking_queries_*`, `cnpg_pg_role_*`, … | Deep-signal, authorization-guard and CDC slot rules |
 | pg_stat_ch export health | `cnpg_pg_stat_ch_*` (custom query); the events themselves are rows in ClickHouse, not metrics | `PgStatCh*` rules |
 | PgDog pooler | `pgdog_*` via `:9090` | — (investigate via connection runbooks) |
 
@@ -65,7 +65,7 @@ built-in collectors plus custom queries referenced via `spec.monitoring.customQu
 scraped by a **per-cluster `PodMonitor`**. PgDog poolers expose OpenMetrics on `:9090` via a
 `ServiceMonitor`. VMAgent scrapes both and remote-writes to VMSingle; VMAlert evaluates the
 PostgreSQL `PrometheusRule`s. Full VM topology and rule pipeline:
-[../victoriametrics.md](../../../observability/metrics/victoriametrics.md).
+[VictoriaMetrics](../../../observability/metrics/victoriametrics.md).
 
 **Scraped clusters:** all three — `platform-db` (ns `platform`), `product-db` and
 `product-db-replica` (ns `product`), each via its own `PodMonitor` selecting
@@ -76,13 +76,14 @@ backup nobody watches. Expect `cnpg_io_cluster` values `platform-db`,
 `product-db`, `product-db-replica`.
 
 **Alert rules** — chart-generated per cluster under
-`prometheusrules/postgres/{cnpg,cnpg-platform-db}/`, plus `backup-alerts.yaml` and hand-authored
-`deep-signals-alerts.yaml`. Full catalog:
+`prometheusrules/postgres/{cnpg,cnpg-platform-db}/`, plus the hand-authored files
+beside them (backup, deep signals, replication health, role membership, CDC,
+pg_stat_ch and the DR cluster). Full catalog:
 [alert-catalog § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg).
 
 **Audit / query-plan logging** — `pgaudit` (`log: "ddl, write"`) and `auto_explain` write to CNPG
 pod logs, tailed by the Vector DaemonSet into VictoriaLogs (no separate exporter):
-[../../logging/vector.md#postgresql-pipeline](../../../observability/logging/vector.md#postgresql-pipeline).
+[Vector, PostgreSQL pipeline](../../../observability/logging/vector.md#postgresql-pipeline).
 
 ## References
 

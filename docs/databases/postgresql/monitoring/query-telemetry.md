@@ -303,10 +303,10 @@ volume. The ClickHouse database stays until its TTL drains it.
 
 | Quick facts | Value |
 |---|---|
-| Extension | `pg_stat_ch` 0.4.0 (ClickHouse, Apache-2.0), PostgreSQL 16–18 |
+| Extension | `pg_stat_ch` v0.4.3 (ClickHouse, Apache-2.0; SQL version 0.4), extension image 0.2.2, PostgreSQL 16–18 |
 | Delivery | CNPG image-volume extension `ghcr.io/duynhlab/images/pg-stat-ch` (`/extensions/pg_stat_ch`), preloaded on `platform-db` and `product-db`; mounted but not preloaded on `product-db-replica` |
-| Transport | Native ClickHouse protocol, LZ4, `clickhouse-clickhouse.monitoring.svc:9000` without TLS (in-cluster), user `pg_stat_ch` (INSERT-only, its own settings profile pins the LZ4 codec) |
-| Store | ClickHouse database `pg_stat_ch` (DDL image `clickhouse-ddl` ≥ 1.2.1): `events_raw` 7 days hot → RustFS cold, 90 days; rollups `query_stats_5m`, `db_app_user_1m`, `errors_recent` (30 days) |
+| Transport | Native ClickHouse protocol, LZ4, `clickhouse-clickhouse.monitoring.svc:9000` without TLS (in-cluster), user `pg_stat_ch` (INSERT-only, on the `default` settings profile) |
+| Store | ClickHouse database `pg_stat_ch` (DDL image `clickhouse-ddl` ≥ 2.0.0, which stores `application_name`): `events_raw` 7 days hot → RustFS cold, 90 days; rollups `query_stats_5m`, `db_app_user_1m`, `errors_recent` (30 days) |
 | Loss model | ClickHouse unreachable: events **wait in the ring** and are dropped once it is full (8192 slots ≈ 7–15 min of Kind traffic). ClickHouse reachable but rejecting the insert: that batch is **lost**. Never retried by the server, never back-pressure on PostgreSQL |
 | Cost on PostgreSQL | ~2 % CPU in the extension; up to ~11 % TPS on a lock-heavy pgbench (upstream, 32 clients); shared memory ≈ `queue_capacity` × ~520 B + `string_area_size`, i.e. 20 MB per instance here (`pg_shmem_allocations`) |
 | Health | `cnpg_pg_stat_ch_*` (custom query) → `PgStatChExportFailing`, `PgStatChDroppingEvents`, `PgStatChNotExporting` |
@@ -317,6 +317,7 @@ volume. The ClickHouse database stays until its TTL drains it.
 | Kustomization that patches `kustomize.toolkit.fluxcd.io/substitute: disabled` onto every object except the two `Cluster`s | [`kubernetes/infra/configs/databases/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/databases/kustomization.yaml) |
 | `platform-db` Cluster parameters | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) |
 | `product-db` Cluster parameters | [`kubernetes/infra/configs/databases/clusters/product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
+| `product-db-replica`: the same extension image, without preload or parameters | [`kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/instance.yaml) |
 
 Verification: repository review 2026-10-13 against pg_stat_ch v0.4.0 sources
 and the CNPG 1.30 image-volume documentation. Runtime test on a fresh Kind

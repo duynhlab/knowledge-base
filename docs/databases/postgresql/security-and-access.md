@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PostgreSQL access checks span network reachability, TLS, authentication and SQL privileges."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL security and access
@@ -101,8 +101,9 @@ Each service database is owned by a `NOLOGIN` `<svc>_owner`; the migrator
 becomes that owner at login and the runtime login gets CRUD grants only. HBA
 isolates which database a login can enter; it does not limit what the owner
 does to its schema. The owner/migrator/runtime split and membership evidence
-belong exclusively to [authorization](./authorization.md). CNPG role attributes and memberships are
-not a replacement for application migration-owned object grants.
+belong exclusively to [authorization](./authorization.md). CNPG role attributes and memberships do
+not replace object grants: the role catalog Job and pgroles apply those, and
+service migrations never `GRANT`.
 
 Statement logging, pgAudit and `auto_explain` can expose query text or values.
 The current operational manifests enable write auditing and parameter logging.
@@ -151,15 +152,15 @@ Use [pooler operations](../../runbooks/postgresql/pooler-operations.md) and
 |---|---|
 | Identity provisioning | OpenBAO / ESO / CNPG declarative roles |
 | Connection isolation | Per-database/user HBA rules followed by a reject rule |
-| Application ownership | One service login still owns its database |
-| Role separation | Planned (RFC-0029), not deployed; see [authorization](./authorization.md) |
+| Application ownership | Each service database belongs to a `NOLOGIN` `<svc>_owner`; no service login owns one |
+| Role separation | Deployed for all ten services on both clusters (RFC-0029); see [authorization](./authorization.md) |
 | TLS posture | Depends on the connection hop; encryption does not imply certificate verification |
 
 | Object | File |
 |---|---|
 | Product HBA | [`kubernetes/infra/configs/databases/clusters/product-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/instance.yaml) |
 | Platform HBA | [`kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/instance.yaml) |
-| OpenBAO database connection | [`kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml) |
+| OpenBAO database connections | [`kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/openbao-db-config.yaml), [`product-db/openbao-db-config.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/openbao-db-config.yaml) |
 | CNPG PgBouncer | [`kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml) |
 
 ## Related

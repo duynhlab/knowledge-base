@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The recovery playbook examines how to separate PostgreSQL recovery infrastructure across zones or regions."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Cross-region and cross-zone DR

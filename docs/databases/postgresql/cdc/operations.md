@@ -16,7 +16,9 @@ this way are in [Commerce CDC with PeerDB](README.md).
 ### Check health
 
 These commands check the source, the slots, the mirrors and the TLS hops.
-`--pii` mutates (G6.4).
+`--pii` mutates (G6.4). `STATUS_RUNNING` alone does not prove health: a mirror
+keeps that status while its stream is down, so read the slots and the heartbeat
+age too ([Troubleshooting](#troubleshooting)).
 
 ```bash
 kubectl -n peerdb port-forward svc/flow-api 18113:8113 &
@@ -48,8 +50,15 @@ the OpenBAO bootstrap seeds (write them through a staff OIDC token,
 Adding a column or a table is a contract change:
 
 1. Update the allowlist (both copies).
-2. Regenerate `configs/cdc/source/publications.yaml` and `views.sql`.
-3. Resync the mirror so the snapshot carries the column.
+2. Make the same change by hand in
+   `kubernetes/infra/configs/cdc/source/publications.yaml` and
+   `kubernetes/infra/configs/cdc/bootstrap/views.sql`; the repository has no
+   generator for them.
+3. For a new table, add the view grants of `analytics_view_owner` and
+   `analytics_reader` in the ClickHouse installation.
+4. Resync the mirror so the snapshot carries the column.
+
+`cdc-source-check.sh` (G3.1) then compares the live publications with the allowlist.
 
 The SELECT grant follows the publication on the next `product-db-cdc-bootstrap`
 run (10 min).
@@ -124,7 +133,7 @@ afterwards. Run them one at a time:
 | G7.3 | promote a standby (`kubectl cnpg promote`) with writes before and after | 100/100 rows in ClickHouse 36 s later, no duplicates; the synced slots were active on the new primary |
 | G7.5 | pause a mirror, write ~1.2 GB of WAL past the 1 GB cap, resync | slot invalidated (`wal_status = lost`), data volume 36 %; resync back to RUNNING with every order in 33 s, the new slot created as a failover slot |
 | G7.4 | add and drop a column that is not on the allowlist | the column never reaches ClickHouse; the mirror stays RUNNING |
-| G7.8 | pause the pg_cron heartbeats (`GATE=kind scripts/analytics-freshness-drill.sh`) | stale at +126 s, 503 at +301 s, healthy 47 s after resuming |
+| G7.8 | pause the pg_cron heartbeats (`GATE=kind ANALYTICS_URL=<url> scripts/analytics-freshness-drill.sh`) | stale at +126 s, 503 at +301 s, healthy 47 s after resuming |
 | G1.3, G2.5 | restore and rollback (`pgcron-*` scripts) | see [Restore product-db](#restore-product-db) and [Roll pg_cron back](#roll-pg_cron-back) |
 
 ## Where it lives

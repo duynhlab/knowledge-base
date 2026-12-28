@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "CloudNativePG manages the cluster lifecycle while PostgreSQL handles storage and queries inside each instance."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # CloudNativePG
@@ -52,7 +52,7 @@ decisions.
 | Resource | Responsibility |
 |---|---|
 | `Cluster` | Instances, PostgreSQL settings, storage, HA, bootstrap, monitoring and plugin attachment |
-| `DatabaseRole` | Login role attributes and password Secret reconciliation |
+| `DatabaseRole` | Login role attributes, and the password when the role names a `passwordSecret`. The `<svc>_runtime` roles do not: OpenBAO sets their password ([declarative management](./declarative-role-management.md)) |
 | `Database` | Database ownership plus declared extensions and schemas |
 | `Pooler` | CNPG-managed PgBouncer deployment and endpoint |
 | `Backup` / `ScheduledBackup` | On-demand and scheduled physical backup requests |
@@ -118,8 +118,8 @@ editing. A stable `-rw` Service redirects new connections after a role change;
 it does not transfer an existing transaction to the new primary. Clients need
 bounded reconnection and a deliberate policy for ambiguous commit outcomes.
 
-The platform pins 1.30.1. Its release notes include fixes to primary Lease
-startup gating, fencing-related failover stalls and pending failovers. When
+The platform pins 1.30.2. Release 1.30.1 fixed primary Lease startup gating,
+fencing-related failover stalls and pending failovers. When
 investigating an older incident, record the actual operator version rather
 than applying today's behavior to historical 1.30.0 evidence.
 
@@ -187,11 +187,11 @@ The exact sequence and stop conditions live in
 
 | Item | Current state |
 |---|---|
-| Operator image | `ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1` |
-| Helm chart | `cloudnative-pg` 0.29.0 |
+| Operator image | `ghcr.io/cloudnative-pg/cloudnative-pg:1.30.2` |
+| Helm chart | `cloudnative-pg` 0.29.2 |
 | Controller namespace | `cloudnative-pg` |
-| Operand image | `ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie` |
-| Backup plugin | Barman Cloud plugin (chart `plugin-barman-cloud` 0.8.1) |
+| Operand image | `platform-db`: `ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie`. `product-db` and its replica: `postgresql-cron` 1.0.0 (PostgreSQL 18.6 plus pg_cron) through an `ImageCatalog` |
+| Backup plugin | Barman Cloud plugin (chart `plugin-barman-cloud` 0.9.0) |
 
 ## Related
 

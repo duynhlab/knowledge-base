@@ -134,9 +134,10 @@ verifies the primary with the same CA.
 Verified on Kind on 2026-10-17 with `psql` from the `payment` namespace
 (`sslmode=verify-full`): both DNS names connect as `payment_runtime`, the
 Service IP fails with `server certificate ... does not match host name`, and
-the system CA bundle fails with `certificate verify failed`. A renewal of
-`pgdog-product-tls` rolled PgDog in about 80 s while payment stayed Ready with
-no TLS error, since the CA does not change. Since every client speaks TLS,
+the system CA bundle fails with `certificate verify failed`. On that date a
+renewal of `pgdog-product-tls` rolled PgDog in about 80 s while payment stayed
+Ready with no TLS error, since the CA does not change; the `tls-reload` sidecar
+below has since replaced that roll. Since every client speaks TLS,
 PgDog sets `tls_client_required`, so a client that drops TLS is refused.
 `make db-tls` (`scripts/db-tls-check.sh`) re-runs the positive case, the
 host-name and CA negatives and the plaintext refusal for each pooled hop.
@@ -154,7 +155,7 @@ The CNPG `Pooler` terminates client TLS with `platform-db-pooler-tls`
 `spec.pgbouncer.clientTLSSecret`. Without it the pooler serves the cluster's
 certificate, which carries no pooler name. `client_tls_sslmode: require`
 refuses plaintext: every client of this pooler speaks TLS, while Temporal,
-Keycloak and OpenBao go direct. `server_tls_sslmode: verify-full` checks
+Keycloak and OpenBAO go direct. `server_tls_sslmode: verify-full` checks
 `platform-db-rw` against the cluster's server CA, which is `homelab-ca`
 (`platform-db-server-tls`).
 
@@ -174,8 +175,9 @@ stayed Ready.
 
 CNPG generates PgBouncer authentication support through `auth_query`; it does
 not store a second application password set. Temporal and Keycloak bypass the
-transaction pooler because their connection and prepared-statement behavior is
-outside the PgBouncer pilot.
+transaction pooler: ADR-026, the PgBouncer pilot, kept Temporal on its direct
+path, and Keycloak relies on long-lived connections with prepared statements
+(ADR-041).
 
 ### Failure and change behavior
 
@@ -206,12 +208,14 @@ the owning service contract and deployment manifest before changing a DSN.
 |---|---|---:|---|---|---|
 | `platform-db` | CNPG PgBouncer `Pooler` | 2 | `platform-db-pooler-rw.platform.svc:5432` | transaction | Primary only |
 | `product-db` | PgDog chart v0.92 (PgDog v0.1.61) | 3 | `pgdog-product.product.svc:6432` | transaction | Primary (`-rw`); opt-in replica reads for `product` (`-ro`) |
+| `product-db` (CDC) | CNPG PgBouncer `Pooler` | 1 | `product-db-pooler-cdc.product.svc:5432` | session | Primary only, PeerDB only |
 
 | Object | File |
 |---|---|
 | PgDog HelmRelease (`product-db`) | [`kubernetes/infra/configs/databases/clusters/product-db/poolers/helmrelease.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/poolers/helmrelease.yaml) |
 | PgDog client TLS Certificate | [`kubernetes/infra/configs/databases/clusters/product-db/poolers/certificate.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/poolers/certificate.yaml) |
 | CNPG PgBouncer `Pooler` (`platform-db`) | [`kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/poolers/pooler.yaml) |
+| CDC `Pooler` (`product-db`) | [`kubernetes/infra/configs/databases/clusters/product-db/cdc/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/cdc/pooler.yaml) |
 | Service manifests (`kubernetes/apps/services/*.yaml`) | [`kubernetes/apps/services/`](repo:homelab/kubernetes/apps/services/) |
 
 ## Related

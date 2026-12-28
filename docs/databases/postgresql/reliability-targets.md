@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The recovery playbook relates tolerable PostgreSQL data loss and downtime to recovery objectives."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL RPO and RTO planning
@@ -39,7 +39,7 @@ These are the objectives the design is built to meet once drills are recorded.
 | Tier | Target RPO | Target RTO | Primary recovery path |
 |------|-----------|-----------|-----------------------|
 | T0 `product-db` | **0** for HA failover; **≤ 5 min** for DR promotion | **< 1 min** failover; **minutes** DR promotion | HA failover → DR promotion → PITR |
-| T1 `platform-db` (auth/user) | **0** for HA failover; **≤ 5 min** for restore | **< 1 min** CNPG failover; **manual** for restore | CNPG HA failover → Barman restore |
+| T1 `platform-db` (keycloak/user) | **0** for HA failover; **≤ 5 min** for restore | **< 1 min** CNPG failover; **manual** for restore | CNPG HA failover → Barman restore |
 | T2 `platform-db` (supporting) | **0** for HA failover; **≤ 5 min** for restore | **< 1 min** CNPG failover; **manual** for restore | CNPG HA failover → Barman restore |
 | T3 `platform-db` (temporal) | **≤ 5 min** (WAL archive) | Restore + Temporal replay | Barman PITR on `platform-db` |
 
