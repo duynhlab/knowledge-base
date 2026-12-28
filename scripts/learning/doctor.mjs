@@ -118,7 +118,7 @@ try {
 } finally {
   db.close()
 }
-const rpc = new Client({ name: 'kb-doctor', version: '0.5.0' })
+const rpc = new Client({ name: 'kb-doctor', version: '0.6.0' })
 try {
   await rpc.connect(new StdioClientTransport(mcp))
   const list = (await rpc.listTools()).tools.map((t) => t.name)

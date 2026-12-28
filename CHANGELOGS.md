@@ -4,6 +4,12 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+## v0.6.0 · One standard for every page
+
+By [@duynhne](https://github.com/duynhne).
+
+Every page under `docs/` has a type and a fixed order of sections, and the address of a page is its file path. The release changes structure, not facts: a page with an empty `verified` has not been checked against the platform, and the doubts are listed in the `open-questions` page of each domain.
+
 - The pages of `docs/observability/` follow the page standard. 4 pages are split out of them: `instrumentation/logging-pipeline`, `instrumentation/metrics-pipeline`, `metrics/victoriametrics-checks` and `profiling/investigate-profiles`. The domain gains an `open-questions` page with the doubts raised during the rewrite. No fact was checked: every rewritten page has `verified: ""`.
 - Every page under `docs/` now follows the standard, so `knowledge/shape-baseline.json` is gone and `npm run docs:shape` tolerates nothing. `scripts/docs-shapecheck.py` loses `--update-baseline` and `--allow-growth`; `--baseline FILE` stays for a rule that is new.
 - Links under `docs/` follow the moved observability headings, and the CDC rows of the alert catalog lead to the procedures in `cdc/operations`. The renamed anchors are in `knowledge/redirects.json`.
