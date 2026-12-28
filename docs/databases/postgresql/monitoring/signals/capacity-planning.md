@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Dashboard trends help forecast PostgreSQL disk exhaustion without triggering alerts."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Capacity planning signals
@@ -13,7 +13,7 @@ The capacity planning signals are dashboard-only metrics: **no alert** fires on 
 | Query | Metric | Labels |
 |-------|--------|--------|
 | `pg_database` (built-in) | `cnpg_pg_database_size_bytes` | `datname` |
-| `pg_table_size` (custom) | `cnpg_pg_table_size_total_bytes`, `table_bytes` | `datname`, `schemaname`, `tablename` |
+| `pg_table_size` (custom) | `cnpg_pg_table_size_total_bytes`, `cnpg_pg_table_size_table_bytes` | `datname`, `schemaname`, `tablename` |
 
 ## PromQL
 
@@ -41,7 +41,8 @@ topk(20, cnpg_pg_table_size_total_bytes{cnpg_io_cluster="product-db"})
 ### target_databases gap
 
 Per-db table metrics cover platform service DBs and product/cart/order only.
-**payment**, **checkout**, **temporal** databases appear in the built-in
+The other databases (`payment`, `checkout`, `inventory`, `keycloak`, `temporal`,
+`temporal_visibility`, `peerdb_catalog`) appear in the built-in
 `cnpg_pg_database_size_bytes` (cluster-wide `pg_database` query) but not in per-db
 top-table lists until added to `target_databases` in the monitoring ConfigMap.
 

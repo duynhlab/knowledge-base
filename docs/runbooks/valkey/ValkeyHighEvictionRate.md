@@ -17,6 +17,8 @@ Fires when the eviction rate exceeds **100 keys/sec for 10 minutes**
 (`rate(redis_evicted_keys_total[5m]) > 100`). The cache is under sustained
 memory pressure and `allkeys-lru` is discarding the working set to make room.
 
+**Note:** The deployed Valkey sets no `maxmemory`, so it never evicts and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+
 ## Impact
 
 Frequently accessed keys get evicted and immediately re-fetched from

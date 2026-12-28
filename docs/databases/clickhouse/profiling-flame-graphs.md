@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Turn the samples in `system.trace_log` into a CPU or memory flame graph with SQL and `flamegraph.pl`."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Draw a ClickHouse flame graph
@@ -52,7 +52,7 @@ with three consequences for these procedures under
    ```
 
 2. Fold the stacks and render. The `arrayReverse` puts the root at the bottom;
-   the date filter keeps the scan to today's partition.
+   the date filter keeps the scan to the partitions of today and yesterday.
 
    ```bash
    clickhouse-client --user="$CH_USER" --ask-password -q "
@@ -179,8 +179,8 @@ done
 | CPU procedure | A 375 ms query at 100 Hz left 9 `CPU` and 57 `Real` samples; 9 folded stacks |
 | Memory procedure | 171 folded stacks for 2 minutes, all in valid `stack count` form |
 
-The SVG step was not part of this run: render the folded text with
-`flamegraph.pl` on a workstation. The ClickHouse behaviour itself rests on the
+The SVG step, the `addressToSymbol()` fallback and the `MemorySample` variant were
+not part of this run. Render the folded text with `flamegraph.pl` on a workstation. The ClickHouse behaviour itself rests on the
 upstream docs listed in
 [Profiling ClickHouse](profiling.md#external-references).
 

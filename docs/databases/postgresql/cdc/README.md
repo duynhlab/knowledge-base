@@ -113,7 +113,7 @@ The column-listed CNPG `Publication`s decide what PostgreSQL emits; each
 mirror's table mapping excludes every column outside the same allowlist, so a
 column added upstream reaches neither the stream nor the target. The allowlist
 file exists twice, once for the Compose prototype and once for the cluster, and
-the publications and `views.sql` are generated from it: change them together.
+the publications and `views.sql` repeat its tables and columns: change them together.
 The files are in [On this platform](#on-this-platform).
 
 #### Who may read what
@@ -177,11 +177,12 @@ the database's own path instead.
 
 #### WAL safety
 
-`max_slot_wal_keep_size` is 1GB: a mirror that stops consuming can retain at
-most that much WAL before PostgreSQL invalidates its slot. An invalidated slot
+`max_slot_wal_keep_size` is 1GB: when a mirror stops consuming, PostgreSQL
+invalidates its slot once the slot holds back more WAL than that. The check runs
+at checkpoints, so the retained WAL can pass 1GB for a while. An invalidated slot
 needs a resync ([recreate a mirror that
-stopped](operations.md#recreate-a-mirror-that-stopped)). It never fills the
-primary's disk.
+stopped](operations.md#recreate-a-mirror-that-stopped)). The cap keeps a stalled
+mirror from filling the primary's disk.
 
 #### Failover keeps the mirrors
 
@@ -213,7 +214,7 @@ The procedures live in [Operate commerce CDC](operations.md).
 
 | Fact | Value |
 |---|---|
-| Engine | PeerDB core **v0.37.5**, upstream chart `peerdb` **0.9.17**, namespace `peerdb`, Flux wave `cdc-local` |
+| Engine | PeerDB core **v0.37.5**, upstream chart `peerdb` **0.9.21**, namespace `peerdb`, Flux wave `cdc-local` |
 | Sources | `order`, `checkout`, `payment` on product-db, through `product-db-pooler-cdc` (CNPG PgBouncer, session mode, TLS both hops) |
 | Mirrors | `analytics_service_order`, `analytics_service_checkout`, `analytics_service_payment`: one replication slot each (`peerflow_slot_analytics_service_<db>`) |
 | What crosses | Exactly the ADR-067 allowlist: 7 tables, named columns only, plus one heartbeat table per database |
@@ -231,9 +232,9 @@ The procedures live in [Operate commerce CDC](operations.md).
 
 | Item | Limit |
 |---|---|
-| WAL retained by a mirror that stops consuming | 1GB (`max_slot_wal_keep_size`), then PostgreSQL invalidates its slot |
+| WAL retained by a mirror that stops consuming | 1GB (`max_slot_wal_keep_size`), checked at checkpoints; then PostgreSQL invalidates its slot |
 | Analytics and CDC dashboard | Not installed yet: a candidate in [ClickHouse analytics](../../clickhouse/analytics/) |
-| Automatic credential rotation | Not installed yet: manual, 90 days, ADR-089 |
+| Automatic credential rotation | Not installed yet: ADR-089 asks for a manual rotation every 90 days. Its automatic 720 h rotation covers the service runtime logins only |
 
 ## Alternatives
 

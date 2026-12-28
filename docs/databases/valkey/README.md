@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "A single Valkey node in cache-system backs the product service's cache for catalog reads."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Caching with Valkey
@@ -28,7 +28,7 @@ recorded in [ADR-045](../../decisions/adr/ADR-045-local-first-edge-rate-limiting
 
 #### How memory limits trigger eviction
 
-Key eviction policy determines how Valkey behaves when memory limits are reached. By default, Valkey uses `noeviction` policy, which rejects write operations when memory is full. For caching use cases, this is **not recommended** as it prevents new cache entries from being stored.
+Key eviction policy determines how Valkey behaves when memory use reaches `maxmemory`. With no `maxmemory` set there is no limit, and no policy ever acts. By default, Valkey uses `noeviction` policy, which rejects write operations when memory is full. For caching use cases, this is **not recommended** as it prevents new cache entries from being stored.
 
 **Why eviction policy matters:**
 
@@ -86,7 +86,7 @@ flowchart TD
 
 **Rationale:**
 
-- All product cache keys have TTL (list: 5m, detail: 10m)
+- All product cache keys have TTL (list: 5m, detail: 10m, lock: 5s)
 - Can evict any key when memory is full (not limited to TTL keys)
 - LRU keeps recently accessed products in cache
 
@@ -100,6 +100,11 @@ per-key bookkeeping cost.
 Configured in Helm: `extraConfig: maxmemory-policy allkeys-lru` in the
 HelmRelease (`helmrelease.yaml`).
 
+**Note:** The policy is set, but `maxmemory` is not, so the deployed instance never
+evicts. Keys leave only when their TTL expires or a write invalidates them. If the
+cache ever grew to the container's `64Mi` memory limit, the process would be killed
+and restart empty; reads fail open while that happens.
+
 ### One consumer, one database
 
 | Consumer | DB index | Purpose | Failure mode |
@@ -107,7 +112,7 @@ HelmRelease (`helmrelease.yaml`).
 | product-service cache-aside | `0` | product/list cache | fail-open → DB |
 
 The instance has exactly one client, which simplifies the eviction story:
-`allkeys-lru` can only ever evict cache entries, and evicting a cache entry
+`allkeys-lru` could only ever evict cache entries and short-lived locks, and evicting a cache entry
 costs one PostgreSQL read. There is no second keyspace whose entries carry
 different semantics, so no consumer can be hurt by another's memory pressure.
 Adding a future consumer means re-answering that question: isolate it on its
@@ -162,6 +167,7 @@ Valkey metrics are scraped via the chart's **ServiceMonitor** (redis_exporter):
 
 Recording rules: `recording-rules.yaml`
 (`valkey:memory:usage_ratio`, `valkey:keyspace:hit_ratio5m`, `valkey:evictions:rate5m`, …).
+`valkey:memory:usage_ratio` divides by `maxmemory`, so it has no value while `maxmemory` is unset.
 
 **Cache hit rate (instance-wide):**
 
@@ -170,7 +176,7 @@ rate(redis_keyspace_hits_total[5m]) /
 (rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m]))
 ```
 
-App-side span attributes (`cache.hit`, …): [Application caching § Observability](application-caching.md#observability-app-instrumentation).
+App-side counter (`product_cache_gets_total`) and span attributes (`cache.hit`, …): [Application caching § Observability](application-caching.md#observability-app-instrumentation).
 
 ## Operations and troubleshooting
 
@@ -198,6 +204,11 @@ App-side span attributes (`cache.hit`, …): [Application caching § Observabili
    redis-cli -h 127.0.0.1 -p 6379 ping
    ```
 
+5. **Restart product-service if Valkey was down when it started.** The service
+   pings Valkey once at startup. If that fails, it logs
+   `Failed to initialize cache client, continuing without cache` and stays
+   uncached until its next restart.
+
 ### Cache always misses
 
 - Check TTL configuration (too short TTL causes frequent misses)
@@ -206,14 +217,15 @@ App-side span attributes (`cache.hit`, …): [Application caching § Observabili
 
 ### Cache stale data
 
-- Verify cache invalidation on writes (CreateProduct should invalidate list cache)
+- Verify cache invalidation on writes: every protected catalog write invalidates the list cache, and a product update, publish, archive or restore also invalidates that product's detail key ([invalidation table](application-caching.md#protected-catalog-writes-invalidation))
+- A category rename does not invalidate detail keys, so a product can show the old category name until its TTL expires (10m plus jitter)
 - Check TTL values (too long TTL causes stale data)
-- Cross-service staleness (e.g. stock): no invalidation hook today. See [RFC-0004](../../decisions/rfc/RFC-0004/)
+- Cross-service staleness: no invalidation hook today. Stock is not affected: it is read live from inventory-service and never cached here. See [RFC-0004](../../decisions/rfc/RFC-0004/)
 
 ### Performance issues
 
 - Monitor Valkey memory usage: `redis_memory_used_bytes`
-- Check cache hit rate (should be > 80% for read-heavy endpoints)
+- Check cache hit rate (the target in [RFC-0004](../../decisions/rfc/RFC-0004/) is > 80% for read-heavy endpoints; `ValkeyHighMissRatio` alerts at 50% misses)
 - Monitor cache operation latency in traces
 
 ### Live debugging and verification
@@ -228,20 +240,20 @@ kubectl exec -n product -it deploy/product -- nc -zv valkey.cache-system.svc.clu
 **2. Trigger cache population**
 
 ```bash
-curl -sS https://gateway.duynh.me/product/v1/public/products | jq '.[0:2]'
-curl -sS https://gateway.duynh.me/product/v1/public/products/14 | jq
+curl -sS https://gateway.duynh.me/product/v1/public/products | jq '.items[0:2]'
+curl -sS https://gateway.duynh.me/product/v1/public/products/1 | jq
 ```
 
 **3. Inspect cache keys**
 
 ```bash
-kubectl exec -n cache-system deploy/valkey -- redis-cli --scan --pattern "product:*"
+kubectl exec -n cache-system deploy/valkey -c valkey -- valkey-cli --scan --pattern "product:*"
 ```
 
 **4. Check cache values**
 
 ```bash
-kubectl exec -n cache-system deploy/valkey -- redis-cli GET "product:14"
+kubectl exec -n cache-system deploy/valkey -c valkey -- valkey-cli GET "product:1"
 ```
 
 ## On this platform
@@ -257,14 +269,14 @@ kubectl exec -n cache-system deploy/valkey -- redis-cli GET "product:14"
 
 | Attribute | Value |
 |-----------|-------|
-| Backend | Valkey (Redis-compatible), official Helm chart `1.1.0` (app Valkey 9.2.1) |
+| Backend | Valkey (Redis-compatible), official Helm chart `1.1.1` (app Valkey 9.2.2) |
 | Namespace | `cache-system` |
 | Topology | Single node: no replication, no persistence (local dev) |
-| Eviction | `maxmemory-policy allkeys-lru` (Helm `extraConfig`) |
+| Eviction | `maxmemory-policy allkeys-lru` (Helm `extraConfig`), inactive because `maxmemory` is unset |
 | Metrics | redis_exporter via chart `ServiceMonitor` |
 | Service DNS | `valkey.cache-system.svc.cluster.local:6379` |
 | Auth / persistence | Disabled in local dev (`auth.enabled: false`, `persistence.enabled: false`) |
-| Resources | requests `20m`/`32Mi`, limits `50m`/`64Mi` |
+| Resources | requests `20m`/`32Mi`, memory limit `64Mi`, no CPU limit |
 | App contract | [Application caching](application-caching.md): Cache-Aside, keys, fail-open |
 | Cross-service rules | [RFC-0004](../../decisions/rfc/RFC-0004/) (provisional) |
 
@@ -287,16 +299,18 @@ flowchart LR
 
 ### Roadmap gaps
 
-Prioritized platform and contract gaps; cross-service rules owner: [RFC-0004](../../decisions/rfc/RFC-0004/).
+Prioritized platform and contract gaps. [RFC-0004](../../decisions/rfc/RFC-0004/) owns the cross-service rules and tracks the
+design of the negative-caching, stampede and cross-service items; this table states only what is missing.
 Each item names an enhancement that is missing today; the second column gives its priority, then why and notes.
 
 | Item | Limit |
 |-------------|-------------|
+| **No `maxmemory`** | Eviction never runs, and the memory-saturation alerts cannot fire. The container limit is the only bound. |
 | **Negative caching** | Priority: High. Short-TTL entries for not-found ids to stop penetration under id-scanning. |
 | **Stronger stampede under slow DB** | Priority: High. In-process `singleflight` (or a larger waiter budget) when the DB itself is slow. |
 | **Uncancellable lock release** | Priority: Medium. Release stampede lock on `context.WithoutCancel` when client disconnects mid-fetch. |
-| **Cross-service invalidation** | Priority: Contingent. Cache-bust on stock reserve/release: [RFC-0004](../../decisions/rfc/RFC-0004/). |
-| **App-level cache metrics** | Priority: Medium. Prometheus hit/miss/error counters alongside server-side `redis_keyspace_*`. |
+| **Cross-service invalidation** | Priority: Contingent. No service other than product-service writes data that the cache holds; if one does, it needs a cache-bust: [RFC-0004](../../decisions/rfc/RFC-0004/). |
+| **App-level cache metrics** | Priority: Medium. `product_cache_gets_total` counts hits, misses and errors; no counter covers invalidation. |
 | **Valkey HA** | Priority: Low. Cluster/replica for capacity under load; reads already fail-open for availability. |
 
 ## Related

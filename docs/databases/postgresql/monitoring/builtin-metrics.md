@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "CloudNativePG exposes PostgreSQL metrics on every cluster without requiring custom SQL."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # CNPG built-in metrics
@@ -15,18 +15,18 @@ for a [custom query](custom-metrics.md).
 
 | Quick facts | Value |
 |---|---|
-| Source A | `cnpg-default-monitoring` ConfigMap (13 default queries), enabled by `disableDefaultQueries: false` in each `Cluster.spec.monitoring` |
+| Source A | `cnpg-default-monitoring` ConfigMap (the default queries), on because no `Cluster` sets `spec.monitoring.disableDefaultQueries` (its default is `false`) |
 | Source B | `cnpg_collector_*`: instance-manager collector metrics (always on, not query-driven) |
 | Source C | `barman_cloud_cloudnative_pg_io_*`: Barman Cloud plugin backup metrics (supersede the collector backup metrics) |
 | Metric prefix | `cnpg_`: series are `cnpg_<query>_<column>` (default queries) or `cnpg_collector_<name>`; backup series use the plugin prefix |
-| Clusters | `platform-db` (ns `platform`), `product-db` (ns `product`) |
+| Clusters | `platform-db` (ns `platform`), `product-db` and the DR `product-db-replica` (ns `product`) |
 | Custom counterpart | [custom-metrics.md](custom-metrics.md) |
 | Scrape | repo `PodMonitor` (`monitoring/podmonitor.yaml`) with `podTargetLabels: [cnpg.io/cluster, cnpg.io/instanceRole, cnpg.io/instanceName]` → `cnpg_io_cluster` label |
 
 Two independent built-in sources feed the `cnpg_*` namespace:
 
 1. **Default queries.** CNPG mounts a `cnpg-default-monitoring` ConfigMap and runs
-   its 13 queries alongside the custom set. Because `disableDefaultQueries` is
+   its queries alongside the custom set. Because `disableDefaultQueries` is
    `false`, these always run; **do not re-implement them as custom queries** (that
    shadows the built-in and can drop columns: see the removed `pg_stat_checkpointer`
    / `pg_database_size` note in [custom-metrics.md](custom-metrics.md)).
@@ -50,8 +50,8 @@ add per-table / per-statement / lock-level detail the built-ins do not cover.
 | `pg_stat_archiver` | `pg_stat_archiver_archived_count`, `_failed_count`, `_last_archived_time`, `_last_failed_time`, `_seconds_since_last_archival`, `_seconds_since_last_failure`, `_last_*_wal_start_lsn`, `_stats_reset_time` | `CNPGWALArchiveFailing` |
 | `pg_stat_checkpointer` | `pg_stat_checkpointer_checkpoints_timed`, `_checkpoints_req`, `_write_time`, `_sync_time`, `_buffers_written`, `_restartpoints_timed/req/done`, `_stats_reset_time` | `CNPGCheckpointPressure` |
 | `pg_stat_bgwriter` | `pg_stat_bgwriter_buffers_alloc`, `_buffers_clean`, `_maxwritten_clean`, `_stats_reset_time` | (dashboards) |
-| `pg_replication` | `pg_replication_lag`, `_in_recovery`, `_is_wal_receiver_up`, `_streaming_replicas` | `CNPGClusterHACritical/Warning`, `CNPGClusterStandbyNotStreaming`, and the generated `CNPGClusterHighReplicationLag`. The time-lag rule remains deployed in both CNPG profiles, but can grow without bound on an idle standby because it is `now() - pg_last_xact_replay_timestamp()`. Treat `CNPGClusterPhysicalReplicationLag*` on `pg_replication_slots_pg_wal_lsn_diff` (bytes) as authoritative; removing the generated duplicate is a manifest follow-up. |
-| `pg_replication_slots` | `pg_replication_slots_active`, `_pg_wal_lsn_diff` | (dashboards) |
+| `pg_replication` | `pg_replication_lag`, `_in_recovery`, `_is_wal_receiver_up`, `_streaming_replicas` | `CNPGClusterHACritical/Warning`, `CNPGClusterStandbyNotStreaming`. No deployed rule reads `_lag`: it is `now() - pg_last_xact_replay_timestamp()`, so it grows without bound on an idle standby. The lag alerts read bytes from `pg_replication_slots` instead |
+| `pg_replication_slots` | `pg_replication_slots_active`, `_pg_wal_lsn_diff` | `CNPGClusterPhysicalReplicationLagWarning/Critical`, `CNPGInactiveSlotRetainingWAL`, `CDCReplicationSlot*` |
 | `pg_stat_replication` | `pg_stat_replication_write_lag_seconds`, `_flush_lag_seconds`, `_replay_lag_seconds`, `_*_diff_bytes`, `_backend_xmin_age`, `_backend_start` | (dashboards) |
 | `backends` | `backends_total`, `backends_max_tx_duration_seconds` | `CNPGClusterHighConnectionsWarning/Critical` (with `pg_settings`) |
 | `backends_waiting` | `backends_waiting_total` | (dashboards) |
@@ -66,7 +66,7 @@ add per-table / per-statement / lock-level detail the built-ins do not cover.
 | `cnpg_collector_up` | exporter/instance liveness | `CNPGClusterOffline` |
 | `cnpg_collector_fencing_on` | instance fenced | `CnpgClusterFenced` |
 | `cnpg_collector_pg_wal` (label `value` ∈ `size,count,keep,min,max`) | WAL directory stats | `PostgresWALSizeHigh` (`value="size"`) |
-| `cnpg_collector_pg_wal_archive_status` | last archive success/fail | (WAL runbooks) |
+| `cnpg_collector_pg_wal_archive_status` | WAL segments in `archive_status`, by `value` (`ready`, `done`) | (WAL runbooks) |
 | `cnpg_collector_last_available_backup_timestamp`, `_last_failed_backup_timestamp` | backup recency. **Superseded** by the plugin metrics below; not populated for plugin-managed backups | (none: alerts moved to plugin metrics) |
 | `cnpg_collector_wal_records`, `_wal_bytes`, `_wal_fpi`, `_wal_buffers_full` | WAL generation | (dashboards) |
 | `cnpg_collector_sync_replicas`, `_replica_mode`, `_nodes_used`, `_manual_switchover_required` | topology/HA state | (dashboards) |

@@ -19,6 +19,8 @@ Fires when memory usage exceeds **95% of maxmemory** for **2 minutes**
 [ValkeyMemorySaturation](ValkeyMemorySaturation.md). Evictions are likely
 already active.
 
+**Note:** The deployed Valkey sets no `maxmemory`, so `redis_memory_max_bytes` is 0 and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+
 ## Impact
 
 At 95% mass evictions are imminent or underway: cache hit-rate collapse

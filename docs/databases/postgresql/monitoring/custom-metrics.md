@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up every custom monitoring query the CNPG exporter runs: what it watches, its columns, and how to query and alert on it."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL custom metrics
@@ -40,12 +40,12 @@ queries below.)
 | Quick facts | Value |
 |---|---|
 | Source | CNPG built-in exporter (`:9187`), per-cluster custom-queries ConfigMap |
-| Clusters | `platform-db` (ns `platform`), `product-db` (ns `product`): same 12 queries, different `target_databases` |
+| Clusters | `platform-db` (ns `platform`), `product-db` (ns `product`): same queries, different `target_databases`; `product-db` adds `cdc_standby_slots`. The DR replica loads none |
 | Per-db scope | platform: user, notification, shipping, review · product: product, cart, order |
-| Live queries | **12** (see reference below) |
+| Live queries | The [reference below](#custom-query-reference) lists them all |
 | Metric prefix | `cnpg_`: the exporter prepends it to every series (`cnpg_pg_stat_statements_calls`) |
 | Related alerts | [`alert-catalog.md` § PostgreSQL (CloudNativePG)](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg) |
-| Runbooks | [`../../runbooks/postgresql/README.md`](../../../runbooks/postgresql/README.md) |
+| Runbooks | [PostgreSQL runbook index](../../../runbooks/postgresql/README.md) |
 
 ## Custom query reference
 
@@ -60,8 +60,8 @@ queries below.)
   `local_blks_*`, `temp_blks_{read,written}`, `blk_read_time`, `blk_write_time`
   (PG17+ `shared_blk_*_time`, live only with `track_io_timing=on`).
 - **Why:** the single most useful tuning signal: find slow, chatty, cache-missing,
-  or disk-spilling queries. Requires the `pg_stat_statements` extension (CNPG
-  enables it automatically).
+  or disk-spilling queries. Requires the `pg_stat_statements` extension, which both
+  clusters preload and every service `Database` declares.
 - **PromQL:**
   ```promql
   # Top 10 statements by exec time /s
@@ -172,8 +172,8 @@ See [builtin-metrics.md](builtin-metrics.md).
 #### `pg_stat_io` `[cluster]`
 
 - **What:** instance-wide IO by **backend type × object × context**
-  (PG16+ view; PG18 adds the `*_bytes` columns). Fixed-enum cardinality
-  (~79 rows/instance): safe by design.
+  (PG16+ view; PG18 adds the `*_bytes` columns). The labels are fixed enums, so
+  the cardinality is bounded by design.
 - **Columns:** labels `backend_type, object, context`; counters `reads`,
   `read_bytes`, `read_time`, `writes`, `write_bytes`, `write_time`, `extends`,
   `fsyncs`, `fsync_time`, `hits`, `evictions`, `reuses` (`*_time` live because
@@ -201,8 +201,7 @@ See [builtin-metrics.md](builtin-metrics.md).
 - **Columns:** label `wait_event_type`; gauge `active_backends`.
 - **Why:** the trend of *where active sessions are stuck*. **Honest limit:**
   this is scrape-interval sampling, not `pg_wait_sampling` (that extension is
-  not in the operand image; CNPG image-volume extensions also need PostgreSQL 18,
-  though the Kind baseline now meets their Kubernetes ≥ 1.35 half): a
+  not in the operand image, and no extension image for it is deployed): a
   wait that starts and ends between two scrapes is invisible.
 - **PromQL:**
   ```promql
@@ -223,6 +222,33 @@ removed (2026-07-18) as redundant (they shadowed a superset built-in):
   / `_checkpoints_timed` / `_write_time` / `_sync_time` / `_buffers_written`
   (+ `_restartpoints_*`). Alert `CNPGCheckpointPressure`, runbook
   [CNPGCheckpointPressure](../../../runbooks/postgresql/CNPGCheckpointPressure.md).
+
+### Authorization and CDC guards
+
+#### `pg_role_membership`, `pg_role_config`, `pg_default_privileges`
+
+- **What:** compare the live catalog with the declared
+  [authorization](../authorization.md): membership options on each guarded edge,
+  the migrators' `role=` setting, and each owner's default privileges.
+  `pg_default_privileges` is `[per-db]` and covers every service database of the
+  cluster; the other two are `[cluster]`.
+- **Columns:** gauge `drift` in all three (1 = not the declared shape). Labels:
+  `member, parent` (membership, with the gauges `present`, `admin_option`,
+  `inherit_option`, `set_option`), `role` (config), `datname, objtype` (defaults).
+- **PromQL:** `max by (cnpg_io_cluster, member, parent) (cnpg_pg_role_membership_drift)`
+- **Alerts:** `CNPGRoleMembershipDrift`, `CNPGRoleConfigDrift`,
+  `CNPGDefaultPrivilegesDrift`, and the two `…GuardMissing` rules
+  (`role-membership-alerts.yaml`).
+- **Runbooks:** [CNPGRoleMembershipDrift](../../../runbooks/postgresql/CNPGRoleMembershipDrift.md), [CNPGRoleConfigDrift](../../../runbooks/postgresql/CNPGRoleConfigDrift.md), [CNPGDefaultPrivilegesDrift](../../../runbooks/postgresql/CNPGDefaultPrivilegesDrift.md)
+
+#### `cdc_standby_slots` `[cluster]` (product-db only)
+
+- **What:** the PeerDB slots on each instance: synced copies, and stale copies a
+  switchover left behind.
+- **Columns:** gauges `in_recovery`, `synced`, `stale`.
+- **PromQL:** `cnpg_cdc_standby_slots_synced and on (pod) (cnpg_cdc_standby_slots_in_recovery == 1)`
+- **Alert:** `CDCStandbySlotsNotSynced`. Procedure:
+  [check the old primary after a switchover](../cdc/operations.md#check-the-old-primary-after-a-switchover).
 
 ### Query telemetry pipeline
 
@@ -255,7 +281,7 @@ removed (2026-07-18) as redundant (they shadowed a superset built-in):
 - **Runbooks:** [PgStatChExportFailing](../../../runbooks/postgresql/PgStatChExportFailing.md), [PgStatChDroppingEvents](../../../runbooks/postgresql/PgStatChDroppingEvents.md), [PgStatChNotExporting](../../../runbooks/postgresql/PgStatChNotExporting.md)
 
 **Note:** **Not custom queries.** Replication lag (`cnpg_pg_replication_lag`), WAL
-(`cnpg_collector_pg_wal`), backups (`cnpg_collector_last_*_backup_timestamp`),
+(`cnpg_collector_pg_wal`), backups (`barman_cloud_cloudnative_pg_io_*`, from the Barman plugin),
 xid/mxid age (`cnpg_pg_database_xid_age`/`mxid_age`), database size
 (`cnpg_pg_database_size_bytes`), checkpoints (`cnpg_pg_stat_checkpointer_*`) and
 per-database `pg_stat_database` come from CNPG's **built-in** collectors.
@@ -270,7 +296,7 @@ ClickHouse ([query-telemetry.md](query-telemetry.md)), not from VictoriaMetrics.
 ## Writing a runbook from a custom query
 
 Use this checklist when adding a new custom query or promoting a dashboard signal
-to an alert. Template: [`../../runbooks/_TEMPLATE.md`](../../../_templates/runbook.md).
+to an alert. Template: [the runbook template](../../../_templates/runbook.md).
 
 1. **Meaning:** state the SQL source view, metric name, threshold, and `for` duration.
 2. **Impact:** what breaks for users (latency, errors, data risk).
@@ -278,7 +304,7 @@ to an alert. Template: [`../../runbooks/_TEMPLATE.md`](../../../_templates/runbo
    against `services/${CLUSTER}-rw`; name Grafana board row (`pg-maintenance` vs
    `pg-query-performance`).
 4. **Mitigation:** safe ops first; link procedural docs under `docs/runbooks/postgresql/`.
-5. **Wire:** add `runbook_url` in `deep-signals-alerts.yaml` or chart post-render script.
+5. **Wire:** add `runbook_url` on the rule, in `deep-signals-alerts.yaml` or in the chart rule file.
 
 Placeholders: `$NAMESPACE` = `platform`|`product`, `$CLUSTER` =
 `platform-db`|`product-db`. Filter PromQL with `cnpg_io_cluster`. For per-db
@@ -287,7 +313,7 @@ queries use `queryid` in tickets, not the full `query` label.
 ## Configuration reference
 
 Custom queries live in a per-cluster ConfigMap referenced from the CNPG `Cluster`
-`spec.monitoring.customQueriesConfigMapList`. The two files are listed under
+`spec.monitoring.customQueriesConfigMap`. The two files are listed under
 [Where it lives](#where-it-lives).
 
 Each query:
@@ -296,7 +322,7 @@ Each query:
 query_name:
   query: "SELECT ..."
   target_databases:          # optional — run per database and add a datname label
-    - "auth"
+    - "user"
   metrics:
     - column_name:
         usage: "COUNTER|GAUGE|LABEL"
@@ -319,7 +345,7 @@ mounted `queries.yaml`.
 # New custom metrics present in the store (both clusters):
 kubectl -n monitoring port-forward svc/vmsingle-victoria-metrics 8428:8428 &
 curl -s 'http://localhost:8428/api/v1/label/__name__/values' | tr ',' '\n' \
-  | grep -E 'cnpg_pg_(stat_statements|locks_count|blocking_queries|long_running_transactions|stat_progress_vacuum|stat_user_tables_autovacuum|stat_checkpointer)'
+  | grep -E 'cnpg_pg_(stat_statements|locks_count|blocking_queries|long_running_transactions|stat_progress_vacuum|stat_user_tables_autovacuum)'
 
 # Straight from an instance's exporter:
 kubectl exec -n platform platform-db-1 -c postgres -- \
@@ -331,7 +357,7 @@ the ConfigMap is referenced:
 
 ```bash
 kubectl logs -n platform platform-db-1 -c postgres | grep -i 'monitoring\|error'
-kubectl get cluster -n platform platform-db -o jsonpath='{.spec.monitoring.customQueriesConfigMapList}'
+kubectl get cluster -n platform platform-db -o jsonpath='{.spec.monitoring.customQueriesConfigMap}'
 ```
 
 ## Where it lives
@@ -345,13 +371,13 @@ kubectl get cluster -n platform platform-db -o jsonpath='{.spec.monitoring.custo
 
 | Item | Limit |
 |---|---|
-| payment, checkout, temporal, temporal_visibility | No per-db custom metrics yet |
+| payment, checkout, inventory, keycloak, temporal, temporal_visibility, peerdb_catalog | No per-db statement, table, index or vacuum metrics yet |
 
 ## Related
 
 - [README.md](README.md): learning path and hub
 - [`builtin-metrics.md`](builtin-metrics.md): CNPG built-in exporter + collector metrics
 - [`alert-catalog.md`](../../../observability/alerting/alert-catalog.md#postgresql-cloudnativepg): PostgreSQL alerts (chart set + deep-signal set)
-- [`../../runbooks/postgresql/README.md`](../../../runbooks/postgresql/README.md): per-alert runbooks
-- [`docs/databases/postgresql/architecture.md`](../architecture.md): database integration
+- [PostgreSQL runbook index](../../../runbooks/postgresql/README.md): per-alert runbooks
+- [Database architecture](../architecture.md): database integration
 - [`promql-guide.md`](../../../observability/metrics/promql-guide.md): PromQL functions and examples

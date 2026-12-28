@@ -68,14 +68,15 @@ bounds on the key expression, `toStartOfFiveMinutes(Timestamp) >= … AND < …`
 read **5/27** and returned the same rows; an equality on the bucket read 1/27.
 Repeat the window on the key expression in any `otel_logs` query that has to be
 cheap. The numbers are in the [Playground](playground.md#see-the-sparse-index-prune-granules).
-Every `otel_logs` panel now repeats the window on the key expression
-(2026-09-30): `$__timeFilter(Timestamp) AND toStartOfFiveMinutes(Timestamp) >=
+On our own boards every `otel_logs` panel repeats the window on the key expression,
+except the one that filters on a single `TraceId`: `$__timeFilter(Timestamp) AND toStartOfFiveMinutes(Timestamp) >=
 toStartOfFiveMinutes($__fromTime) AND toStartOfFiveMinutes(Timestamp) <=
-$__toTime`, in the cluster boards and the local-stack copies. Checked with
+$__toTime`. The plugin's boards on the cluster do not
+([Grafana limits](grafana.md#limits)). Checked on 2026-09-30 with
 `clickhouse-local` 26.7 on the real sort key: a 15-minute window over one
 day's part read 423/423 granules bare and **6/423** with the key bounds, for the
-same 36 040 rows. The two trace-to-log JOIN panels read `otel_logs` with no time
-bound at all; they now join a time-bounded subquery instead.
+same 36 040 rows. The trace-to-log JOIN panels join a time-bounded
+subquery for the same reason.
 
 Junior rule: *the column you filter most often stands first, unless time
 pruning is the actual first cut, as it is on logs.*
@@ -99,10 +100,9 @@ bloom_filter(0.001)` and the compact
 
 Skip indexes (bloom, minmax, `text()` on logs) prune extra columns without a
 second sort. On `otel_logs`, `idx_log_attr_kv` (a `keyValuePairs` text index,
-ClickHouse 26.9+) answers `LogAttributes['k'] = 'v'` from one index. Write
-attribute filters in exactly that form: `!=`, `IN`, `LIKE` and `mapContainsKey`
-fall back to the separate key and value indexes, and `mapContainsKeyValue`
-does not exist in 26.9. **Projections** would store another `ORDER BY`; this cluster
+ClickHouse 26.9+) answers `LogAttributes['k'] = 'v'` from one index. On the
+deployed 26.11 it also answers `IN` and `mapContainsKeyValue`; `!=`, `LIKE` and
+`mapContainsKey` fall back to the separate key and value indexes. **Projections** would store another `ORDER BY`; this cluster
 does not use them.
 
 ### Query = `EXPLAIN indexes = 1`
@@ -116,7 +116,7 @@ answered: `system.*` is local.
 
 #### Traces: service prefix (cheap)
 
-Copied from the playground (live local-stack shape):
+The playground's query, with the local-stack service name:
 
 ```sql
 EXPLAIN indexes = 1
@@ -126,7 +126,8 @@ WHERE ServiceName = 'platform.envoy-gateway-system';
 
 Expect `PrimaryKey` on `ServiceName` and `Granules` much smaller than the
 total. `platform.envoy-gateway-system` is the edge `service.name` as Envoy
-Gateway derives it (`<gateway>.<namespace>`). It is environment-dependent.
+Gateway derives it (`<gateway>.<namespace>`) in local-stack. On the cluster it is
+`platform.envoy-gateway`, which the queries below use.
 
 Now drop the service filter (or filter only `TraceId`) and compare granules.
 The bloom index may still skip some parts; it is not a B-tree seek.
@@ -155,7 +156,7 @@ dashboard panel:
 
 ```sql
 SELECT ServiceName,
-       100.0 * countIf(StatusCode = 'STATUS_CODE_ERROR') / count() AS err_pct
+       100.0 * countIf(StatusCode = 'Error') / count() AS err_pct
 FROM otel.otel_traces
 WHERE Timestamp > now() - INTERVAL 7 DAY
 GROUP BY ServiceName ORDER BY err_pct DESC;
@@ -217,14 +218,14 @@ ReplicatedMergeTree is a mutation; it is not a playground first step.
 | Rule | Here |
 |------|------|
 | Who owns DDL | `clickhouse-schema` Job; exporter `create_schema: false` |
-| Who owns INSERT columns | Collector contrib `clickhouse` exporter 0.161.0 |
+| Who owns INSERT columns | Collector contrib `clickhouse` exporter 0.167.0 |
 | Logs sort | Five-minute bucket, then service, then timestamp |
 | Traces sort | Service, span name, time (not TraceId) |
 | Grafana | Filters that match those prefixes stay cheap; see [ClickHouse in Grafana](grafana.md) |
 
 | Object | File |
 |---|---|
-| DDL of `otel.otel_logs` and `otel.otel_traces`, shipped to the schema Job as an image volume | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/) |
+| DDL of `otel.otel_logs` and `otel.otel_traces`, shipped to the schema Job as an image volume | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/sql/) |
 
 ## Related
 

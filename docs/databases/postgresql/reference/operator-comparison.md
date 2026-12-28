@@ -16,7 +16,7 @@ comparison and learning.
 
 | Dimension | CloudNativePG | Zalando Postgres Operator |
 |-----------|---------------|---------------------------|
-| Repository status | Operator image `1.30.1`, repository pin | Last recorded operator `v1.15.1`, retired |
+| Repository status | Operator image `1.30.2`, repository pin | Last recorded operator `v1.15.1`, retired |
 | HA model | CNPG operator + instance manager | Patroni inside Spilo pods |
 | Pod model | Custom pod controller, no StatefulSets | StatefulSet-managed Spilo pods |
 | Coordination | Kubernetes API | Patroni DCS via Kubernetes Endpoints/ConfigMaps |
@@ -39,8 +39,8 @@ All clusters run on **CloudNativePG**:
 
 | Cluster | Operator | Why |
 |---------|----------|-----|
-| `platform-db` | CloudNativePG | Consolidated platform cluster (auth, user, notification, shipping, review, temporal); 3-node HA (sync quorum `ANY 1`); CNPG PgBouncer `Pooler` (`platform-db-pooler-rw`, ADR-026); Barman backups |
-| `product-db` | CloudNativePG | Primary cluster for product, cart, order, checkout, inventory, and payment; PostgreSQL 18; sync quorum `ANY 1`; PgDog (`pgdog-product`); backup/PITR; DR replica |
+| `platform-db` | CloudNativePG | Consolidated platform cluster (`user`, `notification`, `shipping`, `review`, `keycloak`, `temporal`, `peerdb_catalog`); PostgreSQL 18.7; 3-node HA (sync quorum `ANY 1`); CNPG PgBouncer `Pooler` (`platform-db-pooler-rw`, ADR-026); Barman backups |
+| `product-db` | CloudNativePG | Primary cluster for product, cart, order, checkout, inventory, and payment; PostgreSQL 18.6; sync quorum `ANY 1`; PgDog (`pgdog-product`); backup/PITR; DR replica |
 | `product-db-replica` | CloudNativePG | DR replica cluster following the `product-db` object-store backup/WAL path |
 
 ## Architecture difference

@@ -1,7 +1,7 @@
 ---
 type: audit
 summary: "This page records the runtime test, Kind bring-ups and drift drills for the split of owner, migrator and runtime database roles."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Database authorization evidence
@@ -10,6 +10,9 @@ This page records the evidence for [database authorization](./authorization.md):
 a runtime test in a container, two fresh Kind bring-ups and their drift drills.
 It is for anyone who checks what the design was measured on. The design itself
 and the lab that re-runs the experiments are on that page.
+
+Membership options written as three letters on this page, such as `f/t/f`, are in
+the order inherit, set, admin. The tables name their own columns.
 
 ## Runtime test
 

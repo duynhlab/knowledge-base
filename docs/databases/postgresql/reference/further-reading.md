@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Official PostgreSQL resources extend the topics covered in the local internals lessons."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # PostgreSQL official references

@@ -4,6 +4,8 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The guides of `docs/databases/` are checked against the platform at homelab `958176b6`: 42 pages, of which 25 carry a `verified` value. The largest corrections: PostgreSQL role separation is deployed and not planned, the ClickHouse error-rate query matches the stored status, products are mutable and every protected write clears the cache, and Valkey sets no `maxmemory`, so it never evicts and its memory alerts cannot fire. `open-questions` keeps the statements that need a live cluster or a decision. The internals chapters were not part of the check.
+
 ## v0.6.0 · One standard for every page
 
 By [@duynhne](https://github.com/duynhne).

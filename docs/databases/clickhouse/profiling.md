@@ -20,8 +20,9 @@ procedures that draw one with nothing but SQL and `flamegraph.pl` are in
 
 The platform pays for two profilers and reads one. Pyroscope receives pprof
 pushes from every Go service and is queried in Grafana. ClickHouse's built-in
-sampling profiler writes to `system.trace_log`, costs roughly 1.7 GiB per
-replica at the current retention, and nothing on the platform reads it. The
+sampling profiler writes to `system.trace_log`, was projected on 2026-09-06 to cost
+roughly 1.7 GiB per replica at the current retention, and no deployed component
+reads it: people do, by hand. The
 override that cut its retention from 30 to 7 days kept the profiler on because
 memory samples explain `MEMORY_LIMIT_EXCEEDED` events on a server with a 1.8 GiB
 self-cap. This guide closes that gap: the samples are useful only if someone
@@ -79,8 +80,8 @@ size              bytes for the memory trace types, 0 otherwise; negative on fre
 ptr               allocation address for MemorySample, 0 otherwise
 ```
 
-`symbols` is the column that makes this guide short. Before 25.4 a flame graph
-needed `addressToSymbol()` and `demangle()` on every frame. Since 25.4 the
+`symbols` is the column that makes this guide short. Before 25.1 a flame graph
+needed `addressToSymbol()` and `demangle()` on every frame. Since 25.1 the
 server resolves frames at collection time when `<symbolize>` under
 `<trace_log>` is true, which is the upstream default and is on here. That
 removes the address resolution, not the gate: `flameGraph()` itself is classed
@@ -136,21 +137,21 @@ rather than samples.
 |---|---|---|
 | Per-query `query_profiler_*` at 100 Hz | About 100× the rows of that query only; a 10-thread, 5-second query writes about 5 000 rows per timer | Fine for an investigation; never in the profile |
 | Per-query `memory_profiler_sample_probability = 1` | One row per allocation and free; a heavy query can write millions | Only for the "not freed" question, on one short query |
-| Server-wide `global_profiler_*` faster than 10 s | Every background thread sampled, cluster-wide, needs a restart | Not done; the table is already the largest |
+| Server-wide `global_profiler_*` faster than 10 s | Every background thread sampled, cluster-wide, needs a restart | Not done; at the defaults the table was already the largest `system.*` table on 2026-09-06 |
 | `allow_introspection_functions` in a profile | Opens the introspection functions to every client using that profile | Per query or per session only; every `flameGraph()` needs it |
-| Unbounded `trace_log` scan | Seven days × tens of millions of rows per replica, inside a 1.8 GiB self-cap | Always filter `event_date` or `event_time` |
+| Unbounded `trace_log` scan | Seven days of samples per replica, inside a 1.8 GiB self-cap | Always filter `event_date` or `event_time` |
 
 ## Optional tooling that reads the same table
 
 - **`clickhouse-flamegraph`** (Slach, Go CLI, MIT) queries `system.trace_log`
   over HTTP with `--date-from/--date-to`, `--query-ids`, `--query-regexp` and
-  `--trace-types`, groups by normalised query text, and writes SVG, folded text
-  or d3-flame-graph JSON per query. It still needs `flamegraph.pl` on the path
+  `--trace-types`, can group by normalised query text (`--normalize-query`), and
+  writes SVG, folded text or d3-flame-graph JSON. It still needs `flamegraph.pl` on the path
   and `allow_introspection_functions=1` in its DSN, because it resolves
   addresses itself rather than reading `symbols`. Its README suggests a server
   `profiling.xml` with 25 Hz sampling for every query, 1 % memory sampling and
-  a 10 Hz global profiler; **do not copy that into the CHI.** On this cluster
-  `trace_log` is already the largest system table at the defaults.
+  a 10 Hz global CPU profiler; **do not copy that into the CHI.** On this cluster
+  `trace_log` was already the largest system table at the defaults (2026-09-06).
 - **Grafana's Flame graph panel** renders any data frame in its nested-set
   shape (`level`, `value`, `self`, `label`, depth-first order). The ClickHouse
   datasource has no flame-graph format, but a Table-format query that produces
@@ -167,12 +168,12 @@ rather than samples.
 
 | Fact | Value |
 |---|---|
-| Status | Deployed data. Every query in this guide and in its [procedures](profiling-flame-graphs.md) was run on Kind on 2026-10-29 against ClickHouse 26.10.3.7 ([results](profiling-flame-graphs.md#verify)) |
-| Server | `clickhouse/clickhouse-server:26.10`, one shard × three replicas, namespace `monitoring` |
+| Status | Deployed data. The checks and the CPU and memory queries of the [procedures](profiling-flame-graphs.md) were run on Kind on 2026-10-29 against ClickHouse 26.10.3.7 ([results, and what was not run](profiling-flame-graphs.md#verify)) |
+| Server | `clickhouse/clickhouse-server:26.11`, one shard × three replicas, namespace `monitoring` |
 | Where samples land | `system.trace_log`: plain local `MergeTree` on each replica, **not replicated** |
 | Retention | 7 days, daily partitions, `ttl_only_drop_parts = 1`: the platform's override of the operator's 30 days ([why](README.md#trace_log-the-biggest-table-and-it-is-not-query-traffic)) |
 | Sampling | Upstream defaults: CPU and wall-clock timers at 1 Hz per query thread, memory profiler every 4 MiB, random allocation sampling off |
-| Symbolization | On (upstream default since 25.4): the `symbols` column holds demangled function names. `flameGraph()` is still gated as an introspection function, so every query adds `SETTINGS allow_introspection_functions = 1` |
+| Symbolization | On (upstream default since 25.1): the `symbols` column holds demangled function names. `flameGraph()` is still gated as an introspection function, so every query adds `SETTINGS allow_introspection_functions = 1` |
 | Viewer | `flameGraph()` → `flamegraph.pl` → SVG. No Grafana panel and no Pyroscope ingestion exist for this data |
 | Not this | Pyroscope profiles the Go services ([Continuous Profiling](../../observability/profiling/README.md)); it does not and should not profile ClickHouse |
 
@@ -187,13 +188,13 @@ What is deployed, and why the defaults were kept, lives in the
 | Why 7 days and not off | 6.3 M rows in 14 hours projected to 7.3 GiB per replica at 30 days; memory samples were judged worth a week on a server that had already refused admin queries at its self-cap | [platform hub](README.md#trace_log-the-biggest-table-and-it-is-not-query-traffic) |
 | Profiler settings | None set in the CHI; the `default` profile carries upstream defaults | `spec.configuration.users` |
 | `query_thread_log` | Removed by the operator; per-thread query stats are not available, `trace_log` is the per-thread view | [platform hub](README.md#the-engines-own-log-tables) |
-| Users | Six: `default` (shared by the Collector, the schema Job and Grafana, no memory ceiling), plus the scoped `pg_stat_ch`, `analytics_ingest`, `analytics_reader`, `analytics_view_owner` and `clickhouse_operator` | `spec.configuration.users` |
-| Grafana | ClickHouse datasource plugin 4.23.3 has no flame-graph query format; the Pyroscope datasource reads Pyroscope only | [Grafana chapter](grafana.md) |
+| Users | Six: `default` (shared by the Collector, the schema Job and Grafana, no memory ceiling), plus the scoped `pg_stat_ch`, `analytics_ingest`, `analytics_reader`, `analytics_view_owner` and `clickhouse_operator` | `spec.configuration.users`, except `clickhouse_operator`, which the operator adds |
+| Grafana | ClickHouse datasource plugin 4.26.0 has no flame-graph query format; the Pyroscope datasource reads Pyroscope only | [Grafana chapter](grafana.md) |
 
 Three consequences for anyone running the [procedures](profiling-flame-graphs.md):
 
 - **Sorting key is `event_time`, not `query_id`.** A filter on `query_id`
-  alone scans seven days of the largest `system.*` table on that replica.
+  alone scans seven days of samples on that replica.
   Always bound the time range too.
 - **The table is per replica.** A flame graph built on `chi-clickhouse-otel-0-0-0`
   shows only the threads that ran there. The round-robin Service will not say
@@ -201,11 +202,11 @@ Three consequences for anyone running the [procedures](profiling-flame-graphs.md
   the query on each replica you need. `clusterAllReplicas()` does not help: the
   cluster definition carries no inter-replica credentials, so a distributed
   query as `default` fails with `AUTHENTICATION_FAILED` on the other replicas.
-- **The single `default` user has no memory or time ceiling.** A
+- **The shared `default` user has no memory or time ceiling.** A
   `flameGraph()` over ten minutes of `Memory` rows is itself a query that
   allocates; start with one or two minutes, or one `query_id`, before widening.
-  Splitting that user into ingest, read-only and DDL users is tracked in
-  issue #1460.
+  The Collector, the schema Job and Grafana share that user: there are no
+  separate ingest, read-only and DDL users.
 
 | Object | File |
 |---|---|

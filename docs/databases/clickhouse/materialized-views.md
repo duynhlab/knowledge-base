@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the deployed trace-id materialized view keeps its lookup table current on insert, and how to inspect it."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Materialized views
@@ -9,14 +9,14 @@ verified: ""
 On this platform a materialized view is an **insert trigger**: each new part
 written to `otel_traces` runs the view's `SELECT` **on that part** and
 appends the result to a **target table**. There is no nightly full refresh.
-This page covers the deployed trace-id view and how an SRE inspects it; the hands-on
+This page covers the trace-id view, the one view in the `otel` database, and how an SRE inspects it; the hands-on
 copy is in the [Playground](playground.md#the-trace_id-materialized-view).
 
 ## Why it exists
 
 ### Trace lookup by ID
 
-`otel_traces` is sorted `(ServiceName, SpanName, time)`. Grafana still needs
+`otel_traces` is sorted `(ServiceName, SpanName, toDateTime(Timestamp))`. Grafana still needs
 "open this `TraceId`". A second, small table sorted `(TraceId, Start)` holds
 the min/max timestamp per id. The MV keeps that table current as spans
 arrive.
@@ -33,7 +33,7 @@ Vendor docs call this a materialized view with an explicit **`TO`** table.
 The view **owns no storage**: that is required inside a `ENGINE = Replicated`
 database (an inner engine on the view itself is the shape we avoided).
 
-From git (`40-otel_traces_trace_id_ts_mv.sql`):
+From git (`40-otel_traces_trace_id_ts_mv.sql`, without the declared column list):
 
 ```sql
 CREATE MATERIALIZED VIEW IF NOT EXISTS otel.otel_traces_trace_id_ts_mv
@@ -51,7 +51,7 @@ On each insert into `otel_traces`, ClickHouse evaluates that aggregate
 **against the new block**, not the whole history. Rows land in
 `otel_traces_trace_id_ts` (`ORDER BY (TraceId, Start)`). `Start`/`End` on
 the view are `DateTime64(9)` and the target columns are `DateTime`. The
-Job comments that ClickHouse casts on insert; do not "fix" it.
+DDL file comments that ClickHouse casts on insert; do not "fix" it.
 
 **Refreshable** materialized views (periodic `SELECT` over the full source)
 and **cascading** MVs (view on view) are ClickHouse features this cluster
@@ -63,7 +63,9 @@ Vendor Figure 5 shows **aggregating** materialized views: `-State` /
 `-Merge` combinators and AggregatingMergeTree merging partial aggregates.
 That is a real observability **rollup** pattern (pre-aggregated metrics from
 spans). It is **not** `otel_traces_trace_id_ts`, which stores min/max
-timestamps per `TraceId` on an ordinary ReplicatedMergeTree.
+timestamps per `TraceId` on an ordinary ReplicatedMergeTree. The platform does run
+this pattern in the `pg_stat_ch` database: see
+[On this platform](#on-this-platform).
 
 [![Aggregating materialized view with State combinators: observability rollup pattern, not the deployed trace-id MV](image/ch-vldb-fig-05-aggregating-mv.png)](image/ch-vldb-fig-05-aggregating-mv.png)
 
@@ -97,7 +99,7 @@ GROUP BY table;
 ```
 
 If inserts into `otel_traces` succeed but this table stays empty, the MV was
-created late or is missing. The Job comment says lookups fail **with no
+created late or is missing. The DDL file's comment says lookups fail **with no
 error**. Recreate order: traces table → target table → MV.
 
 ### Lookup, then EXPLAIN both tables
@@ -126,8 +128,8 @@ Playground copy-paste: [the trace_id materialized view](playground.md#the-trace_
 
 ## On this platform
 
-The deployed MV is `otel.otel_traces_trace_id_ts_mv`, which writes to the table
-`otel.otel_traces_trace_id_ts`. Its job is to compact `TraceId → [Start, End]`
+The MV of the `otel` database is `otel.otel_traces_trace_id_ts_mv`, which writes to
+the table `otel.otel_traces_trace_id_ts`. Its job is to compact `TraceId → [Start, End]`
 so a single-trace lookup can bound time on the large `otel_traces` table.
 Refreshable MVs, cascading MV chains and AggregatingMergeTree `-State` rollups
 as the trace-id index are not used.
@@ -137,9 +139,18 @@ then loads the waterfall from `otel_traces`. That is documented in
 [ClickHouse in Grafana](grafana.md#explore--tracelog-linking). The MV is
 observability **lookup**, not a metrics rollup.
 
+The `pg_stat_ch` database has three more views, all fed by inserts into
+`pg_stat_ch.events_raw`
+([query telemetry](../postgresql/monitoring/query-telemetry.md)):
+
+| View | What it writes |
+|---|---|
+| `query_stats_5m_mv`, `db_app_user_1m_mv` | `-State` partial aggregates into AggregatingMergeTree rollups, the pattern of Figure 5 |
+| `errors_recent_mv` | A filtered copy of the error events, with no aggregation |
+
 | Object | File |
 |---|---|
-| Full DDL | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/) |
+| Full DDL | [`images/clickhouse-ddl/sql/` (duynhlab/images)](https://github.com/duynhlab/images/tree/main/images/clickhouse-ddl/sql/) |
 
 ## Related
 

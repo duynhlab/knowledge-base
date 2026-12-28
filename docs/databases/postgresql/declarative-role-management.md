@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Each service groups its ExternalSecret, DatabaseRole and Database resources in a single file."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Declarative role and database management
@@ -44,8 +44,9 @@ Three semantics of `DatabaseRole` drive how we operate it:
    its spec or its password Secret changes; manual catalog drift (a hand-run
    `ALTER ROLE`) is *not* auto-corrected, unlike inline roles which are
    periodically compared against the catalog. Consequence: Git is the source
-   of truth and nobody hand-edits roles; password changes still propagate
-   within seconds via the `cnpg.io/reload` Secret label.
+   of truth and nobody hand-edits roles; for a role with a `passwordSecret`, a
+   password change still propagates within seconds via the `cnpg.io/reload`
+   Secret label. The runtime roles have none: OpenBAO writes their password.
 
 Reclaim policies are `retain` on both `DatabaseRole` and `Database`: deleting a
 CR never drops the underlying object. Dropping a role or database stays a
@@ -99,8 +100,10 @@ Security notes on the write path: since 1.30 the operator SCRAM-SHA-256-encodes
 passwords *before* issuing `CREATE`/`ALTER ROLE` and suppresses statement
 logging around them, so cleartext never reaches PostgreSQL logs,
 `pg_stat_statements`, or `pgaudit`. That applies to the logins whose password
-CNPG still writes from a `passwordSecret` (`db_authz`, `vault_rotator`, the
-bootstrap `product` role); a runtime password is set by OpenBAO instead.
+CNPG still writes from a `passwordSecret`: `db_authz`, `vault_rotator`,
+`keycloak`, `temporal`, `peerdb_catalog`, the CDC roles (`peerdb_order`,
+`peerdb_checkout`, `peerdb_payment`, `analytics_heartbeat`) and the `NOLOGIN`
+bootstrap role `product`. A runtime password is set by OpenBAO instead.
 
 ### How it works in this platform
 
@@ -126,11 +129,14 @@ The `product-db` files demonstrate the common pattern in this order:
    `Database` with a missing owner just retries). File order aids reading;
    it does not serialize reconciliation.
 
-The `Cluster` spec (`instance.yaml`) keeps only infrastructure plus a minimal
-`bootstrap.initdb`. Its `database`/`owner`/`secret` fields are structural
-placeholders that the product triplet adopts declaratively (both must point
-at the same `product-db-secret`). `postInitSQL` is gone: a from-scratch build
-and a backup restore now converge to the same roles and databases.
+The `Cluster` spec (`instance.yaml`) keeps only infrastructure plus
+`bootstrap.initdb`. On `product-db` its `database`/`owner`/`secret` fields are
+structural placeholders that the product triplet adopts declaratively (both must
+point at the same `product-db-secret`). `postInitSQL` holds what
+must exist before the resources adopt it: the runtime logins with `vault_rotator`'s `ADMIN` option on each,
+the `authz_admin` role, the `temporal` role and databases on `platform-db`, and
+pg_cron with `analytics_heartbeat` on `product-db`. It runs once, at `initdb`; a
+backup restore brings the same roles back from the backup.
 
 Replica behavior: roles and databases replicate through WAL to
 `product-db-replica`; a `DatabaseRole` pointed at a replica reports `unknown`
@@ -181,26 +187,15 @@ and can be deleted later (`retain` leaves the catalog untouched).
 ### Verify connection isolation
 
 This check is P4 ([ADR-015](../../decisions/adr/ADR-015-pg-hba-connection-isolation/)).
-The historical P4 example below covers four roles only. The current
-product cluster has six service databases; use `scripts/db-isolation-sweep.sh`
-(Kind gate K3.4) for the current complete matrix. A non-zero client exit can
-also be a network or authentication failure, so inspect the error before
-treating it as proof of HBA isolation:
+The sweep (Kind gate K3.4) tries the service roles, `db_authz` and `vault_rotator`
+against the databases of both clusters with a wrong password on purpose. A
+password error means HBA let the login through; an HBA reject means it did not:
 
 ```bash
-for u in product cart order payment; do
-  pw=$(kubectl get secret -n product product-db-$([ $u = product ] || echo ${u}-)secret \
-    -o jsonpath='{.data.password}' | base64 -d)
-  for d in product cart order payment; do
-    kubectl run hba-$u-$d --rm --restart=Never -n product --quiet -it \
-      --image=ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie -- \
-      psql "host=product-db-rw.product user=$u dbname=$d password=$pw connect_timeout=5" \
-      -tAc 'select 1' >/dev/null 2>&1 && echo "$u->$d ALLOW" || echo "$u->$d reject"
-  done
-done
+make db-isolation   # scripts/db-isolation-sweep.sh
 ```
 
-Regression alongside: pgdog e2e, payment direct login, one migration Job
+Regression alongside: pgdog e2e, one migration Job
 re-run, `product-db-replica` advancing, PodMonitor scrape, auth-failure watch
 in VictoriaLogs for the first hour.
 
@@ -208,9 +203,9 @@ in VictoriaLogs for the first hour.
 
 | Item | Value |
 |---|---|
-| Status | Current: 12 service files reconcile 13 databases across the two operational clusters |
+| Status | Current: one file per service on the two operational clusters; the databases are in the [inventory](#current-inventory) |
 | Decision record | [ADR-013: per-service database triplet](../../decisions/adr/ADR-013-per-service-db-triplet/) |
-| Operator | CloudNativePG v1.30.1 (`DatabaseRole` CRD since 1.30) |
+| Operator | CloudNativePG v1.30.2 (`DatabaseRole` CRD since 1.30) |
 | Clusters | `product-db` and `platform-db`; `product-db-replica` receives roles/databases through recovery, with no service CRs of its own |
 | Triplet locations | `kubernetes/infra/configs/databases/clusters/{product-db,platform-db}/services/<name>.yaml` |
 | Credential flow | Runtime: OpenBAO database-engine static role → ESO (`openbao-db`, 15 s) → `kubernetes.io/basic-auth` Secret mounted by the pod. Migrator: OpenBAO KV v2 → ESO (`openbao`, 1 h) → basic-auth Secret |
@@ -225,7 +220,7 @@ in VictoriaLogs for the first hour.
 | Cluster | Service files | Managed databases |
 |---|---|---|
 | `product-db` | product, cart, order, payment, checkout, inventory | Same six names |
-| `platform-db` | user, notification, shipping, review, keycloak, temporal | Same names plus `temporal_visibility` |
+| `platform-db` | user, notification, shipping, review, keycloak, temporal, peerdb-catalog | `user`, `notification`, `shipping`, `review`, `keycloak`, `temporal`, `temporal_visibility`, `peerdb_catalog` |
 
 ### Original migration record (RFC-0012 phases)
 

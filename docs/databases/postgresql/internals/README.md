@@ -40,7 +40,7 @@ backup → monitoring.
 |---|---|
 | Progress | All 14 chapters authored and live-verified for issue #1137: every lab ran read-only on `kind-homelab` on 2026-10-01 (PostgreSQL 18.1), including the case study on the DR replica |
 | Primary audience | Platform engineers learning PostgreSQL, from first principles through failure and capacity reasoning |
-| Version baseline | PostgreSQL 18 (deployed 18.1; record the live minor per observation) |
+| Version baseline | PostgreSQL 18 (the labs ran on 18.1; record the live minor per observation) |
 | Case study | A representative commit's durability path on `product-db`: local WAL flush → `ANY 1` acknowledgement → archive → replay on the archive-fed `product-db-replica`; shared-cluster evidence demonstrates boundaries, not row-level WAL attribution |
 | Safety boundary | Observe only: `SELECT` on `pg_catalog`/`pg_stat_*`, `SHOW`, `EXPLAIN`, `kubectl cnpg status`, Kubernetes reads, and existing telemetry |
 | Canonical platform guide | [Databases hub](../README.md) |

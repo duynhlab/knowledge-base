@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "The reference collection compares database tools and preserves material on the retired Zalando operator."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Database reference

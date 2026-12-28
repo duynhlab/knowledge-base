@@ -1,13 +1,13 @@
 ---
 type: explanation
 summary: "How ClickHouse writes telemetry batches as immutable parts, merges them in the background, and moves or removes them when retention rules take effect."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # ClickHouse parts, merges, partitions, and TTL
 
 One OpenTelemetry batch becomes an immutable part; background merges make that
-write pattern affordable, and TTL merges eventually move or remove it. This page
+write pattern affordable, and the table's TTL eventually moves or removes it. This page
 is the deployed learning and operations guide for `otel.otel_logs`,
 `otel.otel_traces`, and the MergeTree lifecycle they use. Day-2 triage is in
 [ClickHouse operations](operations.md), and the per-alert steps are in the
@@ -21,7 +21,7 @@ MergeTree does not append rows to one mutable table file. Each INSERT produces
 one or more immutable **parts**. A part contains sorted column files, marks, and
 metadata. Background merges replace several small parts with a larger part.
 Partitions group parts for lifecycle management; they are not a second index.
-TTL is executed by merges, not by a cron job.
+TTL is executed by background moves and merges, not by a cron job.
 
 That model explains a common incident chain:
 
@@ -153,11 +153,13 @@ The deployed OTel tables have two TTL actions:
 
 `ttl_only_drop_parts = 1` lets ClickHouse drop a whole expired part when every
 row in it has expired. Daily partitions make that outcome common, but it is not
-instantaneous: the action waits for an eligible TTL merge.
+instantaneous: the delete waits for an eligible TTL merge. A move does not merge
+anything: a background mover copies the whole part to the cold volume, and
+`system.moves` shows it while it runs.
 
 ```mermaid
 flowchart LR
-  Hot["0–7 days<br/>hot PVC"] -->|"TTL move merge"| Cold["7–90 days<br/>RustFS via s3_cache"]
+  Hot["0–7 days<br/>hot PVC"] -->|"TTL move"| Cold["7–90 days<br/>RustFS via s3_cache"]
   Cold -->|"TTL delete merge"| Gone["Expired metadata and objects removed"]
 
   classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
@@ -286,10 +288,12 @@ a longer telemetry outage.
 
 ## Safe practice lab
 
-Run experiments only in a disposable database on local Kind. Use a unique
+Run experiments only in a disposable database on Kind. Use a unique
 database prefix, bounded row counts, explicit timeouts, and cleanup. Do not use
 `OPTIMIZE FINAL` on the OTel tables: it bypasses the scheduler's normal evidence
-and can create the load being investigated.
+and can create the load being investigated. The one `OPTIMIZE` this page allows
+is the last resort of the [response order](#correct-response-order): a single
+partition, without `FINAL`, during an incident.
 
 The audited procedure and results live in the dated
 [Kind evidence directory](audits/README.md).
@@ -300,7 +304,7 @@ The audited procedure and results live in the dated
 |---|---|
 | Scope | `otel.otel_logs`, `otel.otel_traces`, and the MergeTree lifecycle they use |
 | Write path | OTel Collector batch (`512`, maximum `1024`, `5s`) → ClickHouse exporter with `async_insert: true` |
-| Layout | Daily partitions, service-first sorting keys, approximately 8,192 rows per granule |
+| Layout | Daily partitions; `otel_traces` sorts by service first, `otel_logs` by five-minute bucket and then service; approximately 8,192 rows per granule |
 | Retention | Move eligible parts to RustFS after 7 days; drop data after 90 days |
 | Safety rule | Fix insert cadence or merge capacity before changing a part guard |
 

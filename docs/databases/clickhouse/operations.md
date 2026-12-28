@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Isolate the failing ClickHouse component when a telemetry signal is missing or degraded, and confirm the recovery."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Operating ClickHouse for OpenTelemetry data
@@ -24,7 +24,7 @@ logs or process arguments. Let the client prompt on the terminal:
 ```bash
 CH_USER="$(kubectl -n monitoring get secret clickhouse-credentials \
   -o jsonpath='{.data.username}' | base64 -d)"
-kubectl -n monitoring exec -it chi-clickhouse-otel-0-0-0 -- \
+kubectl -n monitoring exec -it chi-clickhouse-otel-0-0-0 -c clickhouse -- \
   clickhouse-client --user="$CH_USER" --ask-password \
   --query "SELECT version()"
 unset CH_USER
@@ -63,8 +63,10 @@ Run the checks in this order.
 
 ```bash
 kubectl -n monitoring get clickhouseinstallation,clickhousekeeperinstallation
-kubectl -n monitoring get statefulset,pod -l app.kubernetes.io/name=clickhouse
-flux get kustomizations clickhouse-local clickhouse-schema-local tracing-local
+kubectl -n monitoring get statefulset,pod -l clickhouse.altinity.com/chi=clickhouse
+kubectl -n monitoring get statefulset,pod -l clickhouse-keeper.altinity.com/chk=keeper
+kubectl -n flux-system get kustomization \
+  clickhouse-keeper-local clickhouse-local clickhouse-schema-local tracing-local
 ```
 
 For Flux, require both `Ready=True` and an observed generation matching the
@@ -81,7 +83,8 @@ up{job="clickhouse-server"}
 
 Expect one healthy series per replica. Missing all series makes every alert
 based on `ClickHouseMetrics_*`, `ClickHouseAsyncMetrics_*`,
-`ClickHouseProfileEvents_*`, or `ClickHouseErrorMetric_*` blind. Follow
+`ClickHouseProfileEvents_*`, or `ClickHouseErrorMetric_*` blind, except the
+Keeper quorum alerts, which read Keeper's own endpoint. Follow
 [ClickHouseServerNotScraped](../../runbooks/clickhouse/ClickHouseServerNotScraped.md).
 
 #### Replica and Keeper state
@@ -201,7 +204,7 @@ for the insert-guard dimension.
 
 ## Disk and cold tier
 
-The local-path PVC does not provide a hard 10 GiB quota. Server disk metrics may
+Each replica's PVC requests 10 GiB, but local-path does not enforce it as a quota. Server disk metrics may
 describe the Kind node filesystem, while `du` describes ClickHouse data. Capture
 both before choosing a mitigation.
 
