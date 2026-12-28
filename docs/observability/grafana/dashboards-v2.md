@@ -13,9 +13,10 @@ the other delivery mechanisms are in [the Grafana overview](README.md).
 
 ## How it works
 
-Everything was measured on 2026-09-21 on a Kind cluster built to match this platform:
-Grafana Operator **5.25.0**, `grafana/grafana:13.2.0`, one `Grafana` CR labelled
-`dashboards: grafana`. Where a claim came from reading source rather than running it,
+Everything was measured on 2026-09-21 on a Kind cluster built to match the platform of
+that day: Grafana Operator **5.25.0**, `grafana/grafana:13.2.0`, one `Grafana` CR labelled
+`dashboards: grafana`. The platform now pins operator 5.26.0 and Grafana 13.4.0; the CRD
+and source claims below were read again at operator 5.26.0. Where a claim came from reading source rather than running it,
 the file is named.
 
 ### The two version axes
@@ -45,12 +46,12 @@ flowchart TB
 | `grafana.integreatly.org/v1beta1` | the **operator's own CRD API** | `v1beta1`, and nothing else |
 | `dashboard.grafana.app/...` | the **Grafana dashboard schema** | see the discovery output below |
 
-Grafana Operator 5.25.0 ships 13 CRDs and every one has exactly one version, `v1beta1`,
+Grafana Operator 5.26.0 ships 13 CRDs and every one has exactly one version, `v1beta1`,
 served and stored (`api/v1beta1/groupversion_info.go`; there is no other `api/` package).
 There is no `grafana.integreatly.org/v2` and there never has been in v5. So every
 resource you write says `v1beta1`, and **the axis you actually choose on is the `kind`**.
 
-What this Grafana serves, read from its own discovery endpoint:
+What the measured Grafana 13.2.0 served, read from its own discovery endpoint:
 
 ```console
 $ kubectl -n monitoring port-forward svc/grafana-service 3000:3000
@@ -61,7 +62,7 @@ dashboard.grafana.app -> v2, v2beta1, v2alpha1, v0alpha1, v1, v1beta1
 folder.grafana.app    -> v1, v1beta1
 ```
 
-`dashboard.grafana.app/v2` is served here, which matters because that is the exact
+`dashboard.grafana.app/v2` is served there, which matters because that is the exact
 string the Grafana Foundation SDK's `dashboardv2` package emits
 (`DashboardAPIVersion = "dashboard.grafana.app/v2"`). On Grafana 12.0 and 12.1 it is
 **not** served; the newest there is `v2alpha1`. Run the command above before assuming.
@@ -127,9 +128,9 @@ flowchart LR
     G["Go + Foundation SDK<br/>duynhlab/grafana-dashboards"] --> J["Dashboard spec<br/>dashboard.grafana.app/v2"]
     J --> M["GrafanaManifest<br/>grafana.integreatly.org/v1beta1"]
     M --> K[("Kubernetes<br/>ns: monitoring")]
-    K --> OP["grafana-operator 5.26.0"]
+    K --> OP["grafana-operator"]
     OP -->|"dynamic client<br/>GET then CREATE/UPDATE"| API["/apis/dashboard.grafana.app/v2<br/>namespaces/default/dashboards"]
-    API --> GR["Grafana 13.2.0"]
+    API --> GR["Grafana"]
 ```
 
 Applied on 13.2.0 the CR reports `ManifestSynchronized=True (ApplySuccessful)`, and the
@@ -245,13 +246,13 @@ config/crd/bases/grafana.integreatly.org_grafanamanifests.yaml \
 ```
 
 No `oci`, no `url`, no `configMapRef`. The dashboard body sits in the CR, so it lands in
-etcd and is bounded by the ~1 MiB object limit. Our two canary boards are 10 KiB and
+etcd and is bounded by the ~1 MiB object limit. The two canary boards were 10 KiB and
 41 KiB of JSON, comfortable, but a board past a few hundred KiB needs a rethink rather
 than a bigger file.
 
 This is an **operator** gap, not a Grafana one. `spec.oci` arrived on `GrafanaDashboard`
 in 5.24; `GrafanaManifest` never inherited that family of fields, and no open issue on
-the operator repo asks for it. Do not plan around it appearing.
+the operator repo asked for it when this was measured. Do not plan around it appearing.
 
 ### OCI is still in the picture, one layer up
 
@@ -302,9 +303,8 @@ canary: six minutes of `HealthCheckFailed`.
 
 Listing the folder first inside one kustomization is **not** a guarantee. Kustomize
 ordering is not apply ordering for independent controllers. Only `dependsOn` between two
-Flux Kustomizations is. The three canary resources here sit in one kustomization because
-they arrive in a single apply; if they ever split into waves, the dashboards wave must
-`dependsOn` the folder wave.
+Flux Kustomizations is. The platform therefore applies the folders and the
+dashboards as two waves, and the dashboards wave has `dependsOn` on the folder wave.
 
 One more Flux detail: `GrafanaManifest` reports `ManifestSynchronized`, not the `Ready`
 condition kstatus expects, so any Kustomization gating on it needs the
@@ -328,7 +328,7 @@ Dashboard.dashboard.grafana.app "exp4-pgdog" is invalid:
 The union discrimination fails because the variable does not match any variant. Three
 defects, each one already hit and fixed on this platform by `obs-as-code`:
 
-| Field | What the repo emits today | What works | Why it matters |
+| Field | The defect | What works | Why it matters |
 |---|---|---|---|
 | `current` | `{"text":"","value":""}` | `{"text":"All","value":"$__all"}` | v2 serialises `current` with no `omitempty`, so an unset one becomes an empty string, and Grafana reads that as a **real selection**. `$var` expands to `""`. Measured: `namespace=~""` returned 0 points where `namespace=~".*"` returned 28 |
 | `query` | `{group:"", version:"v0", spec:null}`, expression only in `definition` | `spec: {qryType: 1, query: "label_values(...)", refId: "PrometheusVariableQueryEditor-VariableQuery"}` | a variable query is **not PromQL**. Put it in `expr` and the datasource answers `422: unsupported function "label_values"`; leave it only in `definition` and nothing reaches the datasource at all |
@@ -341,8 +341,8 @@ reaching for `expr` looks like the natural substitute. It is not.
 
 All three defects are fixed in `duynhlab/grafana-dashboards`, and a registry-wide
 conformance test asserts each of them across every board, so a regression fails the build
-rather than the cluster. All 18 boards now apply and read back through `/apis` on
-Grafana 13.2.0, query variables included.
+rather than the cluster. On Grafana 13.2.0 all 18 boards of that release applied and read
+back through `/apis`, query variables included.
 
 #### A fourth difference, a choice rather than a defect
 
@@ -357,16 +357,17 @@ what made every obs-as-code board render empty at v0.4.0.
 ## Reproducing any of this
 
 These commands create the Kind cluster `grafana-v2-lab`, install the operator and Grafana
-in it, apply a folder and a board, read the board back and delete the cluster.
+in it, apply a folder and a board from the pinned artifact, read the board back and delete
+the cluster.
 
 ```bash
 kind create cluster --name grafana-v2-lab
 helm upgrade --install grafana-operator \
   oci://ghcr.io/grafana/helm-charts/grafana-operator \
-  --version 5.25.0 -n monitoring --create-namespace --wait
+  --version 5.26.0 -n monitoring --create-namespace --wait
 
 # Grafana CR with the image pinned to what this platform runs, and the label
-# every instanceSelector in this repo binds to.
+# every instanceSelector on the platform binds to.
 kubectl apply -f - <<'EOF'
 apiVersion: grafana.integreatly.org/v1beta1
 kind: Grafana
@@ -377,7 +378,7 @@ spec:
     spec:
       template:
         spec:
-          containers: [{name: grafana, image: "grafana/grafana:13.2.0"}]
+          containers: [{name: grafana, image: "grafana/grafana:13.4.0"}]
 EOF
 kubectl wait --for=jsonpath='{.status.stage}'=complete grafana/grafana -n monitoring --timeout=7m
 kubectl wait --for=condition=Available deploy/grafana-deployment -n monitoring --timeout=7m
@@ -389,11 +390,12 @@ curl -s -u admin:admin http://127.0.0.1:3000/apis | jq -r '.groups[]
 
 # Apply a manifest, then READ IT BACK. The CR condition alone is not evidence —
 # that is the entire lesson of the 12.0.0 false green.
-kubectl apply -f kubernetes/infra/configs/observability/grafana/dashboards/grafana-manifest-as-code-folder.yaml
-kubectl apply -f kubernetes/infra/configs/observability/grafana/dashboards/grafana-manifest-temporal-worker-v2.yaml
+flux pull artifact oci://ghcr.io/duynhlab/grafana-dashboards-as-code:v0.10.0 --output /tmp/boards
+kubectl apply -n monitoring -f /tmp/boards/folders/grafanamanifest-observability-folder.yaml
+kubectl apply -n monitoring -f /tmp/boards/dashboards/grafanamanifest-temporal-worker.yaml
 kubectl get grafanamanifest -n monitoring
 curl -s -u admin:admin \
-  http://127.0.0.1:3000/apis/dashboard.grafana.app/v2/namespaces/default/dashboards/temporal-worker-v2 \
+  http://127.0.0.1:3000/apis/dashboard.grafana.app/v2/namespaces/default/dashboards/temporal-worker \
   | jq '{title: .spec.title, elements: (.spec.elements|length)}'
 
 kind delete cluster --name grafana-v2-lab
@@ -451,9 +453,8 @@ precisely so retiring this delivery would not lose it.
 
 ### Current state: the cutover is done
 
-The two canary boards that used to sit beside this file carried their spec **inline**,
-duplicating JSON that already lived in `duynhlab/grafana-dashboards`. That was always
-described here as deliberate and temporary. It is now finished.
+The two canary boards carried their spec **inline** in the platform repository, duplicating
+JSON that already lived in `duynhlab/grafana-dashboards`. That was temporary, and it is over.
 
 ```mermaid
 flowchart TB
@@ -461,7 +462,7 @@ flowchart TB
     T2 --> T3["OCIRepository + 2 Kustomizations<br/>folders, then dashboards"] --> T4["operator"] --> T5["Grafana 13"]
 ```
 
-All three upstream changes that section listed have landed:
+The cutover needed three changes in `duynhlab/grafana-dashboards`, and all have landed:
 
 1. **The query-variable builder is fixed.** The expression now sits in `query.spec` as
    `{qryType: 1, query, refId}` with the datasource plugin as `query.group`, `current`
@@ -471,7 +472,7 @@ All three upstream changes that section listed have landed:
 2. **`GrafanaManifest` resources are emitted**, with a `folder.grafana.app/v1` manifest
    per folder, and the `GrafanaDashboard` + `spec.oci` output is gone. Keeping it would
    have meant shipping a resource that 400s against its own boards. That repo's Kind e2e
-   now runs Grafana 13.2.0 and reads every board back through
+   runs a real Grafana and reads every board back through
    `/apis/dashboard.grafana.app/v2/...`, comparing title and element count, so the false
    green from [Why the classic resource cannot carry a v2 board](#why-the-classic-resource-cannot-carry-a-v2-board) cannot reappear.
 3. **It publishes from `main` and from `v*` tags**, so the platform repository pins a semver.
@@ -489,4 +490,4 @@ The boards now carry their real UIDs in their real folders.
 ## Related
 
 - [README.md](README.md): the dashboard inventory and the other delivery mechanisms
-- [datasources.md](datasources.md): the three prometheus-flavoured datasources and their uids
+- [datasources.md](datasources.md): the three metrics datasources and their uids

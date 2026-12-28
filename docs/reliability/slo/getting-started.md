@@ -82,7 +82,7 @@ minEvents: 10           # a burn-rate arm needs this many requests in its long w
 
 ## Metric discovery with OTLP push
 
-The 10 Go services and 2 workers do not expose an application `/metrics` endpoint for scraping. Each service's OpenTelemetry SDK **pushes** metrics via OTLP to the otel-collector, which forwards them to VMAgent's OTLP ingest and on to VMSingle. VMAgent relabels the OTLP resource attributes so the series carry `app` and `namespace`:
+The 11 Go services and 2 workers do not expose an application `/metrics` endpoint for scraping. Each service's OpenTelemetry SDK **pushes** metrics via OTLP to the otel-collector, which forwards them to VMAgent's OTLP ingest and on to VMSingle. VMAgent relabels the OTLP resource attributes so the series carry `app` and `namespace`:
 
 - `service_name` → `app`
 - `k8s_namespace_name` → `namespace`

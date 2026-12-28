@@ -6,19 +6,19 @@ verified: ""
 
 # Alert dashboard tools compared
 
-This page is a deep-dive comparison of the alert dashboard and receiver tools evaluated for the platform. It serves as a reference for future re-evaluation when requirements change. The decision date is March 2026 and the chosen tool is Karma.
+This page is a deep-dive comparison of the alert dashboard and receiver tools evaluated for the platform. It serves as a reference for future re-evaluation when requirements change. The decision date is March 2026 and the chosen tool is Karma. Versions, star counts and activity notes on this page are from that date.
 
 ## Tools evaluated
 
 Stack context: VictoriaMetrics (VMAlert + VMAlertmanager), local Kind cluster, GitOps via Flux.
 
-| Tool | Type | Language | License | Latest version | Active? |
+| Tool | Type | Language | License | Version in March 2026 | Active in March 2026? |
 |------|------|----------|---------|----------------|---------|
-| Karma | Alertmanager API dashboard | Go + TypeScript | Apache-2.0 | v0.131 (Mar 2026) | Very active |
+| Karma | Alertmanager API dashboard | Go + TypeScript | Apache-2.0 | v0.131 | Very active |
 | Alerta | Full alert aggregation platform | Python | Apache-2.0 | v9.0.4 (Sep 2024) | Slowing |
 | UAR | Webhook receiver + UI | Go | AGPL-3.0 | v1.2.0 | Small project |
-| Siren | Lightweight AM dashboard | TypeScript (Bun) | GPL-3.0 | v1.4.26 (Mar 2026) | Active, new |
-| Grafana built-in | Alerting tab (already deployed) | n/a | AGPL-2.0 | n/a | N/A |
+| Siren | Lightweight AM dashboard | TypeScript (Bun) | GPL-3.0 | v1.4.26 | Active, new |
+| Grafana built-in | Alerting tab (already deployed) | n/a | AGPL-3.0 | n/a | N/A |
 
 The repository and documentation of each tool are in [External references](#external-references).
 
@@ -59,8 +59,8 @@ The repository and documentation of each tool are in [External references](#exte
 
 **Key weaknesses:**
 
-- Wiremind Helm chart lags behind upstream (app v0.83 vs latest v0.131); deploy via raw manifest or pin image tag (the platform pins `ghcr.io/prymitive/karma:v0.131` via raw manifest)
-- Read-only for alert data (cannot acknowledge or assign alerts to team members)
+- The Wiremind Helm chart lagged behind upstream in March 2026 (app v0.83 vs v0.131), so the platform deploys a raw manifest with its own image pin (`kubernetes/infra/configs/observability/metrics/karma/deployment.yaml`)
+- Read-only for alert data: no assignment to team members, and its acknowledgement is a short silence, off by default
 
 **Production relevance:** High. Karma is what most SRE teams use alongside Alertmanager. Learning it translates directly to production work.
 
@@ -131,7 +131,7 @@ UAR is short for Uncomplicated Alert Receiver.
 
 **Key weaknesses:**
 
-- Very new project (Dec 2025, ~19 stars)
+- Very new project (started Dec 2025, about 19 stars in March 2026)
 - No silence management (read-only dashboard)
 - No Helm chart
 - GPL-3.0 license (copyleft)
@@ -141,7 +141,7 @@ UAR is short for Uncomplicated Alert Receiver.
 
 ### Grafana built-in (already deployed)
 
-**Architecture:** Already running in the cluster. VMSingle proxies `/api/v1/rules` and `/api/v1/alerts` to VMAlert via `vmalert.proxyURL`. Alerts appear as data-source-managed (read-only) rules in the Grafana Alerting tab.
+**Architecture:** Already running in the cluster. VMSingle proxies `/api/v1/rules` and `/api/v1/alerts` to VMAlert via `vmalert.proxyURL`. Alerts appear as data-source-managed (read-only) rules in the Grafana Alerting tab, through the prometheus-type datasource.
 
 **Key strengths:**
 
@@ -167,7 +167,7 @@ UAR is short for Uncomplicated Alert Receiver.
 3. **Production skill transfer.** Karma is the de facto standard Alertmanager dashboard in SRE teams. Learning it on a homelab translates directly to production work.
 4. **Lightweight.** Single stateless container, no database, single env var. Same complexity as UAR/Siren but with significantly more features.
 5. **Multi-instance ready.** When moving to production with HA Alertmanager (multiple replicas), Karma aggregates them automatically. This is a skill and architecture that scales.
-6. **Active maintenance.** v0.131 (Mar 2026), frequent releases, healthy community.
+6. **Active maintenance.** Frequent releases and a healthy community in March 2026.
 
 **Karma + Grafana complementary setup:**
 

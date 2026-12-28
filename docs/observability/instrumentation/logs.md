@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the log envelope, severity levels, event names and field policies for Go services and workers."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application logging
@@ -18,7 +18,8 @@ kubectl logs -n cart deployment/cart --tail=50
 
 ### Log output format
 
-Canonical access-log line (middleware-owned summary, as emitted by `httpmw.Logging`):
+Canonical access-log line (middleware-owned summary, as emitted by `httpmw.Logging`;
+sample of 2026-09-24, when `httpmw` was at v0.2.0):
 
 ```json
 {"timestamp":"2026-09-24T02:12:04.455Z","level":"info","caller":"httpmw@v0.2.0/logging.go:144","message":"HTTP request","http.request.method":"GET","http.route":"/order/v1/private/orders","http.response.status_code":200,"trace_id":"94c290a2e22a985f6f9fa2337e476443","span_id":"5b8efff798038103"}
@@ -86,7 +87,6 @@ interpreting exported JSON `level` values:
 
 | Level Name | Value | Description |
 |------------|-------|-------------|
-| **panic** | 5 | System crash (unrecoverable error) |
 | **fatal** | 4 | System exit (critical error) |
 | **error** | 3 | Runtime errors (system continues) |
 | **warn** | 2 | Warnings (potential issues) |
@@ -102,7 +102,6 @@ adapters were removed from `duynhlab/pkg` the same day.
 
 | User Standard | `slogx` (`slog.Level`) |
 |----------------|------------------------|
-| panic (5) | N/A (the facade has no panic method) |
 | fatal (4) | `slogx.LevelFatal` (12), written only by `Logger.Fatal` |
 | error (3) | `slog.LevelError` (8) |
 | warn (2) | `slog.LevelWarn` (4) |
@@ -110,9 +109,10 @@ adapters were removed from `duynhlab/pkg` the same day.
 | debug (0) | `slog.LevelDebug` (-4) |
 | trace (-1) | `slogx.LevelTrace` (-8) |
 
+There is no panic level: `httpmw.Recovery` logs a recovered handler panic at `error`.
 `fatal` is a **logger method** (`logger.Fatal`) for process bootstrap failures. It is
 not a valid `LOG_LEVEL` value. `trace` is accepted by the facade for local
-investigation; service config validation admits only the four runtime values below.
+investigation; where a service validates its config, only the four runtime values below pass.
 
 ### Runtime configuration (`LOG_LEVEL`)
 
@@ -127,8 +127,8 @@ What operators and config validation actually accept:
 
 **Kubernetes / service config** (`kubernetes/apps/`, each `*-service/config/config.go`):
 
-- Fleet-wide: `LOG_LEVEL: "info"`, `LOG_FORMAT: "json"`
-- Config validation: `validLogLevels = ["debug", "info", "warn", "error"]`
+- Fleet-wide: `LOG_LEVEL: "info"`
+- Config validation: `validLogLevels = ["debug", "info", "warn", "error"]`. analytics-service does not validate the value and relies on the facade's default.
 
 **Wiring contract:**
 
@@ -218,8 +218,8 @@ carries it as a bounded value from the listed set; that is the same key ADR-075 
 on a span for a business rejection.
 
 The registry in `duynhlab/pkg` (`semconv/`, ADR-076) declares the same 19 names;
-`make semconv-catalog-check` (CI) fails when this table and the registry's generated
-catalog disagree on a name, class, attribute set or owner.
+`npm run docs:events` (also a CI step of this site) fails when this table and the
+registry's generated catalog disagree on a name, class, attribute set or owner.
 
 | Class | Event | Emitted at | Attributes | Owner |
 |---|---|---|---|---|
@@ -306,7 +306,7 @@ HTTP and gRPC middleware own **one request/RPC summary record** per call.
 Handlers must not also write generic `logger.Info("HTTP request", …)` unless
 they are logging a separate domain event.
 
-**Access-log field schema (as built: `pkg/httpmw` v0.2.0, `pkg/grpcx` v0.37.0):**
+**Access-log field schema (as built: `pkg/httpmw` v0.5.0, `pkg/grpcx` v0.39.0):**
 
 | Field | Notes |
 |-------|-------|
@@ -324,7 +324,7 @@ address or duration: they leak identifiers or personal data per the
 [data policy](./README.md#cross-signal-data-and-privacy-policy), and the span
 and the RED histogram already measure duration. See [tracing.md](./tracing.md) for
 the span attributes and
-[api.md § Deadlines, retries, and health](../../services/communication.md#deadlines-retries-and-health)
+[communication.md § Deadlines, retries, and health](../../services/communication.md#deadlines-retries-and-health)
 for probe filtering.
 
 Level policy: HTTP logs `error` for status ≥ 500, `warn` for 400–499, else
@@ -336,8 +336,8 @@ the **status-code class** (pkg ≥ v0.31.0, verbatim from go-grpc-middleware's
 `PermissionDenied`, `ResourceExhausted`, `FailedPrecondition`, `Aborted`,
 `OutOfRange`, `Unavailable`), faults at `error` (`Unknown`, `Unimplemented`,
 `Internal`, `DataLoss`; unknown codes default to `error`). This is as-built:
-every service except user pins `pkg/grpcx v0.37.0`; eight of them serve gRPC
-(not user, not checkout, which uses grpcx only as a client). HTTP
+every service except user and analytics pins `pkg/grpcx` v0.39.0, and all of those
+serve gRPC except checkout, which uses grpcx only as a client. HTTP
 messages are `HTTP request`, gRPC messages are `gRPC request`.
 
 **Probe filtering (contract):** no routine successful health/readiness probe
@@ -359,7 +359,7 @@ the final request/RPC summary.
 
 Full rules: [Application observability § Error ownership](./README.md#error-ownership).
 
-**Error shape (as built, `logger/slogx` v0.3.0).**
+**Error shape (as built, since `logger/slogx` v0.3.0).**
 `slogx.Err(err)` is the one error shape: `error.type` carries the concrete Go type of
 the deepest cause that is not a standard-library wrapper, and `exception.message` the
 redacted, bounded text (the upstream conventions deprecated `error.message`, so the

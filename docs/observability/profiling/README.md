@@ -35,9 +35,8 @@ linked from traces: one click from a span, or by service and time window.
   the old `emptyDir`). The metastore is PVC-backed.
 - **Share one identity.** `OTEL_SERVICE_NAME` ties profiles to the same service's traces,
   logs, and metrics.
-- **Budget overhead.** Profiling is sampling-based, with low, constant overhead, and safe
-  to leave on everywhere. It is enabled continuously here: measure CPU and
-  memory impact against the [application budget](../instrumentation/profiling.md#runtime-overhead)
+- **Budget overhead.** Profiling is sampling-based and is enabled continuously here.
+  Its overhead has not been benchmarked on this platform: measure CPU and memory impact against the [application budget](../instrumentation/profiling.md#runtime-overhead)
   before claiming it is negligible for a workload.
 
 ## How it works
@@ -53,7 +52,7 @@ make it an observability signal rather than a debugging session:
 - **Metadata**: every profile is tagged with labels (`service_name`, namespace,
   environment, version), so you slice and compare the way you would a Prometheus query.
 
-It is designed to run **always-on in production** at low overhead, turning "profile when
+It is designed to run **always-on in production**, turning "profile when
 something breaks" into "the profile is already there when something breaks."
 
 The client side is in [Application profiling](../instrumentation/profiling.md): the
@@ -67,7 +66,7 @@ Pyroscope server every 15s. There is no scrape and no sidecar agent.
 
 ```mermaid
 flowchart LR
-    subgraph svc[10 Go services + 2 workers + mockpay]
+    subgraph svc[Go services + 2 workers + mockpay]
       SDK["obsx.SetupProfiling<br/>pyroscope-go SDK"]
     end
     SDK -- "push pprof / 15s<br/>(service_name + labels)" --> PYRO["Pyroscope :4040<br/>(ns monitoring, single-binary)"]
@@ -119,7 +118,7 @@ that API costs only the profile link; row C17 of the local-stack gate probes it.
 
 The link queries `process_cpu` for `service_name` with the span's
 `pyroscope.profile.id` as span selector. Grafana shows the button only on spans that
-carry `pyroscope.profile.id`: the root server span of the eight non-Temporal services.
+carry `pyroscope.profile.id`: the root server span of the non-Temporal services and of `mockpay`.
 The four Temporal identities (`order`, `order-worker`, `checkout`, `checkout-worker`)
 and the memory, goroutine, mutex and block profiles need a pivot by hand. Both
 procedures are in [Investigate profiles](investigate-profiles.md).
@@ -144,7 +143,7 @@ Verified inventory of the actual deployment:
 | **Self-monitoring** | `serviceMonitor.enabled: true`; `PyroscopeDown` alert: `up{job=~".*pyroscope.*"} == 0` for 5m |
 | **Resources** | requests `100m` / `256Mi`, limit `512Mi` |
 | **Access** | Grafana datasource `Pyroscope` (`uid: pyroscope`, type `grafana-pyroscope-datasource`, `http://pyroscope.monitoring.svc.cluster.local:4040`); the `pyroscope` HTTPRoute `pyroscope.duynh.me` |
-| **Client** | `obsx.SetupProfiling()` (`duynhlab/pkg`, `pyroscope-go` SDK, push model) in all 10 services + both workers; **on by default** (`PROFILING_ENABLED=true`, `PYROSCOPE_ENDPOINT=http://pyroscope.monitoring.svc.cluster.local:4040`), in the cluster **and** in local-stack (`PROFILING_ENABLED=true`) |
+| **Client** | `obsx.SetupProfiling()` (`duynhlab/pkg`, `pyroscope-go` SDK, push model) in every Go service, both workers and `mockpay`; **on by default** (`PROFILING_ENABLED=true`, `PYROSCOPE_ENDPOINT=http://pyroscope.monitoring.svc.cluster.local:4040`), in the cluster **and** in local-stack (`PROFILING_ENABLED=true`) |
 | **local-stack** | `grafana/pyroscope:2.5.1` container + Grafana Pyroscope datasource; `PROFILING_ENABLED: "true"` in the `x-svc-env` anchor; storage is a named volume (`pyroscope-data`, removed by `down -v`), no S3, default 31d retention. Series carry only `service_name` and `deployment_environment=local`: compose sets no `service.namespace` or `service.version` (measured 2026-12-15) |
 | **Correlation** | Per-span `pyroscope.profile.id` (`otel-profiling-go`) + matching `service_name` label. One-click **Profiles for this span** through the `victoriatraces-tempo` datasource (VictoriaTraces' Tempo API): see [Trace correlation](#trace-correlation-platform) |
 
@@ -178,7 +177,7 @@ storage, a persistent metastore, PSS-restricted security, and self-monitoring.
 | History | Only "now" | Query any point in the 7d window |
 | Context | Bare profile | Labelled (`service_name`, ns, env, version) |
 | Correlation | Manual | One click from a span (span selector), labels match traces |
-| Prod use | Risky / manual | Designed for it, low overhead |
+| Prod use | Risky / manual | Designed for it; overhead not benchmarked here |
 
 ### eBPF auto-instrumentation
 
@@ -191,7 +190,7 @@ The platform uses SDK push.
 | Code change | Yes (one helper) | Zero |
 | Fit here | Yes: Go-only fleet, already wired via `obsx` | Better for polyglot / unowned binaries |
 
-**ClickHouse needs neither.** The one non-Go server on the platform ships its own
+**ClickHouse needs neither.** It is a C++ server that ships its own
 sampling profiler, writing per-`query_id` CPU and memory stacks to
 `system.trace_log`. An eBPF agent cannot give that attribution. How to read it:
 [Profiling ClickHouse](../../databases/clickhouse/profiling.md).

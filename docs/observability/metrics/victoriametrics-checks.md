@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Check the operator, the CRDs, the scrape targets and the alerting rules, query a metric, and fix the known errors of the VictoriaMetrics stack."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Check the VictoriaMetrics operator stack
@@ -17,7 +17,7 @@ Check that the operator, its custom resources, the scrape targets and the alerti
 kubectl get pods -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator
 
 # All VM custom resources
-kubectl get vmsingles,vmagents,vmalerts,vmalertmanagers,vlsingles -n monitoring
+kubectl get vmsingles,vmagents,vmalerts,vmalertmanagers,vlsingles,vtsingles -n monitoring
 
 # Auto-converted resources (created by VM Operator from Prometheus CRDs)
 kubectl get vmservicescrapes -A
@@ -78,8 +78,11 @@ kubectl port-forward -n monitoring svc/vmsingle-victoria-metrics 8428:8428
 
 # Query via curl
 curl -s 'http://localhost:8428/api/v1/query' \
-  --data-urlencode 'query=go_goroutine_count{app!=""}' | jq .   # app liveness: OTLP push has no up{}; see D-4 heartbeat
+  --data-urlencode 'query=go_goroutine_count{app!=""}' | jq .   # app liveness: OTLP push has no up{}
 ```
+
+The query reads the heartbeat that replaces `up` for the services
+([Availability: the heartbeat, not `up`](metrics-apps.md#availability-the-heartbeat-not-up)).
 
 Log queries and VLSingle verification: [VictoriaLogs § Verification](../logging/victorialogs.md#verification).
 
@@ -129,7 +132,7 @@ kubectl logs -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator
 # Check operator logs for conversion activity
 kubectl logs -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator | grep -i convert
 
-# Verify converter is enabled
+# Verify converter is enabled (when it is off, VM_ENABLEDPROMETHEUSCONVERTER_* are "false")
 kubectl get deployment -n monitoring -l app.kubernetes.io/name=victoria-metrics-operator \
   -o jsonpath='{.items[0].spec.template.spec.containers[0].env}' | jq .
 ```
@@ -149,7 +152,7 @@ kubectl port-forward -n monitoring svc/vmagent-victoria-metrics 8429:8429
 
 **Symptom**: The Flux `controllers-local` Kustomization never becomes Ready.
 
-**Cause**: One of the health checks is failing. Check which HelmRelease is not ready:
+**Cause**: The Kustomization waits for every object that it applies, and one of them is not ready. It is usually a HelmRelease:
 
 ```bash
 flux get helmreleases -A

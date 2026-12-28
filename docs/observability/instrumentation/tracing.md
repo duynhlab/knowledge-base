@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the tracing contract for Go services and workers: sampling, request filtering, propagation, baggage, span naming and span helpers."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application tracing
@@ -25,14 +25,14 @@ The RFC-0031 tracing contract:
   production cluster), the Kind overlay 100, local-stack 100, and the services'
   `OTEL_SAMPLE_RATE` `0.1` (cluster) / `1.0` (local-stack), which only governs traces a
   service starts itself.
-- **Span kinds**, in `pkg/obsx` (v0.45.0): `obsx.StartSpan` opens `INTERNAL`
+- **Span kinds**, in `pkg/obsx` (every service pins v0.49.0): `obsx.StartSpan` opens `INTERNAL`
   spans by default (`SERVER` belongs to `httpmw`/`grpcx`, `CLIENT` to the instrumented
   adapters, `PRODUCER`/`CONSUMER` to the Temporal integration).
-- **Errors and outcomes**, in the same version: `obsx.RecordError` sets
+- **Errors and outcomes**, in `pkg/obsx` since v0.43.0: `obsx.RecordError` sets
   Error status, the semconv `error.type` and an `exception` event whose message is
   bounded to 256 bytes. `obsx.RecordOutcome` stamps a bounded business outcome and
   leaves the status unset.
-- **Propagation**, in the same version: the W3C propagator is installed whether or not tracing is enabled.
+- **Propagation**: `pkg/obsx` installs the W3C propagator whether or not tracing is enabled (since v0.41.0).
 - **Application baggage is default-deny**: no service sets any, the one
   approved key is `k6.test_run_id` (sent by the k6 suites), and a new key needs
   review.
@@ -63,7 +63,7 @@ env:
 | `OTEL_COLLECTOR_ENDPOINT` | `otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318` | OTel Collector OTLP HTTP endpoint |
 | `OTEL_SAMPLE_RATE` | `0.1` (10%) | Trace sampling rate (0.0–1.0), wrapped in `ParentBased` |
 | `TRACING_ENABLED` | `true` | Per-service traces kill switch |
-| `ENV` | `production` | Environment label; **does not** auto-adjust sampling |
+| `DEPLOYMENT_ENVIRONMENT` | `production` in the manifests | Environment label (`deployment.environment.name`); **does not** auto-adjust sampling |
 
 Full env table: [Application observability § Environment variables](./README.md#environment-variables).
 
@@ -71,17 +71,17 @@ Full env table: [Application observability § Environment variables](./README.md
 
 Configured inside `obsx.SetupObservability` as `ParentBased(TraceIDRatioBased(rate))`:
 
-- **Production (cluster):** **50%** head sampling at the edge. The edge is the root, so that is what governs any request it proxies. Services keep `OTEL_SAMPLE_RATE=0.1`, which applies only to traces a service starts itself. Roughly **half** the storage of full sampling.
+- **Production (base manifest):** **50%** head sampling at the edge. The edge is the root, so that is what governs any request it proxies. No cluster runs this value today: the Kind overlay sets 100%. Services keep `OTEL_SAMPLE_RATE=0.1`, which applies only to traces a service starts itself. Roughly **half** the storage of full sampling.
 - **Local-stack:** `OTEL_SAMPLE_RATE=1.0` for complete demo traces.
-- **No ENV auto-mapping:** set `OTEL_SAMPLE_RATE` explicitly per environment.
+- **No environment auto-mapping:** set `OTEL_SAMPLE_RATE` explicitly per environment.
 
 | Environment | Recommended rate | Use case |
 |-------------|------------------|----------|
 | Production (edge, baseline) | 50% | Half the volume of full sampling, and the edge decides for the whole trace |
-| Staging | 50% | More coverage for testing |
-| Development / local-stack | 100% | Full debugging visibility |
+| Staging (no such cluster today) | 50% | Same coverage as production |
+| Kind / local-stack | 100% | Full debugging visibility |
 
-When a service receives a sampled remote parent, it **always honours** the parent's decision (`AlwaysOn` / `AlwaysOff`). Platform sampling narrative: [OpenTelemetry (platform) § Sampling](../opentelemetry/README.md#sampling).
+A service **always honours** a remote parent's decision: a sampled parent means the span is recorded (`AlwaysOn`), an unsampled one means it is not (`AlwaysOff`). Platform sampling narrative: [OpenTelemetry (platform) § Sampling](../opentelemetry/README.md#sampling).
 
 ### Request filtering (automatic)
 
@@ -110,8 +110,8 @@ service never registered should be visible. The prefix match this replaced also
 swallowed anything merely *starting* with a listed value (a route named
 `/healthy-users` was untraceable); that is gone.
 
-This is the running behaviour: the nine services with an HTTP API mount
-`httpmw.Tracing` (`httpmw` v0.2.0) and the per-service copies are gone.
+This is the running behaviour: every service with a public HTTP API mounts
+`httpmw.Tracing` (`httpmw` v0.5.0) and the per-service copies are gone.
 inventory-service mounts `httpmw.Logging` and `httpmw.Recovery` on its HTTP
 listener but not `httpmw.Tracing`, so its Backoffice HTTP requests produce no
 HTTP server span; its gRPC surface is traced through `pkg/grpcx`.
@@ -126,8 +126,8 @@ gRPC health and reflection RPCs are filtered by `pkg/grpcx`.
 
 Services accept and propagate W3C Trace Context (`traceparent`). `pkg/obsx`
 installs the propagator even when `TRACING_ENABLED=false`, so a service with
-tracing off still forwards the trace it received. This is verified on Kind with
-product-service switched off: the trace kept the edge, inventory and review
+tracing off still forwards the trace it received. This was verified on Kind on
+2026-09-24 with tracing switched off in product-service: the trace kept the edge, inventory and review
 spans, and product's log records carried the trace id (details in
 [Application observability § Trace-ID propagation](./README.md#trace-id-propagation)). The edge speaks
 W3C natively: Envoy starts a span for every request it accepts and sends
@@ -157,9 +157,10 @@ Rules when a use case is approved:
 - Unlike span attributes (retrospective), baggage is readable **at runtime**
   by downstream services. The legitimate use case is steering behavior
   (feature flags, A/B variant) without a shared metadata store.
-- **Security:** baggage is attached to outbound calls indiscriminately,
-  including third-party HTTP calls. Never put PII, tokens, or secrets in it,
-  and strip keys before calling external providers.
+- **Security:** the propagator attaches baggage to every instrumented outbound
+  call. Never put PII, tokens, or secrets in it. Call external providers through
+  `httpmw.Transport`, which drops it; a client built any other way must strip
+  the keys itself.
 
 The platform default remains **no application baggage**: new baggage keys
 require review because they propagate across every downstream hop and add
@@ -172,7 +173,7 @@ Approved keys:
 | `k6.test_run_id` | the k6 suites (`scripts/k6/lib/http.js`), one value per `make` run | `httpmw.Tracing` and `grpcx.NewServer` copy it into the `k6_test_run_id` profile label when `PROFILING_K6_RUN_LABEL=true` (local-stack, Kind); not copied to spans or logs | [ADR-074](../../decisions/adr/ADR-074-continuous-profiling-contract/) (2026-12-15 amendment) |
 
 `httpmw.Transport`, the client for third-party providers, drops **every**
-baggage member before the request leaves the platform (`httpmw` v0.5.0), so no
+baggage member before the request leaves the platform (since `httpmw` v0.5.0), so no
 key reaches the `mockpay` provider whatever a caller set.
 
 ## Automatic instrumentation
@@ -228,9 +229,8 @@ high-cardinality attributes and are added only when operationally justified.
 
 ### Helper functions
 
-The helpers are `pkg/obsx` (`obsx/v0.45.0`). They touch only the OTel API, so a
-gRPC-only service uses them without a web framework; signatures verified
-2026-09-24:
+The helpers are in `pkg/obsx`. They touch only the OTel API, so a
+gRPC-only service uses them without a web framework:
 
 ```go
 // The instrumentation scope is the PACKAGE PATH of the code creating the span,
@@ -339,7 +339,7 @@ Full worker rules: [Application observability § Worker and Temporal instrumenta
 | Practice | Why | Implementation |
 |----------|-----|----------------|
 | Sample at the edge, honour the parent | The edge starts the root span, so its `samplingRate` governs the whole trace; a service's own rate applies only to traces it starts itself | Base manifest `samplingRate: 50` (inherited by a future production cluster; the Kind overlay applies 100), services `OTEL_SAMPLE_RATE=0.1` |
-| Auto-filter health checks | Reduce noise 30–40% | `httpmw.DefaultSkipRoutes` |
+| Auto-filter health checks | Probe traffic says nothing about the domain | `httpmw.DefaultSkipRoutes` |
 | Distinguish business vs infra errors | Avoid alert noise | See [Errors](#errors) |
 | Graceful shutdown | Zero lost spans on rollout | Bounded `obs.Shutdown()` on exit |
 | Correlate with logs | Jump trace ↔ logs via `trace_id` | Tracing before logging middleware |
@@ -381,8 +381,8 @@ can be joined to `otel_logs` on `trace_id`. Details:
 [Application logging](./logs.md), [Tracing (platform)](../tracing/README.md).
 
 VictoriaMetrics stores no exemplars, so there is no metric → trace jump. Span →
-profile is one click: eight services put `pyroscope.profile.id` on the root
-server span (not order, order-worker, checkout or checkout-worker), and the
+profile is one click: every service puts `pyroscope.profile.id` on the root
+server span (except order, order-worker, checkout or checkout-worker), and the
 VictoriaTraces (Tempo API) datasource turns it into **Profiles for this span**. See
 [Profiling (platform) § Trace correlation](../profiling/README.md#trace-correlation-platform).
 

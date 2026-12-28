@@ -19,7 +19,7 @@ flowchart TB
     Edge["Envoy Gateway edge<br/>root span + W3C traceparent"]
 
     subgraph workloads["Instrumented workloads"]
-        Services["10 Go services<br/>otelgin + otelgrpc"]
+        Services["Go services<br/>otelgin + otelgrpc"]
         Workers["order-worker<br/>checkout-worker"]
     end
     Temporal["Temporal Server<br/>workflow + task queues"]
@@ -27,7 +27,7 @@ flowchart TB
 
     subgraph collectorNode["OpenTelemetry Collector fan-out"]
         Receiver[/"OTLP receiver<br/>HTTP :4318 · gRPC :4317"/]
-        Processors[/"memory_limiter<br/>batch"/]
+        Processors[/"memory_limiter<br/>transform/privacy<br/>batch"/]
         SpanMetrics[/"span_metrics connector<br/>spans in → metrics out"/]
         Receiver --> Processors
         Processors --> SpanMetrics
@@ -37,6 +37,7 @@ flowchart TB
         VT[("VictoriaTraces<br/>VTSingle · 7d · fast path")]
         CH[("ClickHouse<br/>otel_traces · 90d OLAP")]
     end
+    VMA[/"vmagent :8429"/]
     VM[("VictoriaMetrics<br/>spanmetrics_* series")]
 
     Grafana{{"Grafana"}}
@@ -50,7 +51,7 @@ flowchart TB
     Services & Workers -->|"OTLP application spans"| Receiver
     Processors -->|"OTLP/HTTP :10428"| VT
     Processors -->|"native TCP :9000"| CH
-    SpanMetrics -->|"remote_write"| VM
+    SpanMetrics -->|"remote_write"| VMA --> VM
     VT --> Grafana
     CH --> Grafana
     VM --> Grafana
@@ -66,7 +67,7 @@ flowchart TB
     class Client,Edge edge;
     class Services service;
     class Workers worker;
-    class Receiver,Processors,SpanMetrics collector;
+    class Receiver,Processors,SpanMetrics,VMA collector;
     class VT trace;
     class CH data;
     class VM metric;
@@ -85,9 +86,9 @@ behavior that makes this reliable.
 
 - **Technology**: `EnvoyProxy.spec.telemetry.tracing`: native Envoy tracing, no plugin
 - **Enabled by**: the `platform` GatewayClass's `parametersRef`. The cluster `EnvoyProxy` CR sets `samplingRate: 50`, **planned**: every environment that runs this CR overrides it, so the baseline has never been the live value. The local-stack overlay patches `samplingRate: 100` (verified in local-stack)
-- **Export**: OTLP **gRPC** to the collector on `:4317`. The tracing provider speaks gRPC only, unlike the app SDKs which export over OTLP HTTP `:4318`; `service.name` is derived as `<gateway>.<namespace>` (locally `platform.envoy-gateway-system`)
+- **Export**: OTLP **gRPC** to the collector on `:4317`. The tracing provider speaks gRPC only, unlike the app SDKs which export over OTLP HTTP `:4318`; `service.name` is derived as `<gateway>.<namespace>` (`platform.envoy-gateway` in the cluster, `platform.envoy-gateway-system` in local-stack)
 - **Role**: opens the **root request span** for every proxied call and propagates the W3C `traceparent` downstream, so the trace starts at the edge instead of the first service. Envoy's sampler is `ParentBased`, so an inbound sampled `traceparent` is always honored regardless of `samplingRate`
-- **Logs**: since [ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/) the edge has **two** access-log sinks: `File` to stdout (so `kubectl logs` works) and `OpenTelemetry` to the collector on `:4317`, which is how edge logs reach VictoriaLogs *and* ClickHouse. Vector no longer tails the Envoy pods; the `platform.duynhlab.dev/otlp-logs=true` label on them is what stops it (see [../logging/README.md](../logging/README.md))
+- **Logs**: since [ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/) the edge has **two** access-log sinks: `File` to stdout (so `kubectl logs` works) and `OpenTelemetry` to the collector on `:4317`, which stores them in ClickHouse only ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)). The `platform.duynhlab.dev/otlp-logs=true` label on the Envoy pods keeps Vector's general pod source off them; a dedicated Vector source ships the proxy's *runtime* logs to VictoriaLogs (see [../logging/README.md](../logging/README.md))
 - **Config**: the cluster `EnvoyProxy` CR; the local-stack overlay is its local mirror (files in [On this platform](#on-this-platform))
 
 **1. Microservices (SDK Approach)**
@@ -95,15 +96,15 @@ behavior that makes this reliable.
 - **Technology**: Go OpenTelemetry SDK
 - **Export Protocol**: OTLP HTTP
 - **Endpoint**: `otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318`
-- **Sampling**: `ParentBased(TraceIDRatioBased)`, ratio 10% (prod default; dev sets `OTEL_SAMPLE_RATE=1.0` explicitly)
+- **Sampling**: `ParentBased(TraceIDRatioBased)`, ratio 10% in the cluster manifests, Kind included; local-stack sets `OTEL_SAMPLE_RATE=1.0`. The ratio applies only to a trace that starts in the service
 - **Implementation**: `pkg/obsx.SetupObservability()`: one call in each service's `main()` wires the `TracerProvider` + W3C propagator; `otelgin`/`otelgrpc` create the spans (no per-repo `middleware/tracing.go`)
 
 **2. OpenTelemetry Collector**
 
-- **Deployment**: Kubernetes Deployment (1 replica, scalable)
-- **Function**: Fan-out layer: a `traces` pipeline distributing to **two** sinks (plus the `span_metrics` connector), and a `logs` pipeline going to **two** (fleet-wide app `otelzap` tee → VictoriaLogs *and* ClickHouse `otel_logs`). The edge's access log joins that same `logs` pipeline since [ADR-060](../../decisions/adr/ADR-060-envoy-access-log-transport/)
+- **Deployment**: Kubernetes Deployment, 1 replica
+- **Function**: Fan-out layer: a `traces` pipeline distributing to **two** sinks (plus the `span_metrics` connector), and logs pipelines that send application logs to **two** stores (VictoriaLogs *and* ClickHouse `otel_logs`). The edge's access log arrives on the same receiver, but a filter keeps it out of VictoriaLogs ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/))
 - **Configuration**: the collector manifest (file in [On this platform](#on-this-platform))
-- **Ports**: 4317 (gRPC), 4318 (HTTP), 8888 (metrics)
+- **Ports**: 4317 (gRPC), 4318 (HTTP), 4319 (Vector-only HTTP), 8888 (metrics)
 
 **3. VictoriaTraces (fast path)**: `VTSingle` CR, VictoriaMetrics Operator
 
@@ -112,7 +113,8 @@ behavior that makes this reliable.
 - **Query**: Grafana, through the **Jaeger datasource type** pointed at
   `/select/jaeger`. The Jaeger *deployment* is gone, its *query API* is what
   VictoriaTraces speaks. Also queryable with LogsQL, and a Tempo-compatible API
-  exists at `/select/tempo` (upstream **experimental**, not what our datasource uses)
+  exists at `/select/tempo` (upstream **experimental**); a second datasource uses it
+  for the [trace-to-profile link](../profiling/README.md#trace-correlation-platform)
 - **Service graph**: `-servicegraph.enableTask=true` turns on the background task
   behind `/select/jaeger/api/dependencies`. It runs on a 1-minute interval with a
   1-minute lookbehind and is **not retroactive**: enabling it does not build a
@@ -147,8 +149,8 @@ flowchart LR
     class L service;
 ```
 
-**Verified:** local-stack (Envoy Gateway standalone, `samplingRate: 100`) links
-**100%** of proxied requests edge→service. Service-to-service hops (the order
+**Verified:** the local-stack gate (Envoy Gateway standalone, `samplingRate: 100`)
+checks that proxied requests link edge→service. Service-to-service hops (the order
 saga over gRPC) already link, confirming the service-side W3C propagator works:
 no service change was needed.
 
@@ -162,10 +164,10 @@ Kong rather than chosen. Each service wraps its ratio in
 `obsx.SetupObservability`), and so does the edge's own sampler. Both honour
 whichever `traceparent.sampled` flag reaches them: a sampled remote parent →
 keep, an unsampled one → drop. A service's own ratio therefore only applies
-when it is itself the root of a trace. This guarantees *sampling
-completeness* (a trace the edge keeps is kept whole downstream regardless of
-any per-service rate drift) on top of the edge's native `traceparent`
-propagation.
+when it is itself the root of a trace. This makes the *sampling decision* complete (every hop downstream follows the
+edge regardless of any per-service rate drift) on top of the edge's native
+`traceparent` propagation. A missing export or an uninstrumented hop can still
+leave a hole in a stored trace.
 
 ### Trace lifecycle
 
@@ -176,7 +178,7 @@ propagation.
 4. **Span ends** and queued for export
 5. **Batch export** every 5 seconds (or when batch full)
 6. **OTLP HTTP** sent to OTel Collector
-7. **Collector processes** (memory limit, batch)
+7. **Collector processes** (memory limit, privacy deny list, batch)
 8. **Fan-out** to VictoriaTraces (OTLP HTTP) and ClickHouse (`otel_traces`), two sinks, while the `span_metrics` connector derives RED metrics from the same spans
 9. **Backends store** traces
 10. **Query** in Grafana: VictoriaTraces via the Jaeger datasource type, ClickHouse via SQL
@@ -186,20 +188,23 @@ propagation.
 **Current:** `ParentBased(TraceIDRatioBased(OTEL_SAMPLE_RATE))`: the root decides
 by ratio, downstream honours the parent.
 
-- **Production**: `OTEL_SAMPLE_RATE=0.1` (10%; the SDK default when unset)
-- **Development**: `OTEL_SAMPLE_RATE=1.0` set explicitly (e.g. `local-stack`). There
-  is no automatic ENV-based adjustment; the ratio is exactly `OTEL_SAMPLE_RATE`.
+- **Edge traffic**: the edge is the root, so its `samplingRate` decides. The ratio of a
+  service has no effect on these traces.
+- **Traces that start in a service** (background work): `OTEL_SAMPLE_RATE=0.1` in the
+  cluster manifests, Kind included (10%, also the `obsx` default when unset), and `1.0`
+  in `local-stack`. There is no automatic ENV-based adjustment; the ratio is exactly
+  `OTEL_SAMPLE_RATE`.
 
 **Rationale:**
 
 - Reduces storage and processing overhead
 - Still captures representative sample
-- `ParentBased` keeps sampled traces whole across services (no torn traces)
+- `ParentBased` gives every service the same decision for one trace
 
 **Future Improvements:**
 
 - Adaptive sampling based on error rate
-- Head-based sampling in collector
+- Head-based sampling in collector (probabilistic, on top of the edge decision)
 - Tail-based sampling for errors
 
 ## Why two backends?
@@ -268,19 +273,19 @@ root of a trace.
 
 ### Microservices configuration
 
-All microservices use consistent configuration via Helm values:
+All microservices use consistent configuration through the domain ResourceSets (shortened):
 
 ```yaml
 # kubernetes/apps/domains/*-rs.yaml (env section, per service)
 env:
   - name: OTEL_COLLECTOR_ENDPOINT
-    value: "otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318"
+    value: << index inputs "otel_endpoint" | default "otel-collector-opentelemetry-collector.monitoring.svc.cluster.local:4318" >>
   - name: OTEL_SAMPLE_RATE
-    value: "0.1"  # 10% sampling
+    value: "0.1"  # 10%, only for traces that start in this service
   - name: OTEL_SERVICE_NAME
     value: << inputs.name >>  # authoritative service.name
   - name: TRACING_ENABLED
-    value: "true"
+    value: << index inputs "tracing_enabled" | default "true" | quote >>
 ```
 
 **Key Points:**
@@ -295,10 +300,12 @@ The deployed pipelines of the collector:
 
 | Pipeline | Processors | Exporters |
 |----------|------------|-----------|
-| `traces` | `memory_limiter` → `batch` | VictoriaTraces (OTLP HTTP `:10428`) · ClickHouse `otel_traces` · **`span_metrics` connector** |
-| `logs` | `memory_limiter` → `batch` | VictoriaLogs (OTLP HTTP `:9428`) · **ClickHouse** `otel_logs` |
-| `metrics` | `memory_limiter` → `deltatocumulative` → `batch` | vmagent OTLP ingest `:8429` |
-| `metrics/spanmetrics` | `batch` | VictoriaMetrics `prometheus_remote_write`: receives from the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) |
+| `traces` | `memory_limiter` → `transform/privacy` → `batch` | VictoriaTraces (OTLP HTTP `:10428`) · ClickHouse `otel_traces` · **`span_metrics` connector** |
+| `logs` | `memory_limiter` → `filter/drop_edge_logs` → `transform/privacy` → `k8sattributes` → `resource/cluster` → `batch` | VictoriaLogs (OTLP HTTP `:9428`) |
+| `logs/clickhouse` | `memory_limiter` → `transform/privacy` → `k8sattributes` → `resource/cluster` → `batch` | **ClickHouse** `otel_logs`, edge access log included |
+| `logs/vector` | `memory_limiter` → `transform/privacy` → `resource/cluster` → `batch` | **ClickHouse** `otel_logs`: receives Vector's pod logs on `:4319` |
+| `metrics` | `memory_limiter` → `delta_to_cumulative` → `batch` | vmagent OTLP ingest `:8429` |
+| `metrics/spanmetrics` | `memory_limiter` → `batch` | vmagent `:8429` through `prometheus_remote_write`: receives from the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) |
 
 Full walkthrough (component model, processor ordering, exporter durability,
 the ClickHouse startup coupling, and the troubleshooting runbook):
@@ -320,7 +327,7 @@ The tracing stack answers this question **twice**, differently, and on purpose.
 | VictoriaTraces | **CR** (`VTSingle`, VictoriaMetrics Operator) | The operator is already on the cluster for `VMSingle` + `VLSingle`; adding traces means one more CR, not one more controller |
 
 Both are reconciled by Flux through the `tracing-local` Kustomization
-(path `./controllers/tracing`, `dependsOn: [secrets-local, clickhouse-local]`).
+(path `./controllers/tracing`, `dependsOn: [secrets-local, clickhouse-schema-local]`).
 The collector runs `create_schema: false` since RFC-0028, so it waits on the
 `clickhouse-schema` Job rather than on the store; `storage-local` was dropped in
 August with Tempo's RustFS buckets.
@@ -352,13 +359,15 @@ VictoriaLogs-style S3 support is on the upstream roadmap only. Today the
 durability answer is ClickHouse's 90-day copy of the same spans, not a second
 trace store. Revisit if/when upstream ships object storage.
 
-**2. High Availability:** raise `replicaCount` behind the existing Service:
-head sampling means no trace-ID-aware routing is required. See
+**2. High Availability:** raise `replicaCount` behind the existing Service.
+Head sampling means no trace-ID-aware routing is required, but the stateful
+components (`delta_to_cumulative`, `span_metrics`) need a review first. See
 [Collector § Deployment patterns](../opentelemetry/collector.md#deployment-patterns-and-which-one-this-platform-runs).
 
 **3. Monitoring (in place):** collector self-metrics on `:8888` are scraped and
-alerted: [`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md).
-Remaining: a dedicated collector dashboard.
+alerted ([`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md),
+[`OtelCollectorDown`](../../runbooks/observability/OtelCollectorDown.md)), and the
+collector has its own dashboard (`otel-collector-health`).
 
 **4. Security:**
 
@@ -379,8 +388,8 @@ The fan-out was **five** sinks until 2026-08: Tempo raw, Tempo chart
 ([ADR-040](../../decisions/adr/ADR-040-tempo-community-helm-chart/), a phase-1
 parallel run that never reached phase 2), Jaeger, VictoriaTraces and ClickHouse.
 Three of them earned their keep only as *learning* installs, and two of the three
-cost more than they returned: Tempo needed two RustFS buckets and silently failed
-TraceQL, Jaeger's in-memory store lost every trace on restart.
+cost more than they returned: Tempo needed two RustFS buckets for spans VictoriaTraces
+already held, Jaeger's in-memory store lost every trace on restart.
 [RFC-0027](../../decisions/rfc/RFC-0027/README.md) retired all three, keeping the
 one capability Tempo actually owned (the service graph) by turning on
 VictoriaTraces' own service-graph task. See
@@ -404,7 +413,7 @@ VictoriaTraces' own service-graph task. See
 
 **Why we don't use it:**
 
-- All services are Go (homogeneous stack)
+- All application services are Go (homogeneous stack)
 - Need custom instrumentation
 - Resource efficiency is important
 - Learning/POC environment

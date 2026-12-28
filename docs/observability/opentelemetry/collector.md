@@ -18,7 +18,7 @@ The Collector is a standalone service that does three jobs, in order: **receive*
 - **Offload**: the gateway supplies backend-specific queues/retries in addition to SDK batching and export in each application process.
 - **Governance**: one place to normalize temporality, guard against memory blowups, and remove selected sensitive attributes before data leaves the cluster.
 
-**Note:** Service authors never talk to the Collector directly: `pkg/obsx` points at it via `OTEL_COLLECTOR_ENDPOINT`.
+**Note:** Service authors never wire the Collector by hand: `pkg/obsx` points at it via `OTEL_COLLECTOR_ENDPOINT`.
 
 ### Component model
 
@@ -39,6 +39,7 @@ flowchart LR
     subgraph Cluster["Kind cluster"]
         APPS["Services + workers"]
         EDGE["Envoy Gateway"]
+        KC["Keycloak"]
         VECTOR["Vector"]
         subgraph COL["Collector gateway ×1"]
             OTLP["OTLP :4317 / :4318"]
@@ -60,19 +61,20 @@ flowchart LR
         CH[("ClickHouse")]
         APPS -->|"HTTP :4318"| OTLP
         EDGE -->|"gRPC :4317"| OTLP
+        KC -->|"traces, gRPC :4317"| OTLP
         VECTOR --> VR
         VECTOR -->|"direct logs"| VL
         T --> VT & CH
         L --> VL
         LC --> CH
         M --> VMA --> VM
-        SM -->|"remote write"| VM
+        SM -->|"remote write"| VMA
     end
     classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
     classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
     classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
     classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-    class APPS service;
+    class APPS,KC service;
     class EDGE edge;
     class VECTOR,OTLP,VR,T,L,LC,M,SM,VMA collector;
     class VM,VL,VT,CH data;
@@ -103,7 +105,7 @@ This platform runs a **single gateway** (`mode: deployment`, 1 replica), right-s
 
 A `debug` exporter is **defined but wired into no pipeline**. Attach it temporarily when debugging ingest, never leave it on.
 
-One component here is neither a receiver nor an exporter: **`span_metrics` is a connector**. Connectors are the only component type that changes a signal's *type*. This one is listed as an **exporter** on the `traces` pipeline and as the **receiver** of the `metrics/spanmetrics` pipeline, which is how spans become `spanmetrics_calls_total` and `spanmetrics_duration_milliseconds_*` series in VictoriaMetrics ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)). Its `aggregation_temporality` defaults to cumulative, so this pipeline needs no `delta_to_cumulative`. The app pipeline accepts delta inputs defensively, although current Go producers also emit cumulative data. Beyond the built-in dimensions it declares `http.route` and **both** method names: the services write the stable `http.request.method`, the edge still writes the older `http.method`, and a span carries only one of them, so no series doubles (ADR-057 amendment, 2026-09-24).
+One component here is neither a receiver nor an exporter: **`span_metrics` is a connector**. Connectors are the only component type that changes a signal's *type*. This one is listed as an **exporter** on the `traces` pipeline and as the **receiver** of the `metrics/spanmetrics` pipeline, which is how spans become `spanmetrics_calls_total` and `spanmetrics_duration_milliseconds_*` series, written through vmagent into VictoriaMetrics ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)). Its `aggregation_temporality` defaults to cumulative, so this pipeline needs no `delta_to_cumulative`. The app pipeline accepts delta inputs defensively, although current Go producers also emit cumulative data. Beyond the built-in dimensions it declares `http.route` and **both** method names: the services write the stable `http.request.method`, the edge still writes the older `http.method`, and a span carries only one of them, so no series doubles (ADR-057 amendment, 2026-09-24).
 
 Service-graph metrics are **not** produced here. `servicegraph` is a separate connector and this collector does not run it; the service map comes from VictoriaTraces' own background task instead ([ADR-059](../../decisions/adr/ADR-059-retire-tempo/)).
 
@@ -113,12 +115,12 @@ Processors execute **in the order they are listed**. This chain is a deliberate 
 
 1. **`memory_limiter`** (`check_interval: 1s`, `limit_mib: 800`, `spike_limit_mib: 200`): always **first**, so backpressure triggers *before* downstream processors allocate more memory. At the soft limit the collector starts **refusing incoming data** (clients retry) instead of dying. The soft limit is **800 − 200 = 600MiB** and the hard limit is 800MiB. The 1Gi container limit provides headroom; rapid growth can still outrun periodic checks, so this is not an OOM guarantee.
 2. **`delta_to_cumulative`** (`max_stale: 5m`, metrics only): defensive temporality normalization. The Go SDK exports cumulative by default (RFC-0017 D-7), but a delta sample that ever slipped into VictoriaMetrics needs conversion before cumulative storage. Conversion is stateful and requires suitable stream affinity if the gateway scales.
-3. **`transform/privacy`** (traces and both logs pipelines): the ADR-071 deny list for every producer. It deletes `client.address`, `network.peer.address`, `network.peer.port`, `user_agent.original` and `user.id` from spans (otelgin and otelhttp put the first four on every HTTP server span), the edge's own `peer.address` and `user_agent`, and the edge access log's `client` IP and `user_agent`. It runs before anything is stored or turned into span metrics. The shared package strips logs at the source; this is the backstop for spans and for the edge and Keycloak, which obsx never sees. Exact-key deletion does not sanitize arbitrary exception messages or span status descriptions; audit F02 remains an implementation gap.
-4. **`k8sattributes`** (logs pipelines only): adds what only the API server knows: `k8s.pod.uid`, `k8s.deployment.name`, `k8s.node.name` and `k8s.container.name`, filling the `k8s.*` columns `otel_logs` materialises. A record is matched to its pod by the `k8s.pod.name` + `k8s.namespace.name` the SDK already sends, else by the connection IP (the edge sends no pod name). A value the sender set is never overwritten. A pod with one container gets its name for free; service pods also carry the `migrate` init container, so they declare `k8s.container.name` in `OTEL_RESOURCE_ATTRIBUTES`. That is SDK-side, so it also rides their spans and RED series, as one label constant per service. The processor is kept off `traces` and `metrics` because the span-metrics exporter turns every resource attribute into a label. RBAC: get/list/watch on **pods** only. With this extraction set it never lists namespaces, ReplicaSets or nodes. Two things to expect: a Temporal worker's `k8s.deployment.name` is the controller's versioned Deployment (`order-fulfillment-2-8-0-54b4`), not the WorkerDeployment name; and the edge's records get no `k8s.container.name`, because its pod has two containers and sends no name.
+3. **`transform/privacy`** (traces and all three logs pipelines): the ADR-071 deny list for every producer. It deletes `client.address`, `network.peer.address`, `network.peer.port`, `user_agent.original` and `user.id` from spans (otelgin and otelhttp put the first four on every HTTP server span), the edge's own `peer.address` and `user_agent`, `db.connection_string` (a DSN that redisotel and Keycloak's JDBC instrumentation can write), a set of recipient and address keys (`to`, `origin`, `destination` and similar), and the edge access log's `client` IP and `user_agent`. It runs before anything is stored or turned into span metrics. The shared package strips logs at the source; this is the backstop for spans and for the edge and Keycloak, which obsx never sees. Exact-key deletion does not sanitize arbitrary exception messages or span status descriptions; audit F02 remains an implementation gap.
+4. **`k8sattributes`** (`logs` and `logs/clickhouse` only; Vector sends its own pod metadata): adds what only the API server knows: `k8s.pod.uid`, `k8s.deployment.name`, `k8s.node.name` and `k8s.container.name`, filling the `k8s.*` columns `otel_logs` materialises. A record is matched to its pod by the `k8s.pod.name` + `k8s.namespace.name` the SDK already sends, else by the connection IP (the edge sends no pod name). A value the sender set is never overwritten. A pod with one container gets its name for free; service pods also carry the `migrate` init container, so they declare `k8s.container.name` in `OTEL_RESOURCE_ATTRIBUTES`. That is SDK-side, so it also rides their spans and RED series, as one label constant per service. The processor is kept off `traces` and `metrics` because the span-metrics exporter turns every resource attribute into a label. RBAC: get/list/watch on **pods** only. With this extraction set it never lists namespaces, ReplicaSets or nodes. Two things to expect: a Temporal worker's `k8s.deployment.name` is the controller's versioned Deployment (`order-fulfillment-2-8-0-54b4`), not the WorkerDeployment name; and the edge's records get no `k8s.container.name`, because its pod has two containers and sends no name.
 5. **`resource/cluster`** (logs pipelines only): inserts `k8s.cluster.name: homelab`, which the API server cannot supply. `insert`, so a sender's own value wins; an overlay that runs this collector on another cluster patches the value.
 6. **`batch`** (`send_batch_size: 512`, `send_batch_max_size: 1024`, `timeout: 5s`): always **last**, groups exports for compression efficiency.
 
-On local-stack there is no API server, so `k8s.cluster.name`, `k8s.container.name`, `k8s.deployment.name`, `k8s.node.name` and `k8s.pod.uid` stay empty there. This is expected, not a fault.
+On local-stack there is no API server, so `k8s.cluster.name`, `k8s.container.name`, `k8s.deployment.name`, `k8s.node.name` and `k8s.pod.uid` stay empty there. This is expected, not a fault. The local-stack Collector also runs no `memory_limiter`, has no Vector receiver, and sends metrics to VictoriaMetrics without a vmagent hop.
 
 The 2026-09-24 Kind verification recorded all seven `k8s.*` columns populated in the inspected logs. This historical observation does not imply every producer supplies every field; the edge container-name exception above still applies.
 
@@ -144,11 +146,12 @@ Since RFC-0028 the exporter runs `create_schema: false` and a bootstrap Job owns
 kubectl -n monitoring get pods -l app.kubernetes.io/name=opentelemetry-collector
 kubectl -n monitoring logs deploy/otel-collector-opentelemetry-collector --tail=50
 # live pipeline introspection (zpages)
-kubectl -n monitoring port-forward svc/otel-collector-opentelemetry-collector 55679:55679
+# port 55679 is not on the Service, so forward to the Deployment
+kubectl -n monitoring port-forward deploy/otel-collector-opentelemetry-collector 55679:55679
 # → http://localhost:55679/debug/pipelinez , /debug/tracez
 ```
 
-Health: liveness/readiness probe the `health_check` extension on `:13133`. Self-metrics on `:8888` feed the [`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md) alert. Watch `otelcol_exporter_send_failed_*` and `otelcol_processor_refused_*`. These self-metrics carry **no `_total` suffix** (for example `otelcol_exporter_send_failed_metric_points`), and a failure series appears only after the first failure, so a query that adds `_total` matches nothing.
+Health: liveness/readiness probe the `health_check` extension on `:13133`. Self-metrics on `:8888` feed the [`OtelMetricsPipelineExportFailures`](../../runbooks/services/OtelMetricsPipelineExportFailures.md) alert. Watch `otelcol_exporter_send_failed_*` and `otelcol_processor_memory_limiter_refused_*`. These self-metrics carry **no `_total` suffix** (for example `otelcol_exporter_send_failed_metric_points`), and a failure series appears only after the first failure, so a query that adds `_total` matches nothing.
 
 ### Runbook: common failures
 
@@ -157,7 +160,7 @@ Health: liveness/readiness probe the `health_check` extension on `:13133`. Self-
 | Log: `Memory usage is above soft limit`, clients see refusals | `memory_limiter` backpressure: collector or a backend is overloaded | Check exporter queue metrics for the slow backend; raise limits/replicas only after the backend is healthy. Never reorder the limiter later in the chain |
 | Export errors: `context deadline exceeded` | Backend unreachable or too slow before the exporter timeout | Verify endpoint/NetworkPolicy; exporters buffer + retry with backoff, so transient blips self-heal. Persistent ones need the backend fixed or `timeout` raised |
 | `tls: first record does not look like a TLS handshake` | Exporter speaks TLS to a plaintext endpoint (or vice versa) | Match the exporter `tls.insecure` setting to the backend. In-cluster hops here are plaintext |
-| Startup: `unknown type: "…"` | Component not in the running distribution | This platform ships **contrib**; check spelling, then confirm the component exists in `0.164.0` |
+| Startup: `unknown type: "…"` | Component not in the running distribution | This platform ships **contrib**; check spelling, then confirm the component exists in the version that the [manifest](#on-this-platform) pins |
 | Collector crash-loops at startup, ClickHouse also down | Historically the `create_schema` DDL coupling ([startup coupling](#startup-coupling-removed-and-worth-knowing-why)); **the old DDL path is disabled in current values**. If you see it, check whether `create_schema` was set back to `true` | Restore ClickHouse first; confirm `create_schema: false` in the collector values |
 
 ## On this platform
@@ -168,7 +171,7 @@ Health: liveness/readiness probe the `health_check` extension on `:13133`. Self-
 
 | Item | Value |
 |---|---|
-| Distribution | `otel/opentelemetry-collector-contrib:0.165.0` |
+| Distribution | `otel/opentelemetry-collector-contrib:0.167.0` |
 | Mode | Gateway: `deployment`, 1 replica (SPOF: single replica accepted for the homelab) |
 | Receivers | OTLP only: gRPC `:4317`, HTTP `:4318`; Vector-only HTTP `:4319` |
 | Pipelines | `traces`, `logs`, `logs/clickhouse`, `logs/vector`, `metrics`, `metrics/spanmetrics`. See [the deployed pipelines](#the-deployed-pipelines) |

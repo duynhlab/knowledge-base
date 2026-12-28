@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the profiling contract for Go services and workers: setup, profile types, labels, environment variables and trace correlation."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application profiling
@@ -14,17 +14,18 @@ Every Go service pushes pprof data to Pyroscope via the shared **`obsx.SetupProf
 
 | Item | Contract |
 |------|----------|
-| **Client** | `obsx.SetupProfiling()` (`duynhlab/pkg`), `pyroscope-go` SDK. Push every 15s. Service `main` branches pin `obsx` v0.49.0 (pyroscope-go v1.5.0) since 2026-12-15; a running image moves with its service's next release |
+| **Client** | `obsx.SetupProfiling()` (`duynhlab/pkg`), `pyroscope-go` SDK. Push every 15s. Every deployed image pins `obsx` v0.49.0 (pyroscope-go v1.5.0) |
 | **Default** | On in cluster and local-stack (`PROFILING_ENABLED=true`) |
 | **Correlation** | `pyroscope.profile.id` on the root server span via `otel-profiling-go`, but not on the four Temporal identities ([Trace correlation](#trace-correlation-app-side)) |
 | **Design record** | [RFC-0031](../../decisions/rfc/RFC-0031/) (`Implemented` 2026-09-25, deployed fleet-wide 2026-09-24) → [ADR-074](../../decisions/adr/ADR-074-continuous-profiling-contract/) (profile identity, labels) |
 
 As built:
 
-- The profile label set is closed to exactly **`service_name`, `service_namespace`,
-  `deployment_environment`, `service_version`** (plus `span_name` on span-scoped CPU
-  profiles and the SDK constant `pyroscope_spy`), derived from the **same OTel
-  resource** the tracer, meter and logger provider use (since `obsx` v0.44.0).
+- The identity labels are exactly **`service_name`, `service_namespace`,
+  `deployment_environment`, `service_version`**, derived from the **same OTel
+  resource** the tracer, meter and logger provider use (since `obsx` v0.44.0). The
+  SDK and shared code add a few more; the full closed set is in
+  [Profile label policy](#profile-label-policy).
 - Measured on Kind 2026-09-24: all four labels are non-empty on all 13 identities.
   These are the 10 services, `order-worker`, `checkout-worker` and `mockpay`
   (profiling since payment v2.4.1).
@@ -57,7 +58,7 @@ CPU, alloc, and inuse are on by default in the SDK; goroutine, mutex, and block 
 - **Strict helper validation**: an empty `PYROSCOPE_ENDPOINT` returns an error; `sync.Once` guards startup and **caches the error permanently** (a second call after a failed first call returns the same error without retrying).
 - **Upload cadence** is the SDK default: profiles are pushed every 15 s (`UploadRate` is not set). Before each heap upload the SDK checks whether a GC has run in that window and calls `runtime.GC()` itself if none has, so an idle service pays one small forced GC per 15 s and a busy one pays nothing extra (`DisableGCRuns` stays `false`; read from the SDK source, 2026-12-15).
 - **Upload errors** go to the standard `log` package as plain `pyroscope: …` lines on stderr, not through the service's `slogx` JSON logger, so they carry no level, `trace_id` or `service.name` field.
-- **Verified signature** (`duynhlab/pkg`, 2026-07-29): `obsx.SetupProfiling() (func(context.Context) error, error)`. It takes no arguments. The returned stop function flushes and stops the profiler (its context is currently ignored).
+- **Signature**: `obsx.SetupProfiling() (func(context.Context) error, error)`. It takes no arguments. The returned stop function flushes and stops the profiler (its context is currently ignored).
 
 ## Failure, readiness, and shutdown policy
 
@@ -111,8 +112,7 @@ Allowed profile labels are a **closed** set, enforced by `profilingTags` in
 | `temporal_activity` | `temporalx.NewWorker` interceptor (`temporalx` v0.46.0) | registered activity type name, e.g. `ReserveInventory` | `order-worker`, `checkout-worker` |
 | `k6_test_run_id` | `httpmw.Tracing` (`httpmw` v0.5.0), `grpcx.NewServer` (`grpcx` v0.39.0) | baggage member `k6.test_run_id`, `^[A-Za-z0-9_-]{1,64}$` | only with `PROFILING_K6_RUN_LABEL=true`: local-stack and Kind |
 
-Service `main` branches pin these module versions since 2026-12-15; a running
-image gets the labels with its service's next release.
+The deployed images pin these module versions.
 
 Both labels follow the goroutine, not the request: a goroutine started while
 the label is set keeps it for life. A database or HTTP connection first dialled
@@ -165,7 +165,8 @@ as higher-cost signals than CPU-only profiling.
    Their profiles are collected normally but carry no `span_name` (worker activities
    carry `temporal_activity` instead), and their spans
    no `pyroscope.profile.id` (measured on Kind 2026-09-24: 0 of their server spans;
-   the other eight services 100%).
+   100% for the eight other services of that date). analytics-service, added later,
+   uses the stock provider and gets the wrapper.
 5. Grafana's **Profiles for this span** (on the VictoriaTraces Tempo-API datasource) selects the CPU profile by `pyroscope.profile.id`; the Temporal identities need the manual pivot:
    [Profiling (platform) § Trace correlation](../profiling/README.md#trace-correlation-platform) and
    [Investigate profiles § Manual pivot](../profiling/investigate-profiles.md#manual-pivot-temporal-non-cpu-types).

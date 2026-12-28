@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Go services and workers use the slogx facade to emit structured JSON events."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Logging pipeline
@@ -43,7 +43,7 @@ All services build the logger from the shared facade (`github.com/duynhlab/pkg/l
 
 **Service wiring** (as built in the service `cmd/main.go` files; inventory mounts
 `Logging` and `Recovery` but not `Tracing`, and only services that serve gRPC call
-`grpcx.NewServer`, so user and checkout do not):
+`grpcx.NewServer`, so user, checkout and analytics do not):
 
 ```go
 logger := slogx.New(slogx.Config{Level: cfg.Logging.Level})
@@ -80,17 +80,16 @@ always passing the request `ctx`.
 
 ## On this platform
 
-**Current status (RFC-0031 Phase 3, 2026-09-24):** all ten services, `order-worker`,
-`checkout-worker` and `mockpay` pin `logger/slogx` v0.2.0, and no release image links
-`go.uber.org/zap`, otelzap, `zerolog` or `clog`. `zapx`, `zerolog` and `clog` are
+**Current status:** every service, `order-worker`, `checkout-worker` and `mockpay` pin
+`logger/slogx` v0.4.0, and none of their modules requires `go.uber.org/zap`, otelzap,
+`zerolog` or `clog` (the cutover was RFC-0031 Phase 3, 2026-09-24). `zapx`, `zerolog` and `clog` are
 retired from `duynhlab/pkg` (their tags still resolve). The OTLP branch goes through the
 global logger provider `obsx` installs to the OpenTelemetry Collector, which exports to
 **two** stores: **VictoriaLogs** (7-day ops retention, LogsQL) and **ClickHouse**
 `otel_logs` (90-day SQL, [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)).
 Stdout is still emitted for `kubectl logs`.
 
-The logger is `github.com/duynhlab/pkg/logger/slogx` v0.3.0 (fleet-wide since 2026-09-24,
-RFC-0031 Phase 3; v0.3.0 train 2026-09-25; see
+The logger is `github.com/duynhlab/pkg/logger/slogx` (see
 [ADR-070](../../decisions/adr/ADR-070-logging-facade-and-event-catalog/)). One redacted
 record goes to the JSON envelope on stdout, and to OTLP logs when
 `OTEL_LOGS_ENABLED=true` ([ADR-071](../../decisions/adr/ADR-071-telemetry-event-data-contract/)).

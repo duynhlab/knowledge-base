@@ -1490,7 +1490,9 @@
       "8b-clickhouse-otel-olap-engine": "clickhouse-otel-olap-engine",
       "8c-keda-autoscaling": "keda-autoscaling",
       "9-rfc-0021-order-side-stock": "rfc-0021-order-side-stock",
-      "9b-rfc-0021-phase-6-payment-doubt": "rfc-0021-phase-6-payment-doubt"
+      "9b-rfc-0021-phase-6-payment-doubt": "rfc-0021-phase-6-payment-doubt",
+      "alerts-waiting-on-instrumentation-that-was-never-built": "alerts-whose-counter-is-born-at-the-first-event",
+      "slo-burn-rate-alerts-sloth-generated": "slo-burn-rate-alerts"
     },
     "docs/observability/alerting/dashboard-comparison.md": {
       "references": "external-references"
@@ -1527,7 +1529,8 @@
     "docs/observability/grafana/datasources.md": {
       "context": "why-it-exists",
       "interview-reference": "why-it-exists",
-      "related-documentation": "related"
+      "related-documentation": "related",
+      "optional-add-a-prometheus-datasource-for-the-alerting-ui-only": "alternatives"
     },
     "docs/observability/grafana/rbac-multi-team.md": {
       "this-repository-homelab-defaults": "on-this-platform",
@@ -1596,9 +1599,19 @@
     },
     "docs/observability/metrics/metrics-catalog.md": {
       "business-metrics--per-service-catalog": "business-metrics-per-service-catalog",
-      "review-3--all-label-less": "review-3-all-label-less",
+      "review-3--all-label-less": "review",
       "conventions-why-the-tables-look-like-this": "conventions",
-      "references": "related"
+      "references": "related",
+      "payment-12": "payment",
+      "order-24": "order",
+      "inventory-2": "inventory",
+      "product-1": "product",
+      "cart-3": "cart",
+      "shipping-3": "shipping",
+      "user-2": "user",
+      "review-3-all-label-less": "review",
+      "notification-2": "notification",
+      "checkout-7": "checkout"
     },
     "docs/observability/metrics/promql-guide.md": {
       "solution-1--rate": "solution-1-rate",

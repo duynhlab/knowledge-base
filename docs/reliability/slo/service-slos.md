@@ -54,7 +54,7 @@ sum(rate(http_server_request_duration_seconds_count{...}[{{.window}}]))
 
 ## SLO targets
 
-The nine HTTP services use the same default targets for consistency:
+The ten HTTP services use the same default targets for consistency:
 
 | SLO Type | 30-day Target | Error Budget | Rationale |
 |---|---|---|---|
@@ -77,7 +77,7 @@ availability:
 
 ## Services
 
-All ten services are SLO-enabled, plus Keycloak. Nine services take the
+All eleven services are SLO-enabled, plus Keycloak. Ten services take the
 `slo` chart's HTTP SLOs; inventory and Keycloak are the exceptions, and the
 reasons are in their rows.
 
@@ -92,11 +92,12 @@ reasons are in their rows.
 | shipping | shipping | 2 | HTTP | `slo` chart, `shipping-slo` HelmRelease |
 | checkout | checkout | 2 | HTTP | `slo` chart, `checkout-slo` HelmRelease |
 | payment | payment | 2 | HTTP | `slo` chart, `payment-slo` HelmRelease |
+| analytics | analytics | 2 | HTTP | `slo` chart, `analytics-slo` HelmRelease |
 | **inventory** | inventory | **2** | **gRPC** | hand-written `inventory-grpc-slo.yaml`; chart SLO off via `slo_disabled` |
 | **keycloak** | identity | **2** | **Keycloak events + HTTP** | hand-written `keycloak-login-slo.yaml`; Keycloak is platform infra, not a chart-rendered service |
 
-**Total: 22 SLOs → 44 burn-rate alerts**: 18 chart-rendered (9 services × 2)
-through the five domain ResourceSets, plus inventory's 2 and Keycloak's 2
+**Total: 24 SLOs → 48 burn-rate alerts**: 20 chart-rendered SLOs (10 services × 2)
+through the domain ResourceSets, plus inventory's 2 and Keycloak's 2
 hand-written ones. (The chart's third SLO, a 4xx+5xx error rate, was dropped in
 `mop` 0.19.0 and is not part of the `slo` chart.)
 

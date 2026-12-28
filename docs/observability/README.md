@@ -1,12 +1,12 @@
 ---
 type: hub
 summary: "The observability index connects service and infrastructure telemetry to dashboards, alerts and investigation procedures."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Observability
 
-The observability stack connects metrics, logs, traces and profiles from 10 Go services, 2 workers and 5 PostgreSQL clusters on Kubernetes under Flux.
+The observability stack connects metrics, logs, traces and profiles from 11 Go services, 2 workers and 3 PostgreSQL clusters on Kubernetes under Flux.
 
 ## Choose a reading path
 
@@ -24,10 +24,10 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 
 | Pillar | Tool | Question It Answers | Platform docs | App contract |
 |--------|------|---------------------|---------------|--------------|
-| **Metrics** | VMSingle + VMAgent | "Is something wrong?" | [metrics/](metrics/README.md) | [api/metrics.md](instrumentation/metrics.md) |
-| **Traces** | **Two sinks** via OTel Collector: VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired — [RFC-0027](../decisions/rfc/RFC-0027/README.md) | "Where is it slow?" | [tracing/](tracing/README.md) | [api/tracing.md](instrumentation/tracing.md) |
-| **Logs** | VictoriaLogs 7d (OTLP tee; Vector for infra) **+ ClickHouse `otel_logs` 90d** | "Why is it broken?" | [logging/](logging/README.md) | [api/logs.md](instrumentation/logs.md) |
-| **Profiles** | Pyroscope | "Which code line is the bottleneck?" | [profiling/](profiling/README.md) | [api/profiling.md](instrumentation/profiling.md) |
+| **Metrics** | VMSingle + VMAgent | "Is something wrong?" | [metrics/](metrics/README.md) | [instrumentation/metrics.md](instrumentation/metrics.md) |
+| **Traces** | **Two sinks** via OTel Collector: VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired — [RFC-0027](../decisions/rfc/RFC-0027/README.md) | "Where is it slow?" | [tracing/](tracing/README.md) | [instrumentation/tracing.md](instrumentation/tracing.md) |
+| **Logs** | VictoriaLogs 7d (OTLP tee; Vector for infra) **+ ClickHouse `otel_logs` 90d** | "Why is it broken?" | [logging/](logging/README.md) | [instrumentation/logs.md](instrumentation/logs.md) |
+| **Profiles** | Pyroscope | "Which code line is the bottleneck?" | [profiling/](profiling/README.md) | [instrumentation/profiling.md](instrumentation/profiling.md) |
 
 ## Architecture
 
@@ -56,28 +56,24 @@ The observability stack connects metrics, logs, traces and profiles from 10 Go s
 
 The monitoring stack also uses `prometheus-operator-crds`, Grafana Operator and metrics-server.
 
-The VictoriaMetrics-owned components move as one reviewed release set. Core
-metrics and logs use the defaults embedded in the pinned operator; the pre-GA
-trace pilot remains explicit so a future operator bump cannot move it silently.
+The metrics components on the cluster use the defaults embedded in the pinned
+operator. The log and trace stores carry an explicit image tag, so an operator
+bump does not move them.
 
 | Layer | Version | Pin source |
 |-------|---------|------------|
 | VM Operator | chart `0.68.1`, app `v0.75.0` | Flux `OCIRepository` |
-| VictoriaMetrics (`VMSingle`, `VMAgent`, `VMAlert`) | cluster `v1.152.0`, local-stack `v1.154.0` | operator defaults on the cluster; the three compose images are pinned explicitly and still run **ahead** — see the skew note below |
-| VictoriaLogs (`VLSingle`) | cluster `v1.52.0`, local-stack `v1.53.0` | operator default on the cluster; the compose image is pinned explicitly and runs ahead |
-| VictoriaTraces (`VTSingle`) | `v0.11.1` | explicit CR and local-stack image |
-| Grafana VM / VL datasources | `v0.26.1` / `v0.32.0` | Grafana CR and datasource CRs |
-| VM / VL MCP charts | `0.3.0` / `0.1.0` | Flux `OCIRepository` |
+| VictoriaMetrics (`VMSingle`, `VMAgent`, `VMAlert`) | cluster `v1.152.0`, local-stack `v1.158.0` | operator defaults on the cluster; the three compose images are pinned explicitly and run **ahead** — see the skew note below |
+| VictoriaLogs (`VLSingle`) | `v1.56.0` | explicit CR and local-stack image; the logs plugin needs v1.54.0 or later, and the operator default is v1.52.0 |
+| VictoriaTraces (`VTSingle`) | `v0.13.0` | explicit CR and local-stack image |
+| Grafana VM / VL datasource plugins | `v1.0.3` / `v0.36.1` | Grafana CR and datasource CRs |
+| VM / VL MCP charts | `0.3.0` / `0.1.0` | Flux `OCIRepository`; the MCP servers are switched off on the cluster |
 
 **The local-stack VM images run ahead of the cluster on purpose.** The compose
-pins take upstream bugfixes as soon as they are gated here (v1.150.0 carries a
-vmagent persistent-queue corruption fix); the cluster follows whenever the VM
-operator's defaults move. The operator bump to v0.75.0 (2026-10-16) moved the
-cluster to VictoriaMetrics v1.152.0, two minors behind local-stack's v1.154.0,
-and left VictoriaLogs at v1.52.0 while local-stack runs v1.53.0. The trace pilot
-stays in lockstep instead: `VTSingle` is pinned by an explicit CR, so `v0.11.1`
-is the version in both places whatever the operator's own default (also
-v0.11.1 as of v0.75.0).
+pins take upstream bugfixes as soon as they are gated here; the cluster follows
+whenever the VM operator's defaults move. VictoriaLogs and VictoriaTraces stay in
+lockstep instead: the `VLSingle` and `VTSingle` CRs name the same tag as
+local-stack.
 
 The standalone `victoria-metrics-operator-crds` chart targets the same
 operator version as the operator chart, but is not installed here: the operator chart already
@@ -113,7 +109,7 @@ sequenceDiagram
     A->>M: 1. Check dashboard -- which service, which signal?
     M->>T: 2. Pivot by service + time window to traces
     T->>T: 3. Find slow span -- which operation?
-    T->>L: 4. Copy trace_id -- search logs
+    T->>L: 4. Follow the logs link on the span (same trace_id)
     L->>L: 5. Read error context
     L->>P: 6. Check flamegraph -- which function?
     P->>P: 7. Identify hot code path
@@ -122,9 +118,9 @@ sequenceDiagram
 **Key correlation mechanisms:**
 
 - **Metrics → Traces**: exemplars are **not available** (VictoriaMetrics won't-fix, RFC-0014 D-14) — pivot from a metric to traces by service + time window, or via the `trace_id` field now carried on logs (below)
-- **Traces → Logs**: `trace_id` injected into every structured log line by `httpmw.Logging`
-- **Logs → Traces**: **not wired** — the VictoriaLogs datasource carries no derived field, so copy the `trace_id` from the log line and search the trace store ([details](logging/victorialogs.md#grafana-datasource--trace-correlation))
-- **Traces → Profiles**: Pyroscope labels match service name for time-correlated flamegraphs
+- **Traces → Logs**: `logger/slogx` stamps `trace_id` on every log record written inside a span, and both trace datasources link a span to its logs
+- **Logs → Traces**: the VictoriaLogs datasource has a derived field on `trace_id`, shown as "View trace", that opens the trace in VictoriaTraces ([details](logging/victorialogs.md#grafana-datasource--trace-correlation))
+- **Traces → Profiles**: the `VictoriaTraces (Tempo API)` datasource links a span to its Pyroscope profile; from any other view, match the service name and the time window
 
 ## Deployment
 
@@ -151,11 +147,11 @@ kubectl port-forward svc/pyroscope -n monitoring 4040:4040
 
 ## Index counts and scope
 
-| Inventory | Recorded scope |
+| Inventory | Scope |
 |---|---|
-| Microservices dashboard | The root index counted 4 custom RED metrics and 40 data panels in 6 row groups. The observability index estimated 41 panels in 8 rows. Use the [pinned artifact](grafana/dashboard-reference.md) for the verified layout |
-| [Grafana](grafana/README.md) | 25 dashboard CRs and 19 dashboards as code |
-| [PostgreSQL](../runbooks/postgresql/README.md) | 41 alert files plus a plan-regression guide |
-| [Microservices](../runbooks/services/README.md) | 50 alert files plus cross-signal workflows and threshold tuning |
-| [Infrastructure runbooks](../runbooks/README.md) | Envoy Gateway 13, GitOps 9, KEDA 4, Keycloak 5 (no README), Kubernetes 29, Kyverno 4 |
-| [Platform runbooks](../runbooks/README.md) | Stack self-monitoring 4, Temporal 9, Valkey 7, VictoriaMetrics 31 |
+| Microservices dashboard | The [pinned artifact](grafana/dashboard-reference.md) gives the rows and panels |
+| [Grafana](grafana/README.md) | `GrafanaDashboard` CRs kept in the platform repository, and the dashboards as code |
+| [PostgreSQL](../runbooks/postgresql/README.md) | One page per alert, plus guides such as plan regression |
+| [Microservices](../runbooks/services/README.md) | One page per alert, plus cross-signal workflows and threshold tuning |
+| [Infrastructure runbooks](../runbooks/README.md) | Envoy Gateway, GitOps, KEDA, Keycloak, Kubernetes, Kyverno, secrets |
+| [Platform runbooks](../runbooks/README.md) | Observability stack, ClickHouse, Temporal, Valkey, VictoriaMetrics |

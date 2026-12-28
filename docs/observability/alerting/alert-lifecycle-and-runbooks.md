@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Alert authors can check signal reliability, describe user impact and connect alerts to on-call procedures."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Alert lifecycle and runbook engineering
@@ -106,7 +106,8 @@ Three counter traps have each produced an alert that could not fire:
   has no earlier sample, so `rate()` reads 0 forever. Use
   `sum(increase(x[15m])) > 0` with `for: 0m`, or a `for` well under the window.
 - **A re-born series counts from zero.** When a pod restart changes `instance`,
-  VictoriaMetrics `increase()` counts a persisted counter's whole value as new.
+  VictoriaMetrics `increase()` counts a small persisted value from 0, as if it were
+  new.
   Prefer timestamp or age gauges, or aggregate the `instance` away.
 - **A new label value changes every rule on the metric.** It can blind a rule
   that matches values by name and dilute a ratio that matches everything.
@@ -166,7 +167,7 @@ route with a placeholder webhook is not verified notification delivery.
 
 ## Runbook contract
 
-The canonical template is [`runbooks/_TEMPLATE.md`](../../_templates/runbook.md).
+The canonical template is [`_templates/runbook.md`](../../_templates/runbook.md).
 A runbook is an executable decision aid, not a duplicate of the alert catalog.
 
 ### Quick facts
@@ -267,8 +268,9 @@ For each deployed rule, the audit checks:
 - Kind evidence supports the declared validation level.
 - Every metric the expression references exists. Diff the names in
   `/api/v1/rules` against `/api/v1/label/__name__/values` on a cluster that has
-  run long enough to emit them; a missing name is a rule that can never fire
-  while it still reports `health=ok`.
+  run long enough to emit them; a missing name can be a rule that never fires
+  while it still reports `health=ok`. A counter of rare failures is also missing
+  until its first event, so check the producing code before calling the rule dead.
 
 Manual workflows without an alert remain valid, but their index row must say
 `manual` rather than inflating deployed alert coverage.

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Two telemetry sources reveal which services call each other and how those calls perform."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Service graph
@@ -35,7 +35,7 @@ becomes a real requirement rather than a hypothetical, the ADR names the
 ```mermaid
 flowchart LR
   subgraph apps["Instrumented workloads"]
-    SVC["10 Go services<br/>+ workers"]
+    SVC["Go services<br/>+ workers"]
     EG["Envoy Gateway<br/>edge spans"]
   end
   COL["OTel Collector"]
@@ -75,12 +75,13 @@ Three properties matter in practice:
   background task on a **1-minute** interval.
 - **It is therefore not retroactive.** A freshly rebuilt cluster shows an empty
   graph until traffic flows: during the 2026-08-24 rebuild it returned **0
-  edges for eleven minutes** before the first task run. An empty map is not
+  edges for eleven minutes** because no traffic had flowed. An empty map is not
   evidence of a broken map.
-- **It includes database edges.** `checkout -> checkout:postgresql`,
-  `product -> product:redis` and the like appear as nodes, derived from client
-  spans that carry `db.system`. This is why the API reports more edges (34) than
-  the service→service SQL below (24).
+- **It includes database edges.** `checkout -> checkout:postgresql` and the like
+  appear as nodes, derived from client spans that carry `db.system.name`. The Redis
+  client library still writes the older `db.system`, so its spans add no edge. This
+  is why the API reported more edges (34) than the service→service SQL below (24)
+  on 2026-08-25.
 
 ### The per-edge half: the ClickHouse self-join
 
@@ -130,15 +131,15 @@ Result on the Kind cluster, 2026-08-25, immediately after the K0–K6 gate:
 
 #### Four things to know before trusting a number here
 
-- **`failed` reads 0 across every edge today, and that is a measurement, not a
-  bug.** It counts spans whose status is `Error`. Verified on this cluster:
-  **zero** `Server`-kind spans have *ever* carried `StatusCode = 'Error'`. The
-  services record HTTP status as an attribute and leave span status `Unset`, even
-  for a 4xx. The only Error spans on the platform are `Client`-kind: the edge's
-  egress to Grafana returning 401 during its own login flow, and one Valkey
-  `evalsha` NOSCRIPT. The column becomes meaningful the moment a callee sets span
-  status; until then, read failure from the RED span metrics
-  (the **RED Span Metrics** board, [ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/README.md)) instead.
+- **`failed` read 0 across every edge on 2026-08-25, and that was a measurement,
+  not a bug.** It counts spans whose status is `Error`. Up to that day **zero**
+  `Server`-kind spans had carried `StatusCode = 'Error'`; the only Error spans were
+  `Client`-kind: the edge's egress to Grafana returning 401 during its own login
+  flow, and one Valkey `evalsha` NOSCRIPT. The rule behind the column: an HTTP
+  server span gets `Error` for a 5xx and stays `Unset` for a 4xx, and a gRPC server
+  span gets `Error` for server-side codes such as `Internal`, `Unavailable` or
+  `DeadlineExceeded`. So the column shows server failures and never client errors.
+  For 4xx rates, read the SDK's own RED metrics, which carry the status code.
 - **`p95_ms` is what the *caller waited for*.** It is taken from the caller's
   span, not the callee's. That distinction is visible on
   `checkout -> checkout-worker`: measured caller-side it is **118 ms** (the
@@ -153,7 +154,7 @@ Result on the Kind cluster, 2026-08-25, immediately after the K0–K6 gate:
 
 ## Operations
 
-**Open it:** Grafana → *Microservices / Golden Signals* → **Service Graph**.
+**Open it:** Grafana → *Microservices* → **Service Graph**.
 
 **The map is empty.**
 
@@ -186,7 +187,7 @@ The cluster's ClickHouse user is **not** the local-stack one: compose uses
 
 ## On this platform
 
-The service graph is deployed. The dashboard is **Service Graph** (`uid: service-graph`), in the folder *Microservices / Golden Signals*.
+The service graph is deployed. The dashboard is **Service Graph** (`uid: service-graph`), in the folder *Microservices*.
 Its topology source is the VictoriaTraces dependency API, `/select/jaeger/api/dependencies`. Its per-edge RED source is the ClickHouse self-join over `otel.otel_traces`.
 Measured: 34 dependency-API edges, 24 ClickHouse service→service edges (2026-08-25, Kind).
 

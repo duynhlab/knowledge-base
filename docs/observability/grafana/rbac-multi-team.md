@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Organization roles, team membership and anonymous access determine what Grafana users can see and do."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Grafana RBAC and multi-team access
@@ -16,11 +16,11 @@ Grafana uses **organization roles** (per org). Typical meanings:
 
 | Role | Typical capabilities |
 |------|----------------------|
-| **Viewer** | View dashboards, use Explore (if allowed), read-only |
-| **Editor** | Create/edit dashboards, panels, alerts (depending on version/settings) |
+| **Viewer** | View dashboards and query data sources through them; no Explore by default |
+| **Editor** | Create/edit dashboards, folders and alerts; use Explore |
 | **Admin** | Org settings, users, datasources, plugins (within org) |
 
-**Grafana Server Admin** (instance-level) is separate from org Admin; in Kubernetes deployments it is often tied to the first user or explicit env.
+**Grafana Server Admin** (instance-level) is separate from org Admin; it manages server-wide settings and all users.
 
 ### Teams (folder permissions)
 
@@ -36,8 +36,8 @@ Grafana uses **organization roles** (per org). Typical meanings:
 flowchart TD
   OrgRole[Organization role Viewer Editor Admin]
   FolderPerm[Folder permission None View Editor Admin]
-  OrgRole -->|"Default ceiling"| UserCap[User capability]
-  FolderPerm -->|"Override for folder"| UserCap
+  OrgRole -->|"Default for every folder"| UserCap[User capability]
+  FolderPerm -->|"Extra grant for one folder"| UserCap
 
   classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
   classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
@@ -83,7 +83,7 @@ flowchart LR
 | SRE full control, others read-only | Named users: SRE = **Admin** or **Editor**; engineers = **Viewer**; use folder permissions for exceptions |
 | Per-team dashboard ownership | **Teams** + folder **Editor** for that team’s folder |
 | Break-glass without SSO | **Local users** in Grafana DB (store passwords via Secret if automated) |
-| Production-grade | **OAuth/OIDC** + **Team sync** or group → role mapping. **This is what the platform runs since [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)** (see [On this platform](#on-this-platform)) |
+| Production-grade | **OAuth/OIDC** + **Team sync** or group → role mapping. **The platform runs the group → role mapping since [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)** (see [On this platform](#on-this-platform)) |
 
 #### Recommended multi-team layout (conceptual)
 

@@ -36,7 +36,7 @@ Other concepts, in one line each:
 - **Span / trace**: a span is one leg of the trip (one handler, one DB query); a trace is every span sharing one `trace_id`, forming a tree.
 - **Context propagation**: the `trace_id` travels in the W3C `traceparent` header (or gRPC metadata); the edge stamps it natively, `pkg/grpcx`/HTTP middleware pass it on.
 - **Resource attributes**: the name tag on everything a process emits (`service.name`, `k8s.namespace.name`, …). Built by `obsx` from env.
-- **OTLP**: the common wire protocol for all three signals. Services and workers standardize on **HTTP/protobuf `:4318`** (D-6). The cluster Collector also exposes OTLP/gRPC on `:4317`, which the edge's tracing provider uses (Envoy's tracing speaks gRPC only). The Go application path itself stays on HTTP. The Collector then translates and routes each signal to the backend-specific ingest endpoint.
+- **OTLP**: the common wire protocol for all three signals. Services and workers standardize on **HTTP/protobuf `:4318`** (D-6). The cluster Collector also exposes OTLP/gRPC on `:4317`, which the edge (Envoy's tracing speaks gRPC only) and Keycloak use. The Go application path itself stays on HTTP. The Collector then translates and routes each signal to the backend-specific ingest endpoint.
 - **Collector**: the mail room between producers and backends. Receivers → processors → exporters, one pipeline per signal. Producers know one address; the collector owns the fan-out.
 - **Views**: SDK-side reshaping of metrics at aggregation time (bucket boundaries, dropped attributes). This platform's Views are **mandatory policy**, not tuning (see below).
 
@@ -54,7 +54,7 @@ OpenTelemetry standardizes how telemetry is created, described, transported, and
 
 ## Sampling
 
-Keeping every production trace is expensive, so the platform samples. But this is a platform built to be studied, and a trace that was never sampled is a question nobody can answer later. The planned cluster baseline therefore selects **half** of new edge-rooted traffic (`samplingRate: 50`), raised from an inherited 10 that RFC-0024 had copied from Kong without reasoning about it. Local-stack and Kind set the rate to full so a learner can inspect every demo request.
+Keeping every production trace is expensive, so the platform samples. But this is a platform built to be studied, and a trace that was never sampled is a question nobody can answer later. The planned cluster baseline therefore selects **half** of new edge-rooted traffic (`samplingRate: 50`), raised from an inherited 10 that RFC-0024 had copied from Kong without reasoning about it. Local-stack and Kind set the edge rate to full so a learner can inspect every demo request.
 
 **Head sampling** means the decision is made once, when the trace starts, per `trace_id`, via `TraceIDRatioBased`. It is not made per span and is never revisited.
 
@@ -62,7 +62,7 @@ One consequence that looks like an incident and is not: **`spanmetrics_calls_tot
 
 Two knobs, and they are not the same knob. The edge's `samplingRate` (a percent, 0–100) selects new roots; ParentBased respects an incoming parent decision. Untrusted sampled parents can therefore bypass an assumed ratio cap. Choose the ingress trust policy before using sampling as a cost bound. A service's `OTEL_SAMPLE_RATE` (a ratio, 0.0–1.0, set by the environment) is wrapped in `ParentBased`, so it applies **only** where that service is itself the root: background work, scheduled workflows, anything not entering through the gateway. Earlier observation of edge-parented worker spans does not prove all future background work has a parent; verify both parented and root work in the candidate environment.
 
-The subtlety is *who decides*. The design: the edge (root) decides once, everyone downstream honours it. That is what the `ParentBased` wrapper does (the official default, `parentbased_traceidratio`: sample the root by ratio, then follow the parent's decision). All services and workers configure `ParentBased(TraceIDRatioBased(rate))` (now inside `obsx.SetupObservability`), and the edge's own sampler is `ParentBased` too, so a service's own ratio only applies when it is the *root* of a trace; when it has a parent (the edge→service hop, or a service→service gRPC hop) it always honours the parent's `sampled` flag. Concretely, per the OTel Go SDK: a sampled remote parent → `AlwaysOn`, an unsampled one → `AlwaysOff`. This makes sampling *complete*: a trace the edge keeps is kept whole downstream. Details in [tracing/architecture.md](../tracing/architecture.md).
+The subtlety is *who decides*. The design: the edge (root) decides once, everyone downstream honours it. That is what the `ParentBased` wrapper does (the official default, `parentbased_traceidratio`: sample the root by ratio, then follow the parent's decision). All services and workers configure `ParentBased(TraceIDRatioBased(rate))` (now inside `obsx.SetupObservability`), and the edge's own sampler is `ParentBased` too, so a service's own ratio only applies when it is the *root* of a trace; when it has a parent (the edge→service hop, or a service→service gRPC hop) it always honours the parent's `sampled` flag. Concretely, per the OTel Go SDK: a sampled remote parent → `AlwaysOn`, an unsampled one → `AlwaysOff`. This makes the sampling *decision* complete: every hop downstream follows what the edge decided. The stored trace can still have holes where a hop is not instrumented, does not propagate context, or loses an export. Details in [tracing/architecture.md](../tracing/architecture.md).
 
 ## On this platform
 
@@ -73,10 +73,10 @@ The subtlety is *who decides*. The design: the edge (root) decides once, everyon
 | SDK | OpenTelemetry Go (version owned by the consumed `pkg/obsx/go.mod`), wired by **`pkg/obsx` `SetupObservability`** (one call in `main()`) |
 | Semconv | **v1.41.0**, pinned in `pkg/obsx`; bumps only via a deliberate `obsx` release |
 | Collector | `otel-collector` (contrib distribution, `monitoring` namespace) |
-| Signals | Traces: Yes (10 services, 2 workers, and the edge) · Metrics: Yes (OTLP push, fleet-wide since RFC-0014 P3; `/metrics` scrape retired) · Logs: Yes (slogx/otelslog → OTLP, fleet-wide since RFC-0014 P4) |
-| Protocol | Services and workers use OTLP/HTTP protobuf on `:4318`; the cluster Collector also accepts OTLP/gRPC on `:4317`, which the edge's tracing provider uses |
+| Signals | Traces: Yes (every Go service, the two workers, `mockpay`, Keycloak, and the edge) · Metrics: Yes (OTLP push, fleet-wide since RFC-0014 P3; `/metrics` scrape retired) · Logs: Yes (slogx/otelslog → OTLP, fleet-wide since RFC-0014 P4) |
+| Protocol | Services and workers use OTLP/HTTP protobuf on `:4318`; the Collector also accepts OTLP/gRPC on `:4317`, which the edge and Keycloak use |
 | Propagation | W3C Trace Context (`traceparent`); the edge propagates it natively (Envoy Gateway `telemetry.tracing`, no plugin config) |
-| Sampling | `ParentBased(TraceIDRatioBased)` head sampling. Kind and Compose use 100%. The base 50% edge setting is planned and overridden in deployed local configuration. ParentBased respects incoming decisions; service ratios apply to new roots (see [Sampling](#sampling)) |
+| Sampling | `ParentBased(TraceIDRatioBased)` head sampling. Kind and Compose set the edge to 100%. The base 50% edge setting is planned and overridden in deployed local configuration. ParentBased respects incoming decisions; service ratios apply to new roots (see [Sampling](#sampling)) |
 | Trace backends | **Two sinks**: VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired under [RFC-0027](../../decisions/rfc/RFC-0027/README.md) |
 | Service identity | `OTEL_SERVICE_NAME` + Downward API envs, injected by the app ResourceSets |
 
@@ -96,12 +96,13 @@ Use the [Collector routing diagram](collector.md#component-model) for the exact 
 | Services/workers: metrics | OTLP/HTTP :4318 → Collector → vmagent → VictoriaMetrics | SDK RED feeds SLOs independently of trace sampling |
 | Services/workers: logs | OTLP/HTTP :4318 → Collector → VictoriaLogs + ClickHouse | slogx redacts before stdout and OTLP |
 | Edge spans | OTLP/gRPC :4317 → Collector → trace stores | ParentBased honors incoming sampling decisions |
+| Keycloak spans | OTLP/gRPC :4317 → Collector → trace stores | Its own ratio applies when Keycloak is the root |
 | Edge access logs | OTLP/gRPC :4317 → Collector → ClickHouse | Filtered from VictoriaLogs; stdout remains available |
 | Non-SDK pod logs | Vector → VictoriaLogs; Vector :4319 → Collector → ClickHouse | Dedicated receiver prevents duplicate VictoriaLogs ingest |
-| Derived span metrics | traces → span_metrics → remote write → VictoriaMetrics | Exploration of sampled spans, not the SLO numerator |
-| Profiles | Go SDK → Pyroscope | Bypasses Collector; manual trace/profile pivot |
+| Derived span metrics | traces → span_metrics → remote write → vmagent → VictoriaMetrics | Exploration of sampled spans, not the SLO numerator |
+| Profiles | Go SDK → Pyroscope | Bypasses Collector; one click from a span through the VictoriaTraces (Tempo API) datasource, a manual pivot for the Temporal services |
 
-Vector skips application and edge pods labelled for OTLP logs. Check the [logging pipeline](../logging/README.md) before changing that selection: adding another path can duplicate records instead of fixing missing data.
+Vector skips application pods labelled for OTLP logs. From the edge it ships only the proxy's runtime logs, never the access log ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)). Check the [logging pipeline](../logging/README.md) before changing that selection: adding another path can duplicate records instead of fixing missing data.
 
 **Note:** Historically, at the RFC-0014 P3 cutover, checkout-service had not yet been deployed to the cluster, so the planned `legacy-checkout` scrape fence was dropped at landing (ADR-016). RFC-0015 P5 later deployed checkout and checkout-worker directly on the unified OTel path. No app service is scraped for metrics today.
 
@@ -115,13 +116,14 @@ The same application instrumentation runs in both environments, but the Collecto
 
 | Concern | Kubernetes | Local-stack |
 |---------|------------|-------------|
-| Producer sampling | Kind: 100%; the base 50% edge value is **planned**, overridden by the local overlay. Inspect rendered service env for root sampling | 100% at the edge (`samplingRate: 100`) and `1.0` at services |
-| Collector receivers | OTLP/HTTP `:4318`, OTLP/gRPC `:4317`, and Vector-only OTLP/HTTP `:4319` | OTLP/HTTP `:4318` and OTLP/gRPC `:4317` (same reason) |
+| Producer sampling | Kind: 100% at the edge (the base 50% is **planned**, overridden by the local overlay). Services set `OTEL_SAMPLE_RATE` to `0.1`, which applies only when the service is the root | 100% at the edge (`samplingRate: 100`) and `1.0` at services |
+| Collector receivers | OTLP/HTTP `:4318`, OTLP/gRPC `:4317`, and Vector-only OTLP/HTTP `:4319` | OTLP/HTTP `:4318` and OTLP/gRPC `:4317`. gRPC is there because the edge's tracing speaks gRPC only |
 | Trace fan-out | VictoriaTraces **and ClickHouse** | VictoriaTraces **and ClickHouse**. The two now match |
-| RED metrics | Application SDK metrics **plus** the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) | Application SDK metrics plus a spanmetrics compatibility connector |
-| Infrastructure logs | Vector DaemonSet | Container logging path used by the local stack |
+| RED metrics | Application SDK metrics **plus** the `span_metrics` connector ([ADR-057](../../decisions/adr/ADR-057-span-metrics-in-collector/)) | Application SDK metrics **plus** the same `span_metrics` connector |
+| Infrastructure logs | Vector DaemonSet | One Vector container |
+| Metrics ingest | Collector → vmagent → VictoriaMetrics | Collector → VictoriaMetrics directly |
 
-The local spanmetrics connector is a compatibility aid, not the source of the cluster RED metrics. Cluster dashboards and alerts use the semconv metrics emitted directly by `otelgin` and `otelgrpc`.
+In both environments the connector's series serve the RED Span Metrics board and trace-to-metrics links. SLOs and alerts use the semconv metrics emitted directly by `otelgin` and `otelgrpc`.
 
 ### Operations
 
@@ -129,10 +131,10 @@ Environment variables read by `obsx.ConfigFromEnv`: see [Application observabili
 
 Quick verification:
 
-- **Traces arriving**: Grafana → Explore → **VictoriaTraces** → pick `service.name = order` from the service dropdown; or straight at the API: `curl -s localhost:10428/select/jaeger/api/services`.
-- **OTLP metrics arriving**: VMSingle/vmui: `http_server_request_duration_seconds_bucket{app="<svc>"}` with 13 buckets.
+- **Traces arriving**: Grafana → Explore → **VictoriaTraces** → pick `service.name = order` from the service dropdown; or straight at the API, after a port-forward to VictoriaTraces: `curl -s localhost:10428/select/jaeger/api/services`.
+- **OTLP metrics arriving**: VMSingle/vmui: `http_server_request_duration_seconds_bucket{app="<svc>"}` with 13 explicit bucket boundaries plus `+Inf`.
 - **OTLP logs arriving**: Explore → **VictoriaLogs** → `trace_id:"<id>"` returns the request's lines.
-- **Collector health**: `kubectl -n monitoring logs deploy/otel-collector-opentelemetry-collector`; zpages on `:55679`.
+- **Collector health**: `kubectl -n monitoring logs deploy/otel-collector-opentelemetry-collector`; zpages on `:55679` ([port-forward command](collector.md#operations)).
 
 ## Related
 

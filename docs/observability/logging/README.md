@@ -14,9 +14,9 @@ Go services send logs over OTLP, Vector tails infrastructure logs, and edge acce
 
 The platform has **two log paths**, and the OTLP one lands in **two stores**:
 
-- **App path (OTLP).** The 10 Go services + both workers emit structured JSON
-  with `zapx`, and their zap core is **tee'd**: one branch to stdout (for
-  `kubectl logs`), one through an **otelzap** bridge → OTLP log exporter
+- **App path (OTLP).** Every Go service and Temporal worker emits structured JSON
+  with `pkg/logger/slogx`, and each record goes **two ways**: one copy to stdout (for
+  `kubectl logs`), one through the **otelslog** bridge → OTLP log exporter
   (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs. The Collector's
   VictoriaLogs exporter sets `VL-Stream-Fields: service.name`, so each service
   gets its own stream and **`trace_id` is a first-class queryable field**. This is
@@ -44,17 +44,17 @@ emits a trace ID.
 
 ```mermaid
 flowchart LR
-    subgraph apps["Instrumented workloads (10 services + 2 workers)"]
-        Z["zapx core (tee)"]
+    subgraph apps["Instrumented workloads (Go services + Temporal workers)"]
+        Z["slogx logger"]
         Z -->|stdout| KLOGS["kubectl logs"]
-        Z -->|"otelzap → otlp_http"| OTLP
+        Z -->|"otelslog → otlploghttp"| OTLP
     end
     subgraph infra["Non-instrumented workloads"]
         CNPG["CloudNativePG<br/>auto_explain plans"]
         EDGE["Envoy Gateway edge<br/>access log + runtime log"]
         FE["Frontend + system pods"]
     end
-    OTLP[/"OTLP logs :4318"/] --> COL[/"OpenTelemetry Collector<br/>2 logs pipelines (ADR-061)"/]
+    OTLP[/"OTLP logs :4318"/] --> COL[/"OpenTelemetry Collector<br/>3 logs pipelines (ADR-061)"/]
     CNPG --> VEC["Vector DaemonSet · kube-system<br/>(excludes app + edge pods;<br/>edge runtime carve-out)"]
     EDGE -->|"accessLog OTLP sink<br/>gRPC :4317 (ADR-060)"| COL
     EDGE -->|"runtime lines only<br/>(ADR-061)"| VEC
@@ -62,6 +62,7 @@ flowchart LR
     COL -->|"app logs only — edge filtered<br/>VL-Stream-Fields: service.name"| VL[("VictoriaLogs VLSingle :9428<br/>monitoring · 7d / 20Gi")]
     COL -->|"everything · native :9000<br/>otel_logs"| CH[("ClickHouse<br/>monitoring · 90d SQL")]
     VEC -->|"/insert/jsonline"| VL
+    VEC -->|"same lines · OTLP :4319<br/>ClickHouse only"| COL
     VL --> GRAF{{"Grafana Explore<br/>(LogsQL)"}}
     CH --> GRAF
     GRAF <-. "trace_id ↔ trace store" .-> TEMPO[("VictoriaTraces<br/>ClickHouse otel_traces")]
@@ -125,19 +126,21 @@ Three mechanics keep the split honest:
 -- Access logs: ClickHouse (Grafana → ClickHouse datasource / otel-logs-explorer)
 SELECT LogAttributes['status'] AS status, count() AS hits
 FROM otel.otel_logs
-WHERE ServiceName = 'platform.envoy-gateway' AND TimestampTime > now() - INTERVAL 1 HOUR
+WHERE ServiceName = 'platform.envoy-gateway' AND Timestamp > now() - INTERVAL 1 HOUR
 GROUP BY status ORDER BY hits DESC
 ```
 
 ```logsql
-# Runtime logs: VictoriaLogs (stream service falls back to the proxy pod name)
+# Runtime logs: VictoriaLogs (the proxy pods share the stream service `envoy`)
 _stream:{pod_name=~"envoy-envoy-gateway.*"} _time:1h
 ```
 
 Access-log field names remain a parse contract (15 fields: `time`, `client`,
 `method`, `uri`, `status`, `response_flags`, `bytes`, `duration`,
 `upstream_time`, `upstream`, `upstream_cluster`, `route_name`, `host`,
-`request_id`, `user_agent`).
+`request_id`, `user_agent`). The proxy's stdout line has all of them. The
+collector deletes `client` and `user_agent` for privacy, so ClickHouse does not
+have those two.
 
 ## Scaling to 1000+ microservices
 
@@ -149,10 +152,12 @@ What this design does well at scale, and the upgrade path:
   central aggregator that becomes a bottleneck.
 - **Cardinality stays bounded by design.** Stream fields are deliberately
   low-cardinality (`namespace`, `service`, `pod_name`, `container_name`).
-  High-cardinality values (`trace_id`, `user_id`, `query_id`) stay in the log
+  High-cardinality values (`trace_id`, `user_id`) stay in the log
   body, so the index does not explode. This is exactly the failure mode that
   forces label discipline on Loki. The rule at 1000+ services: **never promote a
-  high-cardinality field to a stream field.**
+  high-cardinality field to a stream field.** The one exception is `query_id` on
+  the [PostgreSQL plans stream](victorialogs.md#stream-catalog), where only
+  queries slower than 1s create a record.
 - **Volume control at the edge.** Drop or sample noisy/debug lines before they
   ship: in Vector transforms on the infra path (see
   [`vector.md § Sinks`](vector.md#sinks)), or at the source like the edge's
@@ -168,9 +173,8 @@ What this design does well at scale, and the upgrade path:
   same ingest contract, no app changes
   ([details](victorialogs.md#scaling-vlsingle--victorialogs-cluster)).
 
-**Note:** The platform runs 10 services + 2 workers + infra today; the above is the scale-up path, not
-something stress-tested here. The 1000+ framing follows the same large-scale
-references (Uber M3, Grab/Shopee) the platform's alerting strategy draws on.
+**Note:** The above is the scale-up path, not
+something stress-tested here.
 
 ## Querying & correlation
 
@@ -179,13 +183,13 @@ ingest paths create **different stream fields**. Full guide with runnable
 recipes: [**LogsQL guide**](logsql-guide.md). The shape:
 
 ```logsql
-_stream:{"service.name"="checkout"} severity_text:error  # a Go service (OTLP path)
+_stream:{"service.name"="checkout"} severity_text:ERROR  # a Go service (OTLP path)
 _stream:{namespace="product"} level:error _time:5m       # a namespace (Vector path)
 trace_id:abc123def456                                    # everything for one trace
 ```
 
 (Severity is also per-path: app records follow the OTel model and carry
-`severity_text`; only Vector-shipped records carry `level`.)
+`severity_text`, in capitals; only Vector-shipped records carry `level`.)
 
 - **Trace → log:** in a VictoriaTraces trace, **Logs for this trace** opens
   `trace_id:="<id>"` on the `victorialogs` datasource.
@@ -221,14 +225,14 @@ blank-Grafana-panel case in
 
 | Item | Value |
 |---|---|
-| **App-log path** | otelzap tee → OTLP (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs + ClickHouse (fleet-wide since RFC-0014 P4) |
+| **App-log path** | `slogx` with the otelslog bridge → OTLP (`otlploghttp`) → **OpenTelemetry Collector** → VictoriaLogs + ClickHouse (fleet-wide since RFC-0014 P4) |
 | **Infra-log path** | Vector: one cluster-wide **DaemonSet** (`kube-system`) for DBs, PG `auto_explain`, frontend, system pods, **edge runtime lines** (ADR-061) → [`vector.md`](vector.md) |
 | **Edge access log** | OTLP sink → Collector → **ClickHouse only** (90d, JOINs `otel_traces`), filtered out of the VictoriaLogs leg ([ADR-061](../../decisions/adr/ADR-061-edge-log-routing/)) |
 | **Storage** | VictoriaLogs **VLSingle** `:9428` (`monitoring`, VM Operator CRD), 7-day retention, 20Gi PVC → [`victorialogs.md`](victorialogs.md) |
 | **Query** | LogsQL → [`logsql-guide.md`](logsql-guide.md) |
 | **Visualization** | Grafana: `victorialogs` datasource (`victoriametrics-logs-datasource`) |
 | **Correlation** | `trace_id` field ↔ VictoriaTraces, both directions in Grafana. See [`victorialogs.md`](victorialogs.md#grafana-datasource--trace-correlation) |
-| **App logging** | Service onboarding, `zapx`, otelzap tee, JSON fields, levels and trace-id wiring → [Application logging](../instrumentation/logs.md) |
+| **App logging** | Service onboarding, `slogx`, the otelslog bridge, JSON fields, levels and trace-id wiring → [Application logging](../instrumentation/logs.md) |
 | **Second store** | Both paths write to ClickHouse `otel_logs` ([ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)). Vector has used the Collector's `otlp/vector` receiver since 2026-09-29 |
 
 ### Files
@@ -252,7 +256,7 @@ blank-Grafana-panel case in
 ### Why VictoriaLogs (and why not Loki / ELK)
 
 The platform standardised on VictoriaLogs and **removed Loki** (CHANGELOG
-`v0.83.0` architectural switch, `v0.94.0` dead-manifest cleanup): one **ops** backend
+`0.84.0` removal, `0.100.0` cleanup of the unused manifests): one **ops** backend
 instead of two, native trace correlation, and `auto_explain` plan analysis out of the box.
 The ClickHouse tier added later by [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/)
 is a deliberate second store for long-retention SQL (`GROUP BY`, correlation over
@@ -271,7 +275,7 @@ is a deliberate second store for long-retention SQL (`GROUP BY`, correlation ove
 #### Strengths / weaknesses
 
 **Strengths:** tiny resource footprint; tolerant of high-cardinality fields
-(`trace_id`, `query_id` live in the message, never as stream labels); LogsQL does
+(`trace_id` lives in the record, not in the stream index); LogsQL does
 both full-text and structured filtering; single-binary simplicity; native Grafana
 plugin and trace correlation; Elasticsearch-compatible ingest endpoint.
 

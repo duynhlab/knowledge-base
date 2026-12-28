@@ -1,33 +1,34 @@
 ---
 type: reference
 summary: "The Microservices (OTel) dashboard connects service symptoms to panel queries and related signals."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Microservices dashboard reference
 
 Use **Microservices → Microservices (OTel)** to locate a service symptom, then
 inspect its query and correlate by service/time with traces and logs. This page
-indexes the V2 artifact inspected on 2026-10-23; it does not certify live panel results.
+indexes the pinned V2 artifact; it does not certify live panel results.
 
 ## Verified artifact
 
-The pinned `v0.9.0` artifact was re-inspected on 2026-12-04. Its panel
+The pinned `v0.10.0` artifact was inspected on 2026-12-28. Its panel
 inventory and layout are checked below; query changes must be verified in Kind.
 
 | Item | Evidence |
 |---|---|
 | Dashboard | `microservices-monitoring-001-otel` |
 | Delivery | OCI pin → Flux → GrafanaManifest (the pin is in [Where it lives](#where-it-lives)) |
-| Verified artifact | `v0.9.0`, source `e0dd18d00fe0ac8faa87465e478f72ba7b4d3098` |
-| Digest | `sha256:c91745fcfb88f9701a2f2667157a185a32bb56fbc822a486e8f6b9f242ae2ca9` |
-| Verification | Generated spec at the tag inspected on 2026-12-04; 35 elements, 7 rows; no live Grafana query |
+| Verified artifact | `v0.10.0`, source `82ca17e0c54e688b2bb30305e4cdf7f5439e40ed` |
+| Digest | `sha256:3ffe131f808391d4f196d970f758559008485e96eae42b4fd238fc7c9bf2efeb` |
+| Verification | Generated spec at the tag inspected on 2026-12-28; 36 elements, 8 rows; no live Grafana query |
 | Selector | `$app` (the artifact's only dashboard variable) |
 
 ## Find the right row
 
 | Row | Panels | Question |
 |---|---|---|
+| Firing alerts | 1 | Which alerts are firing now? |
 | Overview & Key Metrics | 3 | Is traffic healthy, and which versions are running? |
 | Traffic & Requests | 3 | Which routes and status codes dominate? |
 | Errors & Performance | 7 | Where are errors or latency concentrated? |
@@ -44,11 +45,11 @@ IDs and removed-panel descriptions belong to the historical reference.
 Since `v0.9.0` the ten overview stats are two grouped stat panels, one value
 per former tile with its own unit and thresholds: `otel-latency` holds the
 p99, p95 and p50 response times and Apdex; `otel-traffic` holds total,
-success and error RPS, success and error rate, and total requests. Their
-queries are unchanged.
+success and error RPS, success and error rate, and total requests.
 
 | Row | Element key | Panel title |
 |---|---|---|
+| Firing alerts | `firing-alerts` | Firing alerts |
 | Overview & Key Metrics | `otel-latency` | Latency & Apdex |
 | Overview & Key Metrics | `otel-traffic` | Traffic & Errors |
 | Overview & Key Metrics | `otel-running-versions` | Running versions |
@@ -94,8 +95,8 @@ queries are unchanged.
    and interval; do not copy `$namespace`, `$rate` or `$DS_PROMETHEUS` from the
    earlier dashboard, which has a different variable contract.
 3. Compare status-code semantics. The artifact distinguishes 4xx traffic from
-   server-error ratios; a chart titled “Error RPS (4xx/5xx)” does not have the
-   same numerator as a 5xx-only SLO.
+   server-error ratios; the value “Error RPS (4xx/5xx)” in `otel-traffic` does not
+   have the same numerator as a 5xx-only SLO.
 4. For histograms, use rate over buckets and retain `le` when aggregating.
    Quantiles cannot be averaged across services. Read the
    [histogram guide](../metrics/histograms.md) for interpretation.

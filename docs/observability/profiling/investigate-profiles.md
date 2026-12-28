@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Open the flame graph behind a slow span, choose the profile type that answers a symptom, and find out why profiles are missing."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Investigate profiles
@@ -11,7 +11,7 @@ Go from a trace to the flame graph of the code that ran, or read profiles by ser
 ## Steps
 
 One click from a span works on spans that carry `pyroscope.profile.id`: the root
-server span of the eight non-Temporal services. For the four Temporal identities and
+server span of the non-Temporal services and of `mockpay`. For the four Temporal identities and
 for non-CPU profile types, use the [manual pivot](#manual-pivot-temporal-non-cpu-types).
 
 1. Open the trace through **VictoriaTraces (Tempo API)**: Explore, or a trace
@@ -43,9 +43,10 @@ The Temporal identities have no `span_name` and no `pyroscope.profile.id`. Pivot
 - **Grafana → Explore → Profiles** (Drilldown): all-services overview → service → flame
   graph → diff/comparison → top functions. The primary tool.
 - **Direct UI**: `kubectl port-forward -n monitoring svc/pyroscope 4040:4040` →
-  http://localhost:4040, or the `pyroscope.duynh.me` ingress.
+  http://localhost:4040, or https://pyroscope.duynh.me through the edge (the `pyroscope` HTTPRoute).
 - **local-stack**: http://localhost:4040 (Pyroscope) and Grafana's Explore → Pyroscope;
-  a checkout generates profiles for all services.
+  every service pushes profiles every 15s without traffic, and a checkout adds CPU samples
+  only for the services it reaches.
 
 ## Which profile answers what
 
@@ -83,7 +84,7 @@ server span opened a 20 ms CPU flame graph for span `679c3758a641110c`.
 
 An empty graph is common on fast requests. The Go CPU profiler samples at
 100 Hz, one sample per 10 ms of CPU. A request that burns less than that
-usually gets no sample, even though the link is right: on local-stack a 1.3 ms
+usually gets no sample, even though the link is right: on local-stack (2026-12-15) a 1.3 ms
 `product` request returned 0 samples and a 50 ms one returned one 10 ms sample.
 For a fast endpoint, use the [manual pivot](#manual-pivot-temporal-non-cpu-types),
 which sums every request in the window.
@@ -99,7 +100,7 @@ which sums every request in the window.
    kubectl get pods -n monitoring -l app.kubernetes.io/name=pyroscope
    kubectl logs  -n monitoring -l app.kubernetes.io/name=pyroscope --tail=100
    ```
-3. **Endpoint reachable?** `PYROSCOPE_ENDPOINT` resolves to `pyroscope.monitoring.svc.cluster.local:4040`.
+3. **Endpoint reachable?** `PYROSCOPE_ENDPOINT` is `http://pyroscope.monitoring.svc.cluster.local:4040`.
 4. **Storage/creds?** Secret `pyroscope-rustfs-credentials` exists in `monitoring`
    (ClusterExternalSecret `pyroscope-rustfs`) and the `pyroscope-profiles` bucket exists on RustFS
    (created at bring-up by the run-once `rustfs-setup-buckets-init` Job in namespace `rustfs`;

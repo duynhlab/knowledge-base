@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Go instrumentation rules cover request rates, errors, duration, gRPC, runtime, database clients and business metrics."
-verified: ""
+verified: "2026-12-28 homelab@958176b6"
 ---
 
 # Application metrics
@@ -23,7 +23,7 @@ a service author writes; a service only adds Business instruments.
 | **East-west** | RED | `rpc_{server,client}_call_duration_seconds` | Histogram | services making/serving gRPC | `otelgrpc` via `pkg/grpcx` (auto) |
 | **Runtime** | USE | `go_goroutine_count`, `go_memory_*_bytes` | Gauge | instrumented services and workers | `runtime.Start` (auto) |
 | **Container** | USE | `container_memory_working_set_bytes`, `container_cpu_*` | Gauge | every pod | cAdvisor (auto, cluster) |
-| **Business** | domain | per-service `<svc>_*` (see [§ Business metrics](#business-metrics-custom)) | Counter/Histogram | per RFC-0017 service catalog | **hand-declared** in service code |
+| **Business** | domain | per-service `<svc>_*` (see [§ Business metrics](#business-metrics-custom)) | Counter, Histogram, Observable Gauge | per RFC-0017 service catalog | **hand-declared** in service code |
 
 Business metrics are a **domain metric family**, not RED or USE. Those two are
 already covered by the auto layer above, so never hand-write them. Since
@@ -51,7 +51,7 @@ three also carry the OTLP resource-attribute labels (`app`, `namespace`,
 
 ### One histogram → three signals
 
-`http_server_request_duration_seconds` is the single source of truth for RED. An
+`http_server_request_duration_seconds` is the source for HTTP RED alerts, SLOs and boards. An
 OTLP-exported histogram carries `_bucket`, `_count`, and `_sum` sub-metrics
 after Prometheus naming, so one observation per request covers everything:
 
@@ -119,12 +119,12 @@ labels on ingest and relabels the two the whole platform groups by (see
 | Label | Source | Example | Added by |
 |-------|--------|---------|----------|
 | `http_request_method` | HTTP request | `GET` | Application (otelgin) |
-| `http_route` | Route pattern | `/api/v1/users/:id` | Application (otelgin) |
+| `http_route` | Route pattern | `/product/v1/public/products/:id` | Application (otelgin) |
 | `http_response_status_code` | Status code | `200` | Application (otelgin) |
-| `app` | `service.name` resource attr | `auth` | **vmagent relabel** |
-| `namespace` | `k8s.namespace.name` resource attr | `auth` | **vmagent relabel** |
-| `k8s_pod_name` | `k8s.pod.name` resource attr | `auth-7d4c…` | **vmagent** (promoted) |
-| `service_version` | `service.version` resource attr | `2.8.0` | **vmagent** (promoted) |
+| `app` | `service.name` resource attr | `product` | **vmagent relabel** |
+| `namespace` | `k8s.namespace.name` resource attr | `product` | **vmagent relabel** |
+| `k8s_pod_name` | `k8s.pod.name` resource attr | `product-7d4c…` | **vmagent** (promoted) |
+| `service_version` | `service.version` resource attr | `sha-abcc8bf` | **vmagent** (promoted) |
 | `deployment_environment_name` | `deployment.environment.name` resource attr | `production` | **vmagent** (promoted) |
 
 Every application series carries the same identity labels. This was measured on Kind
@@ -135,23 +135,21 @@ ids, `request_id`, `trace_id`).
 
 ## App-side cardinality control
 
-Two application-level rules keep series count bounded and predictable:
+The rules below keep series count bounded and predictable:
 
 **Route normalization**: `otelgin` sets `http_route` from the **matched route
 pattern**, not the raw URL, so IDs don't explode cardinality:
 
 | Approach | Example | Cardinality |
 |----------|---------|-------------|
-| Raw URL | `/api/v1/products/123`, `/456`, … | **Unbounded** |
-| Route pattern (`http.route`) | `/api/v1/products/:id` | **Bounded** (~20 routes) |
+| Raw URL | `/product/v1/public/products/123`, `/456`, … | **Unbounded** |
+| Route pattern (`http.route`) | `/product/v1/public/products/:id` | **Bounded** (one value per registered route) |
 
-With ~20 routes × 3 methods × 5 status codes per service, series count stays
-bounded and predictable.
-Measured (2026-07-06, one replica per service, live traffic): **49–720 series
-per service, Σ 2,777** across a nine-service measurement snapshot. Histogram label sets materialize
-lazily, so this grows toward the worst-case bound of ~2,100 series/replica
-(~48 route×status combos × 38 histogram series + runtime). Bounded and
-predictable either way; the full model and at-scale projection live in the
+Measured on 2026-07-06 (nine services, one replica each, live traffic, about 20
+routes per service): **49–720 series per service, Σ 2,777**. Histogram label sets
+materialize lazily, so on that snapshot the worst case was ~2,100 series/replica
+(~48 route×status combos × 38 histogram series + runtime). The fleet has grown
+since, and there is no newer measurement; the full model and at-scale projection live in the
 [streaming-aggregation playbook](../metrics/streaming-aggregation.md#the-cardinality-math).
 
 **Forbidden as label values** (unbounded or request-scoped: these belong in
@@ -161,7 +159,7 @@ SHA.
 
 **No-drift rule**: the observability wiring lives in the shared `pkg/obsx`
 `SetupObservability` (instrument names, buckets, Views, resource attributes),
-so all cluster-deployed services and order-worker instrument identically by construction. A
+so every service and worker instruments identically by construction. A
 service pinning a different `pkg/obsx` version or overriding a View is a defect
 even if it "works" (see RFC-0013 D3, RFC-0014 D-7).
 
@@ -214,10 +212,10 @@ histogram via the semconv `dbconv` helper **without bucket hints**, so the
 SDK's ms-shaped default made every sub-5s query collapse into one bucket
 (observed p95 = 4750ms for ~1ms queries). Since **pkg v0.24.0** the
 `obsx.DBDurationBuckets` View pins the semconv-advised DB-scale set
-`[0.001 … 10]s`. A service on an older pkg emits useless quantiles.
+`[0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10]s`.
 
-**Pool health (asynchronous, from `RecordStats`, ~1s interval):** 13
-`pgxpool_*` series per service. The ones the dashboard and alerts use:
+**Pool health (asynchronous, from `RecordStats`, read at each export):** 13
+`pgxpool_*` metrics per service. The ones the dashboard and alerts use:
 
 | Metric | Reading |
 |--------|---------|
@@ -240,13 +238,16 @@ Alerts on this layer: `DBClientQueryP95High`, `DBClientErrorRate`,
 
 **Shared names:** product's **Valkey cache** client also writes the current
 database conventions, through go-redis's native recorder
-(`redisotel-native`, product-service#278): `db_client_operation_duration_seconds`
+(`redisotel-native`): `db_client_operation_duration_seconds`
 per command, `db_client_connection_count` by `db_client_connection_state`, and
 `db_client_connection_create_time_seconds`. Its series carry
 `db_system_name="redis"` and no `pgx_operation_type`, so a Postgres query
 filters on `pgx_operation_type` (every panel and alert above does) and a cache
 query on `db_system_name="redis"`. Postgres pool health stays `pgxpool_*`. The
 older `db_client_connections_*` cache-pool names are no longer emitted.
+analytics-service, which reads ClickHouse and has no Postgres pool, records
+`db_client_operation_duration_seconds` in its own code with
+`db_system_name="clickhouse"` and the same bucket set.
 
 ## gRPC instrumentation (east-west)
 
@@ -269,7 +270,7 @@ model applies per RPC method.
 | `app` / `namespace` | `shipping` / `shipping` | From OTLP resource attributes (vmagent relabel) |
 
 **Client side** (`rpc_client_call_duration_seconds_{count,bucket,sum}`): the same
-labels as the server side, minus `rpc_system_name`. otelgrpc *records*
+labels as the server side. otelgrpc *records*
 `server_address`/`server_port` on this instrument, but the mandatory `pkg/obsx`
 View for `rpc.client.call.duration` drops both (`NewDenyKeysFilter`) before
 export: under headless-DNS the upstream is a churning per-pod IP, so those
@@ -291,12 +292,12 @@ whether the metric even *has* buckets:
 | Instrument | Sync? | Shape it measures | Goes down? | PromQL output | Read it with | Platform examples |
 |------------|-------|-------------------|-----------|---------------|--------------|-------------------|
 | **Counter** | sync | a count of events that only grows | No (monotonic) | one `_total` series | `rate()` / `increase()` | `order_saga_outcome_total`, `payment_authorization_total`, `product_cache_gets_total` |
-| **Observable Counter** | async | a monotonic total cheap to read on demand (rows processed, ticks) | No | one `_total` series | `rate()` / `increase()` | *(none hand-declared: pattern reserved)* |
-| **UpDownCounter** | sync | a running total that rises *and* falls | Yes | one series (no `_total`) | raw value / `last_over_time()` | *(none declared yet: an outbox backlog or an in-flight counter would fit)* |
-| **Observable UpDownCounter** | async | current additive state sampled per collection (queue depth, connections in use) | Yes | one series | raw value | DB pool stats via `otelpgx.RecordStats` (`pkg/dbx`) |
+| **Observable Counter** | async | a monotonic total cheap to read on demand (rows processed, ticks) | No | one `_total` series | `rate()` / `increase()` | `pgxpool_acquires_total` via `otelpgx.RecordStats` (none hand-declared) |
+| **UpDownCounter** | sync | a running total that rises *and* falls | Yes | one series (no `_total`) | raw value / `last_over_time()` | *(none declared yet: an in-flight counter would fit)* |
+| **Observable UpDownCounter** | async | current additive state sampled per collection (queue depth, connections in use) | Yes | one series | raw value | DB pool stats via `otelpgx.RecordStats` (`pkg/dbx`), `go_goroutine_count`, `go_memory_used_bytes` |
 | **Histogram** | sync | the *distribution* of a measured value | records values | `_bucket{le=…}` + `_sum` + `_count` | `histogram_quantile()`, `_sum/_count` for the mean | `http_server_request_duration_seconds`, `order_value_minor`, `reviews_rating`, `payment_provider_request_duration_seconds` |
-| **Gauge** | sync | a last-value written at the event (non-additive) | Yes | one series | raw value | *(none: stabilized mid-2024; prefer the observable form)* |
-| **Observable Gauge** | async | a point-in-time sample, read each collection (non-additive) | Yes | one series | raw value / `deriv()` | `go_goroutine_count`, `go_memory_used_bytes` |
+| **Gauge** | sync | a last-value written at the event (non-additive) | Yes | one series | raw value | *(none declared; prefer the observable form)* |
+| **Observable Gauge** | async | a point-in-time sample, read each collection (non-additive) | Yes | one series | raw value / `deriv()` | `order_reconciler_backlog`, `payment_doubt_open`, `analytics_source_state_ratio` |
 
 ### Choosing the instrument (the rule)
 
@@ -324,10 +325,11 @@ must report the cumulative total, not the increment**. The SDK computes
 deltas between observations, so reporting increments silently corrupts every
 `rate()` built on it.
 
-Platform defaults: business metrics today are **Counter or Histogram recorded
+Platform defaults: a business event is a **Counter or Histogram recorded
 synchronously at the authoritative decision point**
-([§ Business metrics](#business-metrics-custom)); the Observable families are
-in use only through shared instrumentation (`runtime`, `otelpgx`). A
+([§ Business metrics](#business-metrics-custom)). A business *state* is an
+Observable Gauge read on collection: order's outbox and reconciler backlogs,
+payment's open doubts and watermark age, and analytics' source freshness. A
 hand-declared Observable instrument follows the same catalog registration as
 any other.
 
@@ -341,8 +343,8 @@ must not be reproduced in service code. A service adds only domain metrics that
 answer an operational or business-correctness question unavailable from
 automatic telemetry.
 
-Automatic instrumentation is the only source for HTTP, gRPC, runtime, DB and
-cache metrics. Every business metric is recorded with question, owner, dotted OTel
+Automatic instrumentation is the only source for HTTP, gRPC, runtime, Postgres
+and cache metrics. Every business metric is recorded with question, owner, dotted OTel
 name, instrument type, UCUM unit, bounded attribute allowlist, replay semantics and
 consumer **before** it is emitted.
 
@@ -361,7 +363,7 @@ outcome is known. The order saga records its metrics behind
 | Requirement | Contract |
 |-------------|----------|
 | Name | OTel dotted lowercase operation/domain name |
-| Type | Per the [instrument selection rule](#choosing-the-instrument-the-rule): in practice Counter or Histogram at the decision point |
+| Type | Per the [instrument selection rule](#choosing-the-instrument-the-rule): in practice Counter or Histogram at the decision point, Observable Gauge for a backlog or an age |
 | Unit | Declared with instrument metadata; not embedded in the OTel name |
 | Labels | Bounded, enumerated values only |
 | Forbidden labels | User, order, payment, cart, session, workflow, SKU, promo code, URL, email, or arbitrary input |
@@ -442,10 +444,10 @@ Registration checklist:
 
 | Item | Limit |
 |---|---|
-| HTTP saturation | **Saturation (in-flight) is not emitted.** The scrape era had a `requests_in_flight` gauge (4th Golden Signal). Its semconv successor `http.server.active_requests` is **not emitted by `otelgin` v0.69** (verified live 2026-07-09), so the metric and its two saturation alerts were retired at the cutover. Re-add once upstream ships it; until then, saturation is inferred from cAdvisor working-set + goroutine trends. |
+| HTTP saturation | **Saturation (in-flight) is not emitted.** The scrape era had a `requests_in_flight` gauge (4th Golden Signal). Its semconv successor `http.server.active_requests` is **not emitted by `otelgin`** (verified live 2026-07-09 on v0.69, and absent from the source of the pinned v0.71.0), so the metric and its two saturation alerts were retired at the cutover. Re-add once upstream ships it; until then, saturation is inferred from cAdvisor working-set + goroutine trends. |
 | Go client families | **Gone with the scrape:** the Prometheus Go-client families (`go_memstats_*`, `process_resident_memory_bytes`, `process_cpu_seconds_total`, `go_threads`) are **not** part of the OTel runtime set and are no longer emitted. |
 | GC pause | There is likewise **no GC-pause metric** in the OTel Go runtime instrumentation (verified live 2026-07-09). The old `go_gc_duration_seconds_*` has no successor. |
-| Cardinality tests | **Still planned:** the [§ App-side cardinality control](#app-side-cardinality-control) denylist as a test, and a per-service series budget enforced as a test from the ~2,800-series baseline. Neither exists in `pkg` yet; today both are review rules. |
+| Cardinality tests | **Still planned:** the [§ App-side cardinality control](#app-side-cardinality-control) denylist as a test, and a per-service series budget enforced as a test from the ~2,800-series baseline of 2026-07-06. Neither exists in `pkg` yet; today both are review rules. |
 
 Apart from the planned tests, everything on this page is as-built.
 
@@ -453,7 +455,7 @@ Apart from the planned tests, everything on this page is as-built.
 
 - [Metrics pipeline](metrics-pipeline.md): bucket semantics, temporality, ingest, the two RED sources and correlation
 - [Application observability](./README.md)
-- [Business metrics catalog](../metrics/metrics-catalog.md): all 63 shipped instruments
+- [Business metrics catalog](../metrics/metrics-catalog.md): the shipped instruments
 - [Application metrics (platform view)](../metrics/metrics-apps.md): signal→alert map, dashboards, cardinality troubleshooting
 - [Metrics hub (platform)](../metrics/README.md)
 - [RFC-0014](../../decisions/rfc/RFC-0014/)

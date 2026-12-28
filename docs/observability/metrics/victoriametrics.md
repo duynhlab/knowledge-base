@@ -122,7 +122,7 @@ This is the most important concept to understand. The cluster runs **two separat
 | `scrapeconfigs.monitoring.coreos.com` | ScrapeConfig | Declares custom scrape configurations |
 | `alertmanagerconfigs.monitoring.coreos.com` | AlertmanagerConfig | Declares alert routing configuration |
 
-**Who creates resources using these CRDs** (12+ files):
+**Who creates resources using these CRDs**. The table shows the manual objects and two chart examples. Many other charts create their own monitors, such as kube-state-metrics, Vector, KEDA, Temporal and Kyverno:
 
 | Resource | Creator |
 |---|---|
@@ -131,6 +131,10 @@ This is the most important concept to understand. The cluster runs **two separat
 | `ServiceMonitor/envoy-gateway-controller` | Manual (platform team): control-plane metrics on the `metrics` port `:19001` |
 | `PodMonitor/envoy-gateway-proxy` | Manual (platform team): data-plane `envoy_*` stats on `:19001` `/stats/prometheus` |
 | `ServiceMonitor/kube-apiserver` | Manual (platform team) |
+| `ServiceMonitor/kube-dns` | Manual (platform team): CoreDNS |
+| `ServiceMonitor/keycloak` | Manual (platform team) |
+| `PodMonitor/clickhouse-server` | Manual (platform team) |
+| `PodMonitor/flux-system` | Manual (platform team): the Flux controllers |
 | `PrometheusRule` (PostgreSQL, many) | Manual (platform team) |
 | `PrometheusRule/postgres-backup-alerts` | Manual (platform team) |
 | `ServiceMonitor` (valkey) | Valkey chart (`serviceMonitor.enabled: true`). Created at runtime by Helm chart |
@@ -159,12 +163,12 @@ This is the most important concept to understand. The cluster runs **two separat
 | `vmnodescrapes.operator.victoriametrics.com` | VMNodeScrape | Scrapes node-level targets (kubelet / cAdvisor) |
 | `vmrules.operator.victoriametrics.com` | VMRule | VM-native version of PrometheusRule |
 | `vlsingles.operator.victoriametrics.com` | VLSingle | Single-node log storage (**apiVersion: `v1`**, not `v1beta1`) |
-| `vtsingles.operator.victoriametrics.com` | VTSingle | Single-node trace storage (pilot, **apiVersion: `v1`**) |
+| `vtsingles.operator.victoriametrics.com` | VTSingle | Single-node trace storage (**apiVersion: `v1`**) |
 | `vmclusters.operator.victoriametrics.com` | VMCluster | Distributed metrics storage (HA) |
 | `vmauths.operator.victoriametrics.com` | VMAuth | Authentication/routing proxy |
 | `vmusers.operator.victoriametrics.com` | VMUser | User access definitions |
 
-**Who creates resources using these CRDs** (7 files):
+**Who creates resources using these CRDs** (all manual):
 
 | Resource | Purpose |
 |---|---|
@@ -173,7 +177,7 @@ This is the most important concept to understand. The cluster runs **two separat
 | `VMAlert/victoria-metrics` | Rule evaluation |
 | `VMAlertmanager/victoria-metrics` | Alert routing |
 | `VLSingle/victoria-logs` | Log storage |
-| `VTSingle/victoria-traces` | Trace storage (pilot) |
+| `VTSingle/victoria-traces` | Trace storage |
 | `VMNodeScrape/kubelet-{cadvisor,volume-stats}` | Kubelet cAdvisor + volume-stats scraping (2 CRs) |
 
 **VLSingle** (log storage) uses the same Operator but is documented in [VictoriaLogs (logging)](../logging/victorialogs.md): ingest paths, [Vector](../logging/vector.md), endpoints, and troubleshooting are not duplicated here.
@@ -253,6 +257,7 @@ flowchart LR
         PG["PostgreSQL<br/>CNPG built-in :9187"]
         ESO["External Secrets<br/>/metrics"]
         OTelSvc["OTel Collector<br/>/metrics :8888"]
+        OTelPipe["OTel Collector<br/>OTLP metrics pipeline"]
     end
 
     subgraph promCRD ["Prometheus CRDs (your YAML)"]
@@ -283,7 +288,8 @@ flowchart LR
     VMAgent_f -->|"remote write"| VMSingle_f
     VMSingle_f -->|"PromQL / MetricsQL"| Grafana_f
 
-    Apps -->|"OTLP push :8429"| VMAgent_f
+    Apps -->|"OTLP push"| OTelPipe
+    OTelPipe -->|"OTLP export :8429"| VMAgent_f
     PG -->|scrape| VMAgent_f
     ESO -->|scrape| VMAgent_f
     OTelSvc -->|scrape| VMAgent_f
@@ -299,6 +305,7 @@ flowchart LR
     classDef collector fill:#e0f2fe,color:#0c4a6e,stroke:#1971c2;
     class Apps service;
     class PG,ESO,OTelSvc external;
+    class OTelPipe collector;
     class PM1,SM2,VMPS1,VMSS2 data;
     class VMAgent_f,VMSingle_f metric;
     class Grafana_f platform;
@@ -426,7 +433,7 @@ Production: protect `/-/reload`, `/metrics`, `/flags`, `/debug/pprof`.
 ```mermaid
 flowchart LR
     subgraph current ["Current — in-cluster Grafana"]
-        browser["Browser<br/>port-forward"]
+        browser["Browser<br/>grafana.duynh.me via the edge"]
         grafana["Grafana pod"]
         vmSingleCur[("VMSingle ClusterIP")]
         browser --> grafana
@@ -456,7 +463,7 @@ flowchart LR
 
 ## Multi-environment strategy
 
-The operator-managed approach scales cleanly across environments using the same CRD kinds with different values:
+Only the Local column is deployed. The Staging and Production columns are a plan: they use the same CRD kinds with different values.
 
 | Area | Local (Kind) | Staging | Production |
 |---|---|---|---|
@@ -476,6 +483,7 @@ For production, `VMCluster` replaces `VMSingle` for horizontal scaling with sepa
 | Operator | `victoria-metrics-operator` (namespace `monitoring`) |
 | Metrics | VMSingle `:8428`, VMAgent `:8429` |
 | Alerting | VMAlert + VMAlertmanager |
+| Traces | VTSingle. Operations: [VictoriaTraces](../tracing/victoriatraces.md) |
 | Logs | VLSingle `:9428`. Operations: [VictoriaLogs](../logging/victorialogs.md) (not duplicated here) |
 | Access control | None (Kind). [VMAuth planned](#vmauth--vmauth-planned) |
 | Dual CRDs | `prometheus-operator-crds` + VM Operator auto-converter |
@@ -486,14 +494,15 @@ For production, `VMCluster` replaces `VMSingle` for horizontal scaling with sepa
 |---|---|
 | OCI source for the VM Operator chart | [`kubernetes/clusters/local/sources/oci/victoria-metrics-operator-oci.yaml`](repo:homelab/kubernetes/clusters/local/sources/oci/victoria-metrics-operator-oci.yaml) |
 | Helm repo for the Prometheus CRDs chart | [`kubernetes/clusters/local/sources/helm/prometheus-community.yaml`](repo:homelab/kubernetes/clusters/local/sources/helm/prometheus-community.yaml) |
-| Flux health checks (CRDs + operators) | [`kubernetes/clusters/local/controllers.yaml`](repo:homelab/kubernetes/clusters/local/controllers.yaml) |
+| Flux Kustomization `controllers-local` (CRDs + operators) | [`kubernetes/clusters/local/controllers.yaml`](repo:homelab/kubernetes/clusters/local/controllers.yaml) |
 | Kustomization that includes all metrics controllers | [`kubernetes/infra/controllers/metrics/kustomization.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/kustomization.yaml) |
 | HelmRelease `prometheus-operator-crds`: Prometheus CRDs only | [`kubernetes/infra/controllers/metrics/prometheus-operator-crds.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/prometheus-operator-crds.yaml) |
 | HelmRelease `victoria-metrics-operator`: VM Operator (depends on CRDs) | [`kubernetes/infra/controllers/metrics/victoria-metrics-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/victoria-metrics-operator.yaml) |
 | HelmRelease: Grafana Operator | [`kubernetes/infra/controllers/metrics/grafana-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/grafana-operator.yaml) |
 | HelmRelease: Kubernetes Metrics Server | [`kubernetes/infra/controllers/metrics/metrics-server.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/metrics-server.yaml) |
 | HelmRelease: Sloth SLO Operator | [`kubernetes/infra/controllers/metrics/sloth-operator.yaml`](repo:homelab/kubernetes/infra/controllers/metrics/sloth-operator.yaml) |
-| Kustomization that includes `victoriametrics/` + all monitors | [`kubernetes/infra/configs/observability/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/kustomization.yaml) |
+| Kustomization of the observability configs: `metrics/`, `logging/`, `tracing/`, `grafana/`, `sloth/` | [`kubernetes/infra/configs/observability/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/kustomization.yaml) |
+| Kustomization that includes `victoriametrics/`, the monitors and the rules | [`kubernetes/infra/configs/observability/metrics/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/kustomization.yaml) |
 | Kustomization of the VM custom resources | [`kubernetes/infra/configs/observability/metrics/victoriametrics/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/kustomization.yaml) |
 | `VMSingle/victoria-metrics` (metrics storage) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmsingle.yaml) |
 | `VMAgent/victoria-metrics` (scraping) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmagent.yaml) |
@@ -501,21 +510,25 @@ For production, `VMCluster` replaces `VMSingle` for horizontal scaling with sepa
 | `VMAlertmanager/victoria-metrics` (alert routing) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmalertmanager.yaml) |
 | `VMNodeScrape/kubelet-{cadvisor,volume-stats}` (kubelet cAdvisor) | [`kubernetes/infra/configs/observability/metrics/victoriametrics/vmnodescrape-kubelet.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/victoriametrics/vmnodescrape-kubelet.yaml) |
 | `VLSingle/victoria-logs` (log storage) | [`kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/logging/victorialogs/vlsingle.yaml) |
-| `VTSingle/victoria-traces` (trace storage, pilot) | [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml) |
+| `VTSingle/victoria-traces` (trace storage) | [`kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml`](repo:homelab/kubernetes/infra/configs/observability/tracing/victoriatraces/vtsingle.yaml) |
 | Prometheus ServiceMonitor resources | [`kubernetes/infra/configs/observability/metrics/servicemonitors/`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/) |
 | `ServiceMonitor/external-secrets` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/external-secrets.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/external-secrets.yaml) |
 | `ServiceMonitor/otel-collector` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/otel-collector.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/otel-collector.yaml) |
 | `ServiceMonitor/envoy-gateway-controller` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml) |
 | `ServiceMonitor/kube-apiserver` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/kube-apiserver.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/kube-apiserver.yaml) |
+| `ServiceMonitor/kube-dns` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/kube-dns.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/kube-dns.yaml) |
+| `ServiceMonitor/keycloak` | [`kubernetes/infra/configs/observability/metrics/servicemonitors/keycloak.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/keycloak.yaml) |
 | Prometheus PodMonitor resources | [`kubernetes/infra/configs/observability/metrics/podmonitors/`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/) |
 | `PodMonitor/envoy-gateway-proxy` | [`kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml) |
+| `PodMonitor/clickhouse-server` | [`kubernetes/infra/configs/observability/metrics/podmonitors/clickhouse-server.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/clickhouse-server.yaml) |
+| `PodMonitor/flux-system` | [`kubernetes/infra/configs/observability/metrics/podmonitors/podmonitor-flux-system.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/podmonitor-flux-system.yaml) |
 | Prometheus PrometheusRule resources | [`kubernetes/infra/configs/observability/metrics/prometheusrules/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/) |
 | `PrometheusRule` (PostgreSQL, many) | [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/) (`cnpg/`, `cnpg-platform-db/`) |
 | `PrometheusRule/postgres-backup-alerts` | [`kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/backup-alerts.yaml) |
-| `PodMonitor` (CNPG per cluster) | [`kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml), [`kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml) |
+| `PodMonitor` (CNPG per cluster) | [`kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/monitoring/podmonitor.yaml), [`kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/monitoring/podmonitor.yaml), [`kubernetes/infra/configs/databases/clusters/product-db-replica/monitoring/podmonitor.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db-replica/monitoring/podmonitor.yaml) |
 | Grafana | [`kubernetes/infra/configs/observability/grafana/grafana.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana.yaml) |
 | Grafana datasources | `kubernetes/infra/configs/observability/grafana/datasource-*.yaml` |
-| Per-database PodMonitors/ServiceMonitors | `kubernetes/infra/configs/databases/clusters/*/monitoring/` |
+| Per-database PodMonitors | `kubernetes/infra/configs/databases/clusters/*/monitoring/` |
 | Grafana metrics datasource: VM plugin → VMSingle `:8428` | [`kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-victoriametrics.yaml) |
 | GrafanaDashboard CRDs + JSON | [`kubernetes/infra/configs/observability/grafana/dashboards/`](repo:homelab/kubernetes/infra/configs/observability/grafana/dashboards/) |
 
@@ -570,10 +583,11 @@ spec:
       requests:
         storage: 20Gi
   resources:
-    requests: { cpu: 50m, memory: 256Mi }
-    limits:   { cpu: 200m, memory: 512Mi }
+    requests: { cpu: 200m, memory: 512Mi }
+    limits:   { cpu: 1000m, memory: 1Gi }
   extraArgs:
     dedup.minScrapeInterval: "15s"
+    vmalert.proxyURL: "http://vmalert-victoria-metrics.monitoring.svc:8080"
 ```
 
 VMSingle is fully Prometheus API compatible. Grafana, PromQL, and any tool that queries Prometheus can query VMSingle without changes. VictoriaMetrics also supports MetricsQL, a superset of PromQL with additional functions.
@@ -595,7 +609,13 @@ spec:
     - url: "http://vmsingle-victoria-metrics.monitoring.svc:8428/api/v1/write"
   resources:
     requests: { cpu: 50m, memory: 128Mi }
-    limits:   { cpu: 200m, memory: 256Mi }
+    limits:   { memory: 768Mi }
+  inlineRelabelConfig:          # OTLP series: service_name → app, k8s_namespace_name → namespace
+    - { action: replace, source_labels: [service_name], regex: "(.+)", target_label: app }
+    - { action: replace, source_labels: [namespace, k8s_namespace_name], regex: ";(.+)", target_label: namespace }
+  extraArgs:                    # the OTLP naming and label rules; the manifest has the full list
+    opentelemetry.usePrometheusNaming: "true"
+    opentelemetry.promoteAllResourceAttributes: "false"
 ```
 
 VMAgent reads `VMServiceScrape` and `VMPodScrape` resources (including those auto-converted from Prometheus CRDs) and scrapes the targets. `selectAllByDefault: true` means it watches all namespaces without requiring specific label selectors.
@@ -672,6 +692,9 @@ spec:
       - source_matchers: [alertname="VMServiceDown"]
         target_matchers: [severity="warning"]
         equal: ['job']
+      - source_matchers: [alertname=~"CheckoutAvailabilityErrors|CheckoutAvailabilityUnknownSKU"]
+        target_matchers: [sloth_severity="page", sloth_slo="availability"]
+        equal: ['service']
     receivers:
       - name: 'slack-default'     # → #alerts
         slack_configs: [{ channel: '#alerts', send_resolved: true }]
@@ -682,8 +705,9 @@ spec:
 
 Slack **is** wired: a default route to `#alerts`, a `continue: true` branch that also
 sends `severity="critical"` alerts to `#alerts-critical`, and a null receiver that
-swallows the always-firing `Watchdog`. Three `inhibit_rules` suppress warning-level
-noise once a related critical fires. The `slack_api_url` committed here is a
+swallows the always-firing `Watchdog`. Three `inhibit_rules` suppress
+noise once a related critical fires. The fourth holds back the checkout availability
+SLO page while an alert that names the cause is firing. The `slack_api_url` committed here is a
 non-delivering **dev placeholder**; the real webhook is injected out-of-band into
 OpenBAO (never committed to the public platform repository).
 
@@ -698,8 +722,11 @@ flowchart TD
         VMOp["victoria-metrics-operator"]
         GrafanaOp["grafana-operator"]
         Sloth["sloth"]
-        OTel["opentelemetry-collector"]
         Vector["vector"]
+    end
+
+    subgraph tracing ["tracing-local (Flux Kustomization)"]
+        OTel["opentelemetry-collector"]
     end
 
     subgraph monitoring ["monitoring-local (Flux Kustomization)"]
@@ -737,16 +764,7 @@ flowchart TD
     class GrafanaCR platform;
 ```
 
-**controllers-local** deploys operators and waits for all health checks:
-
-```yaml
-healthChecks:
-  - name: prometheus-operator-crds    # CRDs registered in K8s API
-  - name: victoria-metrics-operator   # VM Operator pod running
-  - name: grafana-operator            # Grafana Operator pod running
-  - name: sloth                       # Sloth Operator pod running
-  # ... other operators
-```
+**controllers-local** deploys the operators. It sets `wait: true`, so it is Ready only when every object it applies is ready, these HelmReleases included. Flux ignores a `healthChecks` list when `wait` is on, so the list in the manifest has no effect.
 
 **monitoring-local** deploys configs (VMSingle, VMAgent, ServiceMonitors, Grafana, etc.) only after `controllers-local` is fully healthy.
 
