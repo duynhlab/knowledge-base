@@ -90,7 +90,7 @@ const learning = project
 function build() {
   // The one thing a client shows the model before it loads a tool schema.
   const server = new McpServer(
-    { name: 'duynhlab-kb', version: '0.5.0' },
+    { name: 'duynhlab-kb', version: '0.6.0' },
     {
       instructions:
         'The duynhlab homelab documentation, read from ' +
