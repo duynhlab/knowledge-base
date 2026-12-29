@@ -8,7 +8,7 @@ status_note: "The MCP servers have been switched off since 2026-08-21. The steps
 
 # Connect an AI client to the MCP servers
 
-Point Crush, VS Code, Cursor or Claude Desktop at the four MCP servers through
+Point VS Code, Cursor or Claude Desktop at the four MCP servers through
 the gateway hostnames, then check the path end to end. This page is for someone
 who wants an AI assistant to query the cluster. It leaves out what each server
 does and why it is configured as it is: see [MCP servers](mcp-servers.md).
@@ -33,69 +33,12 @@ does and why it is configured as it is: see [MCP servers](mcp-servers.md).
    ```
 
 2. Add the four servers to your client. Use the section for your client:
-   [Crush](#crush), [VS Code or Cursor](#vs-code-or-cursor) or
+   [VS Code or Cursor](#vs-code-or-cursor) or
    [Claude Desktop](#claude-desktop). The configurations use `https://` URLs.
    The gateway answers plain `http://` with a 301, and a client may replay the
    redirected POST as a GET, which is not a valid MCP request.
 
-3. Confirm that the client lists the servers. In Crush, run `/info`. All four
-   servers should show `connected (N tools, 0 resources)`.
-
-## Crush
-
-Crush is a CLI agent and the primary client. The `.crush.json` file at the root
-of the platform repository is committed and points at the gateway hostnames.
-Crush picks it up automatically in that project. The committed URLs start with
-`http://`: change them to `https://`, as here, before you use the file:
-
-```json
-{
-  "$schema": "https://charm.land/crush.json",
-  "mcp": {
-    "victoria-metrics": {
-      "type": "http",
-      "url": "https://vm-mcp.duynh.me/mcp",
-      "timeout": 30
-    },
-    "victoria-logs": {
-      "type": "http",
-      "url": "https://vl-mcp.duynh.me/mcp",
-      "timeout": 30
-    },
-    "flux-operator": {
-      "type": "http",
-      "url": "https://flux-mcp.duynh.me/mcp",
-      "timeout": 30
-    },
-    "grafana": {
-      "type": "http",
-      "url": "https://grafana-mcp.duynh.me/mcp",
-      "timeout": 30
-    }
-  }
-}
-```
-
-Crush merges the project file with the global configuration in
-`~/.config/crush/`, so globally configured MCPs remain available. The JSON
-format still works, but upstream has deprecated it in favour of `crushrc`.
-
-Usage examples:
-
-```bash
-# Metrics
-> "Show me top 10 metrics by cardinality"
-> "List all active alerts and their severity"
-> "Explain this query: rate(http_server_request_duration_seconds_count[5m])"
-
-# Logs
-> "Show me error logs from the checkout namespace in the last hour"
-> "Search logs for 'connection refused' across all namespaces"
-
-# Flux
-> "Show me all failed HelmReleases"
-> "Reconcile the controllers-local Kustomization"
-```
+3. Confirm that the client lists all four servers and their tools.
 
 ## VS Code or Cursor
 
@@ -195,7 +138,6 @@ servers do no Host validation and need no such trick.
 
 | Object | File |
 |---|---|
-| Crush configuration | [`.crush.json`](repo:homelab/.crush.json) |
 | Script that provisions the hostnames | [`scripts/setup-hosts.sh`](repo:homelab/scripts/setup-hosts.sh) |
 
 ## Verify
@@ -245,7 +187,7 @@ here means the read-only posture is not holding.
 | Symptom | Fix |
 |---|---|
 | An MCP server does not connect | Walk the delivery chain: see [MCP server not connecting](#mcp-server-not-connecting). |
-| Crush shows "disconnected" | Check the hostname, then the fence: see [Crush shows "disconnected"](#crush-shows-disconnected). |
+| The client shows a server as disconnected | Check the hostname, then the fence: see [The client shows a server as disconnected](#the-client-shows-a-server-as-disconnected). |
 | The VM MCP cannot query metrics | Check the entrypoint and the connectivity: see [VM MCP can't query metrics](#vm-mcp-cant-query-metrics). |
 | The Grafana MCP answers 403, or its pod does not start | Check the token Secret, the Host header, then the Grafana leg: see [Grafana MCP 403s, or the pod will not start](#grafana-mcp-403s-or-the-pod-will-not-start). |
 | The Flux MCP reports permission or network errors | Check RBAC and the NetworkPolicy: see [Flux MCP permission or network errors](#flux-mcp-permission-or-network-errors). |
@@ -269,11 +211,11 @@ kubectl get httproute -n monitoring victoria-metrics-mcp victoria-logs-mcp grafa
 kubectl get httproute -n flux-system flux-operator-mcp
 ```
 
-### Crush shows "disconnected"
+### The client shows a server as disconnected
 
 1. Hostname resolves? `getent hosts vm-mcp.duynh.me` (or `dscacheutil -q host -a name vm-mcp.duynh.me` on macOS). Re-run `sudo scripts/setup-hosts.sh` if missing.
 2. Fence passing? `curl -sk -o /dev/null -w '%{http_code}\n' https://vm-mcp.duynh.me/mcp`. A 403 means your client address is outside the allowed CIDRs.
-3. Restart Crush and check `/info` output for MCP section errors.
+3. Restart the client and read its MCP log for errors.
 
 ### VM MCP can't query metrics
 
@@ -326,6 +268,5 @@ CR, or delete the CR and let it be recreated.
 
 ### External references
 
-- [Crush MCP configuration](https://crush.charm.land/integrations/mcps)
 - [VS Code MCP configuration](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration)
 - [Claude Desktop local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers)

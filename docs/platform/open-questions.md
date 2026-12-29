@@ -14,7 +14,7 @@ Page: [mcp-servers-connect.md](mcp-servers-connect.md).
 
 | Statement on the page | Doubt |
 |---|---|
-| The client configurations for Crush, VS Code, Cursor and Claude Desktop (`mcp-remote`). | They follow the upstream documentation of 2026-12-29, but nobody has connected a client to these servers with them. Turn the MCP servers on in Kind, connect each client over `https://` with `homelab-ca` trusted, and list the tools. |
+| The client configurations for VS Code, Cursor and Claude Desktop (`mcp-remote`). | They follow the upstream documentation of 2026-12-29, but nobody has connected a client to these servers with them. Turn the MCP servers on in Kind, connect each client over `https://` with `homelab-ca` trusted, and list the tools. |
 | Troubleshooting: `kubectl exec <mcp-pod> -- wget` tests the path from the VictoriaMetrics MCP pod. | The image may hold no `wget`. Run the command once on Kind. |
 
 ## MCP servers for AI-assisted observability and GitOps

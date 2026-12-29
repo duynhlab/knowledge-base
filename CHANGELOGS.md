@@ -4,6 +4,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The MCP pages drop Crush, which the platform no longer uses. VS Code, Cursor and Claude Desktop stay.
 - Nine module overviews now teach through a concrete question and link to chapters, references and available labs. The PostgreSQL overview incorporates the reading path. Detailed inventories, release notes for operators and service contracts have dedicated reference pages. Earlier heading links still resolve through the module overview.
 - The reader groups reference pages by task, separates chapter and lab progress, shows key neighbors on the local graph and keeps chapter metadata on one line where space permits. Seed fixtures belong in the homelab E2E documentation.
 - The guides of services, workflows, CI/CD, platform, security, networking and reliability are checked against the platform at homelab `3bf76ae5`, and so are the rewritten hubs and extracted references of databases and observability: 94 guide pages carry that `verified` value. The largest corrections: the OpenBAO recovery key neither unseals the cluster nor opens an admin path by itself, the Kyverno pages follow the CEL policies and metric names of 1.20, payment reconciliation heals a missed capture on the platform, and `InventoryReserveHighLatency` and `KyvernoPolicyRuleErrors` cannot fire today.
