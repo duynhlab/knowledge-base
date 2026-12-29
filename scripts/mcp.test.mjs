@@ -409,3 +409,31 @@ test('verified filters search_docs and list_docs, and a repo: link reads as writ
     fs.rmSync(repo, { recursive: true, force: true })
   }
 })
+
+test('A signpost docs directory uses the indexed knowledge base', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-signpost-'))
+  const local = new Client({ name: 'signpost-test', version: '1' })
+  try {
+    fs.writeFileSync(path.join(root, 'README.md'), '# Signpost')
+    fs.writeFileSync(path.join(root, '.kb-use-snapshot'), '')
+    await local.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: ['scripts/mcp.mjs', '--docs', root],
+      }),
+    )
+    assert.match(local.getInstructions(), /the snapshot/)
+    const res = await local.callTool({
+      name: 'search_docs',
+      arguments: { query: 'KEDA not scaling' },
+    })
+    assert.ok(
+      JSON.parse(res.content[0].text)
+        .slice(0, 3)
+        .some((p) => p.file === 'docs/runbooks/keda/README.md'),
+    )
+  } finally {
+    await local.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

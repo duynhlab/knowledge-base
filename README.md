@@ -22,7 +22,7 @@ Three things to use, from least to most setup. Each needs the one before it only
 Open the [site](https://knowledge-base.duyne.workers.dev), or run it on your machine with [Run locally](#run-locally).
 
 - Press Cmd/Ctrl + K and type an alert name, a metric, a component or a decision number. An exact alert or page name comes first.
-- The footer shows the homelab commit the pages were copied from; `/version.json` has the full commit and the build.
+- The footer shows the knowledge-base commit used to build the site; `/version.json` has the full commit and the build.
 - A page is what was written at that commit, not the state of a cluster.
 
 ### 2. Ask an agent
@@ -40,7 +40,7 @@ Restart the client in that checkout, then check that `/mcp` lists `duynhlab-kb` 
 - "Why did we pick Envoy Gateway? Cite the ADR."
 - "Before I change the wave order, which pages describe it?"
 
-Every answer names the commit, the branch and whether it came from this checkout's last index or from the project's own `docs/`. A connected checkout that has a `docs/` folder is read as it is on disk when the client starts, uncommitted edits included, so restart the client after you switch branch or edit a page. Tools, filters and the fallback rules are in [The MCP server](guide/mcp.md).
+Every answer names the commit, the branch and whether it came from this checkout's last index or from the project's own `docs/`. A connected checkout that has a `docs/` folder without a `.kb-use-snapshot` marker is read as it is on disk when the client starts, uncommitted edits included, so restart the client after you switch branch or edit a page. Tools, filters and the fallback rules are in [The MCP server](guide/mcp.md).
 
 ### 3. Keep lessons between sessions
 
@@ -58,7 +58,7 @@ Setup also turns on project learning: at the end of a turn the agent may save a 
 
 ### Keep it current
 
-- **After a page changes here:** `npm run index` refreshes what the MCP server answers for a project without its own `docs/`, such as homelab; see [Update the docs](#update-the-docs). The site shows the change after the next build and deploy.
+- **After a page changes here:** `npm run index` refreshes what the MCP server answers for a project without its own docs or with a `docs/.kb-use-snapshot` marker, such as homelab; see [Update the docs](#update-the-docs). The site shows the change after the next build and deploy.
 - **After pulling this repository:** `npm ci`, then restart the client so it starts the new server.
 - **When an answer looks wrong:** run `npm run doctor`, then check the commit and `tree` the answer names against the checkout you are in. The working tree wins when they disagree.
 

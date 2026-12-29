@@ -476,7 +476,14 @@ fs.writeFileSync(
   ].join('\n\n') + '\n',
 )
 // A page that moved keeps its old address.
-const hops = []
+// Test fixtures belong to the E2E repository. Never index their contents here.
+const fixtures = 'main/local-stack/docs/e2e-seed-data.md'
+const fixturePage = 'https://github.com/duynhlab/homelab/blob/' + fixtures
+const hops = [
+  '/guides/platform/seed-data/ ' + fixturePage + ' 301',
+  '/docs/platform/seed-data/ ' + fixturePage + ' 301',
+  '/raw/docs/platform/seed-data.md https://raw.githubusercontent.com/duynhlab/homelab/' + fixtures + ' 301',
+]
 for (const [from, to] of Object.entries(moved.pages)) {
   if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
   // An old path was an address under /guides/, and some under /docs/ too.

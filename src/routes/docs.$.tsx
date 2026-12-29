@@ -7,6 +7,7 @@ import {
   Pager,
   Breadcrumb,
   Related,
+  locate,
 } from '../components/ShelfNav'
 import { ReadingRail, SmallGraph } from '../components/MiniGraph'
 import { useReading } from '../components/Reading'
@@ -72,6 +73,8 @@ export const Route = createFileRoute('/docs/$')({
 })
 function Guide() {
   const p = Route.useLoaderData()
+  const { home, pos } = locate(p)
+  const isModule = home?.overview?.file === p.file && p.shelf === 'guides'
   const article = useRef<HTMLElement>(null)
   // On the first load no loader ran in the browser: the article is the one
   // the server rendered, read back before anything changes it.
@@ -146,7 +149,12 @@ function Guide() {
   return (
     <div className="layout">
       <ShelfSidebar page={p} read={read} />
-      <div className="doc">
+      <div
+        className="doc"
+        data-module={
+          isModule ? 'true' : undefined
+        }
+      >
         <div className="meta">
           <Breadcrumb page={p} />
           <SmallGraph file={p.file} links={p.links} />
@@ -166,29 +174,35 @@ function Guide() {
             {copy}
           </button>
         </div>
-        <ChapterInfo page={p} mark={mark} done={done} />
-        <p className="tags">
-          {p.state !== 'Guide' && <label className="status">{p.state}</label>}
-          {Object.entries(p.tags).map(([key, value]) => (
-            <label key={key} data-tag={key} data-value={value}>
-              {key === 'type' ? value : key + ': ' + value}
-            </label>
-          ))}
-          {p.severity.map((level) => (
-            <label key={level} data-tag="severity" data-value={level}>
-              severity: {level}
-            </label>
-          ))}
-          {p.verified !== undefined && (
-            <a
-              className="checked"
-              href={'/docs/?verified=' + (p.verified ? 'yes' : 'no')}
-              title={p.verified || undefined}
-            >
-              {checked(p.verified)}
-            </a>
-          )}
-        </p>
+        <ChapterInfo page={p} mark={mark} done={done}>
+          <div className="tags">
+            {p.state !== 'Guide' && <label className="status">{p.state}</label>}
+            {Object.entries(p.tags).map(([key, value]) => {
+              if (pos >= 0 && key === 'type' && value === 'chapter') return null
+              return (
+                <label key={key} data-tag={key} data-value={value}>
+                  {key === 'type'
+                    ? isModule ? 'Module' : value
+                    : key === 'audience' ? value : key + ': ' + value}
+                </label>
+              )
+            })}
+            {p.severity.map((level) => (
+              <label key={level} data-tag="severity" data-value={level}>
+                severity: {level}
+              </label>
+            ))}
+            {p.verified !== undefined && (
+              <a
+                className="checked"
+                href={'/docs/?verified=' + (p.verified ? 'yes' : 'no')}
+                title={p.verified || checked(p.verified)}
+              >
+                {checked(p.verified)}
+              </a>
+            )}
+          </div>
+        </ChapterInfo>
         {p.historical && !p.replacement && (
           <blockquote>
             {p.state}. Kept as history, not as current guidance: see Page

@@ -4,6 +4,10 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- Nine module overviews now teach through a concrete question and link to chapters, references and available labs. The PostgreSQL overview incorporates the reading path. Detailed inventories, release notes for operators and service contracts have dedicated reference pages. Earlier heading links still resolve through the module overview.
+- The reader groups reference pages by task, separates chapter and lab progress, shows key neighbors on the local graph and keeps chapter metadata on one line where space permits. Seed fixtures belong in the homelab E2E documentation.
+- Rewritten hubs and extracted references await a new platform check. Earlier verification records below describe their original revisions.
+
 - The guides of `docs/observability/` are checked against the platform at homelab `958176b6`: 43 pages, of which 27 carry a `verified` value. The largest corrections: the `slo` chart and `slo-alerts.yaml` emit the burn-rate alerts and Sloth only the recording rules, there are 24 SLOs with 48 alerts, a 6× burn pages, metrics are kept for 7 days so a 30-day budget covers 7 at most, streaming aggregation is not deployed, and the alert and metrics catalogs match the rules and the instruments. `open-questions` keeps the statements that need a live cluster, a source or a decision. The renamed anchors are in `knowledge/redirects.json`.
 - The guides of `docs/databases/` are checked against the platform at homelab `958176b6`: 42 pages, of which 25 carry a `verified` value. The largest corrections: PostgreSQL role separation is deployed and not planned, the ClickHouse error-rate query matches the stored status, products are mutable and every protected write clears the cache, and Valkey sets no `maxmemory`, so it never evicts and its memory alerts cannot fire. `open-questions` keeps the statements that need a live cluster or a decision. The internals chapters were not part of the check.
 

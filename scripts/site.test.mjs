@@ -142,7 +142,7 @@ test('Navigation gives every shelf its topics and every page one place', () => {
     'dist/client/docs/conventions/index.html',
     'utf8',
   )
-  assert.match(html, /class="crumb"[^>]*>.*?Guides<\/a> \/ Docs conventions</s)
+  assert.match(html, /class="crumb"[^>]*>.*?Modules<\/a> \/ Docs conventions</s)
   assert.match(
     html,
     /<a href="\/docs\/conventions\/" class="selected"[^>]*aria-current="page"/,
@@ -632,7 +632,7 @@ test('Production pages hide links that only work on this machine', () => {
     assert.ok(nav.includes('href="/graph/"'))
     assert.ok(!nav.includes('/knowledge/') && !nav.includes('/timeline/'))
   }
-  assert.ok(home.includes('Browse guides'))
+  assert.match(home, /href="\/docs\/">All modules/)
   assert.ok(!/All <!-- -->\d+<!-- --> pages|All \d+ pages/.test(home))
   assert.match(
     fs.readFileSync('dist/client/knowledge/index.html', 'utf8'),
@@ -775,4 +775,188 @@ test('verified is carried only for a page that has the key', () => {
   } finally {
     built.done()
   }
+})
+
+test('Learning paths stay separate from lab fixtures and operations', () => {
+  const platform = json('.generated/navigation.json')[0].topics.find(
+    (t) => t.key === 'platform',
+  )
+  assert.deepEqual(
+    platform.groups.filter((g) => g.numbered).map((g) => g.key),
+    ['chapters', 'labs'],
+  )
+  const [chapters] = platform.groups
+  const labs = platform.groups.at(-1)
+  assert.deepEqual(
+    chapters.items.map((p) => p.label),
+    ['Request path', 'How Flux orders changes', 'Application delivery'],
+  )
+  assert.equal(labs.key, 'labs')
+  assert.ok(labs.numbered)
+  const removed = 'docs/platform/seed-data.md'
+  for (const f of [
+    'navigation.json',
+    'catalog.json',
+    'public/search.json',
+    'public/llms.txt',
+  ])
+    assert.ok(!fs.readFileSync('.generated/' + f, 'utf8').includes(removed), f)
+  assert.ok(!fs.existsSync('dist/client/raw/' + removed))
+  assert.ok(!fs.existsSync('dist/client/docs/platform/seed-data/index.html'))
+  const hops = fs.readFileSync('dist/client/_redirects', 'utf8')
+  for (const from of [
+    '/docs/platform/seed-data/',
+    '/guides/platform/seed-data/',
+    '/raw/' + removed,
+  ])
+    assert.ok(
+      hops
+        .split('\n')
+        .some(
+          (line) =>
+            line.startsWith(from + ' ') &&
+            line.endsWith('/local-stack/docs/e2e-seed-data.md 301'),
+        ),
+    )
+})
+
+test('Standalone labs close each module and share chapter navigation and progress', () => {
+  const topics = json('.generated/navigation.json')[0].topics
+  const sections = topics.flatMap((t) => [t, ...(t.parts ?? [])])
+  const seen = new Set()
+  for (const { groups, key, overview } of sections) {
+    const labs = groups.find((g) => g.key === 'labs')
+    if (!labs) continue
+    seen.add(key)
+    assert.equal(groups.at(-1), labs)
+    assert.ok(labs.numbered && labs.items.length > 0)
+    const chapter = groups.find((g) => g.numbered && g !== labs)
+    const first = labs.items[0]
+    const read = (item) =>
+      fs.readFileSync('dist/client' + item.url + 'index.html', 'utf8')
+    const sidebar = read(first).split('<aside')[1].split('</aside>')[0]
+    assert.ok(sidebar.includes('Hands-on labs reading progress'), key)
+    if (chapter) {
+      assert.ok(sidebar.includes(chapter.name + ' reading progress'), key)
+      const last = chapter.items.at(-1)
+      const pager = (p) => read(p).split('class="pager"')[1].split('</div>')[0]
+      assert.ok(pager(last).includes(first.url))
+      assert.ok(pager(first).includes(last.url))
+    }
+    assert.ok(read(overview).includes(labs.items.at(-1).url))
+  }
+  for (const key of ['platform', 'clickhouse', 'observability', 'workflows'])
+    assert.ok(seen.has(key))
+})
+
+test('Agent entry points resolve directly in this checkout', () => {
+  const text = fs.readFileSync('MEMORY.md', 'utf8')
+  for (const [, file] of text.matchAll(/\]\((docs\/[^)#]+)(?:#[^)]*)?\)/g))
+    assert.ok(fs.existsSync(file), file)
+})
+
+test('Every related navigation link has a rendered landing page', () => {
+  const shelves = JSON.parse(fs.readFileSync('.generated/navigation.json'))
+  for (const shelf of shelves)
+    for (const topic of shelf.topics)
+      for (const item of [topic, ...(topic.parts ?? [])])
+        for (const { url } of item.related ?? [])
+          assert.ok(fs.existsSync('dist/client' + url + 'index.html'), url)
+})
+
+test('Homepage cards count every document in their own URL subtree', () => {
+  const html = fs.readFileSync('dist/client/index.html', 'utf8')
+  const pages = JSON.parse(fs.readFileSync('.generated/catalog.json'))
+  const grid = html.split('<div class="grid">')[1].split('</div>')[0]
+  const cards = [
+    ...grid.matchAll(
+      /<a href="(\/docs\/[^"]+\/)">((?:(?!<\/a>)[\s\S])*?)<\/a>/g,
+    ),
+  ]
+  assert.ok(cards.some(([, url]) => url === '/docs/databases/postgresql/'))
+  for (const [, url, body] of cards) {
+    const actual = body.replace(/<[^>]*>/g, '').match(/(\d+) pages/)
+    assert.ok(actual, url)
+    const count = pages.filter((p) => p.url.startsWith(url)).length
+    assert.ok(count > 0, url)
+    assert.equal(Number(actual[1]), count, url)
+  }
+})
+
+test('Learning menus keep reference material and contributor notes accessible', () => {
+  const topics = json('.generated/navigation.json')[0].topics
+  for (const topic of topics) {
+    for (const section of [topic, ...(topic.parts ?? [])]) {
+      const html = fs.readFileSync(
+        'dist/client' + section.overview.url + 'index.html',
+        'utf8',
+      )
+      const sidebar = html.split('<aside')[1].split('</aside>')[0]
+      const [module, notes] = sidebar.split('class="sub contributor-links"')
+      assert.ok(notes?.includes('For contributors'), section.key)
+      for (const group of section.groups) {
+        const destination = ['review-notes', 'audits', 'maintainers'].includes(
+          group.key,
+        )
+          ? notes
+          : module
+        for (const item of [group.lead, ...group.items].filter(Boolean)) {
+          assert.ok(destination.includes('href="' + item.url + '"'), item.file)
+          assert.equal(
+            sidebar.split('href="' + item.url + '"').length,
+            2,
+            item.file,
+          )
+        }
+      }
+    }
+  }
+})
+
+test('Module overviews open with a question and follow the menu order', () => {
+  const topics = json('.generated/navigation.json')[0].topics
+  assert.equal(topics.length, 9)
+  for (const topic of topics) {
+    const md = fs.readFileSync(topic.overview.file, 'utf8')
+    assert.ok(md.includes('# ' + topic.name + '\n'), topic.key)
+    assert.ok(md.split('## ')[0].includes('?'), topic.key)
+    assert.ok(md.includes('## Reference\n'), topic.key)
+    for (const group of topic.groups.filter((g) => g.numbered)) {
+      const section = md.split('## ' + group.name + '\n')[1].split('\n## ')[0]
+      const links = [...section.matchAll(/^\d+\. \[([^\]]+)\]\(([^)#]+)\)/gm)]
+      assert.deepEqual(
+        links.map(([, label, file]) => [label, path.join(path.dirname(topic.overview.file), file)]),
+        group.items.map((p) => [p.label, p.file]),
+        topic.key,
+      )
+      if (group.key === 'labs') assert.ok(md.endsWith(section))
+    }
+  }
+})
+
+test('The PostgreSQL overview owns the reading path and the reader has a compact header', () => {
+  const pg = json('.generated/navigation.json')[0].topics
+    .find((t) => t.key === 'databases').parts.find((s) => s.key === 'postgresql')
+  const track = pg.groups.find((g) => g.key === 'internals')
+  assert.ok(!track.lead)
+  const html = fs.readFileSync('dist/client' + track.items[4].url + 'index.html', 'utf8')
+  const crumb = html.split('class="crumb">')[1].split('</div>')[0]
+  assert.ok(crumb.includes('PostgreSQL') && !crumb.includes('Chapters'))
+  assert.ok(!html.split('<article>')[0].includes('data-value="chapter"'))
+  const map = html.split('class="mini-map">')[1].split('</svg>')[0]
+  assert.equal((map.match(/<text /g) || []).length, 2)
+})
+
+test('Reference groups preserve the stack inventory and keep audit notes separate', () => {
+  const obs = json('.generated/navigation.json')[0].topics.find((t) => t.key === 'observability')
+  const groups = obs.groups.filter((g) => g.key.startsWith('ref-'))
+  assert.equal(groups.length, 7)
+  const refs = groups.flatMap((g) => g.items)
+  assert.ok(refs.some((x) => x.file === 'docs/observability/stack.md'))
+  assert.ok(refs.some((x) => x.label === 'PromQL guide'))
+  assert.ok(!refs.some((x) => x.file.includes('/audits/')))
+  const stack = fs.readFileSync('docs/observability/stack.md', 'utf8')
+  assert.ok(stack.includes('## Component inventory'))
+  assert.ok(stack.includes('## Verify telemetry'))
+  assert.ok(!fs.readFileSync(obs.overview.file, 'utf8').includes('kubectl port-forward'))
 })

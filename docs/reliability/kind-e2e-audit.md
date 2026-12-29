@@ -2306,7 +2306,7 @@ Also from this run: the two podman sysctls now in
 
 - [Compose E2E release audit](repo:homelab/local-stack/docs/e2e-audit.md) — the twin gate
 - [Setup guide](../platform/setup.md) — bring-up commands, podman prerequisites
-- [Seed data](../platform/seed-data.md) — demo users and seeded rows
+- [E2E fixtures](repo:homelab/local-stack/docs/e2e-seed-data.md) in the test repository
 - [Flux waves](../platform/flux-waves.md) — the full Flux graph
 - [Platform hub](../platform/README.md) — deployed vs planned, doc map
 - [Application delivery](../platform/application-delivery.md) — ResourceSets, image pins, domain labels

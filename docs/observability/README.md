@@ -1,157 +1,41 @@
 ---
 type: hub
-summary: "The observability index connects service and infrastructure telemetry to dashboards, alerts and investigation procedures."
-verified: "2026-12-28 homelab@958176b6"
+summary: "Investigate a slow checkout by connecting metrics, logs, traces and profiles."
+verified: ""
 ---
 
 # Observability
 
-The observability stack connects metrics, logs, traces and profiles from 11 Go services, 2 workers and 3 PostgreSQL clusters on Kubernetes under Flux.
+Checkout latency doubled, but the error rate barely moved. How do you find where the time went? Follow one slow request from the first change on a dashboard to the span and code path that explain it.
 
-## Choose a reading path
+## Chapters
 
-| Task | Start here |
-|---|---|
-| Handle a firing alert | [Runbooks](../runbooks/README.md) for diagnosis and [alert catalog](alerting/alert-catalog.md) for thresholds and gaps |
-| Check how an alert reaches on-call | [Alerting](alerting/README.md) for threshold and SLO burn-rate rules |
-| Set service targets and error budgets | [SLOs](../reliability/slo/README.md) for Sloth and PrometheusServiceLevel CRDs |
-| Find dashboards, variables and data sources | [Grafana](grafana/README.md) and the [dashboard reference](grafana/dashboard-reference.md) |
-| Query logs and traces beyond seven days | [ClickHouse](../databases/clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
-| Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and Linux qualification. The dashboard remains a candidate |
-| Open the flame graph behind a slow span, choose a profile type for a symptom, or find out why profiles are missing | [Investigate profiles](profiling/investigate-profiles.md) |
+1. [Signals and context](opentelemetry/fundamentals.md) — See how a trace ID follows a request across services.
+2. [Collector pipelines](opentelemetry/collector.md) — Trace telemetry from the application to its storage backend.
+3. [Metrics](metrics/README.md) — Narrow the slowdown to a service, route and time window.
+4. [Logs](logging/README.md) — Find the events that occurred during that window.
+5. [Traces](tracing/README.md) — Compare spans to locate the operation that took the most time.
+6. [Alerting](alerting/README.md) — Decide which user impact warrants a notification.
 
-## The four pillars
+## Follow one slow request
 
-| Pillar | Tool | Question It Answers | Platform docs | App contract |
-|--------|------|---------------------|---------------|--------------|
-| **Metrics** | VMSingle + VMAgent | "Is something wrong?" | [metrics/](metrics/README.md) | [instrumentation/metrics.md](instrumentation/metrics.md) |
-| **Traces** | **Two sinks** via OTel Collector: VictoriaTraces (7d, fast path) + ClickHouse `otel_traces` (90d SQL). Tempo and Jaeger retired — [RFC-0027](../decisions/rfc/RFC-0027/README.md) | "Where is it slow?" | [tracing/](tracing/README.md) | [instrumentation/tracing.md](instrumentation/tracing.md) |
-| **Logs** | VictoriaLogs 7d (OTLP tee; Vector for infra) **+ ClickHouse `otel_logs` 90d** | "Why is it broken?" | [logging/](logging/README.md) | [instrumentation/logs.md](instrumentation/logs.md) |
-| **Profiles** | Pyroscope | "Which code line is the bottleneck?" | [profiling/](profiling/README.md) | [instrumentation/profiling.md](instrumentation/profiling.md) |
+Start with the affected service and time window. Find a slow trace, then use its `trace_id` to read the relevant logs. If a database call accounts for most of the delay, check [query telemetry](../databases/postgresql/monitoring/query-telemetry.md). If the time is inside the application, compare a profile over the same interval.
 
-## Architecture
+## Reference
 
-| Task | Start here |
-|---|---|
-| Learn OTLP, propagation and the RFC-0014 migration | [Fundamentals](opentelemetry/fundamentals.md) and [OpenTelemetry](opentelemetry/README.md) |
-| Trace ingest, fan-out and retention | [Signal paths](diagrams/README.md#signal-flow-and-retention), [fan-out diagram](diagrams/README.md#collector-fan-out-and-direct-paths) and [Collector pipelines](opentelemetry/collector.md) |
-| Follow one request through web, logic and core | [Service architecture and APM](instrumentation/README.md#3-layer-service-architecture--apm-integration) |
-| Instrument and test a Go service | [Implementation guide](instrumentation/implement-in-go.md) and [application contract](instrumentation/README.md) |
-| Follow a log record from a Go service through `logger/slogx` to stdout and OTLP | [Logging pipeline](instrumentation/logging-pipeline.md) |
-| Follow application metrics over OTLP to VictoriaMetrics | [Metrics pipeline](instrumentation/metrics-pipeline.md) |
-| Compare Compose and Kind | [Local stack parity matrix](repo:homelab/local-stack/docs/observability.md) for vmagent, vmalert, ClickHouse engine health, Temporal scrape and file-provisioned dashboard twins |
+### Architecture
 
-## Verify telemetry
+Follow the [signal paths](diagrams/README.md#signal-flow-and-retention) or check [retention](stack.md#the-four-pillars), [component versions](stack.md#component-inventory) and [correlation rules](stack.md#correlation-connecting-the-pillars).
 
-| Task | Evidence |
-|---|---|
-| Verify Linux delivery | [Kind telemetry checklist](../runbooks/observability/telemetry-kind-verification.md) and [K0–K6 gate](../reliability/kind-e2e-audit.md) |
-| Check the VictoriaMetrics operator, CRDs, scrape targets and alerting rules | [VictoriaMetrics operator stack checks](metrics/victoriametrics-checks.md) |
-| Review cross-signal conformance | [2026-09-16 standards audit](audits/2026-09-16-telemetry-standards.md) including ClickHouse consumers |
-| Check Go paths, reproductions, pins and pipeline gaps | [2026-10-23 implementation audit](audits/2026-10-23-telemetry-implementation.md) |
-| Find documentation gaps | [2026-10-23 documentation review](audits/2026-10-23-telemetry-documentation.md) |
-| See which statements are still in doubt | [Open questions](open-questions.md) |
+### Deployment
 
-## Component inventory
+Use the [delivery checklist](stack.md#deployment), [access commands](stack.md#quick-start-accessing-the-stack) and [telemetry checks](stack.md#verify-telemetry) to confirm the example setup.
 
-The monitoring stack also uses `prometheus-operator-crds`, Grafana Operator and metrics-server.
+### Dashboards and alerts
 
-The metrics components on the cluster use the defaults embedded in the pinned
-operator. The log and trace stores carry an explicit image tag, so an operator
-bump does not move them.
+The [stack directory](stack.md#index-counts-and-scope) links to dashboards and runbooks. For a firing alert, open the [alert catalog](alerting/alert-catalog.md).
 
-| Layer | Version | Pin source |
-|-------|---------|------------|
-| VM Operator | chart `0.68.1`, app `v0.75.0` | Flux `OCIRepository` |
-| VictoriaMetrics (`VMSingle`, `VMAgent`, `VMAlert`) | cluster `v1.152.0`, local-stack `v1.158.0` | operator defaults on the cluster; the three compose images are pinned explicitly and run **ahead** — see the skew note below |
-| VictoriaLogs (`VLSingle`) | `v1.56.0` | explicit CR and local-stack image; the logs plugin needs v1.54.0 or later, and the operator default is v1.52.0 |
-| VictoriaTraces (`VTSingle`) | `v0.13.0` | explicit CR and local-stack image |
-| Grafana VM / VL datasource plugins | `v1.0.3` / `v0.36.1` | Grafana CR and datasource CRs |
-| VM / VL MCP charts | `0.3.0` / `0.1.0` | Flux `OCIRepository`; the MCP servers are switched off on the cluster |
+## Hands-on labs
 
-**The local-stack VM images run ahead of the cluster on purpose.** The compose
-pins take upstream bugfixes as soon as they are gated here; the cluster follows
-whenever the VM operator's defaults move. VictoriaLogs and VictoriaTraces stay in
-lockstep instead: the `VLSingle` and `VTSingle` CRs name the same tag as
-local-stack.
-
-The standalone `victoria-metrics-operator-crds` chart targets the same
-operator version as the operator chart, but is not installed here: the operator chart already
-renders and upgrades its matching CRDs. Two Helm owners for the same
-cluster-scoped CRDs would make upgrades ambiguous.
-
-| Component | Namespace | Service | Port | Purpose |
-|-----------|-----------|---------|------|---------|
-| VMSingle | monitoring | `vmsingle-victoria-metrics` | 8428 | Metrics storage + Prometheus-compatible API |
-| VMAgent | monitoring | `vmagent-victoria-metrics` | 8429 | OTLP metrics ingest (app push) + infra scraping (replaces Prometheus scraper) |
-| VMAlert | monitoring | `vmalert-victoria-metrics` | 8080 | Rule evaluation (alerting + recording rules) |
-| VMAlertmanager | monitoring | `vmalertmanager-victoria-metrics` | 9093 | Alert routing and notification |
-| Grafana | monitoring | `grafana-service` | 3000 | Dashboards and visualization |
-| VictoriaTraces | monitoring | `vtsingle-victoria-traces` | 10428 | Trace store, 7d — OTLP HTTP ingest + the **Jaeger query API** Grafana reads |
-| OTel Collector | monitoring | `otel-collector-opentelemetry-collector` | 4317/4318 | OTLP ingress (gRPC + HTTP) — metrics (→ vmagent), logs (app tee → VictoriaLogs + ClickHouse), trace fan-out (VictoriaTraces + ClickHouse, incl. the edge's gRPC spans) — see [collector.md](opentelemetry/collector.md) |
-| VictoriaLogs | monitoring | `vlsingle-victoria-logs` | 9428 | Log storage and query (LogsQL, 7d ops tier — ClickHouse `otel_logs` is the 90d second store) |
-| Vector | kube-system | DaemonSet | -- | Log shipping for **non-instrumented** pods (DBs, PG plans, frontend) **+ the edge's runtime lines** ([ADR-061](../decisions/adr/ADR-061-edge-log-routing/)); app logs go OTLP, and the edge's access log is **ClickHouse-only** |
-| Pyroscope | monitoring | `pyroscope` | 4040 | Continuous profiling |
-| Sloth | monitoring | operator | -- | SLO-to-PrometheusRule generator |
-
-## Correlation: connecting the pillars
-
-The investigation flow from alert to root cause:
-
-```mermaid
-sequenceDiagram
-    participant A as Alert fires
-    participant M as Metrics (Grafana)
-    participant T as Traces (VictoriaTraces / ClickHouse)
-    participant L as Logs (VictoriaLogs)
-    participant P as Profiles (Pyroscope)
-
-    A->>M: 1. Check dashboard -- which service, which signal?
-    M->>T: 2. Pivot by service + time window to traces
-    T->>T: 3. Find slow span -- which operation?
-    T->>L: 4. Follow the logs link on the span (same trace_id)
-    L->>L: 5. Read error context
-    L->>P: 6. Check flamegraph -- which function?
-    P->>P: 7. Identify hot code path
-```
-
-**Key correlation mechanisms:**
-
-- **Metrics → Traces**: exemplars are **not available** (VictoriaMetrics won't-fix, RFC-0014 D-14) — pivot from a metric to traces by service + time window, or via the `trace_id` field now carried on logs (below)
-- **Traces → Logs**: `logger/slogx` stamps `trace_id` on every log record written inside a span, and both trace datasources link a span to its logs
-- **Logs → Traces**: the VictoriaLogs datasource has a derived field on `trace_id`, shown as "View trace", that opens the trace in VictoriaTraces ([details](logging/victorialogs.md#grafana-datasource--trace-correlation))
-- **Traces → Profiles**: the `VictoriaTraces (Tempo API)` datasource links a span to its Pyroscope profile; from any other view, match the service name and the time window
-
-## Deployment
-
-| Task | Start here |
-|---|---|
-| Bring up Kind, publish OCI artifacts or check reconciliation | [Setup commands](../platform/setup.md#make-targets) for `make up`, `make flux-push`, `make flux-sync` and `make flux-status` |
-| Check Flux dependencies and ClickHouse health checks | [Delivery order and gates](diagrams/README.md#delivery-order) |
-
-## Quick start: accessing the stack
-
-```bash
-# Grafana (dashboards, alerts, explore)
-kubectl port-forward svc/grafana-service -n monitoring 3000:3000
-
-# VMSingle (metrics API, VMUI)
-kubectl port-forward svc/vmsingle-victoria-metrics -n monitoring 8428:8428
-
-# VictoriaTraces (trace store; Jaeger query API under /select/jaeger)
-kubectl port-forward svc/vtsingle-victoria-traces -n monitoring 10428:10428
-
-# Pyroscope (flamegraphs)
-kubectl port-forward svc/pyroscope -n monitoring 4040:4040
-```
-
-## Index counts and scope
-
-| Inventory | Scope |
-|---|---|
-| Microservices dashboard | The [pinned artifact](grafana/dashboard-reference.md) gives the rows and panels |
-| [Grafana](grafana/README.md) | `GrafanaDashboard` CRs kept in the platform repository, and the dashboards as code |
-| [PostgreSQL](../runbooks/postgresql/README.md) | One page per alert, plus guides such as plan regression |
-| [Microservices](../runbooks/services/README.md) | One page per alert, plus cross-signal workflows and threshold tuning |
-| [Infrastructure runbooks](../runbooks/README.md) | Envoy Gateway, GitOps, KEDA, Keycloak, Kubernetes, Kyverno, secrets |
-| [Platform runbooks](../runbooks/README.md) | Observability stack, ClickHouse, Temporal, Valkey, VictoriaMetrics |
+1. [Instrument a Go service](instrumentation/implement-in-go.md) — Send a request and check the telemetry it produces.
+2. [Read a profile](profiling/investigate-profiles.md) — Identify which functions account for the observed cost.

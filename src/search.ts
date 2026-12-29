@@ -89,6 +89,9 @@ type Body = string | Doc
 function ranker(query: string) {
   const phrase = query.trim().toLowerCase()
   const words = [...new Set(terms(query))]
+  // Keep negation for troubleshooting intent even when tokenization ignores it.
+  const troubleshooting =
+    /\b(not|fails?|failed|stuck|unable|cannot|down|broken)\b/.test(phrase)
   const patterns = words.map(
     (w) => new RegExp('(?<![\\p{L}\\p{N}])' + w + '(?![\\p{L}\\p{N}])', 'gu'),
   )
@@ -123,6 +126,12 @@ function ranker(query: string) {
     // ranks as a guide does.
     if (p.type === 'runbook' && p.current && /\/[A-Z][^/]*$/.test(p.file))
       base += 10
+    if (troubleshooting && p.shelf === 'runbooks' && p.current) {
+      if (p.type === 'hub' && count(title + ' ' + lead) === words.length)
+        base += 120
+      if (p.lifecycle === 'active' && p.topic && words.includes(p.topic))
+        base += 70
+    }
     if (!p.current) base -= 30
     // A linked description can boost an eligible page, never supply a missing word.
     const hintMatches = Math.max(

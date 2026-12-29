@@ -433,7 +433,7 @@ dialog {
   width: min(92vw, 610px);
   padding: 0;
 }
-dialog section {
+dialog > section {
   padding: 18px;
 }
 dialog input {
@@ -592,7 +592,10 @@ small {
   padding: 9px 5px;
   background: transparent;
 }
-.mod:hover,
+.mod:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
 .drawer a:hover {
   color: var(--accent);
   background: var(--pale);
@@ -1276,12 +1279,6 @@ figure button {
 }
 .navpart > button:hover {
   background: color-mix(in srgb, currentColor 7%, transparent);
-}
-.navpart > button span {
-  margin-left: auto;
-  font-weight: 400;
-  opacity: 0.6;
-  font-size: 12px;
 }
 .navpart > button svg {
   transition: transform 0.15s;

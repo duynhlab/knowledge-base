@@ -1,19 +1,15 @@
 ---
 type: hub
-summary: "The learning path uses platform clusters to explore how PostgreSQL works internally."
+summary: "Check prerequisites, terminology and safe ways to observe PostgreSQL internals."
 ---
 
-# PostgreSQL internals learning path
+# PostgreSQL observation guide
 
-Learn PostgreSQL from the clusters that already run this platform's data: begin
-with a small mental model, follow the mechanism inside the engine, and then
-prove the model against read-only evidence from the CNPG clusters on the Kind
-cluster.
+Use this guide to prepare a read-only exercise, interpret the evidence and check unfamiliar terms. Start the [fourteen chapters](../README.md#chapters) from the PostgreSQL overview.
 
 ## Curriculum
 
-A linked title is part of the published learning path; an unlinked title is
-planned. The Absorbed column records which retired page each chapter replaced.
+The [chapter list](../README.md#chapters) groups the material by the behavior you want to understand. The table below records prerequisites and the older pages each chapter replaced.
 
 | # | Chapter | Owning question | Absorbed | Depends on |
 |---:|---|---|---|---|

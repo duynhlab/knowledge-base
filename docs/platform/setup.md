@@ -6,7 +6,7 @@ verified: ""
 
 # Platform setup
 
-Bring the platform up on Kind (Kubernetes in Docker) with GitOps, the Flux Operator and Kustomize. This page is for anyone who runs the platform on a local machine. It leaves out the dependency order of the waves, which is in [Flux waves](flux-waves.md), and the demo data, which is in [Seed data and demo accounts](seed-data.md).
+Build a local Kubernetes cluster with Kind, then verify that Flux reconciles each [delivery wave](flux-waves.md). This lab ends when the workloads are ready.
 
 ## Before you start
 
@@ -183,8 +183,6 @@ Estimated duration: 5-10 minutes.
 
 ### Seed the demo data
 
-Kind does not seed itself. Run `make seed` once after `make up`. [Seed data and demo accounts](seed-data.md) says what it loads and why nothing runs it automatically.
-
 ## Make targets
 
 ### Quick start
@@ -200,7 +198,7 @@ Kind does not seed itself. Run `make seed` once after `make up`. [Seed data and 
 
 | Group | Commands |
 |---|---|
-| Cluster management | `make cluster-up`, `make cluster-down`, `make hosts`, `make seed` |
+| Cluster management | `make cluster-up`, `make cluster-down`, `make hosts` |
 | Flux operations | `make flux-up`, `make flux-push`, `make flux-sync`, `make flux-status`, `make flux-logs` |
 | Audit sweeps | `make db-isolation`, `make edge-isolation` (`ARGS=--live`) |
 | OpenTofu (Flux bootstrap) | `make tf-init`, `make tf-plan`, `make tf-apply`, `make tf-destroy` |
@@ -215,7 +213,7 @@ All user-facing endpoints go through the Envoy Gateway edge on `*.duynh.me`. On 
 | Frontend (React SPA) | https://local.duynh.me | alice / password123 (Keycloak login) |
 | Back-office portal | https://backoffice.duynh.me | duyne / p@ss1234 (`duynhlab-staff` realm, dev-only placeholder) |
 | API Gateway | https://gateway.duynh.me | Keycloak realm token: `local-stack/scripts/keycloak-token.sh` or sign in through the SPA |
-| Keycloak (issuer) | https://id.duynh.me | realm `duynhlab`, with the [demo users](seed-data.md#demo-users) |
+| Keycloak (issuer) | https://id.duynh.me | realm `duynhlab` |
 | Temporal UI | https://temporal.duynh.me | - |
 | Grafana | https://grafana.duynh.me | **Sign in with Keycloak**: `duyne` / `p@ss1234` (staff realm; `infra-team`→Admin, ADR-062). Anonymous = read-only Viewer; user/password form hidden |
 | VictoriaMetrics UI | https://vmui.duynh.me | - |
@@ -321,7 +319,6 @@ kubectl -n order get wd order-fulfillment
 ## Related
 
 - [Flux waves](flux-waves.md): the dependency order of every wave, and the repository layout.
-- [Seed data and demo accounts](seed-data.md): the demo users, the seeded rows and how the seed runs.
 - [Application delivery](application-delivery.md): how the services reach the cluster once the waves are up.
 - [Kind E2E audit](../reliability/kind-e2e-audit.md): the gate that proves the bring-up.
 - [Service communication](../services/communication.md): the API specifications.

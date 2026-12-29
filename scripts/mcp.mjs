@@ -93,7 +93,7 @@ function build() {
     { name: 'duynhlab-kb', version: '0.6.0' },
     {
       instructions:
-        'The duynhlab homelab documentation, read from ' +
+        'The duynhlab knowledge base, read from ' +
         (source.tree === 'snapshot'
           ? 'the snapshot the knowledge-base checkout last indexed, commit '
           : 'the working tree at commit ') +
@@ -178,7 +178,7 @@ function build() {
         {
           uri: uri.href,
           text:
-            '# duynhlab homelab docs\n\nOne line per area. Use search_docs to find a page inside one.\n\n' +
+            '# duynhlab knowledge base\n\nOne line per area. Use search_docs to find a page inside one.\n\n' +
             areas
               .map((area) => {
                 const pages = index.filter(
@@ -226,7 +226,7 @@ function build() {
       title: 'Search the docs',
       annotations: readOnly,
       description:
-        'Search the homelab docs. Use English terms, alert names or metric names. Each hit names the best matching section: pass matchedSection.id as section to read_doc. Archived, superseded and proposed pages and templates are left out unless includeHistorical is set or a status is asked for. Proposals do not establish live state.',
+        'Search the knowledge base. Use English terms, alert names or metric names. Each hit names the best matching section: pass matchedSection.id as section to read_doc. Archived, superseded and proposed pages and templates are left out unless includeHistorical is set or a status is asked for. Proposals do not establish live state.',
       inputSchema: z.object({
         query: z.string().trim().min(1).max(160),
         includeHistorical: z.boolean().default(false),

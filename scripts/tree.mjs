@@ -19,6 +19,9 @@ const home =
 export function workingTree(docs) {
   const root = path.resolve(docs)
   if (!fs.existsSync(root)) return { error: 'no folder at ' + root }
+  // A project can deliberately keep a signpost under docs/ after migration.
+  if (fs.existsSync(path.join(root, '.kb-use-snapshot')))
+    return { signpost: true }
   const git = (...args) => {
     try {
       return execFileSync('git', ['-C', root, ...args], {

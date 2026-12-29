@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, BookOpen, Expand, Network, X } from 'lucide-react'
+import { navigationLabel } from './ShelfNav'
 import catalog from '../../.generated/nav.json'
 import incoming from '../../.generated/incoming.json'
 const lookup = new Map(catalog.map((p) => [p.file, p]))
@@ -20,13 +21,17 @@ function MiniGraph({ file, links }: Props) {
     .sort((a, b) => count(b) - count(a))
     .slice(0, 14)
     .map((key, i, list) => {
-      const n = list.length,
-        a = (2 * Math.PI * i) / n - 0.74
-      const k = n >= 8 ? (i % 2 ? 0.65 : 1) : 0.89
+      // Reserve the top and bottom of the map for two linked titles.
+      // Offset the remaining nodes so none land on a labelled point.
+      const ring = list.length - 2
+      const angle = (2 * Math.PI * (i - 2)) / Math.max(1, ring) +
+        (ring > 0 && ring % 4 === 0 ? Math.PI / ring : 0)
+      const label = navigationLabel(lookup.get(key)!).split(/ — | – /)[0]
       return {
         key,
-        x: Math.round(120 + 96 * Math.cos(a) * k),
-        y: Math.round(88 + 68 * Math.sin(a) * k),
+        label: i < 2 ? (label.length > 29 ? label.slice(0, 27).trimEnd() + '…' : label) : '',
+        x: i < 2 ? 120 : Math.round(120 + 98 * Math.cos(angle)),
+        y: i < 2 ? (i === 0 ? 32 : 144) : Math.round(88 + 44 * Math.sin(angle)),
         size: (46 + Math.min(37, Math.round(Math.sqrt(count(key)) * 4.3))) / 10,
         color: source.includes(key)
           ? links.includes(key)
@@ -90,7 +95,13 @@ function MiniGraph({ file, links }: Props) {
                 onFocus={() => setHover(n.key)}
                 onBlur={() => setHover('')}
               >
-                <circle cx={n.x} cy={n.y} r={12} fill="transparent" />
+                <title>{p.title}</title>
+              {n.label && (
+                <text x={n.x} y={n.y < 88 ? 15 : 168} textAnchor="middle">
+                  {n.label}
+                </text>
+              )}
+              <circle cx={n.x} cy={n.y} r={12} fill="transparent" />
                 <circle
                   cx={n.x}
                   cy={n.y}
