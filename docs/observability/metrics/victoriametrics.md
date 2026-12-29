@@ -678,7 +678,7 @@ spec:
       receiver: 'slack-default'
       routes:
         - receiver: 'slack-critical'
-          matchers: [severity="critical"]
+          matchers: [severity=~"critical|page"]
           continue: true
         - receiver: 'watchdog-null'
           matchers: [alertname="Watchdog"]
@@ -704,7 +704,7 @@ spec:
 ```
 
 Slack **is** wired: a default route to `#alerts`, a `continue: true` branch that also
-sends `severity="critical"` alerts to `#alerts-critical`, and a null receiver that
+sends `critical` and `page` alerts to `#alerts-critical`, and a null receiver that
 swallows the always-firing `Watchdog`. Three `inhibit_rules` suppress
 noise once a related critical fires. The fourth holds back the checkout availability
 SLO page while an alert that names the cause is firing. The `slack_api_url` committed here is a

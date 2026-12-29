@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "VictoriaTraces stores spans from the OpenTelemetry Collector for looking up individual requests."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@195d426b"
 ---
 
 # VictoriaTraces
@@ -113,7 +113,7 @@ open http://localhost:3002   # Grafana → Explore → VictoriaTraces → pick a
 The collector is mandatory because the services' standard OTLP-HTTP SDK posts to `…/v1/traces`,
 which can't be retargeted at VictoriaTraces' `/insert/opentelemetry/v1/traces` ingest path directly.
 Quick ingest check: `curl 'http://localhost:10428/select/jaeger/api/services'`. The local
-container does not set `-servicegraph.enableTask`, so its dependency graph stays empty.
+container sets `-servicegraph.enableTask=true`, as the cluster does.
 
 ## On this platform
 

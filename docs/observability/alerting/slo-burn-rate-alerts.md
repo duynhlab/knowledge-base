@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Burn-rate alerts fire when a service consumes its error budget too quickly."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@195d426b"
 ---
 
 # SLO burn-rate alerts
@@ -157,7 +157,7 @@ The platform exposes alerts at every layer of the pipeline. Use whichever fits t
 | **Grafana** | [grafana.duynh.me](https://grafana.duynh.me) | Dashboards in the `SLO` folder: overview (grafana.com 14643) and detail (grafana.com 14348) |
 | **VMSingle (vmui)** | [vmui.duynh.me/vmui](https://vmui.duynh.me/vmui) | Ad-hoc PromQL on `slo:*` recording rules |
 
-For routing semantics (group_by, receivers, silences) see [`README.md`](./README.md) (the alerting overview). VMAlertmanager sends `severity: critical` to `slack-critical` and everything else, including `page` and `ticket`, to `slack-default`; the `slack_api_url` is a placeholder pending secret injection, and PagerDuty is planned.
+For routing semantics (group_by, receivers, silences) see [`README.md`](./README.md) (the alerting overview). VMAlertmanager sends `severity: critical` and `page` to `slack-critical` and everything else, including `ticket`, to `slack-default`; the `slack_api_url` is a placeholder pending secret injection, and PagerDuty is planned.
 
 ## On-call handling
 

@@ -17,7 +17,7 @@ Fires when the eviction rate exceeds **100 keys/sec for 10 minutes**
 (`rate(redis_evicted_keys_total[5m]) > 100`). The cache is under sustained
 memory pressure and `allkeys-lru` is discarding the working set to make room.
 
-**Note:** The deployed Valkey sets no `maxmemory`, so it never evicts and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+**Note:** Eviction starts at `maxmemory`, which is 48 MB. See [Caching with Valkey](../../databases/valkey/README.md).
 
 ## Impact
 
@@ -51,6 +51,7 @@ kubectl exec -n cache-system $POD -- valkey-cli INFO stats
 ## Mitigation
 
 1. Increase `maxmemory` to reduce eviction pressure (Valkey Helm values).
+   Raise the container memory limit with it, to at least 2.5 times `maxmemory`.
 2. Audit cache key patterns: are large or unnecessary keys consuming space?
 3. Consider adding a second Valkey instance for hot key isolation.
 

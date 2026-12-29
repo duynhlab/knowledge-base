@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "A single Valkey node in cache-system backs the product service's cache for catalog reads."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@195d426b"
 ---
 
 # Caching with Valkey
@@ -97,13 +97,15 @@ under `maxmemory`; if it doesn't, you get constant eviction churn (watch the
 `ValkeyHighEvictionRate` alert). `allkeys-lfu` buys frequency-awareness at a small
 per-key bookkeeping cost.
 
-Configured in Helm: `extraConfig: maxmemory-policy allkeys-lru` in the
-HelmRelease (`helmrelease.yaml`).
+Configured in Helm: `extraConfig` sets `maxmemory 48mb` and
+`maxmemory-policy allkeys-lru` in the HelmRelease (`helmrelease.yaml`).
 
-**Note:** The policy is set, but `maxmemory` is not, so the deployed instance never
-evicts. Keys leave only when their TTL expires or a write invalidates them. If the
-cache ever grew to the container's `64Mi` memory limit, the process would be killed
-and restart empty; reads fail open while that happens.
+**Note:** `maxmemory` counts data, not the memory lost to fragmentation, so the
+container limit must be well above it. Under a load of mixed value sizes
+(2026-12-29, Valkey 9.2.2 in a container, not on Kind) the process reached 113 to
+124 Mi with `maxmemory 48mb`. It survived every run under a 128Mi limit. Under 64Mi
+it was OOM-killed at 48, 32 and 24 mb. Keep the limit at 2.5 times `maxmemory` or
+more. If Valkey is killed anyway, it restarts empty and reads fail open.
 
 ### One consumer, one database
 
@@ -167,7 +169,7 @@ Valkey metrics are scraped via the chart's **ServiceMonitor** (redis_exporter):
 
 Recording rules: `recording-rules.yaml`
 (`valkey:memory:usage_ratio`, `valkey:keyspace:hit_ratio5m`, `valkey:evictions:rate5m`, …).
-`valkey:memory:usage_ratio` divides by `maxmemory`, so it has no value while `maxmemory` is unset.
+`valkey:memory:usage_ratio` divides by `maxmemory` (48 MB), not by the container limit.
 
 **Cache hit rate (instance-wide):**
 
@@ -217,8 +219,7 @@ App-side counter (`product_cache_gets_total`) and span attributes (`cache.hit`, 
 
 ### Cache stale data
 
-- Verify cache invalidation on writes: every protected catalog write invalidates the list cache, and a product update, publish, archive or restore also invalidates that product's detail key ([invalidation table](application-caching.md#protected-catalog-writes-invalidation))
-- A category rename does not invalidate detail keys, so a product can show the old category name until its TTL expires (10m plus jitter)
+- Verify cache invalidation on writes: every protected catalog write invalidates the list cache, and a product update, publish, archive or restore also invalidates that product's detail key, and a category rename clears every detail key ([invalidation table](application-caching.md#protected-catalog-writes-invalidation))
 - Check TTL values (too long TTL causes stale data)
 - Cross-service staleness: no invalidation hook today. Stock is not affected: it is read live from inventory-service and never cached here. See [RFC-0004](../../decisions/rfc/RFC-0004/)
 
@@ -272,11 +273,11 @@ kubectl exec -n cache-system deploy/valkey -c valkey -- valkey-cli GET "product:
 | Backend | Valkey (Redis-compatible), official Helm chart `1.1.1` (app Valkey 9.2.2) |
 | Namespace | `cache-system` |
 | Topology | Single node: no replication, no persistence (local dev) |
-| Eviction | `maxmemory-policy allkeys-lru` (Helm `extraConfig`), inactive because `maxmemory` is unset |
+| Eviction | `maxmemory-policy allkeys-lru` with `maxmemory 48mb` (Helm `extraConfig`) |
 | Metrics | redis_exporter via chart `ServiceMonitor` |
 | Service DNS | `valkey.cache-system.svc.cluster.local:6379` |
 | Auth / persistence | Disabled in local dev (`auth.enabled: false`, `persistence.enabled: false`) |
-| Resources | requests `20m`/`32Mi`, memory limit `64Mi`, no CPU limit |
+| Resources | requests `20m`/`32Mi`, memory limit `128Mi`, no CPU limit |
 | App contract | [Application caching](application-caching.md): Cache-Aside, keys, fail-open |
 | Cross-service rules | [RFC-0004](../../decisions/rfc/RFC-0004/) (provisional) |
 
@@ -305,7 +306,7 @@ Each item names an enhancement that is missing today; the second column gives it
 
 | Item | Limit |
 |-------------|-------------|
-| **No `maxmemory`** | Eviction never runs, and the memory-saturation alerts cannot fire. The container limit is the only bound. |
+| **Saturation alerts on a full cache** | A full LRU cache sits near `maxmemory` by design, so the memory-saturation alerts would stay on. Nobody has measured how much of the 48 MB the demo catalog uses. |
 | **Negative caching** | Priority: High. Short-TTL entries for not-found ids to stop penetration under id-scanning. |
 | **Stronger stampede under slow DB** | Priority: High. In-process `singleflight` (or a larger waiter budget) when the DB itself is slow. |
 | **Uncancellable lock release** | Priority: Medium. Release stampede lock on `context.WithoutCancel` when client disconnects mid-fetch. |
