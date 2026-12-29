@@ -1006,7 +1006,8 @@
       "documentation": "platform-engineering-modules"
     },
     "docs/platform/open-questions.md": {
-      "seed-data-and-demo-accounts": "platform-setup"
+      "seed-data-and-demo-accounts": "open-questions-about-the-platform-guides",
+      "platform-setup": "open-questions-about-the-platform-guides"
     },
     "docs/platform/README.md": {
       "platform-delivery": "platform--gitops",
@@ -1264,7 +1265,8 @@
     },
     "docs/runbooks/secrets/add-secret-live-cluster.md": {
       "variant--no-bao-cli-on-the-host-headless-oidc": "variant-no-bao-cli-on-the-host-headless-oidc",
-      "fallback--recovery-key-ceremony-issuer-down": "fallback-recovery-key-ceremony-issuer-down"
+      "fallback--recovery-key-ceremony-issuer-down": "if-the-issuer-or-the-edge-is-down",
+      "fallback-recovery-key-ceremony-issuer-down": "if-the-issuer-or-the-edge-is-down"
     },
     "docs/runbooks/secrets/add-service-dynamic-credentials.md": {
       "1-let-vault_rotator-administer-the-role": "let-vault_rotator-administer-the-role",
@@ -1737,6 +1739,9 @@
     },
     "docs/databases/postgresql/internals/README.md": {
       "postgresql-internals-learning-path": "postgresql-observation-guide"
+    },
+    "docs/networking/gke-internal-dns.md": {
+      "forwarding-a-private-suffix-with-coredns": "forwarding-a-private-suffix-with-kube-dns"
     }
   }
 }

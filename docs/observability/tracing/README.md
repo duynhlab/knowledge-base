@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Trace data follows requests across service boundaries to help locate failures and delays."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Distributed tracing
@@ -286,12 +286,7 @@ Two producers still write older names: the edge sends `http.method`, and the Red
 
 ### Performance characteristics
 
-| Metric | Value | Notes |
-|--------|-------|-------|
-| Sampling overhead | < 1% CPU | An undated figure for 10% sampling; not re-measured since the baseline moved to 50% |
-| Memory overhead | < 50MB | Per service. An estimate with no recorded measurement |
-| Export latency | < 100ms P99 | To VictoriaTraces. An estimate with no recorded measurement |
-| Trace volume reduction | 50% | vs 100% sampling, at the 50% edge baseline |
+The CPU, memory and export latency cost of tracing has not been measured on this platform. At the 50% edge baseline, the edge keeps about half of the traces that 100% sampling would keep.
 
 ## On this platform
 

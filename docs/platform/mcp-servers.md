@@ -17,13 +17,17 @@ troubleshooting: see
 
 **Note:** Not deployed since 2026-08-21. The owner switched the MCP servers off:
 they were unused, and they were the largest idle consumers on the Kind host.
-`victoria-metrics-mcp` alone held **662Mi**. Three lines are commented out, and
-re-enabling means uncommenting them: `- mcp.yaml` in the cluster kustomization,
-`- grafana-service-account-mcp.yaml` in the Grafana configs kustomization (it
-minted the Viewer token, which has no consumer while the server is off), and
-`- routes/mcp.yaml` in the Envoy Gateway configs kustomization (the HTTPRoutes
-would otherwise resolve and 503). Everything below describes the design as
-built and last verified on 2026-08-21, not what is running today.
+`victoria-metrics-mcp` alone held **662Mi**. Four edits turn them on again:
+
+| File | Edit |
+|---|---|
+| `kubernetes/clusters/local/kustomization.yaml` | Uncomment `- mcp.yaml`, the `mcp-local` wave. |
+| `kubernetes/infra/configs/observability/grafana/kustomization.yaml` | Uncomment `- grafana-service-account-mcp.yaml`, which mints the Viewer token. |
+| `kubernetes/infra/configs/envoy-gateway/kustomization.yaml` | Uncomment `- routes/mcp.yaml`. Without the servers, the HTTPRoutes would resolve and answer 503. |
+| `scripts/setup-hosts.sh` | Add the four MCP hostnames to the `HOSTS` list. |
+
+Everything below describes the design as built and last verified on 2026-08-21,
+not what is running today.
 
 ## Why it exists
 
@@ -98,9 +102,10 @@ Each MCP server has an HTTPRoute on the `platform` Gateway (`https` listener):
 | `grafana-mcp.duynh.me` | `grafana-mcp` (monitoring) | `grafana-mcp` | 8000 |
 
 The hostnames resolve locally through the managed `/etc/hosts` block.
-`sudo scripts/setup-hosts.sh` provisions all four alongside the other
-`*.duynh.me` entries. Plain `http://` requests hit the gateway's
-`https-redirect` route (301), and clients follow to the `https` listener.
+`sudo scripts/setup-hosts.sh` writes it, and the four MCP names must first be
+added to its `HOSTS` list. Clients use `https://` URLs. The gateway answers a
+plain `http://` request with a 301 (`https-redirect`), and an HTTP client may
+replay a redirected POST as a GET, which is not a valid MCP request.
 
 Two edge policies fence these routes:
 
@@ -137,7 +142,8 @@ Charts come from four OCIRepositories in the cluster's OCI sources (all
 The HelmReleases live in the MCP controllers directory and are listed in that
 directory's own `kustomization.yaml`. Adding a fifth server means a new
 HelmRelease there plus an OCIRepository in the cluster's OCI sources, not an
-edit to the parent controllers `kustomization.yaml`.
+edit to `kubernetes/infra/controllers/kustomization.yaml`, which does not list
+the MCP directory.
 
 The Grafana MCP has one extra ordering dependency the others do not. Its token
 Secret is produced by a `GrafanaServiceAccount` CR that ships with
@@ -240,19 +246,23 @@ into five groups.
 | Group | Tool | What it does |
 |---|---|---|
 | Reporting (read-only) | `get_flux_instance` | Flux installation details, component status |
-| Reporting (read-only) | `get_kubernetes_resources` | Any K8s/Flux resource + status + events |
-| Reporting (read-only) | `get_kubernetes_logs` | Pod container logs |
-| Reporting (read-only) | `get_kubernetes_metrics` | CPU/Memory usage (requires metrics-server) |
-| Reporting (read-only) | `get_kubernetes_api_versions` | Registered CRDs and preferred API versions |
-| Reconciliation (write) | `reconcile_flux_source` | Trigger GitRepository/OCIRepository/HelmRepository reconciliation |
-| Reconciliation (write) | `reconcile_flux_kustomization` | Trigger Kustomization reconciliation |
-| Reconciliation (write) | `reconcile_flux_helmrelease` | Trigger HelmRelease reconciliation |
-| Reconciliation (write) | `reconcile_flux_resourceset` | Trigger ResourceSet reconciliation |
-| Suspend/Resume | `suspend_flux_reconciliation` / `resume_flux_reconciliation` | |
-| Cluster Operations | `apply_kubernetes_manifest` | Server-side apply YAML |
-| Cluster Operations | `delete_kubernetes_resource` | Delete resources |
-| Cluster Operations | `install_flux_instance` | Install Flux from manifest URL |
-| Documentation | `search_flux_docs` | Search Flux documentation |
+| Reporting (read-only) | `get_kubernetes_resources` | Any Kubernetes or Flux resource, with status and events |
+| Reporting (read-only) | `trace_kubernetes_resource` | The Flux objects and the source that manage a resource |
+| Reporting (read-only) | `get_kubernetes_logs` | Logs of a pod or workload |
+| Reporting (read-only) | `get_kubernetes_events` | Events of an object or workload |
+| Reporting (read-only) | `get_kubernetes_metrics` | CPU and memory usage (requires metrics-server) |
+| Reporting (read-only) | `get_kubernetes_api_versions` | The API version of each registered CRD |
+| Reconciliation (write) | `reconcile_flux_resource` | Trigger the reconciliation of a Flux resource, with its source if asked |
+| Suspend/Resume | `suspend_flux_reconciliation` / `resume_flux_reconciliation` | Pause or resume one Flux resource |
+| Cluster operations | `diff_kubernetes_manifest` | Preview a manifest with a server-side dry run |
+| Cluster operations | `apply_kubernetes_manifest` | Server-side apply YAML |
+| Cluster operations | `patch_kubernetes_resource` | Patch fields of an existing resource |
+| Cluster operations | `delete_kubernetes_resource` | Delete a resource |
+| Cluster operations | `install_flux_instance` | Install Flux from a manifest URL |
+| Documentation | `search_flux_docs` / `read_flux_doc` | Search or read the Flux documentation |
+
+This is the upstream list on 2026-12-29. The chart version floats, so the set
+that a new deployment serves is the one of the release it resolves to.
 
 ### Deployed values
 
@@ -281,9 +291,11 @@ securityContext:
   seccompProfile: { type: "RuntimeDefault" }
 ```
 
-The HelmRelease reconciles as ServiceAccount `flux-operator`
-(`spec.serviceAccountName`). The NetworkPolicy allow-list means only the Envoy
-proxy fleet can reach the pod over the pod network. In-cluster clients in other
+Two ServiceAccounts are involved. helm-controller installs the release as
+`flux-operator` (`spec.serviceAccountName`). The pod runs as
+`flux-operator-mcp`, which the chart creates, and `rbac.create: true` binds
+`cluster-admin` to that account. The NetworkPolicy allow-list means only the Envoy
+proxy fleet and pods in `flux-system` can reach the pod over the pod network. In-cluster clients in other
 namespaces are denied.
 
 ### Security posture
@@ -416,7 +428,8 @@ removes the capability and does not merely refuse it at call time.
 The token comes from a `GrafanaServiceAccount` CR, a Grafana Operator
 **v5.20.0+** feature. That is why `grafana-operator-oci` moved off its floating
 `>=5.0.0` range onto a hard `5.24.0` pin in the same change. A float resolving
-to an older chart would drop the CRD and break this silently. The 5.24.0 chart
+to an older chart would drop the CRD and break this silently. The pin has moved
+since: it is `5.26.0`. The 5.24.0 chart
 was unpacked to confirm
 `crds/grafana.integreatly.org_grafanaserviceaccounts.yaml` is present, instead
 of trusting release notes.
@@ -478,10 +491,11 @@ Not done, not scheduled. It is recorded here so the choice is legible.
 
 | Date | Change |
 |---|---|
-| 2026-04-15 (v0.84.0) | Shipped: all three HelmReleases, the `mcp-local` Kustomization, and the OCIRepositories landed together. |
-| 2026-07-17 | The alert-ruler audit set VM MCP `scrape.enabled: false` and right-sized resources/probes. |
-| 2026-08-12/13 | Access moved from port-forwards to the Envoy Gateway hostnames behind the admin CIDR fence, and `.crush.json` switched to them. |
+| 2026-04-15 (v0.84.0) | Shipped: the first three HelmReleases, the `mcp-local` Kustomization, the OCIRepositories and routes on the Kong edge landed together. |
+| 2026-07-17 | The alert-ruler audit set VM MCP `scrape.enabled: false`. |
+| 2026-08-12/13 | Access moved from the Kong hostnames to the Envoy Gateway hostnames behind the admin CIDR fence. `.crush.json` followed on 2026-08-19. |
 | 2026-08-20 | The Grafana MCP joins as the fourth server: chart `0.20.0` (mcp-grafana 1.1.0), a `GrafanaServiceAccount` minting its Viewer token, the `grafana-operator-oci` pin tightened from a floating `>=5.0.0` to `5.24.0` to guarantee that CRD, and the 4th HTTPRoute added to both edge policies. Verified by `helm template`, by unpacking the operator chart, and then **live on Kind** (CRD present, token minted, MCP handshake 200 in-cluster and through the edge, wrong-`Host` correctly 403). |
+| 2026-08-21 | All four servers switched off. |
 
 ## On this platform
 
@@ -491,6 +505,9 @@ Not done, not scheduled. It is recorded here so the choice is legible.
 | Cluster kustomization, where `- mcp.yaml` is commented out | [`kubernetes/clusters/local/kustomization.yaml`](repo:homelab/kubernetes/clusters/local/kustomization.yaml) |
 | The four OCIRepositories | [`kubernetes/clusters/local/sources/oci/`](repo:homelab/kubernetes/clusters/local/sources/oci/) |
 | MCP controllers directory and its `kustomization.yaml` | [`kubernetes/infra/controllers/mcp/`](repo:homelab/kubernetes/infra/controllers/mcp/) |
+| Grafana configs kustomization, where the service account is commented out | [`kubernetes/infra/configs/observability/grafana/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/kustomization.yaml) |
+| Envoy Gateway configs kustomization, where the routes are commented out | [`kubernetes/infra/configs/envoy-gateway/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/kustomization.yaml) |
+| Hosts helper | [`scripts/setup-hosts.sh`](repo:homelab/scripts/setup-hosts.sh) |
 | Parent controllers kustomization | [`kubernetes/infra/controllers/kustomization.yaml`](repo:homelab/kubernetes/infra/controllers/kustomization.yaml) |
 | HelmRelease `victoria-metrics-mcp` | [`kubernetes/infra/controllers/mcp/victoria-metrics-mcp.yaml`](repo:homelab/kubernetes/infra/controllers/mcp/victoria-metrics-mcp.yaml) |
 | HelmRelease `victoria-logs-mcp` | [`kubernetes/infra/controllers/mcp/victoria-logs-mcp.yaml`](repo:homelab/kubernetes/infra/controllers/mcp/victoria-logs-mcp.yaml) |

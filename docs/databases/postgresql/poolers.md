@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Pool mode determines which session features clients can use while limiting concurrent PostgreSQL connections."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL poolers
@@ -68,7 +68,7 @@ miss it. PgDog runs `read_write_split = "prefer_primary"`: every query goes to
 the primary unless the connection opts in with the startup option
 `-c pgdog.role=replica` (the dotted line). Only the `product` database lists a
 replica (`product-db-ro`), and only product-service's related-products pool
-opts in (`DB_READ_REPLICA=true`, #1304); listing and detail reads stay on the
+opts in (`DB_READ_REPLICA=true`); listing and detail reads stay on the
 primary because they fill the product cache, where a stale read racing an
 invalidation would stay until the TTL.
 

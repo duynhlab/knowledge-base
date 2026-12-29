@@ -295,7 +295,7 @@ Paths in [`duynhlab/shipping-service`](https://github.com/duynhlab/shipping-serv
   compatibility; the shipment row stores no destination yet.
 - **Estimate is demo math.** The public estimate is a deterministic formula, not a
   carrier integration; the quote rate table is likewise static in code.
-- **gRPC mTLS — Planned** (RFC-0020 research; see [Service contracts](../README.md#service-contracts)).
+- **gRPC mTLS — Planned** (RFC-0020 research; see [Service contracts](../contracts.md#service-contracts)).
 
 ## Related
 
@@ -303,7 +303,7 @@ Paths in [`duynhlab/shipping-service`](https://github.com/duynhlab/shipping-serv
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
 - [temporal.md](../../workflows/temporal.md) — saga deep dive
 - [checkout.md](./checkout.md) · [order.md](./order.md) — quote and enrichment callers
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 
 ## Revision history
 

@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The comparison examines how CloudNativePG and the Zalando operator manage PostgreSQL on Kubernetes."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL Kubernetes operators compared
@@ -86,15 +86,16 @@ temporarily unavailable.
 | Requirement | Prefer CNPG | Prefer Zalando |
 |-------------|:-----------:|:--------------:|
 | Non-root/read-only-rootfs security posture | Yes | n/a |
-| Native replica clusters for DR | Yes | n/a |
+| Native replica clusters for DR | Yes | Yes (Patroni standby cluster) |
 | Quorum-based failover safety | Yes | n/a |
-| Declarative databases, roles, extensions | Yes | n/a |
-| Volume snapshots and online expansion | Yes | n/a |
+| Declarative databases, roles, extensions | Yes | Yes (`preparedDatabases`, `databases`, `users`) |
+| Volume snapshot backups | Yes | n/a |
+| Volume expansion | Yes | Yes (`storage_resize_mode`) |
 | Patroni-native operational model | n/a | Yes |
 | Pod-level failover without operator availability | n/a | Yes |
 | Auto-generated database user secrets | n/a | Yes |
 | Cross-namespace secret convenience | n/a | Yes |
-| Built-in PgBouncer sidecar workflow | n/a | Yes |
+| Operator-managed PgBouncer | Yes (`Pooler`) | Yes (`enableConnectionPooler`) |
 | Offline in-place major version upgrades | Yes (`pg_upgrade`) | Yes |
 | Operator UI | n/a | Yes |
 
@@ -126,7 +127,7 @@ temporarily unavailable.
 | Operator | Strengths | Watch-outs |
 |----------|-----------|------------|
 | CloudNativePG | Kubernetes-native design, strong security posture, replica clusters, quorum failover, declarative resource model | Operator availability matters for failover orchestration; offline major upgrades require outage, extension compatibility and recovery rehearsal |
-| Zalando | Mature Patroni/Spilo stack, autonomous failover, WAL-G, PgBouncer, auto secrets, in-place upgrades | Heavier/rootful Spilo container, StatefulSet constraints, no CNPG-style quorum failover or native replica-cluster model |
+| Zalando | Mature Patroni/Spilo stack, autonomous failover, WAL-G, PgBouncer, auto secrets, in-place upgrades | Spilo allows privilege escalation by default and needs a custom image to run as non-root, StatefulSet constraints, no CNPG-style quorum failover |
 
 ## Related
 

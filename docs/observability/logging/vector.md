@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How Vector collects the infrastructure logs, parses PostgreSQL plans into their own stream, and reports its own health."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Vector
@@ -96,7 +96,7 @@ includes `kubernetes.namespace_annotations.*`, the annotations of the pod's
 Namespace, alongside `kubernetes.pod_labels.*` and `kubernetes.namespace_labels.*`.
 The platform declares no Namespace annotations, so the field is empty until a
 controller (Flux, Helm, Kyverno) or an operator adds one; it is kept on purpose
-(#1262, decision 2) so logs can be filtered by namespace annotation.
+so logs can be filtered by namespace annotation.
 `to_otlp` rebuilds its record and `victorialogs_pg_plans` keeps only listed
 fields, so neither the ClickHouse leg nor the plan stream carries it.
 

@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Run a new service image on Kind through a pin pull request, and release the versioned order worker with a one-line change."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Roll out a service image
@@ -14,17 +14,15 @@ Kind is the dev environment. It runs the `sha-<short>` images that the `dev` bra
 
 1. Merge the change into the `dev` branch of the application repository and read the `sha-<short>` tag from the `build` job summary.
 
-2. Update every consumer of that image in the platform repository in one pin pull request. [Which files pin an image](#which-files-pin-an-image) lists them. Then run `make validate`, `make flux-push` and `make flux-sync`.
+2. Update every consumer of that image in the platform repository in one pin pull request. [Which files pin an image](#which-files-pin-an-image) lists them.
 
-3. Run the local-stack E2E audit (its runbook is in [Where it lives](#where-it-lives)) and the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned commits. Every row must pass before those commits are promoted and tagged.
-
-4. Validate before you publish the manifests:
+3. Validate before you publish the manifests:
 
    ```bash
    make validate
    ```
 
-5. Reconcile Kind. Bootstrap a missing cluster with `make up`. Use `make sync` for an existing cluster. `make sync` pushes your working tree to the cluster:
+4. Reconcile Kind. Bootstrap a missing cluster with `make up`. Use `make sync` for an existing cluster. `make sync` pushes your working tree to the cluster:
 
    ```bash
    make sync
@@ -35,7 +33,9 @@ Kind is the dev environment. It runs the `sha-<short>` images that the `dev` bra
      -o jsonpath='{.items[*].spec.containers[*].image}'
    ```
 
-6. Confirm the rollout as [Verify](#verify) describes.
+5. Confirm the rollout as [Verify](#verify) describes.
+
+6. Run the local-stack E2E audit (its runbook is in [Where it lives](#where-it-lives)) and the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned commits. Every row must pass before those commits are promoted and tagged.
 
 A release tag adds `X.Y.Z` to the same digest, so Kind does not need a new pin after the release. Pinning `X.Y.Z` instead of the `sha-<short>` changes the name, not the image.
 
@@ -72,7 +72,7 @@ kubectl -n order get wd order-fulfillment -w
 #   order-fulfillment  <old build>  <new build>  10   -> 50 -> (empty when promoted)
 ```
 
-`checkout-worker` is **not** versioned and takes none of this. It is an ordinary `HelmRelease`, and a tag move there is a normal rollout.
+`checkout-worker` follows the same lifecycle ([ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/)). It is the `WorkerDeployment` `checkout-abandon` in the `checkout` namespace. Its `image:` tag moves in the same pull request as the checkout service pin, because both run one image on one tag.
 
 ### Steps that the controller retired
 
@@ -84,7 +84,7 @@ You do NOT do any of these:
 | Set `TEMPORAL_WORKER_BUILD_ID` | The controller **derives** the build id and injects it. Hand-setting it gives the pod two identities; `make validate` rejects that |
 | Update `service.version` | It is read from the `temporal.io/build-id` pod label via `fieldRef`, so it follows the build id by itself |
 | Run `kubectl create job --from=cronjob/temporal-worker-set-current-version` | The CronJob is deleted. The controller sets the Current version through the Temporal API |
-| Read `describe-version` and delete the old file | `sunset` does it: scale to zero 1h after the server reports the version `drained`, delete 24h later |
+| Read `describe-version` and delete the old file | `sunset` does it: scale to zero 1h after the server reports the version `drained`, then delete on the next reconcile (`deleteDelay: 0s`) |
 
 ### The build id
 
@@ -110,7 +110,7 @@ kubectl -n order get po -L temporal.io/build-id
 
 ## Verify
 
-Confirm that the affected Kustomization and HelmRelease are Ready, that the rollout is healthy, and that the pod runs the exact `X.Y.Z` image. A local-stack pass does not waive a Kind failure: admission, NetworkPolicy, TLS, CNPG, secrets and Flux behavior exist only in the cluster gate.
+Confirm that the affected Kustomization and HelmRelease are Ready, that the rollout is healthy, and that the pod runs the exact tag that you pinned. A local-stack pass does not waive a Kind failure: admission, NetworkPolicy, TLS, CNPG, secrets and Flux behavior exist only in the cluster gate.
 
 For the order worker, verify an actual saga. The audit row is [K4.10 of the Kind E2E audit](../reliability/kind-e2e-audit.md#k4-the-real-edge-and-identity), which drives a checkout to confirm and asserts `Status COMPLETED` with a `BuildId` equal to the `CURRENT` that the watch command prints.
 
@@ -118,7 +118,7 @@ For the order worker, verify an actual saga. The audit row is [K4.10 of the Kind
 
 Rolling the order worker back is the same one line in reverse: set the tag to the previous image.
 
-If that template was deployed before, the build id is **the same one it had**. `ComputeBuildID` is deterministic over the image reference plus the pod template, so a revert promotes the existing version object and its Deployment again rather than minting a third. A new id appears only for a template that this `WorkerDeployment` has never carried. This was verified on the cluster on 2026-08-22: reverting a memory-limit change re-promoted `2.5.0-498f` with its original `healthySince`, and the abandoned build moved into `status.deprecatedVersions`.
+If that template was deployed before, the build id is **the same one it had**. `ComputeBuildID` is deterministic over the image reference plus the pod template, so a revert promotes that version again rather than minting a third. If the controller already deleted the drained Deployment, it creates one with the same build id. A new id appears only for a template that this `WorkerDeployment` has never carried. This was verified on the cluster on 2026-08-22: reverting a memory-limit change re-promoted `2.5.0-498f` with its original `healthySince`, and the abandoned build moved into `status.deprecatedVersions`.
 
 Either way the build that you abandon drains on its own, and workflows already pinned to it keep running to completion on it. That is the guarantee, and it is why a rollback needs no hurry.
 

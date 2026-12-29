@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Distinguish user authentication, workload admission, network access and secret delivery."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Security & identity

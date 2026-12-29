@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "Look up the shared HTTP and gRPC rules that define how clients reach services and how services call one another."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # API and service communication
 
-This page is the shared contract for HTTP and gRPC across the platform: the URL model, the common HTTP rules, the gRPC runtime model and the current service call graph. It is for readers who learn the platform and for engineers who change an API. It leaves out the routes and payloads of each service, which are in the [service contracts](./README.md#service-contracts), and feature ownership, which is in the [service catalog](./catalog.md).
+This page is the shared contract for HTTP and gRPC across the platform: the URL model, the common HTTP rules, the gRPC runtime model and the current service call graph. It is for readers who learn the platform and for engineers who change an API. It leaves out the routes and payloads of each service, which are in the [service contracts](./contracts.md#service-contracts), and feature ownership, which is in the [service catalog](./catalog.md).
 
 ## HTTP and gRPC contract layers
 
@@ -26,7 +26,7 @@ This page is a living contract. It describes behavior that is deployed in local-
 
 A service owns its data and its business rules. A call to another service does not transfer that ownership. For example, checkout can ask shipping for a quote, but only shipping defines the quote. Checkout can ask order to create an order, but only order writes the order.
 
-`docs/services/` is the canonical contract that every service repository follows. Service routers, protobufs, manifests and tests are verification evidence. A service README or a code comment does not override the contract. When implementation evidence disagrees, record the drift and fix it in the owning contract or service. Do not silently create a second source of truth. The [service catalog](./catalog.md) indexes cross-service feature authority. No design record covers this page.
+This folder is the canonical contract that every service repository follows, with one file for each service in `docs/services/api/`. Service routers, protobufs, manifests and tests are verification evidence. A service README or a code comment does not override the contract. When implementation evidence disagrees, record the drift and fix it in the owning contract or service. Do not silently create a second source of truth. The [service catalog](./catalog.md) indexes cross-service feature authority. No design record covers this page.
 
 ## Architecture
 
@@ -135,6 +135,7 @@ flowchart TB
     Order --> ProductDB
     Payment --> ProductDB
     CheckoutWorker -.->|"expire sessions"| ProductDB
+    OrderWorker -.->|"order state"| ProductDB
     Analytics -->|"native :9000 · analytics_reader"| ClickHouse
     PeerDB -->|"reads CDC via product-db-pooler-cdc"| ProductDB
     PeerDB -->|"raw tables :9000"| ClickHouse
@@ -186,7 +187,7 @@ Calls are drawn caller → callee and animated. Stores and workflow starts are l
 
 [![Platform API topology: SPAs, gateway, Keycloak, the eleven services and the gRPC calls between them, the order worker and mockpay](diagrams/platform-api.svg)](diagrams/platform-api.svg)
 
-Source: [`api/platform-api.drawio`](diagrams/platform-api.drawio) · [PNG](diagrams/img/platform-api.png)
+Source: [`platform-api.drawio`](diagrams/platform-api.drawio) · [PNG](diagrams/img/platform-api.png)
 
 ### Inside each service
 
@@ -244,12 +245,12 @@ The edge passes the path through unchanged. No `URLRewrite` filter is configured
 
 | Audience | Authentication | Reachability | Typical use |
 |----------|----------------|--------------|-------------|
-| `public` | None, or a route-specific credential such as webhook HMAC | The edge may expose it | Login, catalog browsing, provider webhook |
+| `public` | None, or a route-specific credential such as webhook HMAC | The edge may expose it | Catalog browsing, shipment tracking, provider webhook |
 | `private` | Valid RS256 access token | Edge and service | Signed-in user acting on owned data |
 | `protected` | Valid token plus privileged policy | Edge and service | Administrative operations |
 | `internal` | Service-specific internal rules | Cluster only | Reconciliation, trusted service operation |
 
-`internal` must never be given an `HTTPRoute`. The real security fence is NetworkPolicy, not merely the absence of a route.
+`internal` must never be given an `HTTPRoute`. The missing route is what keeps the browser out: the edge may reach the HTTP port of every service, so NetworkPolicy does not stop it. NetworkPolicy is the second fence. It keeps other namespaces in the cluster away from the service. See [Edge exposure](#edge-exposure).
 
 ### Collection noun rule
 
@@ -265,8 +266,8 @@ Resources use plural nouns after the audience segment.
 Three kinds of route are exceptions to the rule:
 
 - The ADR-069 analytics route `/analytics/v1/protected/commerce/overview` is a read-model exception: one bounded report resource, not a CRUD collection. Its owning contract is the [analytics contract](api/analytics.md).
-- Auth and checkout are deliberate process-oriented exceptions. Do not copy those exceptions into ordinary CRUD services.
-- mockpay is the third exception, and a different kind. It plays an external payment provider, so its `/charges…`, `/refunds`, `/transactions` and `/health` routes copy a provider's shape and carry no service, version or audience segment. Nothing outside payment-service calls them and no edge route exposes them (see the [mockpay provider API](./api/payments.md#mockpay-provider-api) in the payment contract).
+- Checkout is a deliberate process-oriented exception. Do not copy it into ordinary CRUD services.
+- mockpay is a different kind of exception. It plays an external payment provider, so its `/charges…`, `/refunds`, `/transactions` and `/health` routes copy a provider's shape and carry no service, version or audience segment. Nothing outside payment-service calls them and no edge route exposes them (see the [mockpay provider API](./api/payments.md#mockpay-provider-api) in the payment contract).
 
 ### Hostnames
 
@@ -314,7 +315,7 @@ sequenceDiagram
 |------|---------|
 | Identity source | Read `user_id` from verified JWT claims (`sub`, string UUID), never from a private request body |
 | Authoritative check | Each service verifies the token locally with `pkg/authmw` using `OIDC_ISSUER`/`OIDC_AUDIENCE`/`OIDC_JWKS_URL` |
-| Gateway check | The edge's `SecurityPolicy.jwt` (`remoteJWKS`) verifies the signature and the issuer against the realm's JWKS, with no provisioned key material. It does not verify the audience. No policy declares `audiences`, on purpose, so the edge cannot reject a token that the services would accept. `aud` is enforced in-service. Verified end-to-end in local-stack and on Kind (K4.1 to K4.5, K4.8; gate run 2026-08-25). See [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) |
+| Gateway check | The edge's `SecurityPolicy.jwt` (`remoteJWKS`) verifies the signature, the issuer and the expiry against the realm's JWKS, with no provisioned key material. It does not verify the audience. No policy declares `audiences`, on purpose, so the edge cannot reject a token that the services would accept. `aud` is enforced in-service. Verified end-to-end in local-stack and on Kind (K4.1 to K4.5, K4.8; gate run 2026-08-25). See [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) |
 | Auth gRPC | Removed. Services do not call auth `GetMe` |
 | Failure mode | Missing, invalid, or unverifiable credentials fail closed |
 
@@ -342,22 +343,23 @@ Common codes include:
 | `401` | `UNAUTHORIZED` | Authentication failed |
 | `403` | `FORBIDDEN` | Identity is known but not allowed |
 | `404` | `NOT_FOUND`, `PROMO_INVALID` | Resource does not exist or is intentionally hidden by owner scoping |
-| `409` | `CONFLICT`, `INVALID_TRANSITION`, `PRICE_CHANGED`, `STOCK_UNAVAILABLE`, `PROMO_EXPIRED`, `PROMO_EXHAUSTED`, `ITEM_NOT_ORDERABLE` | Current state conflicts with the requested change |
+| `409` | `CONFLICT`, `IDEMPOTENCY_CONFLICT`, `INVALID_TRANSITION`, `PRICE_CHANGED`, `STOCK_UNAVAILABLE`, `PROMO_EXPIRED`, `PROMO_EXHAUSTED`, `ITEM_NOT_ORDERABLE` | Current state conflicts with the requested change |
 | `410` | `SESSION_EXPIRED` | Checkout session existed but its TTL elapsed |
 | `422` | `PAYMENT_DECLINED` | Request is valid but the provider declined it |
 | `500` | `INTERNAL_ERROR` | Unexpected server failure without leaked internals |
+| `503` | `AUTH_UNAVAILABLE`, `INTERNAL_ERROR` | The token verifier has no keys, or a dependency is down. The request may be retried |
 
 A service may add domain-specific codes, but it must keep the same envelope.
 
 ### List pagination
 
-List endpoints use `page` and `page_size`.
+List endpoints use `page` and `page_size`. The public product list is the exception: it takes `limit` in place of `page_size` and applies no maximum. The response envelope is the same.
 
 | Setting | Value |
 |---------|-------|
 | Default page | `1` |
 | Default page size | `20` |
-| Maximum page size | `100` |
+| Maximum page size | `100`. A larger value is reduced to `100` |
 | Invalid values | Fall back to defaults |
 | Empty list | `"items": []`, never `null` |
 
@@ -391,7 +393,7 @@ An idempotency key identifies one logical command, not one network attempt.
 |-----------|-----------------|
 | Same key and same request | Replay the original result |
 | Same key and different request | `409 IDEMPOTENCY_CONFLICT` |
-| Same key still in flight | `409`, usually with a retry hint |
+| Same key still in flight | `409`. Payment adds a `Retry-After` header |
 | Transient network failure | Retry with the same key |
 | Business rejection before an effect | Contract decides whether the key remains reusable; document it in the service file |
 
@@ -399,24 +401,24 @@ Checkout, order, and payment have additional crash-recovery rules described in t
 
 ### Protected route conventions
 
-These conventions are live ([RFC-0023](../decisions/rfc/RFC-0023/), [ADR-047](../decisions/adr/ADR-047-protected-apis-on-owning-services/)). The first protected surface is inventory (the [inventory HTTP API](./api/inventory.md#http-api), slice A). The conventions bind every `/{service}/v1/protected/…` route as it ships, and the owning `docs/services/{service}.md` documents each as-built contract.
+These conventions are live ([RFC-0023](../decisions/rfc/RFC-0023/), [ADR-047](../decisions/adr/ADR-047-protected-apis-on-owning-services/)). The first protected surface is inventory (the [inventory HTTP API](./api/inventory.md#http-api), slice A). The conventions bind every `/{service}/v1/protected/…` route as it ships, and the owning `docs/services/api/{service}.md` documents each as-built contract.
 
 | Concern | Convention |
 |---------|------------|
 | Guard chain | Edge `jwt-edge-staff` SecurityPolicy (coarse signature and issuer check against the workforce realm `duynhlab-staff`, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) → in-service `pkg/authmw` staff verifier (authoritative) → `MiddlewareRequireRole("backoffice_admin")`. A customer-realm token is wrong-issuer at the edge, so it never reaches the role gate |
 | Role miss | `403` with the shared envelope, code `FORBIDDEN`. Clients never retry it |
-| Verifier config | The staff verifier needs both variables declared, and they are not interchangeable. `OIDC_STAFF_ISSUER` is an identity claim: it must equal the `iss` that the realm stamps, so it stays the public host. `OIDC_STAFF_JWKS_URL` is a network path: it must be fetchable from inside the pod, so it names the in-cluster Keycloak Service. Left unset, the service derives the JWKS from the issuer and hairpins to the public host, which resolves in-cluster to `127.0.0.1`. The fail-closed verifier then answers every `/protected/` request `503 Authentication temporarily unavailable`. Fixed 2026-08-22 by declaring both on all six services that serve `/protected/` |
+| Verifier config | The staff verifier needs both variables declared, and they are not interchangeable. `OIDC_STAFF_ISSUER` is an identity claim: it must equal the `iss` that the realm stamps, so it stays the public host. `OIDC_STAFF_JWKS_URL` is a network path: it must be fetchable from inside the pod, so it names the in-cluster Keycloak Service. Left unset, the service derives the JWKS from the issuer and hairpins to the public host, which resolves in-cluster to `127.0.0.1`. The fail-closed verifier then answers every `/protected/` request `503 Authentication temporarily unavailable`. Every service that serves `/protected/` therefore declares both |
 | Actor | `actor_sub` = the verified token `sub`. A body-supplied actor is ignored |
 | Pagination | The standard `page`/`page_size` envelope above, including on services whose public reads diverge (product's `limit`) |
-| Idempotency | Retryable commands use `Idempotency-Key` (payment-lineage style) or body `command_id` (inventory style). The owning contract names which |
+| Idempotency | A retry must not repeat the effect. Inventory takes a `command_id` in the body. Order derives the command from the order and its `version`. Product relies on unique names, the `version` and the lifecycle rules. No protected route takes an `Idempotency-Key` header. The owning contract names the mechanism |
 | Concurrency | Edits that can overwrite carry an expected `version`. A mismatch returns the conflict for the operator to reconcile |
-| Reason | Stock-changing and state-changing commands require a bounded `reason` (+ optional note) |
+| Reason | A command that corrects stock or settles an order requires a `reason`. Resolving an order also requires a note. On a stock receipt and on product commands the `reason` is optional |
 | Audit | A durable audit record commits in the same transaction as the write. A failed audit insert fails the command |
 | Caller | The Backoffice browser only ever calls `/protected/`, never `/internal/` ([ADR-048](../decisions/adr/ADR-048-admin-portal-no-bff/): no BFF in between) |
 
 ## Service contract index
 
-The per-service contract index and the platform deployment rollup live in the [service contracts](./README.md#service-contracts) section of the hub. The **Deployment** row of each service file's **At a glance** table is the per-service source of truth.
+The per-service contract index and the platform deployment rollup live in the [service contract directory](./contracts.md#service-contracts). The **Deployment** row of the capability table at the top of each service file is the per-service source of truth.
 
 ## Choosing HTTP or gRPC
 
@@ -457,9 +459,9 @@ flowchart TB
     subgraph FulfillmentCalls["Fulfillment worker activities"]
         direction LR
         Worker["order worker"] -->|"Reserve / Commit / Release / GetReservation"| InventoryWork["inventory"]
-        Worker -->|"CreateShipment / CancelShipment"| ShippingWork["shipping"]
+        Worker -->|"CreateShipment / CancelShipment / GetShipmentByOrder"| ShippingWork["shipping"]
         Worker -->|"SendEmail"| NotificationWork["notification"]
-        Worker -->|"Authorize / Capture / Void / Refund"| PaymentWork["payment"]
+        Worker -->|"Authorize / Capture / Void / Refund / GetPayment"| PaymentWork["payment"]
         Worker -.->|"REST clear exception"| CartClear["cart"]
     end
 
@@ -471,7 +473,7 @@ flowchart TB
     class Worker worker;
 ```
 
-Every solid edge is current in local-stack and the cluster and uses gRPC. The dotted order-worker → cart edge is the one current REST exception. Implemented RPCs without a caller are not drawn. They remain documented under the **Known gaps** of the serving service. A service box may repeat across groups so that each caller's contract stays readable without crossed edges.
+Every solid edge is current in local-stack and the cluster and uses gRPC. The dotted order-worker → cart edge is the one current REST exception. Implemented RPCs without a caller are not drawn. They remain documented under **Limits** in the contract of the serving service. A service box may repeat across groups so that each caller's contract stays readable without crossed edges.
 
 The order→cart pricing read died with the legacy REST create (RFC-0021 P5). The worker's clear-cart is the one remaining REST exception on the order side.
 
@@ -486,7 +488,7 @@ Auth has no gRPC server. The former `auth.GetMe` dependency was retired when ser
 
 ## End-to-end user journeys
 
-Four user journeys (sign in, browse, checkout, fulfill) are traced as sequence diagrams across every service they touch. HTTP edges use the canonical shape `/{service}/v1/{audience}/{resource...}` (see [HTTP URL model](#http-url-model)). East-west edges use gRPC on `:9090` (see [gRPC runtime model](#grpc-runtime-model)). Durable workflows are indexed in the [workflow registry](../workflows/registry.md). Per-component deployment status is in each service's **At a glance** table and the [hub rollup](./README.md#service-contracts).
+Four user journeys (sign in, browse, checkout, fulfill) are traced as sequence diagrams across every service they touch. HTTP edges use the canonical shape `/{service}/v1/{audience}/{resource...}` (see [HTTP URL model](#http-url-model)). East-west edges use gRPC on `:9090` (see [gRPC runtime model](#grpc-runtime-model)). Durable workflows are indexed in the [workflow registry](../workflows/registry.md). Per-component deployment status is in the capability table of each service file and in the [platform rollup](./contracts.md#platform-rollup).
 
 The four flows chain into one shopping journey: a JWT from flow 1 authorizes the cart writes in flow 2, the cart becomes a checkout session in flow 3, and the confirmed order drives the saga in flow 4. The sections below are in that order.
 
@@ -511,7 +513,7 @@ sequenceDiagram
     K-->>SPA: RS256 access token + rotating refresh token
     Note over SPA: Tokens stay in adapter memory
     SPA->>E: API request + Authorization: Bearer
-    E->>E: Verify issuer + signature
+    E->>E: Verify issuer + signature + expiry
     E->>S: Forward request
     S->>S: Verify issuer + signature + audience + expiry
     S-->>SPA: Owner-scoped response
@@ -601,7 +603,7 @@ sequenceDiagram
     end
 ```
 
-Confirm details are in the [checkout contract](./api/checkout.md). The handoff is asynchronous: the SPA polls `GET /order/v1/private/orders/:id` until the saga lands the order in `confirmed` or `failed`.
+Confirm details are in the [checkout contract](./api/checkout.md). The handoff is asynchronous: confirm returns while the order is `pending`, and the saga later moves it to `confirmed` or `failed`. The storefront reads the state from `GET /order/v1/private/orders/:id/details` when the shopper opens the order. It does not poll.
 
 ### Order fulfillment saga
 
@@ -670,14 +672,14 @@ flowchart TB
 
 The current deployment is:
 
-1. Each service exposes gRPC as a second port on its single multi-port Service `<service>` (rendered by the `duynh` chart's `service.extraPorts`; the separate headless `<service>-grpc` twin was removed in `mop` 0.14).
+1. Each service exposes gRPC as a second port on its single multi-port Service `<service>` (rendered by the `service.extraPorts` value of the `duynh` chart). There is no separate headless `<service>-grpc` Service.
 2. Clients dial `dns:///<service>.<namespace>.svc.cluster.local:9090`.
 3. `pkg/grpcx` configures client-side `round_robin`.
-4. Because a ClusterIP Service resolves to one virtual IP, `round_robin` currently sees a single address. Per-pod spreading would need headless DNS or a mesh. A single address is acceptable at current replica counts.
+4. Because a ClusterIP Service resolves to one virtual IP, `round_robin` currently sees a single address. Per-pod spreading would need headless DNS or a mesh. A single address is enough today, because every service runs one replica.
 
 | Option | Decision | Reason |
 |--------|----------|--------|
-| Single multi-port Service plus `dns:///` target | Current | One Service per workload; sufficient at current replica counts |
+| Single multi-port Service plus `dns:///` target | Current | One Service per workload; sufficient while every service runs one replica |
 | Service mesh | Deferred | No mesh is deployed; adding one only for gRPC balancing is disproportionate |
 | Dedicated internal proxy | Rejected | Adds a hop and a component without a current need |
 
@@ -690,7 +692,7 @@ The current deployment is:
 | Retry budget | Bounded attempts and backoff | A failing callee must not cause an unbounded retry storm |
 | Keepalive | Shared client/server settings | Detect dead connections without excessive pings |
 | Health | Standard gRPC health service | Kubernetes and operators can check readiness |
-| Reflection | Enabled by default; `GRPC_REFLECTION=false` disables it | `grpcurl` can inspect allowed servers |
+| Reflection | Enabled by default; `GRPC_REFLECTION=false` disables it. The cluster disables it on cart, inventory, order and payment | `grpcurl` can list the other servers there, and every server in local-stack |
 
 Application-level idempotency is still required. A transport retry cannot prove whether the previous attempt committed before its response was lost.
 
@@ -709,7 +711,7 @@ Transport adapters propagate `context.Context` into `logic/v1`. They do not cons
 
 Signal-specific authoring rules: [logs](../observability/instrumentation/logs.md), [metrics](../observability/instrumentation/metrics.md), [tracing](../observability/instrumentation/tracing.md), [profiling](../observability/instrumentation/profiling.md).
 
-Health, readiness, and reflection probes are excluded from spans and RED metrics on both transports, and from both gRPC and HTTP access logs. The HTTP filter shipped fleet-wide in the x.2/x.3 wave, which took one service's probe access logs from 513664 lines to 0. A failing probe is still logged. The signal-by-signal matrix is in [health, readiness and reflection filtering](../observability/instrumentation/README.md#health-readiness-and-reflection-filtering).
+Health, readiness, and reflection probes are excluded from spans and RED metrics on both transports, and from both gRPC and HTTP access logs. A failing HTTP probe is still logged. The signal-by-signal matrix is in [health, readiness and reflection filtering](../observability/instrumentation/README.md#health-readiness-and-reflection-filtering).
 
 ## Security
 
@@ -748,7 +750,7 @@ The per-service document states which enrichments are optional. A soft failure m
 | Change field meaning or units | No | Introduce a new contract version |
 | Remove a route alias | Only after usage is zero | Observe, announce, then remove |
 
-Deprecated HTTP aliases remain mounted during their migration window. New code must use the canonical collection-noun route.
+No deprecated HTTP alias is mounted today. The aliases of the collection-noun migration ([ADR-017](../decisions/adr/ADR-017-api-path-collection-noun/)) are removed and answer `404`.
 
 ## Changing an API
 
@@ -787,7 +789,7 @@ The gRPC migration is complete for migrated hops, but its lessons remain useful.
 | Task | Command or signal |
 |------|-------------------|
 | Inspect HTTP | `curl` through the edge or an allowed in-cluster address |
-| Inspect gRPC services | `grpcurl <target> list` using server reflection |
+| Inspect gRPC services | `grpcurl <target> list`, on a server that has reflection enabled |
 | Check service health | HTTP `/health`, `/ready`, or gRPC health |
 | Trace a request | Search by `trace_id` in VictoriaTraces, or in ClickHouse `otel_traces` past 7 days |
 | Find downstream failures | Check RPC RED metrics and access entries in VictoriaLogs (7d) or ClickHouse `otel_logs` (90d) |
@@ -810,11 +812,11 @@ The gRPC migration is complete for migrated hops, but its lessons remain useful.
 | NetworkPolicy in local-stack | None |
 | TLS in local-stack | None: plain HTTP |
 | East-west REST exceptions | One: the order worker's cart clear |
-| Page size of a list endpoint | `100` at most |
+| Page size of a list endpoint | `100` at most, except the public product list |
 
 ## Related
 
-- [API contracts](./README.md): the hub of this folder and the service contract index.
+- [Service contract directory](./contracts.md): the service contract index and the deployment rollup.
 - [Service catalog](./catalog.md): which component owns each feature and fact.
 - [Temporal workflows](../workflows/temporal.md): the order fulfillment saga.
 - [Envoy Gateway](../networking/envoy-gateway.md): edge routing and policy.

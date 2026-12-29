@@ -42,13 +42,12 @@ workflow. Pinned versioning deletes this entire class of analysis: in-flight
 runs stay on their build; new runs take the new one.
 
 The workflow itself is unusually well-shaped for Pinned versioning.
-`AbandonedCheckoutWorkflow` Continue-as-News every ≤ 30 minutes (bounded at
-500 resets). Temporal's worker-versioning guide states it directly: *"If your
-Workflow uses Continue-as-New to manage history size, you can upgrade to new
-Worker Deployment Versions at the CaN boundary without patching."* Each reset
-naturally moves the chain to the current version; an old build drains within
-about one timer cycle — comfortably inside the controller's sunset window
-(scaledownDelay 1h) already used for order.
+An `AbandonedCheckoutWorkflow` run ends when its session is confirmed, cancelled
+or expired, normally about 30 minutes after the last activity. It
+Continue-as-News only at 500 resets, and a Pinned chain keeps its build across
+that boundary. An old build therefore drains soon after shoppers leave the
+sessions it watches, without patching — comfortable beside the controller's
+sunset window (scaledownDelay 1h) already used for order.
 
 Every mechanical piece exists: `pkg/temporalx` v0.37.0+ reads the
 controller-injected `TEMPORAL_DEPLOYMENT_NAME`/`TEMPORAL_WORKER_BUILD_ID`
@@ -232,3 +231,4 @@ requires a new ADR that supersedes this one.
 | 2026-08-27 | Proposed / Not started | Initial draft, from the owner-reviewed deep-dive |
 | 2026-08-27 | Accepted / Partial | Owner merged #936; registration code shipped inert in checkout#79 (verified: "worker versioning off" on compose); WorkerDeployment manifest in the homelab train PR |
 | 2026-08-27 | Accepted / Complete | Kind: WorkerDeployment checkout-abandon Ready first bring-up; live run pinned to the derived build; flux-validate guard now polices both workers |
+| 2026-12-29 | Accepted / Complete | Correction: the first version said the workflow Continue-as-News every ≤ 30 minutes and that each reset moves to the current version. The code does so only at 500 resets, and the SDK keeps a Pinned chain on its build. Read the other mentions of a CaN reset in this record in that light. The decision does not change |

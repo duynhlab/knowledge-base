@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The conventions page states the shape, the wording and the terms that every documentation page follows."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Docs conventions
@@ -45,7 +45,7 @@ The other types keep the shape that their own template or skill defines:
 
 ## Start of a page
 
-A page opens with these three things, in this order:
+A page opens with these three things, in this order. A type that sets `lead: false` in `knowledge/page-types.json`, such as `runbook` or `adr`, opens the way its own template does.
 
 | Part | Rule |
 |---|---|
@@ -156,10 +156,10 @@ Each term has one meaning in these docs. The owner page holds the detail.
 | **gate** | An end-to-end audit that a release candidate must pass before the release is tagged. The Compose gate proves the application contract. The Kind gate proves delivery. | [Kind end-to-end audit](reliability/kind-e2e-audit.md) |
 | **pin** | The image tag that a platform manifest sets for a service. A pin pull request changes it. | [Branching and release](ci-cd/branching-and-release.md) |
 | **release train** | One coordinated release in which a shared package, then the services, then the dashboards change, with no migration period. | [ADR-072](decisions/adr/ADR-072-telemetry-clean-cutover/README.md) |
-| **local-stack** | The Docker Compose stack that runs the services end to end without Kubernetes. | [Platform setup](platform/setup.md) |
+| **local-stack** | The Docker Compose stack that runs the services end to end without Kubernetes. | This page |
 | **Kind** | The local Kubernetes cluster that `make up` creates and Flux delivers to. | [Platform setup](platform/setup.md) |
 | **tier** | The namespace label `platform.duynhlab.dev/tier`. The value `app` marks an application namespace, which receives a generated deny-all-ingress policy. | [Policy catalog](security/policy-catalog.md) |
-| **service domain** | The label `platform.duynhlab.dev/domain` on a service: identity, catalog, checkout, fulfillment or comms. | [Application delivery](platform/application-delivery.md) |
+| **service domain** | The label `platform.duynhlab.dev/domain` on a service: identity, catalog, checkout, fulfillment, comms or analytics. | [Application delivery](platform/application-delivery.md) |
 | **record** | An ADR or an RFC. An ADR records one durable decision. An RFC proposes a design change. | [Decisions](decisions/README.md) |
 | **runbook** | The page for one alert name. The alert links it in its `runbook_url` annotation. | [Runbooks](runbooks/README.md) |
 | **shelf** | One of the three groups of pages: guides, runbooks and decisions. | This page |
@@ -187,7 +187,7 @@ Nothing else changes. The check and the site read the two files.
 | `type` | A missing or unknown `type`. |
 | `key` | A frontmatter key that the type does not declare. |
 | `section` | A fixed section that is missing, misnamed or out of order. |
-| `lead` | No lead paragraph after the H1. |
+| `lead` | No lead paragraph after the H1, on a type that needs one. |
 | `heading` | A heading with a number, an emoji, a dash clause or Title Case. |
 | `html` | Raw HTML. |
 | `metatable` | A metadata table in the body. |

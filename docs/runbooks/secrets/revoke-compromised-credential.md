@@ -10,14 +10,14 @@ Use this during incident response when a token, static secret, or database crede
 Revocation commands are authenticated. Root was revoked at bootstrap (the
 `root_token` copy in `openbao-init-keys` is inert) — under incident pressure
 the fast path is the **staff OIDC login**
-([ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)); the recovery-key
-ceremony is the fallback when Keycloak itself is down.
+([ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)). When Keycloak or
+the edge is down there is no admin path, so restore them first: see
+[If the issuer or the edge is down](./add-secret-live-cluster.md#if-the-issuer-or-the-edge-is-down).
 
 ```bash
 # 0. Log in as an infra-team member (one command, opens a browser):
 export BAO_ADDR=https://openbao.duynh.me   # or a port-forward to :8200
 bao login -method=oidc
-# Fallback (issuer down): generate-root ceremony per ./add-secret-live-cluster.md.
 
 # 1a. Compromised service runtime password (static role, ADR-025/ADR-089):
 #     static-creds are rotated, not lease-revoked. Force a rotation, then roll
@@ -27,7 +27,7 @@ bao write -f database/rotate-role/<svc>-runtime
 # ESO re-syncs <cluster>-<svc>-runtime-secret within refreshInterval (15s).
 
 # 1b. Compromised KV v2 static secret: overwrite it — see
-#     ./rotate-static-secret.md (same ceremony token works).
+#     ./rotate-static-secret.md (the same login works).
 
 # 1c. Leased credential (generic incident command — no leased engines are
 #     deployed today; dynamic database/creds/* roles are planned):
@@ -37,7 +37,7 @@ bao lease revoke -prefix <mount>/creds/<role>/
 # 2. Compromised OpenBAO token:
 bao token revoke <token>
 
-# 3. Revoke your token when done (mandatory for a ceremony root)
+# 3. Revoke your token when done
 bao token revoke -self
 ```
 

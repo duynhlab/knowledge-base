@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PostgreSQL recovery depends on a compatible base backup, an unbroken WAL sequence and a tested restore procedure."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL backup policy
@@ -58,7 +58,7 @@ and takes one daily base backup of its own so that destination is a restorable
 chain rather than loose WAL. Its schedule is not `immediate`: a new DR cluster
 is still replaying the source's WAL when it turns Ready, and a backup started
 then is cancelled by the recovery conflict, so the first base backup is the
-03:30 run (#1285).
+03:30 run.
 
 `30d` and `7d` are Barman **recovery windows**, not plain retention periods.
 Barman keeps the first valid base backup taken before the point of

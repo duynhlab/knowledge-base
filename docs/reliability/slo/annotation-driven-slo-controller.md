@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The design explores whether a controller could generate service objectives from Kubernetes annotations."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Annotation-driven SLO controller
@@ -14,9 +14,8 @@ This page is a research and design document for a proposed controller that would
 
 Use an annotation-driven controller instead of Helm chart integration when:
 
-- Multiple Helm charts exist (not just `mop`) with different structures
+- Services are deployed by several charts or tools, so one shared template no longer reaches them all
 - Teams own their Deployments and want to define SLO targets independently
-- SLO lifecycle must be decoupled from deployment lifecycle (change SLO without re-deploy)
 - Per-environment overrides are needed without Helm values (e.g., production vs staging)
 - Service count exceeds ~50 and centralized chart management becomes a bottleneck
 
@@ -65,8 +64,8 @@ and VMAlert evaluates them against VMSingle.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: auth
-  namespace: auth
+  name: user
+  namespace: user
   annotations:
     slo.platform/enabled: "true"
 
@@ -85,7 +84,7 @@ metadata:
     slo.platform/metric-name: "http_server_request_duration_seconds"
     # No job-label knob: the OTLP push path has no `job` label (vmagent maps
     # service_name->app, k8s_namespace_name->namespace).
-    slo.platform/app-label: "auth"
+    slo.platform/app-label: "user"
 ```
 
 ### Annotation reference
@@ -96,12 +95,14 @@ metadata:
 | `slo.platform/availability-objective` | No | `99.5` | Availability target (%) |
 | `slo.platform/latency-objective` | No | `95.0` | Latency target (%) |
 | `slo.platform/latency-threshold` | No | `0.5` | Latency threshold (seconds) |
-| `slo.platform/error-rate-objective` | No | `99.0` | Error rate target (%) |
+| `slo.platform/error-rate-objective` | No | `99.0` | Error rate target (%). An objective that the current `slo` chart does not have |
 | `slo.platform/team` | No | `platform` | Team label on PrometheusServiceLevel |
 | `slo.platform/metric-name` | No | `http_server_request_duration_seconds` | Base metric name |
-| `slo.platform/app-label` | No | pod's `app.kubernetes.io/name` label | Value of the `app` selector on the SLI. **There is no `job` label to key on**: the services push OTLP, so vmagent maps `service_name`→`app` and `k8s_namespace_name`→`namespace` and never synthesises a scrape `job`. An earlier draft of this table specified `slo.platform/job-label: microservices`, which would produce SLIs that select nothing |
+| `slo.platform/app-label` | No | pod's `app.kubernetes.io/name` label | Value of the `app` selector on the SLI. **There is no `job` label to key on**: the services push OTLP, so vmagent maps `service_name`→`app` and `k8s_namespace_name`→`namespace` and never synthesises a scrape `job`. A `job` selector would produce SLIs that select nothing |
 
 ## Implementation outline
+
+The code in this section is a sketch. It has not been compiled.
 
 ### Tech stack
 
@@ -142,7 +143,7 @@ func (r *SLOReconciler) buildPrometheusServiceLevel(
     errObj := parseFloat(ann, "slo.platform/error-rate-objective", 99.0)
     team := getString(ann, "slo.platform/team", "platform")
     metric := getString(ann, "slo.platform/metric-name", "http_server_request_duration_seconds")
-    app := getString(ann, "slo.platform/app-label", deploy.Labels["app"])
+    app := getString(ann, "slo.platform/app-label", deploy.Labels["app.kubernetes.io/name"])
 
     psl := &slothv1.PrometheusServiceLevel{
         ObjectMeta: metav1.ObjectMeta{
@@ -163,8 +164,9 @@ func (r *SLOReconciler) buildPrometheusServiceLevel(
         },
     }
 
-    // Owner reference for garbage collection
-    ctrl.SetControllerReference(&deploy, psl, r.Scheme)
+    // No owner reference: the Deployment and the PrometheusServiceLevel live in
+    // different namespaces, and Kubernetes does not allow an owner across
+    // namespaces. cleanupSLO and a finalizer on the Deployment do the deletion.
     return psl
 }
 ```
@@ -172,7 +174,7 @@ func (r *SLOReconciler) buildPrometheusServiceLevel(
 ### RBAC requirements
 
 ```go
-// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch
+// +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=sloth.slok.dev,resources=prometheusservicelevels,verbs=get;list;watch;create;update;patch;delete
 ```
 
@@ -184,13 +186,10 @@ func main() {
         Scheme: scheme,
     })
 
-    // Watch Deployments, filter by annotation
+    // Watch every Deployment. A filter on the annotation would also hide the
+    // update that removes it, and cleanupSLO would never run.
     ctrl.NewControllerManagedBy(mgr).
         For(&appsv1.Deployment{}).
-        Owns(&slothv1.PrometheusServiceLevel{}).
-        WithEventFilter(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-            return obj.GetAnnotations()["slo.platform/enabled"] == "true"
-        })).
         Complete(&SLOReconciler{
             Client: mgr.GetClient(),
             Scheme: mgr.GetScheme(),
@@ -202,6 +201,8 @@ func main() {
 
 ### Deployment
 
+The manifest is shortened. The admission policies also require a liveness and a readiness probe.
+
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -210,12 +211,18 @@ metadata:
   namespace: monitoring
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: slo-controller
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: slo-controller
     spec:
       serviceAccountName: slo-controller
       containers:
         - name: controller
-          image: ghcr.io/duynhlab/slo-controller:v1
+          image: ghcr.io/duynhlab/slo-controller/slo-controller:0.1.0
           resources:
             requests:
               memory: "64Mi"
@@ -246,10 +253,6 @@ annotations:
   coroot.com/postgres-scrape-credentials-secret-name: pg-cluster
 ```
 
-### Datadog
-
-Datadog uses service auto-discovery via container labels/annotations to automatically create SLOs when services are detected.
-
 ## On this platform
 
 The controller is not implemented, so there is no object or file to list. The platform generates SLOs with the Helm chart, the "current" column of the comparison.
@@ -261,10 +264,10 @@ The controller is not implemented, so there is no object or file to list. The pl
 | **Complexity** | Low (Helm template only) | Medium (build + deploy controller) |
 | **Maintenance** | Chart update = SLO update | Controller may not need updates for new services |
 | **Flexibility** | Override via Helm values | Override via annotations (more granular) |
-| **Multi-chart** | Each chart needs its own template | One controller for all charts/deployments |
-| **GitOps** | SLO = part of HelmRelease | SLO = part of Deployment manifest |
-| **Failure mode** | Helm render fail = no SLO | Controller down = existing SLOs preserved |
-| **Decoupling** | SLO tied to deployment lifecycle | SLO can change without re-deploy |
+| **Multi-chart** | One `slo` chart, installed next to any workload | One controller for all charts/deployments |
+| **GitOps** | SLO = its own `<service>-slo` HelmRelease | SLO = part of Deployment manifest |
+| **Failure mode** | Failed upgrade = the previous SLO stays | Controller down = existing SLOs preserved |
+| **Decoupling** | SLO changes without a re-deploy of the service | Annotation on the Deployment object changes without a new rollout |
 | **Scale sweet spot** | 1-50 services, single shared chart | 50+ services, multiple charts, multi-team |
 
 ### Migration path (Helm to annotation)
@@ -274,11 +277,12 @@ When the time comes to migrate:
 1. Deploy the SLO controller alongside Sloth Operator
 2. Add annotations to Deployments (can coexist with Helm-generated SLOs initially)
 3. Verify controller-generated `PrometheusServiceLevel` matches Helm-generated ones
-4. Remove the `<service>-slo` HelmReleases from the domain ResourceSets
-5. Retire the `slo` chart
+4. Make the controller create the burn-rate alerts too: the `slo` chart renders them today, with a minimum-events guard that Sloth has no field for
+5. Remove the `<service>-slo` HelmReleases from the domain ResourceSets
+6. Retire the `slo` chart
 
 The migration is safe because:
-- Both approaches generate the same `PrometheusServiceLevel` CRDs
+- Both approaches generate `PrometheusServiceLevel` objects of the same shape
 - Sloth Operator processes them identically
 - Controller uses server-side apply for idempotent updates
 

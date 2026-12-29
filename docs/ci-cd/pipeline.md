@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Know which job runs on a pull request, a push and a release tag, and what each shared workflow proves or produces."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # CI/CD pipeline
@@ -39,19 +39,21 @@ Branches follow [ADR-091](../decisions/adr/ADR-091-dev-and-main-branch-promotion
 | Job | Shared workflow | What it proves | Blocks the merge |
 |---|---|---|---|
 | `pr-checks` | `pr-checks.yml` | Into `dev`: the branch name starts with an allowed prefix (`feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `ci/`, …) or is `main` (back-merge). Into `main`: the head is `dev`, `uat` or `hotfix/*`, and a promotion fails while `main` holds a hotfix that `dev` lacks ([Branching and release](branching-and-release.md#branches)). Posts the PR to Slack | Yes, in a repository with `dev` |
-| `check` | `check.yml` | Go: unit tests with `-race` (`Test`), `golangci-lint` plus the fleet lint policy (`Lint`), integration tests (`Integration Test`). Node: `npm ci` and `npm run build` (`Test`), `npm run lint` (`Lint`) | `check / Test` only |
-| `security` | `security.yml` | Go: `govulncheck` finds no reachable vulnerability. Both languages: Dependency Review finds no new vulnerable dependency in the pull request. `Security Gate` sums the two | No |
+| `check` | `check.yml` | Go: unit tests with `-race` (`Test`), `golangci-lint` plus the fleet lint policy (`Lint`), integration tests (`Integration Test`). Node: `npm ci`, `npm run build` and the unit tests with `npm run test:coverage` (`Test`), `npm run lint` (`Lint`) | `check / Test` only |
+| `security` | `security.yml` | Go: `govulncheck` finds no reachable vulnerability. Both languages: Dependency Review finds no new runtime dependency with a `critical` vulnerability in the pull request. `Security Gate` sums the two | No |
 | `gitleaks` | `gitleaks.yml` | No secret in the commits. Findings go to the Security tab as SARIF, redacted | Yes, in a repository with `dev` |
-| `sonar` | `sonarqube.yml` | SonarQube Cloud analysis (code, tests and workflow YAML). Go services upload unit and integration coverage. Waits for `check` and `gitleaks` | No (gate not enforced) |
+| `sonar` | `sonarqube.yml` | SonarQube Cloud analysis (code, tests and workflow YAML). Go services upload unit and integration coverage, the SPAs upload LCOV. Waits for `check` and `gitleaks` | No (gate not enforced) |
 | `notify` | `status.yml` | Posts the result of the run to Slack and a Google Sheet | No |
 
-The Go services and the React SPAs call the same `check.yml` with a different `language` input (`go` or `node`), so every repository reports the same check names. `Integration Test` and `Test (stable)` exist only for Go. The SPAs have no unit tests yet, so their `sonar` job passes `artifact-name: ''` and uploads no coverage.
+The Go services and the React SPAs call the same `check.yml` with a different `language` input (`go` or `node`), so every repository reports the same check names. `Integration Test` and `Test (stable)` run only for Go, and a repository without them shows both as skipped.
 
-In a Go service, `check` uploads `coverage.out` as an artifact, and `sonar` downloads it, so tests run once per pipeline and the analysis reuses their coverage.
+`check` uploads the coverage report as an artifact (`coverage.out` in a Go service, `lcov.info` in an SPA), and `sonar` downloads it, so tests run once per pipeline and the analysis reuses their coverage.
+
+In a run that Dependabot starts, `sonar` and the Slack jobs are skipped, because such a run cannot read the repository secrets.
 
 `security` has no CodeQL job: SonarQube Cloud is the static analysis for code and GitHub Actions YAML. Dependency Review reads the dependency graph of the repository, which is enabled on every repository.
 
-`govulncheck` also checks the Go standard library: it reported GO-2026-7052 and GO-2026-6603 in Go 1.27.1, so the 11 services declare `go 1.27.5` (checked 2026-12-16).
+`govulncheck` also checks the Go standard library, so a vulnerable Go release fails this job. The fix is a newer `go` version in `go.mod`.
 
 ## On a push to `dev` or `main`: `build.yml`
 
@@ -74,7 +76,7 @@ flowchart LR
     class build,sign,report,notify platform;
 ```
 
-The diagram shows a Go service. `release-binary` (tags only) and the `notify` edges from `check`, `gitleaks` and `sonar` are left out.
+The diagram shows a Go service. `release-binary` (tags only) and the `notify` edges from `check`, `gitleaks` and `sonar` are left out. In an SPA, `build` needs `check` and `gitleaks` and does not wait for `sonar`.
 
 1. **`check`, `security`, `gitleaks`, `sonar`** run again on the merged commit, because the merge result is not the commit the pull request tested. On a push, `check` skips `Lint` and `security` skips Dependency Review, which needs a pull request.
 2. **`build`** first looks up the source tree ([Build once per source tree](#build-once-per-source-tree)). When the tree already has an image, it only adds `sha-<short>` to that digest and skips the rest of this step. Otherwise it builds a linux/amd64 image into the Docker of the runner (`--load`), not the registry. Trivy scans that local image. If a fixable `CRITICAL` finding exists, the job fails and nothing is pushed. Otherwise it runs a second build for linux/amd64 and linux/arm64, pushes the index, then scans the arm64 image of the pushed index by digest with the same blocking severity. It outputs `tags`, `digest` and `scan-status`. The pushed digest is a rebuild, not the scanned amd64 image ([standard § Limits](standard.md#limits)).
@@ -117,22 +119,23 @@ The same `build.yml` runs from the tag. `check`, `security`, `gitleaks` and `son
 | Workflow | Called by application repos | Purpose |
 |---|---|---|
 | `pr-checks.yml` | Yes | Branch-name check. In a repository with `dev`, the `main` head rule and the hotfix back-merge check. Slack PR events |
-| `check.yml` | Yes (`language: go` or `node`) | Unit tests or `npm run build`, lint, fleet lint policy, integration tests, coverage artifact |
+| `check.yml` | Yes (`language: go` or `node`) | Unit tests (and `npm run build` for Node), lint, fleet lint policy, integration tests, coverage artifact |
 | `security.yml` | Go services, SPAs | `govulncheck` (Go), Dependency Review (pull requests), `Security Gate` |
-| `gitleaks.yml` | Yes | Secret scan with `--redact`, SARIF upload. On a push, scans only the pushed commit |
-| `sonarqube.yml` | Yes | SonarQube Cloud scan in the US region by default (`region`, `host-url`). Merges integration coverage. `artifact-name: ''` skips coverage. Optional gate |
+| `gitleaks.yml` | Yes | Secret scan with `--redact`, SARIF upload. A pull request scans its own commits. A push scans the full history of the pushed commit |
+| `sonarqube.yml` | Yes | SonarQube Cloud scan in the US region by default (`region`, `host-url`). Merges Go integration coverage and reads LCOV from Node. `artifact-name: ''` skips coverage. Optional gate |
 | `build.yml` | Go services, SPAs | Build once per source tree from the Dockerfile of the repository for amd64 and arm64, pre-push Trivy gate, arm64 scan by digest, push with provenance, optional SBOM. Reuse or promote an existing tree image |
 | `trivy-scan.yml` | Yes | Post-push report, SARIF and Google Sheet |
 | `docker-sign.yml` | Yes | Cosign keyless signing of the pushed digest |
 | `goreleaser.yml` | Go services, tags only | Binary release |
 | `status.yml` | Yes | Final Slack and Google Sheet status |
+| `delete-workflow-runs.yml` | Yes, on a weekly schedule | Deletes finished workflow runs older than 7 days |
 | `tf-lint.yml`, `actionlint.yml` | No | Terraform lint. Lint of `gha-workflows` itself |
 
-`pkg` calls `check.yml` (`language: go`, its multi-module `make test` as the test command, lint inside `make`) and `sonarqube.yml`. It has no `security` job and builds no image.
+`pkg` calls `check.yml` (`language: go`, its multi-module `make test` as the test command, lint inside `make`) and `sonarqube.yml`, and runs its own protobuf and semantic-convention checks. It has no `security` job and builds no image.
 
 Changes to the library are exercised in the public `duynhlab/gha-workflows-e2e` repository before callers move their SHA pin.
 
-`build.yml` reads the language from the Dockerfile and returns the same outputs (`tags`, `digest`, `scan-status`) for every repository, so `docker-sign` and `trivy-scan` work the same after a Go or a Node build.
+`build.yml` reads the language from the Dockerfile and returns the same outputs (`tags`, `digest`, `scan-status`) for every repository, so the callers use `docker-sign.yml` and `trivy-scan.yml` the same way after a Go or a Node build.
 
 ## Check names
 
@@ -169,10 +172,10 @@ The workflow files live in the application repositories and in `duynhlab/gha-wor
 |---|---|
 | Caller workflow `check.yml`: `pull_request` to `dev` and `main` | `check.yml` in each application repository. Reference workflow for a new repository: [`templates/check.yml`](templates/check.yml) |
 | Caller workflow `build.yml`: `push` to `dev` and `main`, tags `v*` | `build.yml` in each application repository. Reference workflow for a new repository: [`templates/build.yml`](templates/build.yml) |
-| Shared library, called at a `main` commit SHA (`8862a21` in all 13 application repos) by the 13 application repos and `pkg` | `duynhlab/gha-workflows` |
+| Shared library, called at a `main` commit SHA by the 13 application repos and `pkg` (`b585c49` on their integration branches, read 2026-12-29) | `duynhlab/gha-workflows` |
 | Registry: GHCR, one image per source tree | `ghcr.io/duynhlab/<repo>/<repo>` |
 
-This page was checked against `gha-workflows` `8862a21`, the 13 callers on `dev`, and the build runs of the 2026-12-17 release (`dev` build, `main` reuse, tag promote in every repository).
+The 2026-12-17 release ran the three modes in every repository: `build` on `dev`, `reuse` on `main`, `promote` on the tag.
 
 ## Related
 

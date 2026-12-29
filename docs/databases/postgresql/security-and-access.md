@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PostgreSQL access checks span network reachability, TLS, authentication and SQL privileges."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL security and access
@@ -53,7 +53,7 @@ authentication does not continue down the list looking for another method.
   verification is the client's `sslmode=verify-full`. Every service, worker,
   pooler, migration, seed and authz login is on `hostssl` and verifies the
   server. On platform-db only `temporal`, `keycloak` and `vault_rotator` keep
-  `host` (#1296).
+  `host`.
 - Both clusters, and the DR cluster `product-db-replica`, serve a server
   certificate from `homelab-ca` (`<cluster>-server-tls`, cert-manager, 90
   days, renewed 15 days before expiry) through `spec.certificates.serverTLSSecret` and `serverCASecret`,
@@ -65,8 +65,7 @@ authentication does not continue down the list looking for another method.
   restart.
 - The OpenBAO database engine connects to both clusters with `sslmode=require`
   (encrypted, server not verified): product-db admits it on `hostssl`,
-  platform-db still on `host`; verifying the server is
-  part of #1296.
+  platform-db still on `host`.
 
 Verified TLS needs trusted CA material and hostname validation at the client
 (for libpq, `verify-full`), with certificates covering the chosen endpoint.
@@ -74,8 +73,7 @@ Changing an HBA rule alone cannot deliver that. Today every service → pooler
 hop, both poolers → primary, and migrations, seeds and the authz Jobs → primary
 do it ([poolers](poolers.md#tls)). pgroles stays `sslMode: require`: its
 policy has no root-certificate field and its chart cannot mount a CA. Temporal,
-Keycloak and OpenBAO are
-tracked by #1296.
+Keycloak and OpenBAO do not verify the server either.
 
 ### Credentials and reconciliation
 

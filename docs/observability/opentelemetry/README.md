@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How services, workers and the edge describe requests with OpenTelemetry, and which signal path, sampling rule and check applies on this platform."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # OpenTelemetry
@@ -27,7 +27,7 @@ The OTel spec's core rule: *libraries depend only on the API; if no SDK is insta
 | Layer | Go modules | Who imports it here |
 |---|---|---|
 | **API** | `go.opentelemetry.io/otel`, `otel/trace`, `otel/metric`, `otel/log` (bridge API) | Library/shared code: `pkg/obsx`, `pkg/grpcx`, middleware |
-| **SDK** | `otel/sdk`, `otel/sdk/metric`, `otel/sdk/log`, `otel/sdk/resource` | **Only `pkg/obsx.SetupObservability`**. Services never wire the SDK directly |
+| **SDK** | `otel/sdk`, `otel/sdk/metric`, `otel/sdk/log`, `otel/sdk/resource` | `pkg/obsx.SetupObservability`, plus `pkg/temporalx` for its replay-safe tracer provider. Services never wire the SDK directly |
 | **Exporters** (SDK plugins) | `otlptracehttp`, `otlpmetrichttp`, `otlploghttp` | `pkg/obsx` only |
 | **Contrib** | `otelgin`, `otelgrpc` (+`filters`), `instrumentation/runtime`, `bridges/otelslog` | `pkg/httpmw` owns HTTP, `pkg/grpcx` gRPC, `pkg/logger/slogx` the bridge, `pkg/obsx` runtime setup |
 
@@ -62,7 +62,7 @@ One consequence that looks like an incident and is not: **`spanmetrics_calls_tot
 
 Two knobs, and they are not the same knob. The edge's `samplingRate` (a percent, 0–100) selects new roots; ParentBased respects an incoming parent decision. Untrusted sampled parents can therefore bypass an assumed ratio cap. Choose the ingress trust policy before using sampling as a cost bound. A service's `OTEL_SAMPLE_RATE` (a ratio, 0.0–1.0, set by the environment) is wrapped in `ParentBased`, so it applies **only** where that service is itself the root: background work, scheduled workflows, anything not entering through the gateway. Earlier observation of edge-parented worker spans does not prove all future background work has a parent; verify both parented and root work in the candidate environment.
 
-The subtlety is *who decides*. The design: the edge (root) decides once, everyone downstream honours it. That is what the `ParentBased` wrapper does (the official default, `parentbased_traceidratio`: sample the root by ratio, then follow the parent's decision). All services and workers configure `ParentBased(TraceIDRatioBased(rate))` (now inside `obsx.SetupObservability`), and the edge's own sampler is `ParentBased` too, so a service's own ratio only applies when it is the *root* of a trace; when it has a parent (the edge→service hop, or a service→service gRPC hop) it always honours the parent's `sampled` flag. Concretely, per the OTel Go SDK: a sampled remote parent → `AlwaysOn`, an unsampled one → `AlwaysOff`. This makes the sampling *decision* complete: every hop downstream follows what the edge decided. The stored trace can still have holes where a hop is not instrumented, does not propagate context, or loses an export. Details in [tracing/architecture.md](../tracing/architecture.md).
+The subtlety is *who decides*. The design: the edge (root) decides once, everyone downstream honours it. That is what the `ParentBased` wrapper does (the standard sampler `parentbased_traceidratio`: sample the root by ratio, then follow the parent's decision; the SDK default is `parentbased_always_on`). All services and workers configure `ParentBased(TraceIDRatioBased(rate))` (now inside `obsx.SetupObservability`), and the edge's own sampler is `ParentBased` too, so a service's own ratio only applies when it is the *root* of a trace; when it has a parent (the edge→service hop, or a service→service gRPC hop) it always honours the parent's `sampled` flag. Concretely, per the OTel Go SDK: a sampled remote parent → `AlwaysOn`, an unsampled one → `AlwaysOff`. This makes the sampling *decision* complete: every hop downstream follows what the edge decided. The stored trace can still have holes where a hop is not instrumented, does not propagate context, or loses an export. Details in [tracing/architecture.md](../tracing/architecture.md).
 
 ## On this platform
 

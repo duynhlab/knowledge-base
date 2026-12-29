@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up each Kyverno policy on the platform, its tier, mode and scope, and what a manifest must satisfy to pass them."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Policy catalog
@@ -32,8 +32,8 @@ A **mode** is what a policy does when it matches. Each row is one value the mode
 Other terms the tables use:
 
 - **Local** is the local Kind cluster. **Production** is the production cluster, which does not run these policies yet (see [Limits](#limits)).
-- **App namespaces** are the 10 namespaces the app policies select.
-- An **app-tier namespace** is a namespace labelled `platform.duynhlab.dev/tier: app`.
+- **App namespaces** are the 11 namespaces the app policies select: `analytics`, `cart`, `checkout`, `inventory`, `notification`, `order`, `payment`, `product`, `review`, `shipping` and `user`.
+- An **app-tier namespace** is a namespace labelled `platform.duynhlab.dev/tier: app`: the app namespaces and `platform`.
 - **n/a** means the column does not apply to that row.
 
 ## Policies
@@ -43,10 +43,10 @@ Each row is one policy, or one folder of policies, with its tier, its mode on ea
 | Policy | Tier | Mode (local) | Mode (production, planned) | failurePolicy | Scope |
 |--------|------|--------------|----------------------------|---------------|-------|
 | `pss-baseline/` | 1 | Audit | Enforce | Ignore | All namespaces except 7 infra namespaces: kube-system, kube-public, kube-node-lease, flux-system, kyverno, cert-manager, external-secrets-system |
-| `pss-restricted-apps` | 1 | Disabled | Disabled | n/a | App namespaces (10). See [Limits](#limits) |
+| `pss-restricted-apps` | 1 | Disabled | Disabled | n/a | App namespaces, without `analytics`. See [Limits](#limits) |
 | `disallow-latest-tag` | 1 | Audit | Enforce | Ignore | All namespaces except kube-system, flux-system, kyverno |
-| `require-resources` | 1 | Audit | Enforce | Ignore | The 10 app namespaces |
-| `require-probes` | 1 | Audit | Enforce | Ignore | The 10 app namespaces |
+| `require-resources` | 1 | Audit | Enforce | Ignore | App namespaces |
+| `require-probes` | 1 | Audit | Enforce | Ignore | App namespaces, except Pods that a Job owns |
 | `disallow-default-namespace` | 1 | Enforce | Enforce | Fail | All Pods |
 | `verify-images-cosign` | 2 | planned | planned | Ignore | `ghcr.io/duynhlab/*` |
 | `require-network-policy` | 2 | planned | planned | Ignore | App namespaces |
@@ -75,7 +75,7 @@ Each row is one criterion. A manifest that an AI agent produces for the platform
 | Field | Criterion | Status |
 |-------|-----------|--------|
 | Namespace | Explicit, and not `default`. | Required |
-| Image | The multi-level form `ghcr.io/duynhlab/<repo>/<image>:<sha>` or `:vX.Y.Z`, e.g. `ghcr.io/duynhlab/product-service/product-service:abc1234`. Never `:latest`. | Required |
+| Image | The multi-level form `ghcr.io/duynhlab/<repo>/<image>:sha-<commit>` or `:X.Y.Z` (no `v`), e.g. `ghcr.io/duynhlab/product-service/product-service:sha-526f368`. Never `:latest`. | Required |
 | `resources.requests` | `cpu` and `memory` declared on every container. | Required |
 | `resources.limits.memory` | Declared. A cpu limit is optional but recommended. | Required |
 | `livenessProbe` and `readinessProbe` | Present on the main container. | Required |
@@ -117,11 +117,11 @@ Each row is one object this page names and the file or folder that holds it.
 |------|-------|
 | Production | The production modes are planned. The production overlay is still a stub, so only the local Kind cluster runs these policies today. |
 | Planned policies | `verify-images-cosign`, `require-network-policy` and `add-default-labels` are planned on both clusters. |
-| `pss-restricted-apps` | Disabled. The platform cannot satisfy it: three of the four restricted requirements are manifest changes, but `runAsNonRoot` fails structurally. In Audit mode the policy blocks nothing and produces 63 standing findings that no manifest change can clear, which trains readers to ignore the policy report. The PSS baseline is unaffected and still runs. |
-| `runAsNonRoot` | The service images declare no non-root `USER` and the binary is not world-executable, so a pod pinned to a non-root uid dies at exec. |
+| `pss-restricted-apps` | Disabled since 2026-08-17. The platform cannot satisfy it: three of the four restricted requirements are manifest changes, but `runAsNonRoot` fails structurally. In Audit mode the policy blocked nothing and produced 63 standing findings that no manifest change could clear, which trains readers to ignore the policy report. The PSS baseline is unaffected and still runs. |
+| `runAsNonRoot` | Only the `analytics`, `inventory` and `payment` images declare a non-root `USER`. The other eight run as root from `/root/`, which another uid cannot enter, so a pod pinned to a non-root uid dies at exec. |
 | `migrate` initContainer | It has no `securityContext`. The domain ResourceSets declare it, so adding one is a manifest change. |
-| `pgdog` chart | It exposes no `securityContext`. |
-| Re-enabling `pss-restricted-apps` | The header of the policy file records the conditions. The first is a non-root `USER` in the service images. |
+| `pgdog` release | It sets no `securityContext`. The chart accepts `podSecurityContext` and `securityContext` values. |
+| Re-enabling `pss-restricted-apps` | The header of the policy file records the conditions. The first is a non-root `USER` in the service images. The commented-out manifest is a legacy `ClusterPolicy`, which Kyverno 1.20 does not run: vendor the CEL `restricted` set instead. |
 
 ## Related
 

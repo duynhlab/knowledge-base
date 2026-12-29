@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Add a KEDA scaler to a new Temporal worker, verify it, tune its numbers, pause it for a drill and check a KEDA upgrade."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Operate worker autoscaling
@@ -10,11 +10,11 @@ Add a KEDA scaler to a new Temporal worker, then verify, tune and pause it. This
 
 ## Steps
 
-These steps add a scaler to a new worker. Four things have to line up (steps 1 to 4). Three of them are copied. The fourth is the one people get wrong.
+These steps add a scaler to a new worker. Steps 1 to 4 are the changes that have to line up. The field people get wrong is `taskQueue`, in step 1.
 
 1. Copy the template `kubernetes/apps/order-fulfillment-scaler.yaml`. Change `metadata.name`, `metadata.namespace`, `spec.workerDeploymentRef.name`, and `triggers[0].metadata.taskQueue`.
 
-   `taskQueue` must equal the `TASK_QUEUE` env value of the worker exactly. It is the one trigger field that the controller does **not** inject. A typo here scales on a queue that does not exist, and the scaler quietly reports a backlog of zero forever.
+   `taskQueue` must equal the `TASK_QUEUE` env value of the worker exactly. The controller injects the worker's identity, but it does **not** inject this field. A typo here scales on a queue that does not exist, and the scaler quietly reports a backlog of zero forever.
 
 2. Leave the three sentinels as `""`. `workerDeploymentName`, `workerDeploymentBuildId` and `namespace` are controller-owned. Present-and-empty means "inject". **Absent means "leave alone"**, which silently scales on the whole queue and not on the share of this version. The webhook rejects a non-empty value. The same holds for `scaleTargetRef: {}`.
 
@@ -37,8 +37,8 @@ These steps add a scaler to a new worker. Four things have to line up (steps 1 t
 | `targetQueueSize` | `5` | scale-out is too twitchy. Desired replicas is `ceil(backlog / target)`, so `5` first scales out at a backlog of 6 | slower reaction to a real burst |
 | `maxReplicaCount` | `3` | the queue stays deep at max. `KubeHPAMaxedOut` is the signal | Kind has been CPU-starved before; check node allocatable first |
 | `minReplicaCount` | `1` | | **do not lower.** A draining version with no pollers stalls its pinned workflows silently. Scale-from-zero is declined here on purpose |
-| `pollingInterval` | `15s` | the API budget binds (below) | up to `pollingInterval` of extra latency before a burst is seen |
-| `cooldownPeriod` | `120s` | replicas flap after a spike | idle pods held longer |
+| `pollingInterval` | `15` (seconds) | the API budget binds (below) | up to `pollingInterval` of extra latency before a burst is seen |
+| `cooldownPeriod` | `120` (seconds) | replicas flap after a spike | idle pods held longer |
 
 ### The API budget
 
@@ -57,23 +57,24 @@ kubectl -n order annotate $SO autoscaling.keda.sh/paused=true --overwrite
 kubectl -n order annotate $SO autoscaling.keda.sh/paused-
 ```
 
-`handlePaused` returns before any scaling logic, so the replica count freezes where it is. The controller re-renders the object on reconcile. Check that the annotation survived if the pause needs to outlive a rollout.
+While the annotation is set, KEDA stops its scaling loop and deletes the HPA of the `ScaledObject`, so the replica count stays where it is. KEDA creates the HPA again when the annotation goes. The controller re-renders the object on reconcile. Check that the annotation survived if the pause needs to outlive a rollout.
 
 ## Upgrade KEDA
 
-`2.21` **removes** three trigger fields that `2.20` only deprecates: `buildId`, `selectAllActive`, `selectUnversioned`. Neither template on the platform uses them, so the bump is expected to be uneventful. Run this grep in the platform repository before you believe it:
+Before a bump, read the notes of the `temporal` scaler in the KEDA changelog, then check that neither template uses a field that the new version drops. KEDA deprecated three trigger fields in favour of the Worker Deployment fields: `buildId`, `selectAllActive` and `selectUnversioned`. In 2.21.2 they are still accepted but no longer change what the scaler reads. This grep, in the platform repository, must print nothing:
 
 ```bash
 grep -rE "buildId|selectAllActive|selectUnversioned" kubernetes/apps/*-scaler.yaml
 ```
 
-`includeRunningWorkflowCount` (2.20) is also unused on purpose, because the Floor rule already keeps one replica.
+`includeRunningWorkflowCount` is also unused on purpose, because `minReplicaCount: 1` already keeps one replica.
 
 ## Where it lives
 
 | Object | File |
 |---|---|
 | Scaler template to copy | [`kubernetes/apps/order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml) |
+| Scaler template of the checkout worker | [`kubernetes/apps/checkout-abandon-scaler.yaml`](repo:homelab/kubernetes/apps/checkout-abandon-scaler.yaml) |
 
 ## Verify
 

@@ -5,7 +5,7 @@ category: workflow
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`temporal_request_failure_total`, `temporal_request_total` — **Go SDK** client metrics"
 status: active
-dashboard: "Temporal → Workers"
+dashboard: "Observability → Temporal — Workflows & Activities (row \"Worker / SDK\")"
 local_stack: present
 ---
 

@@ -1,12 +1,12 @@
 ---
 type: explanation
 summary: "This page explains how a versioned Temporal worker gets its replica count from KEDA and the task-queue backlog, and the mechanics that a Kind drill exposed."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Worker autoscaling
 
-This page explains how a **versioned Temporal worker** gets its replica count, why a plain HorizontalPodAutoscaler cannot do the job, and the five non-obvious mechanics that showed up only when the design ran on a real cluster and was not only read about. It is for anyone who changes a worker, its scaler or an alert on either. The tasks (add a scaler, verify it, tune it, pause it, upgrade KEDA) are in [Operate worker autoscaling](worker-autoscaling-operations.md).
+This page explains how a **versioned Temporal worker** gets its replica count, why a plain HorizontalPodAutoscaler cannot do the job, and the non-obvious mechanics that showed up only when the design ran on a real cluster and was not only read about. It is for anyone who changes a worker, its scaler or an alert on either. The tasks (add a scaler, verify it, tune it, pause it, upgrade KEDA) are in [Operate worker autoscaling](worker-autoscaling-operations.md).
 
 ## Why it exists
 
@@ -32,7 +32,7 @@ flowchart LR
     wc["Worker Controller<br/>renders one ScaledObject<br/>per live version"]
     keda["KEDA operator<br/>polls every 15s"]
     hpa["HPA<br/>min 1 / max 3"]
-    dep["Deployment<br/>order-fulfillment-2-7-0-9bf5"]
+    dep["Deployment<br/>order-fulfillment-(build id)"]
   end
   tq -->|backlog| fe
   fe -->|DescribeWorkerDeploymentVersion| keda
@@ -47,7 +47,7 @@ flowchart LR
   class tq data
 ```
 
-**Note:** The measurements on this page come from the ADR-055 drill on a from-scratch Kind cluster on 2026-09-05. They are historical observations, not measurements of the current version pins.
+**Note:** The measurements on this page come from the ADR-055 drill on a from-scratch Kind cluster on 2026-09-05. The drill ran KEDA 2.20.2 and Worker Controller 1.9.0. They are historical observations, not measurements of the current version pins.
 
 ## Two writers on one replica field
 
@@ -63,11 +63,13 @@ following the Kubernetes-recommended pattern for HPA and other external
 autoscalers.
 ```
 
+Version 1.15.0, the deployed one, keeps the meaning. It deprecates `spec.replicas` in favour of `spec.deployment.replicas`, so both must stay unset.
+
 So `replicas: 1` is not a harmless default. If it stays set, every reconcile writes the version back down while KEDA writes it up. The autoscaler renders correctly, validates, passes CI, and moves nothing.
 
 The rule: whenever you hand a workload to an autoscaler, find the field that says who owns the replica count and *remove* it. This is not specific to Temporal. It is the same reason the Kubernetes docs tell you to drop `replicas` from a Deployment manifest once an HPA targets it. A GitOps repository makes it worse, because the manifest keeps re-asserting the value forever.
 
-The validation script now fails `make validate` if either `WorkerDeployment` carries `spec.replicas` again. A guard is cheaper than remembering.
+The validation script fails `make validate` if either `WorkerDeployment` carries `spec.replicas`. A guard is cheaper than remembering. It does not check the newer `spec.deployment.replicas`.
 
 ### How to see the fight
 
@@ -117,7 +119,7 @@ The lesson that generalises: a scraped metric is never "now". Its floor latency 
 
 ## Reading the backlog metric
 
-`approximate_backlog_count` looks like one number per queue. It is not. On this platform **one application task queue carries 17 series**:
+`approximate_backlog_count` looks like one number per queue. It is not. On the drill **one application task queue carried 17 series**:
 
 | Label | Values | What it means |
 |---|---|---|
@@ -131,7 +133,7 @@ Two wrong answers are easy to reach:
 - `max by (taskqueue)` reads **one partition's share**. With four partitions a queue needs roughly 4× the backlog before a threshold trips.
 - `sum by (taskqueue)` adds Workflow to Activity and the live version to `__unversioned__`. That number describes nothing.
 
-The correct shape collapses **only** `partition`:
+The correct shape keeps `task_type` and `worker_version` apart and sums the rest, which is mainly `partition`:
 
 ```promql
 sum by (taskqueue, task_type, worker_version) (approximate_backlog_count)
@@ -167,7 +169,7 @@ This is the same family as three earlier defects on the platform: an alert whose
 
 ## Two ways a counter can mislead
 
-**A counter that gets deleted.** `DeleteScalerMetrics` in KEDA wipes `keda_scaler_detail_errors_total` whenever it rebuilds the scalers of a `ScaledObject`. On the drill, 15 real trigger errors were logged in a 15-second window and the counter still read `0` afterwards, because the rebuild that fixed the problem also erased the evidence. A *sustained* failure keeps incrementing and alerts fine. This hides only transients.
+**A counter that gets deleted.** `DeleteScalerMetrics` in KEDA wipes `keda_scaler_detail_errors_total` whenever KEDA reconciles the `ScaledObject`. On the drill, 15 real trigger errors were logged in a 15-second window and the counter still read `0` afterwards, because the reconcile that fixed the problem also erased the evidence. A *sustained* failure keeps incrementing and alerts fine. This hides only transients.
 
 **A counter you sampled too rarely.** `make e2e-load` reported `Backlog peak 0` while KEDA's own value peaked at 24. The harness samples a 30-second-scrape metric during a 30-second run, so it read zeros for the whole test (see [Polling the API compared with reading a metric](#polling-the-api-compared-with-reading-a-metric)). Its own hint, that the label must be wrong, sent the reader in the wrong direction entirely.
 
@@ -178,16 +180,18 @@ The rule: when a measurement disagrees with reality, check the *sampling* before
 A drained worker version is retired in two steps: the controller scales it to zero after `scaledownDelay`, then deletes the Deployment. The trap is the deletion condition:
 
 ```text
-time.Since(drainedSince) > scaledownDelay + deleteDelay   AND   observed replicas == 0
+time.Since(drainedSince) > scaledownDelay + deleteDelay   AND   spec.replicas == 0   AND   no active pods
 ```
 
 The delays **add**. Setting them equal to close the gap does not close it. With `24h / 24h` the zero happens at 24 h and the delete at 48 h, so the window gets *longer*.
 
-The window matters for this reason. Between the zero and the delete, the `ScaledObject` of the version is still attached, and the executor in KEDA raises any target below `minReplicaCount` back to 1 on every poll. The controller re-zeroes it. That is a 0↔1 flap for the entire window. It is **KEDA**, not the HPA, that does the raise: a plain HPA refuses to act on a target that sits at 0, which is exactly why KEDA exists.
+The window mattered on the drill for this reason. In Worker Controller 1.9.0 the `ScaledObject` of the version stayed attached between the zero and the delete, and the executor in KEDA raises any target below `minReplicaCount` back to 1 on every poll. The controller re-zeroed it. That was a 0↔1 flap for the entire window. It is **KEDA**, not the HPA, that does the raise: a plain HPA refuses to act on a target that sits at 0, which is exactly why KEDA exists.
 
-The fix is `deleteDelay: 0s`. The reconcile that observes the zero also deletes the Deployment, and the `ScaledObject` goes with it. Nothing is left to raise.
+The fix was `deleteDelay: 0s`. The reconcile that observes the zero also deletes the Deployment, and nothing is left to raise.
 
-Two tempting alternatives are both wrong here:
+Worker Controller 1.15.0, the deployed version, closes the window itself: it deletes the `ScaledObject` of a version as soon as it holds that version at zero. `deleteDelay: 0s` stays in both manifests. It now only removes an empty Deployment sooner.
+
+Two tempting alternatives were both wrong:
 
 | Option | Why it fails |
 |---|---|
@@ -202,7 +206,7 @@ Nothing here needs a human step, but three interactions are worth knowing:
 
 - **A new build id gets its own `ScaledObject`** as soon as its Deployment exists, and the old one keeps its own. That is the entire reason the scaler is a *template*: a hand-attached HPA would keep pointing at the outgoing Deployment.
 - **A draining version keeps `minReplicaCount: 1`** until the server reports it drained. Do not "clean it up" by hand.
-- **Retirement is `scaledownDelay: 1h` then an immediate delete** (`deleteDelay: 0s`). Both the Deployment and its `ScaledObject` go in the same reconcile. [Retirement delays and the replica floor](#retirement-delays-and-the-replica-floor) explains why any gap between the two is a flap and not a grace period.
+- **Retirement is `scaledownDelay: 1h` then an immediate delete** (`deleteDelay: 0s`). The controller removes the `ScaledObject` when it scales the version to zero, then the Deployment once no pod is active. [Retirement delays and the replica floor](#retirement-delays-and-the-replica-floor) explains the choice.
 
 ## Signals
 
@@ -210,8 +214,8 @@ Labels to expect on `keda_*` series: KEDA stamps its own `namespace` (the namesp
 
 | Where | What |
 |---|---|
-| Dashboard | Workflows / Async → **KEDA — Worker Autoscaling** (`uid: keda`) |
-| The health of KEDA itself | [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#keda-autoscaling): 4 rules, with [runbooks](../runbooks/keda/README.md) |
+| Dashboard | Kubernetes → **KEDA — Worker Autoscaling** (`uid: keda`) |
+| The health of KEDA itself | [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#keda-autoscaling), with [runbooks](../runbooks/keda/README.md) |
 | Whether scaling is *working* | `TemporalTaskQueueBacklogGrowing` and `TemporalScheduleToStartLatencyHigh`, in the [Temporal alerts](../observability/alerting/alert-catalog.md#temporal--pyroscope--watchdog). These fire when the scaler is at its ceiling, not rendered, or failing its poll |
 | The only proof an alert can fire | Break the thing and watch ([A scrape target that disappeared](#a-scrape-target-that-disappeared)) |
 
@@ -219,16 +223,17 @@ Labels to expect on `keda_*` series: KEDA stamps its own `namespace` (the namesp
 
 | Item | Deployed value |
 |---|---|
-| Autoscaler | KEDA `2.20.2`, namespace `keda`, Flux wave `keda-local` |
+| Autoscaler | KEDA `2.21.2`, namespace `keda`, Flux wave `keda-local` |
 | Signal | Temporal task-queue backlog, polled from the frontend API every 15 s |
-| Who renders the scaler | Temporal Worker Controller `v1.9.0`: one `ScaledObject` per *worker version*, from a `WorkerResourceTemplate` |
-| Bounds | `minReplicaCount: 1`, `maxReplicaCount: 3`, `targetQueueSize: 5`, `cooldownPeriod: 120` |
+| Who renders the scaler | Temporal Worker Controller `1.15.0` (chart `0.34.0`): one `ScaledObject` per *worker version*, from a `WorkerResourceTemplate` |
+| Bounds | `minReplicaCount: 1`, `maxReplicaCount: 3`, `targetQueueSize: 5`, `pollingInterval: 15`, `cooldownPeriod: 120` (both in seconds) |
 | Who owns `replicas` | The autoscaler. `spec.replicas` is **absent** from both `WorkerDeployment` objects |
 | Alerts | The [KEDA autoscaling alerts](../observability/alerting/alert-catalog.md#keda-autoscaling) and the two Temporal capacity rules in the [Temporal alerts](../observability/alerting/alert-catalog.md#temporal--pyroscope--watchdog) |
 
 | Object | File |
 |---|---|
 | Scaler template for the order-fulfillment worker | [`kubernetes/apps/order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml) |
+| Scaler template for the checkout-abandon worker | [`kubernetes/apps/checkout-abandon-scaler.yaml`](repo:homelab/kubernetes/apps/checkout-abandon-scaler.yaml) |
 | Validation script that refuses `spec.replicas` on a `WorkerDeployment` | [`scripts/flux-validate.sh`](repo:homelab/scripts/flux-validate.sh) |
 
 ## Related

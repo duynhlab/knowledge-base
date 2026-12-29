@@ -5,7 +5,7 @@ category: workflow
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`persistence_error_with_type` (excluding `serviceerror_*NotFound`), `persistence_requests` — Temporal **server** metrics"
 status: active
-dashboard: "Temporal → Server · Temporal Web (`temporal.duynh.me`)"
+dashboard: "Observability → Temporal — Workflows & Activities (row \"Server\") · Temporal Web (`temporal.duynh.me`)"
 local_stack: "present — the compose stack runs Temporal on Postgres too"
 ---
 

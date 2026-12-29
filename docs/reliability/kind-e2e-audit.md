@@ -63,7 +63,8 @@ dying with the file.
 ```mermaid
 flowchart TD
   subgraph service["Service repos"]
-    code["Candidate commits<br/>service / pkg / frontend"]
+    code["Candidate commits on dev<br/>service / pkg / frontend"]
+    pin["Pin sha-&lt;short&gt; in<br/>kubernetes/apps/"]
   end
   subgraph compose["Compose gate — application contract"]
     ca["Phase A — API contract"]
@@ -73,7 +74,6 @@ flowchart TD
   subgraph release["Release"]
     merge["Merge to main"]
     tag["Tag vX.Y.Z"]
-    pin["Pin the tag in<br/>kubernetes/apps/"]
   end
   subgraph kind["Kind gate — THIS runbook"]
     k0["K0 machine"] --> k1["K1 bring-up + seed<br/>+ activate worker version"]
@@ -84,29 +84,31 @@ flowchart TD
     k5 --> k6["K6 evidence + teardown"]
   end
 
-  code --> ca --> cb --> cc --> merge --> tag --> pin --> k0
-  k6 -->|"ELIGIBLE"| done["Release recorded"]
+  code --> ca --> cb --> cc --> pin --> k0
+  k6 -->|"ELIGIBLE"| merge --> tag --> done["Release recorded"]
   k6 -->|"BLOCKED"| code
 
   classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
   classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
   classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
   classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-  class code service;
+  class code,pin service;
   class ca,cb,cc platform;
-  class merge,tag,pin,done data;
+  class merge,tag,done data;
   class k0,k1,k2,k3,k4,k5,k6 edge;
 ```
 
 **Legend** — cyan: candidate code. Purple: the Compose gate. Blue: this runbook's
-groups. Green: release state. The Kind gate runs on the **pinned** tags, after
-the tag exists; running it earlier audits the previous release.
+groups. Green: release state. The Kind gate runs on the **pinned** `sha-<short>`
+images, built from `dev`, before the promotion to `main` and the release tag. The
+tag then adds a version to the same tested digest
+([branching and release](../ci-cd/branching-and-release.md#cut-a-release)).
 
 ## Preconditions
 
 1. **The tags this audit asserts are already pinned.** `kubernetes/apps/` must
-   carry the tags intended for release. Running the audit before the pins move
-   audits the previous release and its evidence block is worthless.
+   carry the `sha-<short>` tags of the candidate commits. Running the audit before
+   the pins move audits the previous set and its evidence block is worthless.
 2. **The Compose gate passed on the same code.** This runbook assumes the
    application contract is settled; a Compose failure is not something to
    discover here.
@@ -162,8 +164,8 @@ the tag exists; running it earlier audits the previous release.
   **FAIL:** any `MISS` or `FAIL` line.
 
 - [ ] **K0.3** Validation tools present. **`make prereqs` does not check these**
-  and `make validate` needs all four:
-  `for b in yq kustomize kubeconform curl; do command -v $b >/dev/null && echo "OK $b" || echo "MISS $b"; done`
+  and `make validate` needs all of them:
+  `for b in yq kustomize kubeconform curl kyverno; do command -v $b >/dev/null && echo "OK $b" || echo "MISS $b"; done`
   Minimums: `yq` ≥4.50, `kustomize` ≥5.8, `kubeconform` ≥0.7.
   **FAIL:** any `MISS`.
 
@@ -177,7 +179,7 @@ the tag exists; running it earlier audits the previous release.
 - [ ] **K0.5** Egress reaches Docker Hub, `ghcr.io`, `quay.io`, the OpenTofu
   registry, `raw.githubusercontent.com` and `grafana.com`. Every image pulls
   anonymously — there is no `imagePullSecret` anywhere in `kubernetes/`. The last
-  two are not incidental: 15 of the 33 `GrafanaDashboard` CRs fetch their JSON by
+  two are not incidental: 16 of the 25 `GrafanaDashboard` CRs fetch their JSON by
   `url:` at reconcile time ([K5.7](#k5-the-four-signals)).
   **FAIL:** a proxy that intercepts TLS, or an airgap.
 
@@ -225,28 +227,26 @@ the tag exists; running it earlier audits the previous release.
                else "SINGLE-PLATFORM (not an index)" end'
   }
 
-  # The ten services, straight from the pins (mop renders <name>-service/<name>-service):
+  # Every service, straight from the pins (the chart renders <name>-service/<name>-service):
   for f in kubernetes/apps/services/*.yaml; do
-    n=$(basename "$f" .yaml); t=$(yq '.spec.inputs[0].image_tag' "$f")
+    n=$(basename "$f" .yaml); t=$(yq '.spec.defaultValues.image_tag' "$f")
     printf '%-16s %-8s %s\n' "$n" "$t" "$(arch_legs ghcr.io/duynhlab/$n-service/$n-service "$t")"
   done
-  # The four standalone workloads that carry their own repository + tag:
+  # The three standalone workloads that carry their own repository + tag:
   for f in kubernetes/apps/frontend-rs.yaml kubernetes/apps/backoffice-rs.yaml \
-           kubernetes/apps/mockpay.yaml kubernetes/apps/checkout-worker.yaml; do
+           kubernetes/apps/mockpay.yaml; do
     grep -HE 'repository:|  tag:' "$f"
   done   # then run arch_legs on each pair
-  # order-worker is NOT in that loop and must not be: it is a WorkerDeployment
-  # whose image is one field, not a repository/tag pair. K0.8 reads it with yq.
-  # It used to be globbed as order-worker-*.yaml, which since ADR-054 matches
-  # nothing -- so the arm64 preflight silently skipped the one workload the
-  # 2026-08-20 run found broken.
+  # The two workers are NOT in that loop and must not be: each is a
+  # WorkerDeployment whose image is one field, not a repository/tag pair. K0.8
+  # reads them with yq.
   ```
   **Want:** `linux/amd64 linux/arm64` on every first-party pin.
   **FAIL:** `SINGLE-PLATFORM`, or a missing `linux/arm64` on an arm64 host — with
   **one expected exception**, below.
 
 - [ ] **K0.8** **Every first-party image the cluster pins has an `arm64` leg —
-  including the worker.** This row was an *expected finding* until 2026-08-21:
+  including the workers.** This row was an *expected finding* until 2026-08-21:
   `order-service:1.13.2` was amd64-only and could not be re-tagged, because
   re-tagging changes the code behind a determinism-frozen build id. The escape
   hatch was a new build id, which is cheap exactly when the replay corpus says
@@ -254,23 +254,23 @@ the tag exists; running it earlier audits the previous release.
   replays green on 2.4.0, so the worker moved to `order-worker-2-4-0.yaml` and
   the gap closed. Assert it rather than assume it:
   ```bash
-  for t in $(grep -h 'image_tag:' kubernetes/apps/services/*.yaml | grep -oE '"[0-9.]+"' | tr -d '"'); do echo "$t"; done
-  # The worker's tag is NOT in that glob — it lives in the WorkerDeployment, so
-  # read it from there rather than hardcoding what this file was last updated with.
-  WT=$(yq 'select(.kind == "WorkerDeployment") | .spec.template.spec.containers[0].image' \
-       kubernetes/apps/order-worker.yaml | cut -d: -f2)
-  arch_legs ghcr.io/duynhlab/order-service/order-service "$WT"   # want amd64 AND arm64
+  # The service pins are the K0.7 loop. The worker tags are not in it: they live in
+  # the two WorkerDeployments, so read them from there. arch_legs comes from K0.7.
+  for f in kubernetes/apps/order-worker.yaml kubernetes/apps/checkout-worker.yaml; do
+    IMG=$(yq 'select(.kind == "WorkerDeployment") | .spec.template.spec.containers[0].image' "$f")
+    echo "$IMG $(arch_legs "${IMG%:*}" "${IMG##*:}")"   # want amd64 AND arm64
+  done
   ```
   **FAIL:** any pinned first-party tag missing `linux/arm64`. On an arm64 node
-  that is not a degraded pod — nothing starts at all, and for the worker the
+  that is not a degraded pod — nothing starts at all, and for the order worker the
   order saga has no poller.
-  **If it is the worker specifically**, a new build is the only correct move — but
+  **If it is a worker specifically**, a new build is the only correct move — but
   since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/) that IS
   editing the pin: the controller derives a fresh build id from the changed pod
   template and rolls the new version in beside the old one. What used to be the
   silent-hang shape (an in-place tag bump stranding pinned workflows) is now the
-  supported path, and `kubernetes/apps/order-worker.yaml` is the only file to
-  touch.
+  supported path, and the `WorkerDeployment` in `kubernetes/apps/` is the only file
+  to touch.
 
 ---
 
@@ -284,8 +284,8 @@ the tag exists; running it earlier audits the previous release.
   **`cluster-up` → `flux-push` → `flux-up`**, in that order, because the
   FluxInstance's sync source `oci://homelab-registry:5000/flux-cluster-sync` must
   exist before the OpenTofu bootstrap runs.
-  > `kubernetes/clusters/local/README.md` documents the **opposite** order and
-  > several names that no longer exist. It is stale — do not follow it.
+  > `kubernetes/clusters/local/README.md` documents the **opposite** order
+  > (`flux-up` before `flux-push`). Do not follow it.
   **FAIL:** a non-zero exit; read `scripts/flux-up.sh`'s header before retrying.
 
 - [ ] **K1.3** The cluster is the expected shape: 1 control-plane + 3 workers on
@@ -297,32 +297,24 @@ the tag exists; running it earlier audits the previous release.
 - [ ] **K1.4** **Every** Flux Kustomization reports Ready. Count them rather than
   trusting a number in prose:
   ```bash
-  DECLARED=$(grep -h -A2 '^kind: Kustomization$' kubernetes/clusters/local/*.yaml \
-             | grep -c '^  name:')
+  DECLARED=0
+  for f in $(sed -nE 's/^ +- ([a-z][a-z0-9-]*\.yaml).*/\1/p' kubernetes/clusters/local/kustomization.yaml); do
+    DECLARED=$((DECLARED + $(grep -c '^kind: Kustomization$' "kubernetes/clusters/local/$f")))
+  done
   echo "declared=$DECLARED  expected total=$((DECLARED + 1))   # + flux-system, generated by the FluxInstance"
   flux get kustomizations -A
   kubectl get kustomization -A -o json | jq -r '
     .items[] | select(.status.conditions[]? | select(.type=="Ready" and .status!="True"))
     | "\(.metadata.name): \(.status.conditions[] | select(.type=="Ready") | .message)"'
   ```
-  On 2026-10-26 that is **31 applied + `flux-system` = 32**, matching
-  [`platform/README.md`](../platform/README.md) and `AGENTS.md`. First reconcile takes 5–10
+  On 2026-12-29 that is **31 applied + `flux-system` = 32**. First reconcile takes 5–10
   minutes; `temporal-local` is the long pole at a 20m timeout.
   **FAIL:** any name printed by the last command, or a Ready count below
   `DECLARED + 1`.
   > **Count from `kustomization.yaml`, not from the directory.** Grepping
   > `clusters/local/*.yaml` for `kind: Kustomization` over-counts, because a file
-  > can sit on disk without being referenced — `mcp.yaml` has done exactly that
-  > since 2026-08-21, when the `- mcp.yaml` entry was commented out and the file
-  > kept. On 2026-08-21 the directory grep said **23** while the cluster had
-  > **22**, which reads as a missing Kustomization. Derive it from the
-  > uncommented `resources:` entries instead:
-  > ```bash
-  > FILES=$(grep -E '^\s+- [a-z][a-z0-9-]*\.yaml' kubernetes/clusters/local/kustomization.yaml \
-  >   | sed 's/^\s*- //;s/ *#.*//')
-  > for f in $FILES; do grep -c '^kind: Kustomization' "kubernetes/clusters/local/$f"; done \
-  >   | paste -sd+ - | bc     # 21 on 2026-08-21; + flux-system = 22 live
-  > ```
+  > can sit on disk without being referenced. `mcp.yaml` has done that since
+  > 2026-08-21, when its entry was commented out and the file kept.
 
 - [ ] **K1.5** If and only if `envoy-gateway-config-local` is not Ready, check the
   NodePort collision first — it is the documented failure mode and it looks
@@ -339,9 +331,9 @@ the tag exists; running it earlier audits the previous release.
   scripts/kind-seed.sh          # all eight; or name a subset
   ```
   It derives **one Job per service from the running Deployment**, so each Job
-  inherits the exact image, DB host, user and password `secretKeyRef` the service
-  itself uses — a hand-written Job would seed the wrong database while looking
-  correct. It makes exactly one deliberate override: `ENV`. The fleet runs with
+  inherits the exact image of the service and the database connection of its
+  `migrate` init container: the seed writes as the migrator, straight to the
+  primary. A hand-written Job would seed the wrong database while looking correct. It makes exactly one deliberate override: `ENV`. The fleet runs with
   `ENV=production` (the ResourceSet sets it fleet-wide) and every seed refuses to
   run there; the Job sets `ENV=development`, and a `kubectl config
   current-context` guard (`kind-*` only) is what keeps that override off a real
@@ -372,9 +364,9 @@ the tag exists; running it earlier audits the previous release.
   > thing that ever *adds* a movement for those SKUs.
   **FAIL:** a non-zero exit. Read the tailed Job logs it prints — a seed that
   fails on an empty database is a migration problem, not a seeding one.
-  > **Two things in the worker logs look like defects on a fresh cluster and are
-  > not. Both were flagged by a reader during the 2026-08-21 run, which is the
-  > point of writing them down.**
+  > **One thing in the worker logs looks like a defect on a fresh cluster and is
+  > not. A reader flagged it during the 2026-08-21 run, which is the point of
+  > writing it down.**
   >
   > **`order-worker` logs a burst of `42P01`.** The worker Deployment and the
   > order API's `migrate` init container have no ordering relationship, so the
@@ -392,18 +384,11 @@ the tag exists; running it earlier audits the previous release.
   > `kubectl -n order logs <worker> --since=60s | grep -c 42P01` must be `0`.
   > A count that stays non-zero after the API is Ready is a real failure.
   >
-  > **`checkout-worker` logs `temporalx: worker versioning off`.** That is
-  > correct, and the line means *the caller never asked* — `checkout-service`
-  > passes no versioning option to `temporalx.NewWorker`, so no env var is
-  > involved in that decision. [ADR-030](../decisions/adr/ADR-030-temporal-workflow-versioning/)
-  > scopes Worker Versioning to **the order saga**, and
-  > [RFC-0026](../decisions/rfc/RFC-0026/) deliberately left checkout out. Per the
-  > SDK, a deployment with no Current version targets unversioned workers, so
-  > nothing is stranded. `order-worker` gets its identity from the Worker
-  > Controller (`TEMPORAL_DEPLOYMENT_NAME` + `TEMPORAL_WORKER_BUILD_ID`, injected
-  > per version), so it prints `worker versioning on` with a build id — see
-  > [K1.7](#k1-bring-up). The line would be alarming from `order-worker`; from
-  > `checkout-worker` it is the designed state.
+  > **`temporalx: worker versioning off` is a defect from either worker.** Both run
+  > under the Worker Controller since
+  > [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/), which
+  > injects `TEMPORAL_DEPLOYMENT_NAME` and `TEMPORAL_WORKER_BUILD_ID` per version, so
+  > each prints `worker versioning on` with a build id — see [K1.7](#k1-bring-up).
 
   **This row unblocks the rows the 2026-08-17 run could not run at all**:
   [K4.6](#k4-the-real-edge-and-identity), [K4.7](#k4-the-real-edge-and-identity),
@@ -456,7 +441,7 @@ the tag exists; running it earlier audits the previous release.
   > `versioningInfo`. That comparison is **stronger** than reading the CRD's
   > status — the routing config is what the server actually dispatches on, while
   > the CRD reports what the controller believes it asked for. Keep the `kubectl`
-  > form below for diagnosing a disagreement between the two.
+  > form above for diagnosing a disagreement between the two.
 
 - [ ] **K1.8** *(informational)* `make tf-plan` shows a zero diff.
   **FAIL:** a non-empty plan means the bootstrap did not converge.
@@ -469,27 +454,27 @@ This is the largest gap in the repo today: **no command anywhere diffs the
 running images against the committed pins.** That is this group's whole job.
 
 The rule, not a table: **for every first-party workload, the running image tag
-equals the tag committed for it in `kubernetes/apps/`.** Two workloads take their
-tag from another workload's pin, and those couplings are the only thing that
+equals the tag committed for it in `kubernetes/apps/`.** Three workloads run the
+image of another workload's service, and those couplings are the only thing that
 cannot be derived from a single file — they get their own row (K2.3).
 
 - [ ] **K2.1** Read the pins out of git.
   ```bash
   grep -H 'image_tag:' kubernetes/apps/services/*.yaml
   grep -Hn '  tag:' kubernetes/apps/frontend-rs.yaml kubernetes/apps/backoffice-rs.yaml \
-                    kubernetes/apps/mockpay.yaml kubernetes/apps/checkout-worker.yaml
-  # The worker's pin lives in the WorkerDeployment, as one image field:
+                    kubernetes/apps/mockpay.yaml
+  # Each worker's pin lives in its WorkerDeployment, as one image field:
   yq 'select(.kind == "WorkerDeployment") | .spec.template.spec.containers[0].image' \
-     kubernetes/apps/order-worker.yaml
+     kubernetes/apps/order-worker.yaml kubernetes/apps/checkout-worker.yaml
   ```
-  Ten service pins (`kubernetes/apps/services/*.yaml`, one file per service) plus
-  five standalone ResourceSets: `frontend-rs` (SPA), `backoffice-rs`
-  (`admin-service`), `mockpay`, `checkout-worker`, and one
-  `order-worker-<build>.yaml` per live worker version.
+  Eleven service pins (`kubernetes/apps/services/*.yaml`, one file per service) plus
+  five standalone workloads: the `frontend-rs` (SPA) and `backoffice-rs`
+  (`admin-service`) ResourceSets, the `mockpay` HelmRelease, and the
+  `order-worker` and `checkout-worker` WorkerDeployments.
 
 - [ ] **K2.2** Read the images actually running, and compare them to K2.1 line by
   line. Write the comparison into the evidence block as `<workload> <pinned> →
-  <running> ✓`, one line per workload — 15 lines at the time of writing.
+  <running> ✓`, one line per workload.
   ```bash
   kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{.spec.containers[*].image}{"\n"}{end}' \
     | grep 'ghcr.io/duynhlab' | sort -u
@@ -498,17 +483,20 @@ cannot be derived from a single file — they get their own row (K2.3).
   usually means its HelmRelease did not upgrade — check
   `flux get hr -A | grep -v True` before blaming the pin.
 
-- [ ] **K2.3** The coupled pins hold. Nothing in CI enforces either equality, so
-  assert both — the commands are verified against the current tree:
+- [ ] **K2.3** The coupled pins hold. Nothing in CI enforces these equalities, so
+  assert them — the commands are verified against the current tree:
   ```bash
   W=kubernetes/apps; S=$W/services
   # checkout-worker is a WorkerDeployment: its tag is the one image field.
   [ "$(yq 'select(.kind == "WorkerDeployment") | .spec.template.spec.containers[0].image' $W/checkout-worker.yaml | cut -d: -f2)" = "$(yq '.spec.defaultValues.image_tag' $S/checkout.yaml)" ] \
     && echo "checkout-worker coupled" || echo "SKEW checkout-worker vs checkout"
+  [ "$(yq 'select(.kind == "WorkerDeployment") | .spec.template.spec.containers[0].image' $W/order-worker.yaml | cut -d: -f2)" = "$(yq '.spec.defaultValues.image_tag' $S/order.yaml)" ] \
+    && echo "order-worker coupled" || echo "SKEW order-worker vs order"
   [ "$(yq '.spec.values.image.tag' $W/mockpay.yaml)" = "$(yq '.spec.defaultValues.image_tag' $S/payment.yaml)" ] \
     && echo "mockpay coupled" || echo "SKEW mockpay vs payment"
   ```
-  - **`checkout-worker` tracks `checkout`.** Same tag, moved together.
+  - **`checkout-worker` tracks `checkout`, and `order-worker` tracks `order`.** Same
+    tag, moved together.
   - **`mockpay` tracks `payment`, by hand.** Its `tag:` carries the
     `$imagepolicy` marker for `flux-system:payment:tag`, but nothing enforces the
     equality, so it has skewed before — it sat at 1.5.3 while payment was 2.3.0
@@ -530,18 +518,16 @@ cannot be derived from a single file — they get their own row (K2.3).
     is no filename, no CronJob and no env copy left to disagree, so the four-way
     check is retired; `validate_worker_versioning` now asserts what remains
     reachable (no leftover per-build manifests, a resolvable `connectionRef`, no
-    hand-set version identity).
-    `make validate` covers the equality; assert here that it still ran:
+    hand-set version identity, no `spec.replicas`), for both workers.
+    `make validate` runs it; assert here that it still passes:
     `./scripts/flux-validate.sh 2>&1 | tail -1   # want "INFO - All validations passed"`
-    This freeze is also why the tag is amd64-only — see
-    [K0.8](#k0-the-machine).
   **FAIL:** a skew other than a deliberate, recorded one.
 
-- [ ] **K2.4** `auth` is absent — **10** services, not 11. auth-service was
+- [ ] **K2.4** `auth` is absent, and git pins **11** services. auth-service was
   retired in RFC-0024 P5 and Keycloak replaced it; its cluster surface, database
   triplet and pg_hba rule were all deleted.
   ```bash
-  ls kubernetes/apps/services/*.yaml | wc -l      # want 10
+  ls kubernetes/apps/services/*.yaml | wc -l      # want 11
   kubectl get ns | grep -c '^auth '               # want 0
   ```
   **FAIL:** an `auth` namespace, Deployment, or database exists.
@@ -570,8 +556,8 @@ cannot be derived from a single file — they get their own row (K2.3).
 ## K3: Admission, secrets, isolation
 
 - [ ] **K3.1** Kyverno: the violation set matches the **registered exceptions**.
-  Note the assertion carefully — only `disallow-default-namespace` is `Enforce`;
-  every other Tier-1 policy is `Audit`, so "no violations" is the wrong thing to
+  Note the assertion carefully — only `disallow-default-namespace` denies
+  (`validationActions: [Deny]`); every other active policy is `Audit`, so "no violations" is the wrong thing to
   expect and "it admitted everything" proves little.
   ```bash
   kubectl get clusterpolicyreport -A
@@ -590,7 +576,8 @@ cannot be derived from a single file — they get their own row (K2.3).
   **FAIL:** any failing resource (no exception is registered).
   Catalog: [`docs/security/policy-exceptions.md`](../security/policy-exceptions.md).
 
-- [ ] **K3.2** Those exceptions have not expired.
+- [ ] **K3.2** No registered exception has expired. None is registered today, so
+  this command prints no date.
   `grep -rh 'expires-at' kubernetes/infra/configs/kyverno/exceptions/`
   **FAIL:** a date in the past — the exception is live but unowned.
 
@@ -604,7 +591,7 @@ cannot be derived from a single file — they get their own row (K2.3).
   **FAIL:** a sealed pod, or an ExternalSecret not synced.
   > Do **not** try to fix a missing secret by re-running the Job — it revoked its
   > own root token and a re-run seeds nothing while exiting 0. Use the
-  > break-glass procedure in [the OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks).
+  > procedure in [the OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks).
 
 - [ ] **K3.4** Database isolation holds. `scripts/db-isolation-sweep.sh` is the
   role×database `pg_hba` matrix ADR-015 promised would run "at each bring-up", and
@@ -656,12 +643,14 @@ cannot be derived from a single file — they get their own row (K2.3).
   above is what proves the policies are applied.
   **FAIL:** a non-zero exit — i.e. a manifest-mode gap (a namespace the edge must
   reach with no allow on that port, the blackhole risk) or an allow probe that
-  cannot connect. Deny probes cannot fail here, and that is the point of the row.
+  cannot connect. A deny probe that answers `open` prints `SKIP`, not FAIL: the
+  script still assumes that kindnet enforces nothing. Use the probe above instead.
   The stale-`auth` warning that used to sit on this row is **resolved**:
   `EDGE_ALLOWS` now reads `cart checkout inventory notification order payment
   product review shipping user` on `:8080` plus `identity:8080` (Keycloak, for
   `id.duynh.me` + JWKS), with `EDGE_DENIES="inventory:9090"`. No `auth` entry
-  remains. The script runs manifest-grep mode always and probes the cluster with
+  remains. `analytics:8080` is missing from the list although the edge routes to
+  it, so K4.13 is the row that proves that path. The script runs manifest-grep mode always and probes the cluster with
   `--live`.
   **FAIL:** non-zero exit.
 
@@ -680,20 +669,19 @@ cannot be derived from a single file — they get their own row (K2.3).
   > times with a 5s budget, and reporting `unresolved` separately (shipped the
   > same day) **reduced but did not remove** the nondeterminism: a following pair
   > of runs gave 12/12 PASS, then 2 spurious failures.
-  > **And it cuts both ways, which is the dangerous half.** In one run
-  > `inventory:9090` reported `closed` and scored a **PASS** — on kindnet, where
-  > NetworkPolicy is not enforced, that port is reachable and the honest result is
-  > the `SKIP` banner. A flaky probe that happens to match a deny expectation
-  > manufactures evidence of isolation that does not exist.
+  > **And it cuts both ways, which is the dangerous half.** A probe that times out
+  > for another reason also reports `closed`, which scores a **PASS** on a deny
+  > expectation and looks like evidence of isolation.
   > Until this is fixed: treat `--live` as **informational only**. Manifest mode
-  > (above) is the isolation evidence, and on kindnet it is the *only* one.
+  > (above) and the hand-run probe are the isolation evidence.
 
 - [ ] **K3.6** **The four MCP servers — 💤 not deployed since 2026-08-21.** The
   owner turned them off: they were unused and the biggest idle consumers on the
   Kind host (`victoria-metrics-mcp` alone held 662Mi). `mcp.yaml` is commented out
   in [`clusters/local/kustomization.yaml`](repo:homelab/kubernetes/clusters/local/kustomization.yaml),
   along with the `GrafanaServiceAccount` that minted their Grafana token and the
-  `routes/mcp.yaml` HTTPRoutes. Re-enable by uncommenting those three lines.
+  `routes/mcp.yaml` HTTPRoutes. Re-enable by uncommenting those three lines and
+  adding the four MCP hosts to `scripts/setup-hosts.sh`.
   **Run this row only after re-enabling.** It asserted the four HelmReleases plus
   the platform's first controller-minted credential: the Grafana Operator
   reconciles `GrafanaServiceAccount` (role `Viewer`) and writes a `glsa_…` token
@@ -850,7 +838,7 @@ that way. Translation table:
 | vmalert `:8880` | `https://vmalert.duynh.me` — **service port is 8080** |
 | Temporal UI | `https://temporal.duynh.me` |
 | — | ~~`https://vm-mcp.duynh.me`, `vl-mcp`, `flux-mcp`, `grafana-mcp`~~ — 💤 MCP off since 2026-08-21, routes commented out ([K4.9](#k4-the-real-edge-and-identity)) |
-| — | `karma`, `slo`, `source`, `ui`, `openbao` (platform UIs). `jaeger` and `tempo` were removed with their backends ([RFC-0027](../decisions/rfc/RFC-0027/README.md)) |
+| — | `karma`, `kyverno`, `slo`, `source`, `ui`, `openbao` (platform UIs). `jaeger` and `tempo` were removed with their backends ([RFC-0027](../decisions/rfc/RFC-0027/README.md)) |
 | vmagent `:8429` | **no route** → `kubectl port-forward -n monitoring svc/vmagent-victoria-metrics 8429:8429` |
 | ClickHouse `:8123` | **no route, by design** → `kubectl port-forward -n monitoring svc/clickhouse-clickhouse 8123:8123` |
 
@@ -939,7 +927,7 @@ breaks a command copied from the Compose audit:
   have that problem.
   **FAIL:** `503 Authentication temporarily unavailable` means the service's
   staff JWKS is unreachable, not that identity is down — see
-  [`api.md` § protected surfaces](../services/communication.md). That was the state of all six
+  [service communication](../services/communication.md). That was the state of all six
   `/protected/` services until 2026-08-22: the staff JWKS URL was left implicit,
   so each derived it from the public issuer and hairpinned to `127.0.0.1`.
 
@@ -1100,7 +1088,8 @@ breaks a command copied from the Compose audit:
   with no HTTPRoute and no Admin navigation: the edge answers **404** for its
   path, a pod in another app namespace cannot reach it (deny-all plus the
   envoy-gateway-only ingress rule), and only a port-forward reaches the
-  Service. Through that port-forward the guard chain and the contract hold
+  Service. The commands need GNU `date` (`date -u -d`), so run them on Linux or
+  with coreutils on macOS. Through that port-forward the guard chain and the contract hold
   exactly as on compose, and the two drills meet their clocks.
   **The edge-404 check applies only before the route lands (phase 8).** Once
   `api-analytics-protected` exists (phase 9, on `main` since 2026-10-23) the
@@ -1160,8 +1149,8 @@ breaks a command copied from the Compose audit:
 
 ## K5: The four signals
 
-> **K5.2, K5.6 and K5.8 are asserted by `make e2e-smoke GATE=kind`** together
-> with the K4 rows. The suite drives its own traffic first and waits for the
+> **K5.2 to K5.9 are asserted by `make e2e-smoke GATE=kind`** together with the K4
+> rows. K5.7 and K5.9 also have `kubectl` checks, which stay by hand. The suite drives its own traffic first and waits for the
 > spans to land, which is a step this section used to leave to the reader: a
 > coverage row reads a store that lags the traffic, and `review` in particular is
 > only reachable through product's fan-out, so a run that lists products leaves
@@ -1216,8 +1205,9 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   Gateway's own OTLP exporter with W3C + ParentBased sampling, a component
   local-stack runs standalone and configures differently.
 
-- [ ] **K5.2 Traces — coverage.** All 10 services plus the edge appear with
-  `server_spans > 0`; `auth` is absent. Asserted as **K5.2**, which also drives
+- [ ] **K5.2 Traces — coverage.** The ten commerce services plus the edge appear in
+  the trace store; `auth` is absent. `analytics` is not in the list: K5.11 covers
+  it. Asserted as **K5.2**, which also drives
   the traffic first: `review` is only reachable through product's fan-out, so a
   run that never calls it leaves it with no span and the row fails for a reason
   that has nothing to do with telemetry.
@@ -1305,14 +1295,16 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   after it has translated a Gateway), and the `span_metrics` **connector** — the one leg
   derived from spans rather than emitted by an SDK, so it survives an SDK metrics
   outage and dies with the traces pipeline.
-  > **The Temporal leg named a series that does not exist until 2026-08-21.** The
-  > query asked for `temporal_workflow_endtoend_latency_seconds_bucket`; the Go
-  > SDK emits `temporal_workflow_endtoend_latency_bucket` — **no `_seconds`**. It
-  > therefore reported `NO SERIES` on every run, indistinguishable from a dead
-  > SDK exporter. The correct name has 40 series on a seeded cluster. This is the
-  > same failure class the `VERIFY-AT-KIND` convention exists for: an expression
-  > that names a missing series loads cleanly and is silent forever. `inventory` is gRPC-only with no edge route, so
-  its `rpc_*` count is the only metrics evidence it is instrumented at all.
+  > **Check a series name against a live store.** The Temporal leg reads
+  > `temporal_workflow_endtoend_latency_seconds_bucket`. On 2026-08-21 the workers ran
+  > an older SDK that emitted the name without `_seconds`, so the leg reported
+  > `NO SERIES`, indistinguishable from a dead exporter. Both workers emit the
+  > `_seconds` name since
+  > [ADR-063](../decisions/adr/ADR-063-temporal-otel-v2/).
+
+  `inventory` has only a `/protected/` HTTP route at the edge, and the services call
+  it over gRPC, so its `rpc_*` count is the leg that proves that traffic is
+  instrumented.
   **The spanmetrics leg is live on the cluster now.**
   [ADR-057](../decisions/adr/ADR-057-span-metrics-in-collector/) added the
   `span_metrics` **connector** to `otel-collector.yaml`, so
@@ -1330,20 +1322,24 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   every panel would have rendered empty. They use `job=~".*otel-collector.*"`
   now, the same selector `OtelCollectorDown` uses.
 
-- [ ] **K5.6 Profiles.** Pyroscope carries all 10 services; `auth` is absent.
+- [ ] **K5.6 Profiles.** Pyroscope carries the ten commerce services; `auth` is
+  absent. `analytics` is not in the list.
   Asserted as **K5.6** (Connect-RPC `LabelValues` over a one-hour window).
 
 - [ ] **K5.7 Dashboards resolve, not merely load.** The cluster's dashboards are
   **`GrafanaDashboard` CRs** from
-  `kubernetes/infra/configs/observability/grafana/dashboards/`, reconciled by the
-  Grafana Operator — a delivery path Compose does not have. Three assertions, in
+  `kubernetes/infra/configs/observability/grafana/dashboards/` plus
+  **`GrafanaManifest` CRs** from the dashboards-as-code artifact
+  (`clusters/local/grafana-dashboards-as-code-dashboards.yaml`, whose Kustomization
+  health-checks each board). The Grafana Operator reconciles both — a delivery path
+  Compose does not have. Three assertions, in
   order:
 
   1. **Every CR reconciled.** Derive the expected count from git rather than
      writing a number here:
      ```bash
      D=kubernetes/infra/configs/observability/grafana/dashboards
-     grep -h -c '^kind: GrafanaDashboard' $D/*.yaml | paste -sd+ - | bc   # 25 on 2026-09-30
+     grep -h -c '^kind: GrafanaDashboard' $D/*.yaml | paste -sd+ - | bc   # 25 on 2026-12-29
      # ...plus any chart-provisioned CR. Kyverno's chart renders its own
      # (`grafana.grafanaDashboard.create`), so the cluster holds 26 while git
      # holds 25 — the git figure is a floor, not the expected total.
@@ -1361,27 +1357,23 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
      > run. It is now the correct type, and with it the cluster reports
      > **34/34 synchronized**.
 
-  2. **The `url:`-sourced CRs actually fetched.** Of the 33, **18 use
-     `configMapRef`** (JSON committed here) and **15 use `url:`** — they have no
-     local JSON at all and fetch at reconcile time. Twelve of those 15 are
-     effectively unpinned: seven `@main` on `duynhlab/grafana-dashboards`, two
-     `@main` on `fluxcd/flux2-monitoring-example`, and three grafana.com
-     `revisions/latest` (`slo-overview`, `slo-detailed`, `vector`). Only the three
+  2. **The `url:`-sourced CRs actually fetched.** Of the 25, **9 use
+     `configMapRef`** and **16 use `url:`** — those have no local JSON at all and
+     fetch at reconcile time. Seven of the 16 are effectively unpinned: two `main` on
+     `duynhlab/grafana-dashboards`, two `main` on `fluxcd/flux2-monitoring-example`,
+     and three grafana.com `revisions/latest` (`slo-overview`, `slo-detailed`,
+     `vector`). The six ClickHouse plugin boards pin a release tag, and the three
      VictoriaMetrics boards pin a numbered revision. A fetch failure or a silent
      upstream edit is a cluster-only failure mode with no Compose twin, and it
      surfaces as a **missing** dashboard rather than a broken one — so it is
      invisible to assertion 3.
      ```bash
-     grep -l '    url:' $D/*.yaml | wc -l   # the url-sourced files, from git
+     grep -hE '^  url:' $D/*.yaml | wc -l   # the url-sourced CRs, from git
      kubectl -n monitoring get grafanadashboards -o json \
        | jq -r '.items[] | select(.spec.url) | .metadata.name'
      ```
      Cross-check every name that command prints against `/api/search` below; a CR
      that reconciled but fetched nothing still reports Ready.
-     Precedent for the fix when one of these bites: the `temporal-workflows` board
-     was **vendored in-repo** precisely because a runtime URL fetch from a source
-     that went deprecated had made it unauditable
-     (`grafana-dashboard-temporal.yaml`, `kustomization.yaml`).
 
   3. **Every datasource reference resolves.** A dashboard whose panels name
      `${DS_PROMETHEUS}` without declaring it, or a `"uid"` no datasource carries,
@@ -1399,20 +1391,19 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
      > "prometheus"` in panels; `grafana/datasource-prometheus-alias.yaml` now
      > provides a datasource with exactly that uid, so the literal resolves
      > without editing the upstream JSON. `_hAsuzBnz` pointed at `y-Ka8y37k`
-     > because it had been exported from a UI import; it is now vendored from
-     > git (`grafana-dashboard-clickhouse-upstream.yaml`) and resolves its
-     > datasource variable fresh. If a board regresses to this failure, it shows
+     > because it had been exported from a UI import; the ClickHouse plugin
+     > boards now come from the plugin repository at a pinned tag
+     > (`grafana-dashboard-clickhouse-upstream.yaml`). If a board regresses to this failure, it shows
      > as `Datasource … was not found` on every panel with a green 200 — do not
      > weaken the assertion to make the gate pass.
-     **Cluster-specific note:** five committed JSONs (`clickhouse-server-engine`,
-     `cutover-baseline`, `inventory`, `eg-edge`, `keycloak-identity`) carry an
-     `__inputs` block instead of declaring the variable in `templating.list`, and
-     rely on the CR's `spec.datasources[].inputName` → `datasourceName` mapping to
-     substitute it at import. Their safety depends entirely on the operator
-     honouring that mapping — so a CR that loses its `datasources:` block
-     reproduces the failure with a green 200. The four vendored
-     `envoy-gateway/*.json` boards are the inverse: no `__inputs`, so their CRs
-     carry no `datasources:` block and they self-resolve via `templating.list`.
+     **Cluster-specific note:** one committed JSON, `clickhouse-server-engine`,
+     carries an `__inputs` block and relies on the CR's
+     `spec.datasources[].inputName` → `datasourceName` mapping to substitute it at
+     import. Its safety depends entirely on the operator honouring that mapping — so
+     a CR that loses its `datasources:` block reproduces the failure with a green 200.
+     The four vendored `envoy-gateway/*.json` boards are the inverse: no `__inputs`,
+     so their CRs carry no `datasources:` block and they self-resolve via
+     `templating.list`.
      **`clickhouse-server-engine` is dual-target, and both earlier readings of it
      were wrong.** 21 expressions read `chi_*` (the Altinity metrics-exporter's
      view of the CHI) and 18 read the engine's own `ClickHouseMetrics_*` /
@@ -1504,14 +1495,13 @@ sleep 45   # OTLP export is 15s; give the collector and the stores a flush
   manifests and docs park a question on the Kind bring-up rather than guess at a
   live series name. They are marked in-tree, so the list is a command, not prose:
   ```bash
-  grep -rn 'VERIFY-AT-KIND' kubernetes/ docs/
+  grep -rn 'VERIFY-AT-KIND:' kubernetes/
   ```
-  At the time of writing that is **three** markers (a fourth, on the
-  ClickHouse scrape, was closed on 2026-08-21 — see the struck row below), plus
-  two docs that say
-  expression tuning happens here
-  ([`alert-catalog.md`](../observability/alerting/alert-catalog.md),
-  [`clickhouse/README.md`](../databases/clickhouse/README.md)):
+  The open ones sit in two rule files: `observability/clickhouse-alerts.yaml` and
+  `envoy-gateway/alerts.yaml`, both under
+  `configs/observability/metrics/prometheusrules/`. Each states its own check. The
+  [alert catalog](../observability/alerting/alert-catalog.md) lists the alerts they
+  belong to. These two are closed, and their answers still explain the rules:
 
   | Marker | Question | How to answer |
   |---|---|---|
@@ -1569,9 +1559,9 @@ Preconditions: Compose gate <link/date> · tags pinned · previous cluster torn 
 | K0 machine | 8 | | tools present; ports free; N/N route hostnames resolve; multi-arch legs |
 | K1 bring-up | 8 | | `make up` <time> exit 0; N/N Kustomizations Ready; seed 8/8; worker version Current |
 | K2 delivery | 7 | | image↔pin table N/N exact; `auth` absent; 8/8 ResourceSets Ready |
-| K3 admission/secrets | 14 | | exceptions 2/2 live; OpenBAO self-unsealed; 4/4 MCP Ready + glsa_ token; K3.4 252/252; K3.7 guard 2/2; K3.8–K3.9 db-authz 10/10; K3.13 CDC path up; K3.14 slots failover/synced |
-| K4 edge/identity | 13 | | 301 → 200; issuer `CN = homelab-ca`; both realms; both browser flows |
-| K5 signals | 11 | | traces rooted at edge; both log legs; 33/33 dashboards resolve; N VERIFY-AT-KIND markers closed |
+| K3 admission/secrets | 14 | | no exception registered, 0 failing resources; OpenBAO self-unsealed; K3.4 252/252; K3.6 not run while MCP is off; K3.7 guards report, 0 drift; K3.8–K3.9 db-authz 10/10; K3.13 CDC path up; K3.14 slots failover/synced |
+| K4 edge/identity | 15 | | 301 → 200; issuer `CN = homelab-ca`; both realms; both browser flows |
+| K5 signals | 11 | | traces rooted at edge; both log legs; N/N dashboards resolve; N VERIFY-AT-KIND markers closed |
 | K6 wrap | 3 | | `make down` removes cluster **and** registry |
 
 **Image ↔ pin comparison (K2.2), one line per workload:**
@@ -1584,10 +1574,8 @@ Preconditions: Compose gate <link/date> · tags pinned · previous cluster torn 
 Rows not run: <list, with why> — outstanding, not passed.
 ```
 
-- [ ] **K6.2** Every finding is filed — as a follow-up PR (this repo does not use
-  GitHub issues for platform findings; see
-  [`policy-exceptions.md`](../security/policy-exceptions.md) on the PR-based
-  workflow). A finding discovered here and left only in the evidence block is a
+- [ ] **K6.2** Every finding is filed — as a fix PR, or as an issue in homelab when
+  the work outlives the audit ([work tracking](../platform/work-tracking.md)). A finding discovered here and left only in the evidence block is a
   finding that dies. Add it to [Kind audit history](#kind-audit-history) once resolved, so
   the next audit inherits the knowledge instead of rediscovering it.
 
@@ -1607,11 +1595,10 @@ Rows not run: <list, with why> — outstanding, not passed.
   Compose has no equivalent for.
 - **Asserting the full alert catalogue.** Part of it is inactive on Kind by
   design; a count assertion would fail a healthy cluster.
-- **Treating `make flux-sync` as "synced".** It reconciles a **subset** of the
-  Kustomizations and skips the edge, Keycloak, Temporal, ClickHouse, tracing and
-  cert-manager entirely. Use `flux reconcile kustomization <name>` for anything
-  outside that subset.
-- **Fixing the two isolation scripts' drift in place.** K3.4 records it; the fix
+- **Treating `make flux-sync` as "synced".** It reconciles the three OCI sources
+  that `make flux-push` publishes and every Kustomization that is not suspended. It
+  pushes nothing: `make sync` pushes your working tree first.
+- **Fixing the two isolation scripts' drift in place.** K3.4 and K3.5 record it; the fix
   belongs in its own PR so the audit's evidence stays about the cluster.
 - **Prod.** `kubernetes/clusters/production/` is a stub. This runbook is the local
   Kind gate only.
@@ -1666,14 +1653,6 @@ OID=$(curl -sk -X POST $B/checkout/v1/private/checkout/sessions/$SID/confirm \
       -H "Authorization: Bearer $AT" -H "Idempotency-Key: k410-$(date +%s)" \
       | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("order_id") or d.get("id"))')
 echo "OID=$OID"; sleep 15
-kubectl -n temporal exec deploy/temporal-admintools -- \
-  temporal workflow describe --workflow-id "order-fulfillment-$OID" --namespace mop \
-  | grep -E '^  Status|Behavior|DeploymentName|BuildId'
-```
-
-Then read the workflow the way the row used to:
-
-```bash
 kubectl -n temporal exec deploy/temporal-admintools -- \
   temporal workflow describe --workflow-id "order-fulfillment-$OID" --namespace mop \
   | grep -E '^  Status|Behavior|DeploymentName|BuildId'
@@ -2311,9 +2290,9 @@ Also from this run: the two podman sysctls now in
 - [Platform hub](../platform/README.md) — deployed vs planned, doc map
 - [Application delivery](../platform/application-delivery.md) — ResourceSets, image pins, domain labels
 - [Envoy Gateway](../networking/envoy-gateway.md) — the edge resource model and failure modes
-- [MCP servers](../platform/mcp-servers.md) — the four servers, access model, the Grafana token
+- [MCP servers](../platform/mcp-servers.md) — the four servers (off since 2026-08-21), access model, the Grafana token
 - [Alert catalog](../observability/alerting/alert-catalog.md) — including the rows inactive on Kind
 - [ClickHouse](../databases/clickhouse/README.md) — the engine board, and the tuning deferred to this gate
 - [Policy catalog](../security/policy-catalog.md) · [Policy exceptions](../security/policy-exceptions.md)
 - [Network policies](../networking/network-policies.md) — what the isolation sweeps assert
-- [OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks) — break-glass when a secret is missing
+- [OpenBAO runbooks](../security/openbao-deployment.md#operational-runbooks) — what to do when a secret is missing

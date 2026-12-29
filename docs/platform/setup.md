@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Bring the platform up on a local Kind cluster with the Flux Operator, and confirm that every wave delivered."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Platform setup
@@ -10,7 +10,7 @@ Build a local Kubernetes cluster with Kind, then verify that Flux reconciles eac
 
 ## Before you start
 
-One host-side prerequisite must be in place before the first `make up`: the hosts entries. Podman and a ZFS Docker root each add their own.
+Clone the repositories and add the hosts entries before the first `make up`. The sections on Podman and on a ZFS Docker root apply only to such a machine. `make prereqs` checks that the command-line tools are installed.
 
 ### Clone the repositories
 
@@ -32,7 +32,7 @@ git clone https://github.com/duynhlab/gha-workflows.git
 git clone https://github.com/duynhlab/pkg.git
 
 # Microservices Repositories
-for service in user product inventory cart order review notification shipping payment checkout; do
+for service in user product inventory cart order review notification shipping payment checkout analytics; do
   git clone https://github.com/duynhlab/${service}-service.git
 done
 
@@ -91,7 +91,7 @@ podman system df          # RECLAIMABLE column
 
 On a ZFS Docker root (the main dev host of the platform repository), two host traps break a bring-up before any manifest is involved:
 
-- kubelet 1.36/1.37 crash-loops with `failed to get rootfs info` on ZFS (kind#4229), so `scripts/kind-up.sh` pins `kindest/node:v1.35.8`. Keep that pin until cAdvisor ships the fix ([RFC-0032](../decisions/rfc/RFC-0032/README.md)).
+- kubelet 1.36/1.37 crash-loops with `failed to get rootfs info` on ZFS (kind#4229), so `scripts/kind-up.sh` pins `kindest/node:v1.35.8`. Keep that pin until a node image has a kubelet with cAdvisor v0.60.6 or later, which holds the fix ([RFC-0032](../decisions/rfc/RFC-0032/README.md)).
 - An uncapped ZFS ARC can hold ~11 GB and push the host into swap mid-bring-up. Check `/sys/module/zfs/parameters/zfs_arc_max` first. A 4 GB cap (`options zfs zfs_arc_max=4294967296` in `/etc/modprobe.d/zfs.conf`) left ~20 GB free for Kind (measured 2026-10-18). Setting it needs root.
 
 ## Steps
@@ -164,7 +164,7 @@ It does this:
 |---|---|
 | Phase 1: Foundation | `controllers-local`: namespaces + operators (cert-manager, CNPG, VictoriaMetrics/Grafana operators, OpenBAO + ESO, Kyverno, ClickHouse operator). |
 | Phase 2: Security & configs | `secrets-local` (bootstrap Job + ClusterSecretStore + ExternalSecrets), `cert-manager-local`, `monitoring-local` (observability configs + Sloth SLO CRs). |
-| Phase 3: Platform services | Envoy Gateway, Keycloak, Valkey, RustFS, tracing/profiling, ClickHouse, databases, Temporal. |
+| Phase 3: Platform services | Envoy Gateway, Keycloak, Valkey, RustFS, tracing/profiling, ClickHouse, databases, KEDA, Temporal, PeerDB (CDC). |
 | Phase 4: Applications | `apps-local`: ResourceSets + standalone workloads (`order-worker` and `checkout-worker`, each a `WorkerDeployment` on the cluster-wide `ClusterConnection` `temporal-mop`, plus `mockpay`). |
 
 The full order is in [Flux waves](flux-waves.md#waves).
@@ -179,9 +179,15 @@ make flux-status
 flux get kustomizations --watch
 ```
 
-Estimated duration: 5-10 minutes.
-
 ### Seed the demo data
+
+Kind does not seed itself. Without the demo rows, a checkout cannot be confirmed, because no product or stock exists. Run the seed once, when the application pods are Ready. The command writes demo rows to the service databases of the current cluster, and it refuses any `kubectl` context that is not a `kind-*` context:
+
+```bash
+make seed
+```
+
+The demo users come from the Keycloak realm import, not from this step. The seeded rows are described in the seed data page of the platform repository, listed in [Where it lives](#where-it-lives).
 
 ## Make targets
 
@@ -198,9 +204,9 @@ Estimated duration: 5-10 minutes.
 
 | Group | Commands |
 |---|---|
-| Cluster management | `make cluster-up`, `make cluster-down`, `make hosts` |
+| Cluster management | `make cluster-up`, `make cluster-down`, `make hosts`, `make seed` |
 | Flux operations | `make flux-up`, `make flux-push`, `make flux-sync`, `make flux-status`, `make flux-logs` |
-| Audit sweeps | `make db-isolation`, `make edge-isolation` (`ARGS=--live`) |
+| Audit sweeps | `make db-isolation`, `make db-tls`, `make edge-isolation` (`ARGS=--live`) |
 | OpenTofu (Flux bootstrap) | `make tf-init`, `make tf-plan`, `make tf-apply`, `make tf-destroy` |
 | Utilities | `make prereqs`, `make help` |
 
@@ -222,7 +228,7 @@ All user-facing endpoints go through the Envoy Gateway edge on `*.duynh.me`. On 
 | Flux UI | https://ui.duynh.me | Keycloak SSO (`duynhlab-staff`; infra-team → flux-web-admin, sre/dev-team → flux-web-user) |
 | OpenBAO UI | https://openbao.duynh.me | Method **OIDC** → Keycloak `duyne` / `p@ss1234` (policy `infra-team` via group, ADR-062); CLI: `bao login -method=oidc` |
 
-This table is a selection. The full host inventory (17 hostnames, one per HTTPRoute that the envoy-gateway kustomization enables) is in the hosts helper script, and the per-host HTTPRoutes are in the routes directory. Both are listed in [Where it lives](#where-it-lives). The edge guide is [Envoy Gateway](../networking/envoy-gateway.md).
+This table is a selection. The full host inventory is in the hosts helper script: every hostname that an enabled HTTPRoute serves. The HTTPRoutes are in the routes directory, one file for each group of routes. Both are listed in [Where it lives](#where-it-lives). The edge guide is [Envoy Gateway](../networking/envoy-gateway.md).
 
 ## Port-forward instead of the hosts file
 
@@ -245,17 +251,18 @@ kubectl -n rustfs port-forward svc/rustfs-svc 9000:9000
 
 ## Seed the Cloudflare token on prod
 
-This section applies to prod only. On prod the `letsencrypt-prod` ClusterIssuer uses Cloudflare DNS-01 to issue a publicly trusted wildcard `*.duynh.me` certificate. The Cloudflare API token lives in OpenBAO. It is **bootstrap-only** (not in Git) and must be seeded again after every fresh cluster. The commands write the token to OpenBAO on the current cluster and reconcile two waves:
+This section applies to prod only, and the production cluster overlay is still a placeholder: nothing deploys it. On prod the `letsencrypt-prod` ClusterIssuer uses Cloudflare DNS-01 to issue a publicly trusted wildcard `*.duynh.me` certificate. The Cloudflare API token lives in OpenBAO. The bootstrap Job seeds a placeholder, so the real token must be written after every fresh cluster. The Job revokes the root token when it finishes, so log in as a member of the staff `infra-team` group. The commands write the token to OpenBAO and make External Secrets read it again:
 
 ```bash
-ROOT=$(kubectl get secret -n openbao openbao-init-keys -o jsonpath='{.data.root_token}' | base64 -d)
-kubectl exec -n openbao openbao-0 -- sh -c \
-  "BAO_TOKEN=$ROOT bao kv put secret/local/infra/cloudflare/api-token api_token=cfut_..."
-flux reconcile ks secrets-local --with-source
-flux reconcile ks cert-manager-local --with-source
+export BAO_ADDR=https://openbao.duynh.me
+bao login -method=oidc
+bao kv put secret/local/infra/cloudflare/api-token api_token=<token>
+bao token revoke -self
+kubectl annotate externalsecret cloudflare-api-token -n cert-manager \
+  force-sync="$(date +%s)" --overwrite
 ```
 
-ESO syncs the token to `Secret/cloudflare-api-token` in the `cert-manager` namespace through the Cloudflare ExternalSecret. Without it, the `letsencrypt-*` issuers stay NotReady on prod. This does **not** block a local bring-up, because `homelab-ca` issues `platform-edge-tls` locally.
+ESO syncs the token to `Secret/cloudflare-api-token` in the `cert-manager` namespace through the Cloudflare ExternalSecret. Without a valid token the DNS-01 challenge fails and the certificate is not issued. This does **not** block a local bring-up, because `homelab-ca` issues `platform-edge-tls` locally. When the edge or Keycloak is down, see [Add or write a KV secret on a live cluster](../runbooks/secrets/add-secret-live-cluster.md).
 
 ## Where it lives
 
@@ -269,7 +276,9 @@ ESO syncs the token to `Secret/cloudflare-api-token` in the `cert-manager` names
 | Local edge config wave, with the `homelab-ca` issuer patch | [`kubernetes/clusters/local/envoy-gateway-config.yaml`](repo:homelab/kubernetes/clusters/local/envoy-gateway-config.yaml) |
 | Cloudflare ExternalSecret | [`kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml`](repo:homelab/kubernetes/infra/configs/secrets/cluster-external-secrets/cloudflare.yaml) |
 | Namespaces, the source of truth | [`kubernetes/infra/controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml) |
-| HTTPRoutes, one per host | [`kubernetes/infra/configs/envoy-gateway/routes/`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/) |
+| HTTPRoutes, one file for each group | [`kubernetes/infra/configs/envoy-gateway/routes/`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/) |
+| Seed script | [`scripts/kind-seed.sh`](repo:homelab/scripts/kind-seed.sh) |
+| Seeded rows and demo users | [`local-stack/docs/e2e-seed-data.md`](repo:homelab/local-stack/docs/e2e-seed-data.md) |
 | Keycloak token helper | [`local-stack/scripts/keycloak-token.sh`](repo:homelab/local-stack/scripts/keycloak-token.sh) |
 
 ## Verify
@@ -293,9 +302,9 @@ kubectl get prometheusservicelevel -n monitoring
 
 The expected state:
 
-- Namespaces for every domain are provisioned: user, product, **inventory**, cart, **checkout**, order, review, notification, shipping, payment, frontend, **backoffice**, **identity**, **platform**, **cache-system**, **rustfs**, envoy-gateway, cert-manager, openbao, external-secrets-system, monitoring, cloudnative-pg, database, kyverno, **policy-reporter**, **temporal**, **keda**. The source of truth is `kubernetes/infra/controllers/namespaces.yaml`. The bootstrap creates `flux-system`.
-- 7 ResourceSets (`rs-identity`, `rs-catalog`, `rs-checkout`, `rs-fulfillment`, `rs-comms`, `rs-frontend`, `rs-backoffice`) are reconciled.
-- The HelmReleases for the **10 microservices** + frontend + back-office portal, plus **`mockpay`** (in the `payment` namespace), are in `Ready` state. Also in `temporal`: **`temporal-worker-controller-crds`**, then **`temporal-worker-controller`** (ADR-054).
+- Every namespace that `kubernetes/infra/controllers/namespaces.yaml` declares exists. The bootstrap creates `flux-system`. ClickHouse has no namespace of its own: it runs in `monitoring`.
+- 8 ResourceSets (`rs-identity`, `rs-catalog`, `rs-checkout`, `rs-fulfillment`, `rs-comms`, `rs-analytics`, `rs-frontend`, `rs-backoffice`) are reconciled.
+- The HelmReleases for the **11 backend services** + frontend + back-office portal, plus **`mockpay`** (in the `payment` namespace), are in `Ready` state. Also in `temporal`: **`temporal-worker-controller-crds`**, then **`temporal-worker-controller`** (ADR-054).
 - In `order`: a **`WorkerDeployment`** (`order-fulfillment`), which is not a HelmRelease, on the cluster-scoped **`ClusterConnection`** `temporal-mop` (`kubectl get clusterconnection`). `kubectl -n order get wd order-fulfillment` must show `CURRENT` populated. `checkout` carries the same for `checkout-worker` (`checkout-abandon`, ADR-064).
 - 3 CloudNativePG clusters (`platform-db`, `product-db`, `product-db-replica`) are operational.
 - The ClusterIssuers `selfsigned-bootstrap`, `homelab-ca`, `letsencrypt-staging` and `letsencrypt-prod` are Ready. The `platform-edge-tls` Certificate is Ready, signed by `homelab-ca` on local Kind (`letsencrypt-prod` on prod).

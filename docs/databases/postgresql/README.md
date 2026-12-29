@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Follow a row through storage, visibility, query execution, replication and recovery in fourteen chapters."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL

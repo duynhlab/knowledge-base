@@ -144,8 +144,8 @@ use and stores, in plaintext, in `kms-keys.json` on the `floci-data` volume.
 
 - **Losing `floci-data` now bricks unseal** for any OpenBAO data written by
   2.x, exactly as the consequence above warned in principle. A re-created key
-  cannot decrypt the old envelope; recovery is the break-glass recovery key or
-  restoring the volume. Kind is unaffected because `make up` rebuilds both
+  cannot decrypt the old envelope; the only recovery is
+  restoring the volume (the recovery key cannot unseal). Kind is unaffected because `make up` rebuilds both
   volumes together.
 - **Envelopes written by 1.7.0 still decrypt** on 2.x (legacy blobs are
   decrypt-only), and OpenBAO's awskms seal sends only the `CiphertextBlob`.
@@ -161,6 +161,20 @@ use and stores, in plaintext, in `kms-keys.json` on the `floci-data` volume.
 
 The emulator is still a parity tool, not a security boundary: the backing key
 sits next to the data it protects.
+
+## Amendment 2026-12-29 — what the recovery key can do
+
+The decision is unchanged. Two statements above about the recovery key do not hold:
+
+- **It cannot unseal.** The recovery key authorizes operations and cannot decrypt
+  the root key. After a permanent loss of the KMS key the cluster is not
+  recoverable, even from a Raft snapshot.
+- **It is not day-2 admin access on its own.** Since OpenBAO 2.6
+  `bao operator generate-root` calls an authenticated endpoint. The older
+  unauthenticated endpoint is disabled by default since 2.5.3
+  (`disable_unauthed_generate_root_endpoints`), and the platform keeps that
+  default. Admin access is the staff OIDC login
+  ([ADR-062](../ADR-062-staff-groups-sso/)).
 
 ## Related
 

@@ -5,7 +5,7 @@ category: workflow
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`service_error_with_type`, `service_requests` — Temporal server RPC layer"
 status: active
-dashboard: "Temporal → Server"
+dashboard: "Observability → Temporal — Workflows & Activities (row \"Server\")"
 local_stack: present
 ---
 

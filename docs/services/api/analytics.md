@@ -12,7 +12,7 @@ bounded-eventual and never handles commands.
 | Attribute | Value |
 |---|---|
 | Availability | **Live** — deployed in local-stack and on Kind (namespace `analytics`, route `api-analytics-protected`), consumed by the Backoffice **Analytics** page. On Kind the `analytics.*` tables are fed by real CDC from product-db ([PeerDB, docs/databases/postgresql/cdc](../../databases/postgresql/cdc/README.md)); local-stack keeps a fixture in PeerDB's table shape |
-| Repository | [analytics-service](https://github.com/duynhlab/analytics-service) — release `v0.1.0` (image `0.1.0`, pinned on Kind); local-stack builds the sibling checkout |
+| Repository | [analytics-service](https://github.com/duynhlab/analytics-service) — first release `v0.1.0`; Kind runs the `dev` image pinned in [`analytics.yaml`](repo:homelab/kubernetes/apps/services/analytics.yaml); local-stack builds the sibling checkout |
 | Consumer | [Backoffice portal](./admin.md) `/analytics` (eighth navigation item) |
 | Storage access | Native ClickHouse, restricted `analytics_reader`, reviewed `analytics.*_live` views only |
 | Design | [RFC-0030](../../decisions/rfc/RFC-0030/), [ADR-069](../../decisions/adr/ADR-069-serve-commerce-analytics-through-read-only-service/) |

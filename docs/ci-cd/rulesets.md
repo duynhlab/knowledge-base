@@ -1,22 +1,24 @@
 ---
 type: reference
 summary: "Look up the GitHub rulesets that protect application branches and release tags, what each enforces and how to change them."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Repository rulesets
 
-Branch and tag protection for the application repositories is a set of GitHub repository rulesets that the `duynhlab/gh-patcher` tool creates or updates in each matching repository every night. This page lists the rulesets, what they enforce and how to change them. Change the rules in `gh-patcher`, not by hand in one repository: the next run overwrites a hand edit.
+Branch and tag protection for the application repositories is a set of GitHub repository rulesets that the `duynhlab/gh-patcher` tool creates or updates in each matching repository every night. This page lists the rulesets, what they enforce and how to change them. It leaves out the jobs behind the required checks ([Pipeline](pipeline.md)) and the merge procedure ([Branching and release](branching-and-release.md)). Change the rules in `gh-patcher`, not by hand in one repository: the next run overwrites a hand edit.
 
 ## How the rulesets are applied
 
 | Setting | Value |
 |---|---|
 | Applied by | `gh-patcher`, workflow `apply-rulesets.yml`, daily at 02:00 UTC and on `workflow_dispatch`. The scheduled run applies (`DRY_RUN=false`). A manual run defaults to `dry_run: true` |
-| Repositories matched | `REPO_PATTERN: ".*-service frontend pkg"`, `REPO_EXCLUDE_PATTERN: "^$"`. Archived repositories are always skipped |
+| Policy | `gh-patcher.yaml` at the root of `gh-patcher`. It names the repositories, the required checks and the review team |
+| Repositories matched | `match: ["*-service", "frontend", "pkg"]`. Archived repositories are always skipped |
 | Rulesets | `gh-standard-branch-ruleset` (every repository), `gh-release-tag-ruleset` (every repository), `gh-main-branch-ruleset` (only a repository that has a `dev` branch) |
-| Required check | `STATUS_CHECK_CONTEXTS: "check / Test"` (gh-patcher #35), one context for Go and Node repositories |
-| Evidence for this page | `gh-patcher` `6774f9d` (#41), applied by run 49986495067 and read back with `gh api repos/duynhlab/<repo>/rulesets`, 2026-12-17 |
+| Required checks | `statusChecks`: `check / Test`, in every repository. `devModelStatusChecks`: `pr-checks / validate-pr` and `gitleaks / Gitleaks Scan`, added in a repository that has `dev` |
+| Failure | A run that cannot list the repositories, or in which any patch fails, exits 1 |
+| Evidence for this page | `gh-patcher` `7d36b52` and the live rulesets, read with `gh api repos/duynhlab/<repo>/rulesets`, 2026-12-29 |
 
 ## Which rulesets a repository gets
 
@@ -24,7 +26,7 @@ The shape depends on one fact `gh-patcher` reads per repository: whether a `dev`
 
 ```mermaid
 flowchart TD
-    repo["Repository matched by REPO_PATTERN"] --> q{"Has a dev branch?"}
+    repo["Repository matched by the policy"] --> q{"Has a dev branch?"}
     q -->|"no: trunk"| trunk["gh-standard-branch-ruleset<br/>default branch + main + dev<br/>checks strict"]
     q -->|"yes: dev/main model"| std["gh-standard-branch-ruleset<br/>default branch + dev, main excluded<br/>checks strict"]
     q -->|"yes: dev/main model"| main["gh-main-branch-ruleset<br/>main<br/>checks loose"]
@@ -55,9 +57,11 @@ Since 2026-12-17 the 13 application repositories have `dev` and the dev/main sha
 | **Required status checks** | `check / Test`, plus `pr-checks / validate-pr` and `gitleaks / Gitleaks Scan` in a repository that has `dev`. **Strict** (the branch must be up to date with its base) in `gh-standard-branch-ruleset`. **Loose** in `gh-main-branch-ruleset` |
 | **Bypass** | Organization admins and repository admins, for pull requests only (`bypass_mode: pull_request`): they can merge a pull request that fails the rules, but cannot push directly |
 
-The author of a pull request cannot approve it. `gh-patcher` grants `platform-team` `push` on every repository, and the `CODEOWNERS` of each application repository lists `@duynhlab/platform-team`, so a member who did not write the pull request gives the code-owner approval. Until that path is exercised, merges use the admin bypass (`gh pr merge --admin`).
+The author of a pull request cannot approve it. `gh-patcher` grants `platform-team` `push` on every repository, and the `CODEOWNERS` of each application repository lists `@duynhlab/platform-team`, so a member who did not write the pull request gives the code-owner approval. `frontend` #192 and #193 merged that way on 2026-12-23. A pull request that nobody else reviews merges with the admin bypass (`gh pr merge --admin`).
 
-`deletion` on `main` is also what keeps `main` alive in the back-merge: every repository has "Automatically delete head branches" on, and the back-merge pull request has `main` as its head. On 2026-12-17 merging such a pull request in `gha-workflows-e2e`, which has no ruleset, deleted its `main` (restored at once). `dev` is safe as the default branch, which GitHub never auto-deletes.
+The live rulesets also show `require_extra_approval_for_unattributed_changes: true`. `gh-patcher` does not set it: it is a GitHub default that asks for one more approval on a Copilot pull request that is attributed to no person.
+
+`deletion` on `main` is also what keeps `main` alive in the back-merge: "Automatically delete head branches" is on in every application repository except `analytics-service`, and the back-merge pull request has `main` as its head. On 2026-12-17 merging such a pull request in `gha-workflows-e2e`, which has no ruleset, deleted its `main` (restored at once). The same rule protects `dev`, the head of every promotion.
 
 ## Why `main` is loose in the dev/main model
 
@@ -123,7 +127,7 @@ The order matters: the rulesets follow the branches, not the other way round.
 | `pkg` | `gh-standard-branch-ruleset` (trunk shape), `gh-release-tag-ruleset` | `check / Test`, strict |
 | `auth-service` (archived, skipped) | `gh-standard-branch-ruleset` from before it was archived | `go-check / Test` (the retired check name) |
 
-Read from the live rulesets on 2026-12-17, after the 13 repositories created `dev` (`gh api repos/duynhlab/<repo>/rulesets` and `rules/branches/{dev,main}`).
+Read from the live rulesets on 2026-12-29 (`gh api repos/duynhlab/<repo>/rulesets` and `rules/branches/{dev,main}`).
 
 ## How the check name is matched
 
@@ -139,7 +143,7 @@ A required check is matched by `<caller job id> / <job name>`. In `check.yml`, t
    gh pr checks <number> --repo duynhlab/<repo>
    ```
 
-2. In `gh-patcher`, edit `STATUS_CHECK_CONTEXTS` in `.github/workflows/apply-rulesets.yml` (comma-separated).
+2. In `gh-patcher`, edit `gh-patcher.yaml`: `statusChecks` for every repository, `devModelStatusChecks` for the repositories that have `dev`. A rule under `repos` can override both for the repositories it matches.
 3. Run the workflow with `dry_run: true` and read the planned changes in its log, then run it with `dry_run: false`.
 4. Confirm on one repository:
 
@@ -151,20 +155,17 @@ A required check is matched by `<caller job id> / <job name>`. In `check.yml`, t
 
 **Result:** the array lists the new contexts.
 
-A required check must run on every pull request. A check that a path filter skips leaves the pull request waiting forever.
+A required check must run on every pull request. A workflow that a path filter skips leaves its check pending, and the pull request cannot merge.
 
 ## Token
 
-`gh-patcher` runs with the `GH_PATCHER_TOKEN` repository secret: a fine-grained personal access token for the `duynhlab` organization, with access to all repositories and the permissions **Administration: read and write**, **Contents: read and write**, **Metadata: read**. When the token expires, the run fails with `401 Bad credentials`. The token was replaced on 2026-12-16.
+`gh-patcher` runs with the `GH_PATCHER_TOKEN` repository secret: a fine-grained personal access token for the `duynhlab` organization. It needs access to all repositories, the repository permissions **Administration: read and write**, **Contents: read and write**, **Pull requests: read and write** and **Metadata: read**, and the organization permission **Members: read**. When the token expires, the run fails with `401 Bad credentials` and exits 1. The token was replaced on 2026-12-16.
 
 ## Planned rules
 
-No planned rule is listed today. Two rules that used to be listed here are now in place:
+No rule is planned.
 
-- Release tags cannot be moved or deleted: `gh-release-tag-ruleset`, in [Release tags](#release-tags).
-- Only `dev`, `uat` and `hotfix/*` may open a pull request into `main`: this is checked by `pr-checks.yml` (gha-workflows #180), not by a ruleset rule, and only in a repository that has `dev`, where the check is required.
-- `pr-checks / validate-pr` and `gitleaks / Gitleaks Scan` are required in every repository that has `dev` (gh-patcher #42, 2026-12-17).
-- A failed `gh-patcher` run exits 1 (gh-patcher #31).
+One rule of the dev/main model is not a ruleset rule: only `dev`, `uat` and `hotfix/*` may open a pull request into `main`. `pr-checks.yml` checks it in a repository that has `dev`, where the check is required.
 
 `main` does not require linear history: ADR-091 promotes `dev` into `main` with merge commits.
 
@@ -172,7 +173,8 @@ No planned rule is listed today. Two rules that used to be listed here are now i
 
 | Item | Limit |
 |---|---|
-| `PATCH_STANDARD_RULESET_DISABLED` | The variable is parsed but never read: only `PATCH_RULESET_DISABLED` turns the branch rulesets off. The fix is not tracked yet |
+| Private repositories | On the GitHub Free plan the rulesets API answers only for a public repository |
+| `pkg` module tags | `gh-release-tag-ruleset` matches `v*`, not `<module>/vX.Y.Z` |
 
 ## Related
 

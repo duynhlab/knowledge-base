@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "Look up what each Flux wave of the local cluster applies, what it depends on, and where it sits in the repository."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Flux waves
 
-This page lists the waves that Flux reconciles on the local Kind cluster, in dependency order, and the repository layout that they read. It is for anyone who adds a component or debugs a stalled bring-up. The bring-up itself is in [Platform setup](setup.md).
+This page lists the waves that Flux reconciles on the local Kind cluster, what each one depends on, and the repository layout that they read. It is for anyone who adds a component or debugs a stalled bring-up. The bring-up itself is in [Platform setup](setup.md).
 
 ## Conventions
 
@@ -14,7 +14,7 @@ A **wave** is one Flux Kustomization in the dependency chain of a cluster, and `
 
 | Column | Meaning |
 |---|---|
-| Order | The label of the wave in this list. The notes refer to a wave by it. |
+| Order | The label of the wave in this list. The notes refer to a wave by it. It is not the reconcile order: only **Depends on** sets that. |
 | Wave | The name of the Flux Kustomization. |
 | Depends on | The `dependsOn` list of the wave. |
 | Applies | What the wave delivers. A longer account is under [Wave notes](#wave-notes). |
@@ -26,8 +26,8 @@ A **wave** is one Flux Kustomization in the dependency chain of a cluster, and `
 | 1 | `controllers-local` | None | Namespaces and operators: cert-manager, CNPG, VictoriaMetrics/Grafana/Sloth, OpenBAO + ESO **HelmReleases**, Kyverno, ClickHouse operator. See [note](#controllers-local). |
 | 2 | `secrets-local` | `controllers-local`, for the OpenBAO/ESO operators | `./configs/secrets`: the OpenBAO bootstrap Job, the ClusterSecretStore and the ExternalSecrets. |
 | 3 | `cert-manager-local` | `controllers-local`, `secrets-local`. It needs the synced `cloudflare-api-token` Secret on prod | The ClusterIssuers (`selfsigned-bootstrap`, `homelab-ca`, `letsencrypt-staging`, `letsencrypt-prod`) and the trust-manager Bundle. |
-| 3a | `keycloak-local` | `controllers-local`, `databases-local`, `secrets-local`, `monitoring-local`. The keycloak scrape needs the ServiceMonitor CRD | The `duynhlab` realm: Keycloak on `platform-db` with the deterministic realm import. |
-| 4 | `gateway-api-crds-local` | `controllers-local` | The Gateway API CRDs chart. |
+| 3a | `keycloak-local` | `controllers-local`, `databases-local`, `secrets-local`, `monitoring-local`. The keycloak scrape needs the ServiceMonitor CRD | Keycloak on `platform-db`, with the deterministic import of the `duynhlab` and `duynhlab-staff` realms. |
+| 4 | `gateway-api-crds-local` | `controllers-local` | The Gateway API and Envoy Gateway CRDs, as vendored manifests. |
 | 5 | `envoy-gateway-local` | `gateway-api-crds-local`, `cert-manager-local` | The Envoy Gateway controller. |
 | 5a | `envoy-gateway-config-local` | `envoy-gateway-local`, `cert-manager-local`, `keycloak-local` | GatewayClass + Gateway + HTTPRoutes + SecurityPolicies + BackendTrafficPolicies + the `platform-edge-tls` Certificate. See [note](#envoy-gateway-config-local). |
 | 5b | `openbao-oidc-config-local` | `secrets-local`, `envoy-gateway-config-local` | The OpenBAO staff-OIDC configurator Job (ADR-062). See [note](#openbao-oidc-config-local). |
@@ -44,11 +44,11 @@ A **wave** is one Flux Kustomization in the dependency chain of a cluster, and `
 | 10 | `profiling-local` | `secrets-local`, `storage-local` | Pyroscope. |
 | 11 | `cnpg-barman-plugin-local` | `controllers-local`, `cert-manager-local` | The CNPG Barman Cloud Plugin + the `ObjectStore` CRD. |
 | 11a | `pgroles-operator-local` | `controllers-local` | The pgroles operator and its `PostgresPolicy` CRD (ADR-088), ahead of the policies in `databases-local`. |
-| 12 | `databases-local` | `secrets-local`, `monitoring-local`, `cnpg-barman-plugin-local`, `pgroles-operator-local`, `storage-local`, `network-policies-local` | The CNPG `platform-db` and `product-db` clusters. See [note](#databases-local). |
+| 12 | `databases-local` | `secrets-local`, `monitoring-local`, `cnpg-barman-plugin-local`, `pgroles-operator-local`, `storage-local`, `network-policies-local` | The CNPG `platform-db` and `product-db` clusters, with their poolers, backups and `PostgresPolicy` objects. See [note](#databases-local). |
 | 13 | `databases-cnpg-dr-local` | `databases-local`, `secrets-local`, `apps-local` | The CNPG DR replica. See [note](#databases-cnpg-dr-local). |
-| 13b | `keda-local` | `controllers-local`, `monitoring-local` | KEDA 2.20.2. See [note](#keda-local). |
+| 13b | `keda-local` | `controllers-local`, `monitoring-local` | KEDA, from the chart 2.21.2. See [note](#keda-local). |
 | 14 | `temporal-local` | `controllers-local`, `databases-local`, `monitoring-local`, `keda-local` | The Temporal server and the Temporal Worker Controller. See [note](#temporal-local). |
-| 14a | `temporal-config-local` | `temporal-local` | The Temporal config half (`./configs/temporal`). See [note](#temporal-config-local). |
+| 14a | `temporal-config-local` | `temporal-local` | The `temporal-mop` ClusterConnection, the server alerts and the search attributes Job (`./configs/temporal`). See [note](#temporal-config-local). |
 | 14b | `cdc-local` | `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local` | PeerDB, the CDC publications and two Jobs. See [note](#cdc-local). |
 | 15 | `kyverno-policies-local` | `controllers-local`, `monitoring-local` | Admission policies. See [Kyverno](../security/kyverno.md). |
 | 15a | `mcp-local` | `monitoring-local` | MCP servers. **Not applied**: commented out of `kustomization.yaml` since 2026-08-21. See [MCP servers](mcp-servers.md). |
@@ -59,7 +59,7 @@ A **wave** is one Flux Kustomization in the dependency chain of a cluster, and `
 
 ### controllers-local
 
-The Temporal operator was retired (ADR-030). Temporal now ships as a HelmRelease in `temporal-local`. This wave does **not** install the edge or Tempo/Pyroscope. Those are separate Kustomizations, to avoid deadlocks.
+The Temporal operator was retired (ADR-030). Temporal now ships as a HelmRelease in `temporal-local`. This wave does **not** install the edge, the OTel Collector or Pyroscope. Those are separate Kustomizations, to avoid deadlocks.
 
 ### envoy-gateway-config-local
 
@@ -89,7 +89,7 @@ The wave depends on `storage-local` since the RustFS cold tier, because the star
 
 ### clickhouse-schema-local
 
-The Job is its own wave because it needs `wait: true` to gate anything, while `clickhouse-local` must NOT have it (see 8b). The collector runs `create_schema: false`, so this Job is what makes the schema exist. It creates the database on each replica individually (no `ON CLUSTER`, so the distributed-DDL queue is never involved) and the tables once inside a `Replicated` database. The decision is [ADR-065](../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md).
+The Job is its own wave because it needs `wait: true` to gate anything, while `clickhouse-local` must NOT have it (see 8b). The collector runs `create_schema: false`, so this Job is what makes the schema exist. It also creates the `pg_stat_ch` and `analytics` databases. It creates each database on each replica individually (no `ON CLUSTER`, so the distributed-DDL queue is never involved) and the tables once, inside the `Replicated` database. The decision is [ADR-065](../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md).
 
 ### tracing-local
 
@@ -105,7 +105,7 @@ The wave must apply nothing that names an app table. It has `wait: true`, and th
 
 ### databases-cnpg-dr-local
 
-It is the last wave: nothing depends on it. By the time the apps are up, the first base backup of product-db exists for the replica to restore from.
+It is the last wave to run, although its label is 13: it waits for `apps-local`, and nothing depends on it. By the time the apps are up, the first base backup of product-db exists for the replica to restore from.
 
 ### keda-local
 
@@ -115,7 +115,7 @@ KEDA provides the `temporal` scaler that sizes the versioned workers from task-q
 
 ### temporal-local
 
-The wave applies the Temporal server through the official `temporalio` HelmRelease (server 1.31.2, ADR-030). The chart's namespace Job creates the `mop` namespace, and persistence is on `platform-db-rw.platform:5432`.
+The wave applies the Temporal server through the official `temporalio` HelmRelease (server 1.32.2, ADR-030). The chart's namespace Job creates the `mop` and `peerdb` namespaces, and persistence is on `platform-db-rw.platform:5432`.
 
 The wave **also ships the Temporal Worker Controller**: the CRDs chart first through `dependsOn`, then the manager (ADR-054). That placement is load-bearing. `apps-local` has `dependsOn: temporal-config-local`, which in turn depends on `temporal-local`. That chain is the only thing that orders the CRDs and the manager before any `WorkerDeployment` is applied.
 
@@ -123,7 +123,7 @@ The wave **also ships the Temporal Worker Controller**: the CRDs chart first thr
 
 ### temporal-config-local
 
-The wave applies the server alerts and the `temporal-search-attributes` Job. The Job registers the custom Search Attributes `OrderId`/`SessionId` on namespace `mop` and `MirrorName` on namespace `peerdb`. The Web UI HTTPRoute lives in `configs/envoy-gateway/routes/temporal.yaml`.
+The wave applies the `temporal-mop` ClusterConnection that both workers use, the server alerts and the `temporal-search-attributes` Job. The Job registers the custom Search Attributes `OrderId`/`SessionId` on namespace `mop` and `MirrorName` on namespace `peerdb`. The Web UI HTTPRoute lives in `configs/envoy-gateway/routes/temporal.yaml`.
 
 ### cdc-local
 
@@ -151,7 +151,7 @@ homelab/
 │   │   │   ├── namespaces.yaml         # Cluster-wide namespace definitions
 │   │   │   ├── metrics/                # VictoriaMetrics + Grafana + Sloth operators
 │   │   │   ├── logging/                # Vector DaemonSet HelmRelease (VictoriaLogs comes from the VM operator)
-│   │   │   ├── databases/              # CloudNativePG operator
+│   │   │   ├── databases/              # CloudNativePG operator (cnpg-barman-plugin/ and pgroles-operator/ are separate Flux Kustomizations)
 │   │   │   ├── secrets/                # OpenBAO + External Secrets Operator HelmReleases
 │   │   │   ├── cert-manager/
 │   │   │   ├── clickhouse-operator/    # Altinity ClickHouse operator (CRDs)
@@ -163,7 +163,13 @@ homelab/
 │   │   │   ├── databases/              # PostgreSQL clusters and PgDog poolers
 │   │   │   ├── secrets/                # Bootstrap Job, ClusterSecretStore, ExternalSecrets
 │   │   │   ├── cert-manager/           # ClusterIssuers
-│   │   │   ├── clickhouse/             # ClickHouseInstallation CR (operator lives in controllers/)
+│   │   │   ├── clickhouse-keeper/ clickhouse/ clickhouse-schema/  # Keeper quorum, ClickHouseInstallation, DDL Job
+│   │   │   ├── cdc/                    # PeerDB, publications, bootstrap Jobs
+│   │   │   ├── databases-cnpg-dr/      # product-db-replica
+│   │   │   ├── flux-web/               # Flux web UI SSO objects
+│   │   │   ├── kyverno/                # Admission policies and exceptions
+│   │   │   ├── network-policies/       # Per-namespace ingress allow rules
+│   │   │   ├── temporal/               # ClusterConnection, alerts, search attributes Job
 │   │   │   └── envoy-gateway/          # Gateway, HTTPRoutes, policies, platform-edge-tls Certificate
 │   │   └── kustomization.yaml
 │   ├── apps/                           # Application definitions (Hybrid ResourceSet)
@@ -172,7 +178,8 @@ homelab/
 │   │   │   ├── catalog-rs.yaml         # rs-catalog: product, review
 │   │   │   ├── checkout-rs.yaml        # rs-checkout: cart, checkout, order, payment
 │   │   │   ├── fulfillment-rs.yaml     # rs-fulfillment: inventory
-│   │   │   └── comms-rs.yaml           # rs-comms: notification, shipping
+│   │   │   ├── comms-rs.yaml           # rs-comms: notification, shipping
+│   │   │   └── analytics-rs.yaml       # rs-analytics: analytics
 │   │   ├── services/                   # Per-service InputProviders (Static)
 │   │   │   ├── user.yaml               # domain=identity
 │   │   │   ├── product.yaml            # domain=catalog
@@ -183,7 +190,8 @@ homelab/
 │   │   │   ├── payment.yaml            # domain=checkout
 │   │   │   ├── inventory.yaml          # domain=fulfillment
 │   │   │   ├── notification.yaml       # domain=comms
-│   │   │   └── shipping.yaml           # domain=comms
+│   │   │   ├── shipping.yaml           # domain=comms
+│   │   │   └── analytics.yaml          # domain=analytics
 │   │   ├── mockpay.yaml                # mockpay HelmRelease (payment ns)
 │   │   ├── order-worker.yaml          # WorkerDeployment (order ns) — ONE file
 │   │   │                                # forever; the controller creates one Deployment
@@ -193,7 +201,7 @@ homelab/
 │   │   ├── frontend-rs.yaml            # rs-frontend (standalone, namespace: frontend)
 │   │   └── backoffice-rs.yaml          # rs-backoffice (back-office portal, namespace: backoffice)
 │   └── clusters/                       # Environment-specific Flux configurations
-│       └── local/                      # Kind local environment (32 Kustomization CRs declared — see kustomization.yaml; mcp commented out so 31 apply, and a cluster shows 32 incl. flux-system)
+│       └── local/                      # Kind local environment: one Kustomization CR per file; kustomization.yaml lists those that apply
 │           ├── flux-system/            # Bootstrap FluxInstance resource
 │           ├── sources/                # OCI and Helm source definitions
 │           ├── controllers.yaml        # Operator orchestration

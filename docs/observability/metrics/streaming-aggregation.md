@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explains how streaming aggregation removes per-instance series before storage, when a platform needs it, and what a pilot would look like here. The platform does not run it."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Streaming aggregation
@@ -68,9 +68,9 @@ worst-case bound as more route×status combinations are hit:
 | payment | 49 | gRPC-only traffic → HTTP combos not yet materialized |
 | **Σ (apps, 1 replica each)** | **2,777** | n/a |
 
-Worst-case bound per replica for the fleet-standard middleware, with the runtime
-series of the scrape era
-(~12 non-infra routes × ~4 status codes = ~48 combos):
+Estimated upper bound per replica for the fleet-standard middleware. It is
+arithmetic on assumed inputs, not a measurement: ~12 non-infra routes × ~4 status
+codes = ~48 combos, and the runtime series of the scrape era (~250):
 
 ```text
 http_server_request_duration_seconds       : 48 combos × (14 bucket lines + _sum + _count) ≈ 768
@@ -82,7 +82,7 @@ go_* / process_* runtime                    : ~250
 
 #### The same math at fleet scale
 
-Take a conservative production shape: 600 realized series per replica
+The table multiplies an assumed production shape: 600 realized series per replica
 (between our measured median of 382 and the ~2,100 bound), 15s scrape:
 
 | Fleet | Replicas | Active series (raw) | Samples/s (raw) | Active series with `instance` stripped |

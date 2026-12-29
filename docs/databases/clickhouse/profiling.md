@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "What ClickHouse's built-in sampling profiler writes to `system.trace_log`, how those rows become a flame graph, and why Pyroscope is not used for it."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Profiling ClickHouse
@@ -201,7 +201,9 @@ Three consequences for anyone running the [procedures](profiling-flame-graphs.md
   which replica answered a Grafana query, so pick the pod deliberately and run
   the query on each replica you need. `clusterAllReplicas()` does not help: the
   cluster definition carries no inter-replica credentials, so a distributed
-  query as `default` fails with `AUTHENTICATION_FAILED` on the other replicas.
+  query as `default` fails with `AUTHENTICATION_FAILED` on the other replicas
+  (seen on Kind on 26.10.3.7 on 2026-10-29, and on 2026-12-29 on 26.11.33.32 in a local
+  container with the same kind of cluster definition).
 - **The shared `default` user has no memory or time ceiling.** A
   `flameGraph()` over ten minutes of `Memory` rows is itself a query that
   allocates; start with one or two minutes, or one `query_id`, before widening.

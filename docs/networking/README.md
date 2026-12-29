@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Trace a connection across the gateway, network policies and TLS boundaries."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Networking

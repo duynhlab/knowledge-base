@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Compare the admission checks with the network rules that govern traffic after a Pod starts."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Admission and network controls
@@ -12,11 +12,11 @@ Use this map to separate a rejected workload from a runtime connection failure. 
 
 | | |
 |---|---|
-| Admission engine | Kyverno (chart `3.9.1`, engine v1.19.1, single-replica controllers on Kind) |
-| Policies | 7 deployed (Audit, except `disallow-default-namespace` which Enforces) + 1 disabled + 3 planned — [catalog](policy-catalog.md) |
-| PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [known gaps](policy-catalog.md#limits) |
+| Admission engine | Kyverno (chart `3.10.0`, engine v1.20.0, single-replica controllers on Kind) |
+| Policies | 16 deployed: 14 validating (Audit, except `disallow-default-namespace`, which denies), 1 generating and 1 deleting. 1 more is disabled and 3 are planned — [catalog](policy-catalog.md) |
+| PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [limits](policy-catalog.md#limits) |
 | Exceptions | none active (the last two were removed as inert on 2026-09-30, ADR-078 step 3); owner + expiry mandatory, accepted only from ns `kyverno` — [registry](policy-exceptions.md) |
-| Segmentation | 15 committed NetworkPolicies (12 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](../networking/network-policies.md) |
+| Segmentation | 16 committed NetworkPolicies (13 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](../networking/network-policies.md) |
 | Verification | `make validate` · `scripts/edge-isolation-sweep.sh` · `scripts/db-isolation-sweep.sh` |
 
 ## The two planes
@@ -48,8 +48,8 @@ flowchart LR
 
 ## References
 
-- [AGENTS.md § Kyverno admission rules](repo:homelab/AGENTS.md) — the operative contract for every manifest
-- [docs/security/kyverno.md](kyverno.md) — controller deployment, rollout history
+- [What a manifest must satisfy](policy-catalog.md#what-a-manifest-must-satisfy) — the contract for every manifest
+- [docs/security/kyverno.md](kyverno.md) — controller deployment, operations and rollout order
 - [docs/services/communication.md § edge exposure](../services/communication.md) — audience doctrine the fences implement
 - [docs/security/keycloak.md](keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling
 - [docs/services/identity.md](../services/identity.md) — where a token is verified, and why the edge is not authoritative

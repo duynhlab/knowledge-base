@@ -191,8 +191,9 @@ grep -rhoE "/[a-z-]+/v1/protected/[^\"'\`]*" ../admin-service/src/features/*/api
 Two invariants are worth asserting whenever the portal's pin moves: the count
 above, and that **every path is documented by its owner** — the second is the
 check that matters, because a path the portal calls and no contract describes is
-a real gap, not a formatting one. Both were run for this page: 26/26 operations
-matched their owning file on method *and* path.
+a real gap, not a formatting one. On 2026-12-29 the pinned portal called 24 paths
+in 27 operations, and each one matched a route of the pinned owning service on
+method *and* path.
 
 ## Related
 

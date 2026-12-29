@@ -5,7 +5,7 @@ category: workflow
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`up{job=~\".*temporal.*\"} == 0`"
 status: active
-dashboard: "Temporal → Server · Temporal Web (`temporal.duynh.me`)"
+dashboard: "Observability → Temporal — Workflows & Activities (row \"Server\") · Temporal Web (`temporal.duynh.me`)"
 local_stack: present
 ---
 

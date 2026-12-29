@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Each Kyverno exception requires a recorded owner, expiration date and justification."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Policy exception registry
@@ -37,7 +37,7 @@ manifest in any other namespace is silently ignored.
 ## Workflow to add an exception
 
 1. Confirm the violation cannot be fixed at the source (chart values, securityContext patch).
-2. State the case in the PR description (no GitHub issues on this repo):
+2. State the case in the PR description:
    - Policy + rule violated
    - Why fixing upstream is not feasible
    - Proposed expiry (max 1 year)

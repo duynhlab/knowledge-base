@@ -10,7 +10,7 @@ verified: ""
 
 ## Why it exists
 
-`pkg` exists so that ten services do not each carry their own copy of JWT verification, OTel wiring, gRPC hardening or idempotency semantics.
+`pkg` exists so that the services do not each carry their own copy of JWT verification, OTel wiring, gRPC hardening or idempotency semantics.
 
 ## How it works
 
@@ -21,11 +21,11 @@ The consumers are the Go services. The frontend SPA does not use `pkg`, and `aut
 Two rules shape the library:
 
 1. **Contracts live here, generated stubs are committed.** A service imports `proto/<svc>/v1` at the version it pins. There is no protoc at build time, and a contract change is visible as an ordinary version bump.
-2. **One module per package, one tag per module.** A service pins only what it imports, so a change to `temporalx` cannot force a release on the eight services that never touch Temporal.
+2. **One module per package, one tag per module.** A service pins only what it imports, so a change to `temporalx` cannot force a release on the services that never touch Temporal.
 
 ### Why the split, concretely
 
-The security round released as `v0.36.1` bumped gRPC and `golang.org/x`. Under the old single module, that would have moved every consumer of every package. Per module, it touched **nine** of thirteen. `flagx`, `logger/zapx`, `logger/zerolog` and `logger/clog` (the three loggers since retired) carry no such dependency, so they legitimately stayed at `v0.36.0`. Different newest tags across modules is the normal state, not drift.
+The security round released as `v0.36.1` bumped gRPC and `golang.org/x`. Under the old single module, that would have moved every consumer of every package. Per module, it touched **nine** of the thirteen modules that the split created. `flagx`, `logger/zapx`, `logger/zerolog` and `logger/clog` (the three loggers since retired) carried no such dependency, so they stayed at `v0.36.0`. `httpmw` and `logger/slogx` came later, and the three loggers left, which gives the 12 modules of today. Different newest tags across modules is the normal state, not drift.
 
 ### Layering
 
@@ -48,7 +48,7 @@ flowchart TD
   class L0 data;
 ```
 
-Enforcement is `depguard` in the `.golangci.yml` of the repository, which also confines the OTel **SDK** to `obsx`. Today no module imports another at all. The layers state what is *allowed*, so the constraint is cheap to keep and expensive to recover once broken.
+`depguard` in the `.golangci.yml` of the repository enforces the part about Layer 2: no module may import `obsx`, `dbx`, `migratex` or `temporalx`. It also confines the OTel **SDK** to `obsx`, with one exemption for `temporalx`, which names an SDK type when it re-exports the replay-safe provider (ADR-063). The rule against same-layer imports is held in review. Today no module imports another at all. The layers state what is *allowed*, so the constraint is cheap to keep and expensive to recover once broken.
 
 The rule that bites: **`obsx` is Layer 2, so no shared module can call it.** A shared HTTP middleware that wants trace context must build the field from the OpenTelemetry **API**, which Layer 1 may import. [ADR-038](../decisions/adr/ADR-038-shared-http-middleware/) works that through, and the Layer 1 and Layer 2 adapters live the consequence:
 
@@ -61,14 +61,14 @@ The 2026-08-07 telemetry audit measured the failure class this prevents: per-rep
 
 RFC-0031 is as-built on 2026-09-24. This is what shipped in this module set:
 
-1. **`logger/slogx`** is the Layer-0 logging facade. It has its own `go.mod` and links the OTel **API** and the OTel slog bridge only, never `obsx`. **All ten services log through it** since the Phase 3 release train ([Adoption](#adoption), [ADR-070](../decisions/adr/ADR-070-logging-facade-and-event-catalog/)). `v0.2.0` added `ProcessStarted`/`ProcessStopped` for the `process.started`/`process.stopped` events of the catalog ([event catalog](../observability/instrumentation/logs.md#event-catalog)).
+1. **`logger/slogx`** is the Layer-0 logging facade. It has its own `go.mod` and links the OTel **API** and the OTel slog bridge only, never `obsx`. **Every service logs through it** since the Phase 3 release train ([Adoption](#adoption), [ADR-070](../decisions/adr/ADR-070-logging-facade-and-event-catalog/)). `v0.2.0` added `ProcessStarted`/`ProcessStopped` for the `process.started`/`process.stopped` events of the catalog ([event catalog](../observability/instrumentation/logs.md#event-catalog)).
 2. **`obsx` v0.45.0** is the breaking release. `ZapCore`, `TraceContext` and the `otelzap` dependency are gone and `ForceFlush` is new, so the FATAL path of the facade exports its record before the process exits. The SDK-typed fields had already left in `v0.39.x`, which leaves `TracerProviderConfig.SDKOptions` as the one allowlisted SDK seam ([ADR-072](../decisions/adr/ADR-072-telemetry-clean-cutover/)).
 3. The transport and worker adapters take a `*slog.Logger`: `httpmw` v0.2.0, `grpcx` v0.37.0 and `temporalx` v0.40.0 onward.
 4. **`logger/zapx`, `logger/zerolog` and `logger/clog` are retired** (pkg #108, 2026-09-24). They are removed from the tree and get no new releases, and their published tags still resolve. No service binary links `go.uber.org/zap`, `otelzap`, zerolog or clog (checked with `go version -m` on all ten release images).
 
-Still **planned**:
+Two checks hold the result in place, and both are live:
 
-- **Machine enforcement of the version floor.** The ADR-072 rule that a service runs at most one minor behind any module it imports is enforced in review. The fleet lint policy exists in the shared workflows: `.github/lint/golangci-policy.yml`, a second `check.yml` lint pass behind the `policy-lint` input. `pkg` itself calls `check.yml` with lint off and lints each module inside `make test`. Since 2026-09-25 the policy runs **blocking** in all ten services and encodes the **version floor** with `gomodguard_v2`: a telemetry module more than one minor behind its current release fails the lint. The floor moves with each release (see the releasing section of the pkg README).
+- **Machine enforcement of the version floor.** ADR-072 says that a service runs at most one minor behind any module it imports. The fleet lint policy in the shared workflows (`.github/lint/golangci-policy.yml`, a second `check.yml` lint pass behind the `policy-lint` input) encodes a floor for the five telemetry modules with `gomodguard_v2`, and it runs **blocking** in every service since 2026-09-25. The floor is a number that someone moves by hand with each release (see the releasing section of the pkg README). It still holds the values of 2026-09-25, for example `obsx` `v0.46.0`, so it admits more lag than the rule does. Review covers the difference, and the modules that the policy does not list. `pkg` itself calls `check.yml` with lint off and lints each module inside `make test`.
 - **The Weaver registry** ([ADR-076](../decisions/adr/ADR-076-semantic-convention-registry/), RFC-0031 Task 4.5, shipped 2026-09-24/25). `semconv/registry/` declares every platform name. The `slogx`/`temporalx` key and event constants are generated from it. The event-catalog table in [application logging](../observability/instrumentation/logs.md) is held to it in CI, and `weaver registry live-check` is row C22 of the compose gate.
 
 ## Packages
@@ -76,10 +76,10 @@ Still **planned**:
 | Module | Layer | Purpose |
 |---------|:---:|---------|
 | `authmw` | 1 | Fail-closed Gin middleware that verifies RS256 JWT bearer tokens locally against a cached JWKS (issuer and audience pinned). JWT-only since RFC-0009 P5. |
-| `dbx` | 2 | pgx pools pre-wired with OTel (otelpgx tracing + pool-stat metrics), transaction-pooler-safe defaults, password-file credential hot-reload. |
+| `dbx` | 2 | pgx pools pre-wired with OTel (otelpgx tracing + pool-stat metrics), transaction-pooler-safe defaults, bounded connect and ping times, eviction of dead connections at acquire, password-file credential hot-reload. |
 | `flagx` | 0 | Startup-validated env flags for migration modes (RFC-0021): enum flags + bounded percent flag. Values are safe as metric labels. |
 | `grpcx` | 1 | East-west gRPC server/client helpers: OTel, panic recovery, health, reflection, keepalive, round-robin over headless Services, machine-readable error reasons, access-log interceptor (the level follows the status class). |
-| `httpmw` | 1 | The shared Gin middleware every service mounts on `gin.New()`: `Tracing(serviceName, extraSkipRoutes...)` (otelgin server span + `http.server.*` metrics), `Logging(logger, extraSkipRoutes...)` (access record) and `Recovery(logger)`, plus `LoggerFrom` and `TraceID`. `inventory` mounts `Logging` and `Recovery` without `Tracing`. One `DefaultSkipRoutes` map feeds `Tracing` and `Logging`, so the trace and log skip lists cannot drift apart. Matching is exact on the Gin route pattern (`c.FullPath()`), so a probe on a path nobody registered is traced as a 404 instead of vanishing. Successful probes are skipped and failing ones are kept. gin and otelgin are imported here and nowhere else in `pkg` (ADR-038). |
+| `httpmw` | 1 | The shared Gin middleware every service mounts on `gin.New()`: `Tracing(serviceName, extraSkipRoutes...)` (otelgin server span + `http.server.*` metrics), `Logging(logger, extraSkipRoutes...)` (access record) and `Recovery(logger)`, plus `LoggerFrom` and `TraceID`. `Transport(base)` and `Handler(h, operation)` do the same for a plain net/http client or handler. `inventory` mounts `Logging` and `Recovery` without `Tracing`. One `DefaultSkipRoutes` map feeds `Tracing` and `Logging`, so the trace and log skip lists cannot drift apart. Matching is exact on the Gin route pattern (`c.FullPath()`), so a probe on a path nobody registered is traced as a 404 instead of vanishing. Successful probes are skipped and failing ones are kept. otelgin and otelhttp are imported here and nowhere else in `pkg` (ADR-038). |
 | `httpx` | 1 | Shared HTTP envelope: additive error shape (`error` + stable `code`) and list pagination. |
 | `idempotency` | 1 | Postgres-backed idempotency store, Stripe-style: claim → first response replays verbatim → mismatch is a conflict. In-flight locks with stale-lock takeover. The caller owns the table. |
 | `logger/slogx` | 0 | **The logging facade (RFC-0031 / ADR-070). Every service logs through it since the 2026-09-24 release train.** The details are in [the logging facade](#the-logging-facade). |
@@ -105,11 +105,11 @@ Each row is one version of one module and what it changed in the contract of the
 
 | Module | Version | What it changed |
 |--------|---------|-----------------|
-| `authmw` | **v0.37.0** (RFC-0024 P3) | Verifies the Keycloak realm through an explicit `Config`: `OIDC_ISSUER` (default `https://id.duynh.me/realms/duynhlab`), `OIDC_AUDIENCE` (default `duynhlab-platform`), optional `OIDC_JWKS_URL` (empty derives `<issuer>/protocol/openid-connect/certs`). Normalizes `realm_access.roles`. `user_id` is the `sub` string. The pre-P3 `AUTH_JWKS_URL`/`JWT_ISSUER`/`JWT_AUDIENCE` env names are gone. |
+| `authmw` | **v0.37.0** (RFC-0024 P3) | Verifies the Keycloak realm through an explicit `Config` that each service fills from its environment: `OIDC_ISSUER` (default `https://id.duynh.me/realms/duynhlab`), `OIDC_AUDIENCE` (default `duynhlab-platform`), optional `OIDC_JWKS_URL` (empty derives `<issuer>/protocol/openid-connect/certs`). Normalizes `realm_access.roles`. `user_id` is the `sub` string. The pre-P3 `AUTH_JWKS_URL`/`JWT_ISSUER`/`JWT_AUDIENCE` env names are gone. |
 | `grpcx` | **v0.37.0** (RFC-0031 Phase 2) | `NewServer(*slog.Logger, ...)`. The access record carries only the canonical keys that the pinned otelgrpc puts on the server span, so a record joins its span: `rpc.system.name`, `rpc.method` (`package.Service/Method`), `rpc.response.status_code` (spec spelling, for example `NOT_FOUND`), and `error.type` only for the codes that span marks as Error. No peer address or duration. A recovered panic is one structured record with a stack bounded to 4 KiB instead of free text on stderr. |
 | `httpmw` | **v0.2.0** (RFC-0031 Phase 2) | Takes a `*slog.Logger` and no longer links zap. The access record (`HTTP request`) carries `http.request.method` (non-standard methods as `_OTHER`), `http.route` (omitted when nothing matched, never replaced by the raw path), `http.response.status_code` and `error.type` for a 5xx. It carries no raw path, query, client address, User-Agent or duration. Correlation comes from the request context, so `LoggerWithTraceID` and the otelzap carrier field are gone. `Recovery` is new: one structured panic record and a 500, which replaces the text output of gin that printed the raw path and client address. |
 | `idempotency` | **v0.37.0** | `UserID` is `string` (Keycloak `sub`, ADR-042). It was `int64`. |
-| `logger/slogx` | `v0.1.0` (2026-09-23) | The facade is published. |
+| `logger/slogx` | `v0.1.0` (2026-09-23) | First release of the facade. |
 | `logger/slogx` | `v0.2.0` (2026-09-24) | Adds `ProcessStarted(ctx, component)` / `ProcessStopped(ctx, component, outcome)` for the `process.started` / `process.stopped` events of the catalog. Component and outcome are bounded to the sets of the catalog, and an error shutdown is written at Error. |
 | `logger/slogx` | `v0.3.0` (2026-09-24) | `Err` writes `exception.message`. It wrote `error.message` until this tag, and the upstream conventions deprecated it. The same tag publishes the registry-generated key and event constants: `KeyEvent`, `KeyComponent`, `EventProcessStarted`, …. |
 | `obsx` | **v0.45.0** (RFC-0031 Task 1.1c-B, breaking) | `ZapCore`, `TraceContext` and the `otelzap` dependency are removed. A service that bumps `obsx` without moving to the facade stops compiling instead of quietly losing its OTLP logs. `ForceFlush(ctx)` exports the buffer of every built provider without stopping it, logs first (reverse construction order, like `Shutdown`), and must run before `Shutdown`. It is what `slogx.Config.Flush` wires to. `v0.44.x` stays the patch line for a service still on the zap bridge (`v0.44.1`, 2026-09-23, is the last). |
@@ -123,7 +123,7 @@ Each row is one version of one module and what it changed in the contract of the
 
 ## Consumer matrix
 
-The matrix shows which modules each service imports. It is derived from the imports on the `main` of each service (2026-09-24), which is also what each `go.mod` requires. This was verified: no service requires a module it does not import, or imports one it does not require, and no `pkg` module is `// indirect`. The column `n` is the number of modules.
+The matrix shows which modules each service imports. It comes from the Go imports at the commit that the platform pinned for each service on 2026-12-29, and each `go.mod` requires exactly the same modules. No `pkg` module is `// indirect`. The column `n` is the number of modules, and `proto` counts as one.
 
 | Service | n | authmw | dbx | flagx | grpcx | httpmw | httpx | idempotency | logger/slogx | migratex | obsx | temporalx | proto |
 |---------|:-:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|-------|
@@ -137,48 +137,48 @@ The matrix shows which modules each service imports. It is derived from the impo
 | payment | 10 | ✓ | ✓ | no | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | no | payment |
 | order | 11 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | no | ✓ | ✓ | ✓ | ✓ | inventory, notification, order, payment, shipping |
 | checkout | 11 | ✓ | ✓ | no | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | cart, inventory, order, product, shipping |
+| analytics | 5 | ✓ | no | no | no | ✓ | ✓ | no | ✓ | no | ✓ | no | none |
 
-Seven modules are now common to **every** service: `authmw dbx httpmw httpx logger/slogx migratex obsx`. `inventory` was the counter-example to a shared floor (no `httpx`, no `authmw`) until its protected Backoffice HTTP layer. It now imports `authmw`, `httpmw` and `httpx` like the rest, and differs only in mounting `httpmw` without `Tracing`. `user` is the only service with no `grpcx` and no `proto`.
+Five modules are common to **every** service: `authmw httpmw httpx logger/slogx obsx`. The ten services with a PostgreSQL database add `dbx` and `migratex`. `analytics` reads ClickHouse, so it needs neither. `inventory` differs from the rest only in mounting `httpmw` without `Tracing`. `user` and `analytics` have no `grpcx` and no `proto`.
 
 ## Adoption
 
-All ten active services are migrated off the frozen root module (`auth` is archived and no longer counted). `inventory` was last (2026-08-08).
+Every active service is off the frozen root module (`auth` is archived and not counted). `inventory` was the last to move (2026-08-08).
 
-**Fleet pins on 2026-10-01 (Go 1.27.1, homelab #1107 G2).** Every service builds on Go 1.27.1 against the Go 1.27.1 line of every module it requires:
+The module pins of the fleet on 2026-12-29. Every service builds on Go 1.27.5, and the `go.mod` of each module still says `go 1.27.1`:
+
+| Modules | Pinned at |
+|---------|-----------|
+| `obsx` | `v0.49.0`, every service |
+| `logger/slogx` | `v0.4.0`, every service |
+| `httpmw` | `v0.5.0`, every service (`inventory` mounts `Logging` + `Recovery` only) |
+| `authmw` | `v0.39.0`, every service |
+| `httpx` | `v0.38.0`, every service |
+| `dbx` | `v0.40.1`, every service except `analytics` |
+| `migratex` | `v0.39.0`, every service except `analytics` |
+| `grpcx` | `v0.39.0`, every service except `user` and `analytics` |
+| `proto` | `v0.38.0`, every service except `user` and `analytics` |
+| `temporalx` | `v0.46.0`, order and checkout. The ADR-063 rule: both Temporal services pin the SAME version. A future split must record its reason here, and re-buys the dual-metric-name problem that #921 measured. |
+| `idempotency` | `v0.38.0`, payment and checkout |
+| `flagx` | `v0.37.0`, order |
+
+These are the newest tags of all 12 modules ([newest tags](./pkg-releases.md#newest-tags)). The `go.mod` of a service is the authority for which versions it pins. This table records the state of the fleet on its date, not a per-service guarantee. The platform deploys a service by commit: `image_tag` in its service manifest names the commit, not a release tag.
+
+### History
+
+**Fleet pins on 2026-10-01 (Go 1.27.1, homelab #1107 G2; historical).** Every service moved to Go 1.27.1 against the Go 1.27.1 line of every module it requires:
 
 `user v2.5.1`, `product v1.16.1`, `inventory v0.9.1`, `cart v2.4.1`, `order v2.10.1` (API + order-worker), `review v2.4.1`, `shipping v1.9.1`, `notification v2.4.1`, `payment v2.6.1` (API + mockpay), `checkout v0.13.1` (API + checkout-worker).
 
-The `.0` tags of the same day carry the same code but no GitHub Release, because the release job still pinned Go 1.26. The `.1` tags are the ones the cluster runs.
+The `.0` tags of the same day carry the same code but no GitHub Release, because the release job still pinned Go 1.26. The cluster ran the `.1` tags.
 
 **Fleet pins on 2026-09-24 (RFC-0031 Phase 3 release train; historical).** Every service moved to `logger/slogx`, `obsx` v0.45.0 and the slog adapters in one train, per the ADR-072 one-release cutover:
 
 `user v2.3.0`, `product v1.14.0`, `inventory v0.7.0`, `cart v2.2.0`, `order v2.8.0` (API + order-worker), `review v2.2.0`, `shipping v1.7.0`, `notification v2.2.0`, `payment v2.4.0` (API + mockpay; `v2.4.1` later the same day starts the profiler of mockpay), `checkout v0.11.0` (API + checkout-worker).
 
-The cluster points at them since homelab #1088.
+The cluster pointed at them from homelab #1088 on.
 
-The module pins of the fleet:
-
-| Modules | Pinned at |
-|---------|-----------|
-| `obsx` | `v0.48.0`, all ten |
-| `logger/slogx` | `v0.4.0`, all ten |
-| `httpmw` | `v0.4.0`, all ten (`inventory` mounts `Logging` + `Recovery` only) |
-| `authmw` | `v0.38.0`, all ten |
-| `httpx` | `v0.38.0`, all ten |
-| `dbx` | `v0.38.0`, all ten |
-| `migratex` | `v0.37.0`, all ten |
-| `grpcx` | `v0.38.0`, every service except `user` |
-| `proto` | `v0.38.0`, every service except `user` |
-| `temporalx` | `v0.45.0`, order and checkout. The ADR-063 rule: both Temporal services pin the SAME version. A future split must record its reason here, and re-buys the dual-metric-name problem that #921 measured. |
-| `idempotency` | `v0.38.0`, payment and checkout |
-| `flagx` | `v0.37.0`, order |
-| `logger/zapx` | None. No service requires it, and no release image links `go.uber.org/zap`, `otelzap`, zerolog or clog. |
-
-The `go.mod` of a service is the authority for which versions it pins. This table records the fleet-wide state, not a per-service guarantee.
-
-### History
-
-**Fleet floor on 2026-09-18 (RFC-0031 Phase 1, ADR-072 prerequisite; historical, superseded by the 2026-09-24 pins above).** Every module a service imports is pinned at its current tag, in every service, since the ten `chore/pkg-floor-2026-09` pull requests merged and shipped as patch releases (`user v2.2.2`, `product v1.13.2`, `inventory v0.6.1`, `cart v2.1.2`, `order v2.7.1`, `review v2.1.2`, `shipping v1.6.2`, `notification v2.1.2`, `payment v2.3.2`, `checkout v0.10.1`). The ADR-072 rule from here on: a service may run at most **one minor version behind** the current release of any module it imports. It is still enforced in review. Machine enforcement is planned: see [RFC-0031 as built](#rfc-0031-as-built).
+**Fleet floor on 2026-09-18 (RFC-0031 Phase 1, ADR-072 prerequisite; historical, superseded by the 2026-09-24 pins above).** Every module a service imported was pinned at its current tag, in every service, after the ten `chore/pkg-floor-2026-09` pull requests merged and shipped as patch releases (`user v2.2.2`, `product v1.13.2`, `inventory v0.6.1`, `cart v2.1.2`, `order v2.7.1`, `review v2.1.2`, `shipping v1.6.2`, `notification v2.1.2`, `payment v2.3.2`, `checkout v0.10.1`). The ADR-072 rule from here on: a service may run at most **one minor version behind** the current release of any module it imports. [RFC-0031 as built](#rfc-0031-as-built) says how it is enforced.
 
 At the floor, the modules sat at these versions:
 
@@ -195,7 +195,7 @@ The Task 1.1c-A wave followed (`user v2.2.3`, `product v1.13.3`, `inventory v0.6
 
 ## Operations
 
-- **Bumping.** Per module: `go get github.com/duynhlab/pkg/<module>@vX.Y.Z && go mod tidy`, build + tests, and a PR that touches `go.mod` + `go.sum` only. Dependabot groups all `github.com/duynhlab/pkg/*` into one PR per service, so a fleet round is ten PRs, not ten times twelve.
+- **Bumping.** Per module: `go get github.com/duynhlab/pkg/<module>@vX.Y.Z && go mod tidy`, build + tests, and a PR to `dev` that touches `go.mod` + `go.sum` only. Dependabot groups all `github.com/duynhlab/pkg/*` into one PR per service, so a fleet round is one PR per service, not one per module.
 - **A stale root require must be deleted, never version-edited.** Editing `require github.com/duynhlab/pkg v0.35.0` to a `v0.36.x` points at a tag that does not exist. Mixing the root require with a per-module one fails immediately with `ambiguous import`.
 - **Releasing.** `make release-<module> VER=x.y.z`, with **no `v` prefix** in `VER`. It tags `<module>/vx.y.z`. Nested modules encode `/` as `:`, so `logger/slogx` is `make release-logger:slogx`. The target refuses a dirty tree or a HEAD that is not an ancestor of `origin/main`.
 - **A pushed tag is immutable.** The module proxy caches it, so a mistake is superseded by a new patch, never corrected in place.
@@ -210,8 +210,9 @@ The library lives outside the platform repository, so the File column names a lo
 |--------|------|
 | The 12 modules, one `go.mod` each | The `duynhlab/pkg` repository |
 | Layer enforcement (`depguard`) | `.golangci.yml` in `duynhlab/pkg` |
-| Fleet lint policy with the version floor (`gomodguard_v2`) | `.github/lint/golangci-policy.yml` in the shared workflows |
-| Weaver registry | `semconv/registry/` |
+| Fleet lint policy with the version floor (`gomodguard_v2`) | `.github/lint/golangci-policy.yml` in `duynhlab/gha-workflows` |
+| Weaver registry | `semconv/registry/` in `duynhlab/pkg` |
+| The pinned commit of each service | `image_tag` in [`kubernetes/apps/services/`](repo:homelab/kubernetes/apps/services/) |
 
 ## Related
 
@@ -222,7 +223,7 @@ The library lives outside the platform repository, so the File column names a lo
 - [Request filtering](../observability/instrumentation/tracing.md#request-filtering-automatic): the skip-list contract that `httpmw` enforces.
 - [gRPC runtime model](./communication.md#grpc-runtime-model): how services use grpcx at runtime.
 - [Instrumentation policy](../observability/instrumentation/README.md): the obsx contract every service follows.
-- [Service contracts](./README.md#service-contracts): the per-service contracts.
+- [Service contracts](./contracts.md#service-contracts): the per-service contracts.
 - [RFC-0014](../decisions/rfc/RFC-0014/): obsx.
 - [RFC-0017](../decisions/rfc/RFC-0017/): dbx and TraceContext.
 - [RFC-0021](../decisions/rfc/RFC-0021/): flagx and the inventory/product contracts.

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Temporal coordinates cross-service transactions with retries and compensating actions."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Temporal workflows
@@ -12,14 +12,14 @@ Three Temporal workflows make the platform's cross-service transactions durable,
 
 ### Why orders need a saga
 
-One order touches independent order, product, shipping, and payment databases, plus an external payment provider. A normal database transaction cannot cover all of them. The platform therefore uses an orchestrated Saga: each service commits locally, Temporal records durable progress, and failures before the pivot trigger compensating actions in reverse.
+One order touches independent order, inventory, shipping, and payment databases, plus an external payment provider. A normal database transaction cannot cover all of them. The platform therefore uses an orchestrated Saga: each service commits locally, Temporal records durable progress, and failures before the pivot trigger compensating actions in reverse.
 
 That saga is the biggest of the three workflows here, but not the only one. This page is the deep dive for all three: the order fulfilment saga, the cancellation unwind that gives back what it took, and the checkout timer that expires an abandoned session.
 
 | Before Temporal | With the current Saga |
 |-----------------|-----------------------|
 | Post-commit side effects could be lost after a pod restart | Workflow history resumes from durable state |
-| Stock reservation was incomplete | Product reserves and releases stock idempotently |
+| Stock reservation was incomplete | Inventory reserves and releases stock idempotently |
 | Partial work had no automatic undo | Shipping, stock, and payment have compensations |
 | A caller could not inspect in-flight work | Temporal UI, traces, logs, and metrics expose execution |
 | Request latency could depend on every downstream | Checkout confirm returns **201**; order row is **`pending`**; fulfillment continues asynchronously |
@@ -30,7 +30,7 @@ flowchart LR
     Checkout -->|"confirm → gRPC CreateOrder"| Order["order-service"]
     Order -->|"start workflow"| Temporal
     Temporal --> Worker["order-worker"]
-    Worker --> Product
+    Worker --> Inventory
     Worker --> Shipping
     Worker --> Payment
     Worker --> Notification
@@ -39,14 +39,14 @@ flowchart LR
     classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
     classDef worker fill:#fef3c7,color:#78350f,stroke:#d97706;
     classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
-    class Checkout,Order,Product,Shipping,Payment,Notification,Cart service;
+    class Checkout,Order,Inventory,Shipping,Payment,Notification,Cart service;
     class Worker worker;
     class Temporal platform;
 ```
 
 ### Why Temporal
 
-Before this change, `order-service` committed the `orders` row and then, on **detached contexts**, made best-effort calls to notification (gRPC) and cart-clear (REST). The consequences:
+Before Temporal, `order-service` committed the `orders` row and then, on **detached contexts**, made best-effort calls to notification (gRPC) and cart-clear (REST). The consequences:
 
 - **No durability and no retry.** If a downstream call failed, or the pod restarted mid-flight, the side effect was **lost**: logged and forgotten. There was no record that it still needed doing.
 - **Inventory was a TODO.** Stock was never decremented at checkout.
@@ -81,13 +81,13 @@ A single ACID transaction gives all-or-nothing across everything it touches, but
 flowchart LR
     Checkout["Checkout (one business action)"]
     Checkout --> O[("order DB")]
-    Checkout --> P[("product DB<br/>stock")]
+    Checkout --> P[("inventory DB<br/>stock")]
     Checkout --> S[("shipping DB")]
     Checkout --> Pay[("payment DB")]
     Checkout --> Prov["external card provider<br/>(not a database)"]
 ```
 
-`BEGIN … COMMIT` in the order database can't roll back a stock reservation in the product database or a charge at the card provider. The platform needs atomicity *across* resources, which is exactly what 2PC was designed for.
+`BEGIN … COMMIT` in the order database can't roll back a stock reservation in the inventory database or a charge at the card provider. The platform needs atomicity *across* resources, which is exactly what 2PC was designed for.
 
 ### How two-phase commit works
 
@@ -242,9 +242,9 @@ Three workflows run on this platform. Two belong to order-service and share a ta
 | **Shape** | ten forward steps around a pivot, compensating in reverse | a one-shot unwind that only moves forward | a timer and two signals in a loop |
 | **Talks to** | payment, inventory, shipping, notification, cart | payment, inventory, shipping, notification | nothing: one table in its own database |
 | **Ends as** | `confirmed` · `failed` · `compensated` · `manual_review` | `cancelled` · `manual_review` | `expired` · `gone` · finalized |
-| **Versioned** | **Pinned** (ADR-030) | **Pinned** (ADR-030) | **not versioned** |
+| **Versioned** | **Pinned** (ADR-030) | **Pinned** (ADR-030) | **Pinned** (ADR-064) |
 
-The contrast in that last row is worth understanding before reading further. The two order workflows hold money and stock while they run, so they are pinned to the worker build that started them. A rolling replacement would hand a half-finished saga to code that may disagree about what it already did. The checkout timer holds nothing. Its only authority is a timestamp in a database row, which is why it could run unversioned for a year. Since [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/) it is Pinned under the controller anyway. A rolling deploy did not become unsafe. The reason is that "safe" had to be re-argued by hand in the manifest on every tag move, and Pinned routing plus the replay corpus replaced those essays with machinery.
+The contrast in that last row is worth understanding before reading further. The two order workflows hold money and stock while they run, so they are pinned to the worker build that started them. A rolling replacement would hand a half-finished saga to code that may disagree about what it already did. The checkout timer holds nothing. Its only authority is a timestamp in a database row, which is why it could run unversioned until 2026-08-27. Since [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/) it is Pinned under the controller anyway. A rolling deploy did not become unsafe. The reason is that "safe" had to be re-argued by hand in the manifest on every tag move, and Pinned routing plus the replay corpus replaced those essays with machinery.
 
 ```mermaid
 flowchart LR
@@ -277,7 +277,7 @@ The dotted edge is the only one that is not a direct call: the session workflow 
 
 | # | Forward step | Service | Compensation if a later pre-pivot step fails |
 |---|--------------|---------|-----------------------------------------------|
-| 0 | `AuthorizePayment` | Payment | `VoidPayment` after authorization succeeds |
+| 0 | `AuthorizePayment` | Payment | `VoidPayment` after authorization succeeds, or when its outcome is in doubt |
 | 1 | `ReserveInventory` | Inventory | `ReleaseInventory` |
 | 2 | `CreateShipment` | Shipping | `CancelShipment` |
 | 3 | `CapturePayment` | Payment | `RefundPayment` if the following pivot fails |
@@ -315,9 +315,9 @@ sequenceDiagram
 
 | Failure point | Compensations (reverse order) |
 |---|---|
-| AuthorizePayment fails | mark order failed (nothing else done yet) |
-| ReserveInventory fails | VoidPayment → FailOrder. An `INSUFFICIENT_STOCK` reserve took nothing, so no release is attempted; any other failure is ambiguous and releases first |
-| CreateShipment fails | ReleaseInventory → VoidPayment → FailOrder |
+| AuthorizePayment fails | A decline → FailOrder only, because no hold exists. Any other failure may have placed the hold → VoidPayment → FailOrder |
+| ReserveInventory fails | VoidPayment → FailOrder. An `INSUFFICIENT_STOCK` or `SKU_NOT_FOUND` reserve took nothing, so no release is attempted; any other failure is ambiguous and releases first |
+| CreateShipment fails | CancelShipment (the call may have landed) → ReleaseInventory → VoidPayment → FailOrder |
 | CapturePayment fails | CancelShipment → ReleaseInventory → VoidPayment → FailOrder |
 | ConfirmOrder (pivot) fails | **RefundPayment** → CancelShipment → ReleaseInventory → FailOrder |
 
@@ -336,8 +336,8 @@ sequenceDiagram
     W->>Ship: CreateShipment ✓
     W->>Pay: CapturePayment ✗ FAILS
     Note over W: compensate completed steps, in reverse
-    W->>Ship: CancelShipment (undo step 3)
-    W->>Inv: ReleaseInventory (undo step 2)
+    W->>Ship: CancelShipment (undo step 2)
+    W->>Inv: ReleaseInventory (undo step 1)
     Note over Pay: the authorized hold is explicitly voided — no money moved
     W->>W: FailOrder → status "failed"
 ```
@@ -350,9 +350,9 @@ Four policies, not one. Which activity gets which is the difference between a sa
 
 | Policy | Applies to | Settings | Why these numbers |
 |--------|-----------|----------|-------------------|
-| Forward | every pre-pivot step and the best-effort tail | `StartToClose` 30s · 1s initial, ×2, max 30s · **5 attempts** | Business rejections come back as non-retryable application errors, so a declined card or a genuine shortage fails immediately rather than burning five attempts |
-| Commit | `CommitInventory` only | `StartToClose` 30s · **`ScheduleToClose` 30 min** · **unlimited attempts** · max interval 1 min | Past the pivot the reservation *must* converge, so attempts are unbounded. The **elapsed** bound is the load-bearing half: a panicking inventory handler surfaces as a retryable `Internal`, so without it a deterministic bug would retry forever, the workflow would park permanently, and the breach metric and log would never be reached |
-| Compensation | `VoidPayment`, `RefundPayment`, `ReleaseInventory`, `CancelShipment`, `FailOrder`, `MarkManualReview` | `StartToClose` 30s · max interval 1 min · **10 attempts** | A forward step that gives up merely fails the saga; a compensation that gives up leaves money held or stock reserved with nothing left to drive it |
+| Forward | every pre-pivot step, the pivot, and the best-effort notification, receipt and cart steps | `StartToClose` 30s · 1s initial, ×2, max 30s · **5 attempts** | Business rejections come back as non-retryable application errors, so a declined card or a genuine shortage fails immediately rather than burning five attempts |
+| Commit | `CommitInventory` only | `StartToClose` 30s · heartbeat 10s · **`ScheduleToClose` 30 min** · **unlimited attempts** · max interval 1 min | Past the pivot the reservation *must* converge, so attempts are unbounded. The **elapsed** bound is the load-bearing half: a panicking inventory handler surfaces as a retryable `Internal`, so without it a deterministic bug would retry forever, the workflow would park permanently, and the breach metric and log would never be reached |
+| Compensation | `VoidPayment`, `RefundPayment`, `ReleaseInventory`, `CancelShipment`, `FailOrder`, `MarkManualReview`, plus `Complete` and every step of `CancellationWorkflow` | `StartToClose` 30s · max interval 1 min · **10 attempts** | A forward step that gives up merely fails the saga; a compensation that gives up leaves money held or stock reserved with nothing left to drive it |
 | Projection | `RecordProcessingStage` | `StartToClose` **3s** · max interval 2s · **2 attempts** (~7s worst case) | The tightest budget in the saga, because it runs synchronously *ahead of* money-bearing compensations. A slow projection must never delay a refund |
 
 Transport retries and Temporal activity retries do not replace idempotency. Every activity may have committed even when its response was lost.
@@ -385,9 +385,11 @@ stateDiagram-v2
     failed --> [*]
 ```
 
+The diagram leaves out two states that matter less here. `processing` means the provider never answered, so the outcome is unknown. `expired` means an authorization hold lapsed. The full machine is in [payments.md](../services/api/payments.md).
+
 Undoing an `authorized` payment = **void** (release the hold). Undoing a `captured` payment = **refund** (money already left the account, issue it back). The intent is the same ("undo the payment"), but the operations are different. That's what "compensation is a *semantic* undo, not a rollback" means in practice.
 
-**Idempotency as a contract.** Every `payment.v1` RPC is idempotent by the **natural business key** `order_id` (`refund:{order_id}` for refunds). The saga doesn't invent a client key. A retry of the same order returns the same result instead of charging twice. Under the hood, `pkg/idempotency` ([ADR-010](../decisions/adr/ADR-010-shared-idempotency-library/)) implements a Claim → Checkpoint → Finish state machine with a 90-second **stale-lock takeover**, so a crashed attempt can be safely re-driven against the same subject rather than duplicated.
+**Idempotency as a contract.** Every `payment.v1` RPC is idempotent by the **natural business key** `order_id` (`refund:order:<order_id>:<refund_request_id>` for refunds, where the caller names the request). The saga doesn't invent a client key. A retry of the same order returns the same result instead of charging twice. Under the hood, `pkg/idempotency` ([ADR-010](../decisions/adr/ADR-010-shared-idempotency-library/)) implements a Claim → Checkpoint → Finish state machine with a 90-second **stale-lock takeover**, so a crashed attempt can be safely re-driven against the same subject rather than duplicated.
 
 The idempotency claim lifecycle (`pkg/idempotency`) shows how a retry is caught:
 
@@ -429,7 +431,7 @@ flowchart TB
         PLOGIC["logic/v1<br/>state machine · idempotency · ledger posting"]
         PDB[("payment DB<br/>payments · refunds<br/>ledger (double-entry)<br/>outbox · webhook_events<br/>reconciliation_runs/discrepancies")]
         MP["mockpay<br/>(provider, subcommand)"]
-        RELAY["outbox relay<br/>(publish events)"]
+        RELAY["outbox relay<br/>(writes events to the log)"]
         RECON["reconciliation<br/>ticker 5 min"]
         PGRPC --> PLOGIC
         PHTTP --> PLOGIC
@@ -459,8 +461,8 @@ How to read it against the theory above:
 
 1. **The saga talks gRPC**, not HTTP. `order-worker` calls `payment:9090` Authorize/Capture/Void/Refund. This is the east-west transport. Only the order namespace is allowed onto `:9090` (NetworkPolicy, see [payments.md](../services/api/payments.md)).
 2. **HTTP + gRPC share one logic layer.** The state machine, idempotency, and ledger posting live in `logic/v1`, so both transports enforce the same money invariants (they can't drift).
-3. **The provider is asynchronous.** `payment` calls `mockpay` to charge, and `mockpay` answers *later* via a signed (HMAC) **webhook** back to the public receiver. That async confirmation is exactly why the saga holds (authorize) and captures separately rather than expecting an instant answer.
-4. **Two safety nets for eventual consistency.** The **outbox relay** publishes domain events durably (at-least-once). The **reconciliation** ticker compares the ledger against the provider's `GET /transactions` every 5 minutes to *detect* drift the happy path missed (detect-only v1, see [payments.md](../services/api/payments.md)). These are how a saga stays trustworthy without a coordinator guaranteeing atomicity.
+3. **The provider answers twice.** `payment` calls `mockpay` and gets the result in the response. `mockpay` also sends a signed (HMAC) **webhook** to the public receiver, which verifies it, drops duplicates and records it. A webhook does not change a payment's state. The saga authorizes and captures separately for another reason: to fail a declined card early and take money late (ADR-009).
+4. **Two safety nets for eventual consistency.** The **outbox relay** delivers domain events at least once. Its only sink today is the service log. The **reconciliation** ticker compares the ledger against the provider's `GET /transactions` every 5 minutes to *detect* drift the happy path missed. The cluster also sets `RECON_HEAL_ENABLED`, so the pass repairs one class of drift: a payment still `authorized` here that the provider already captured ([payments.md](../services/api/payments.md)). These are how a saga stays trustworthy without a coordinator guaranteeing atomicity.
 
 ## CancellationWorkflow
 
@@ -468,7 +470,7 @@ How to read it against the theory above:
 
 **What starts it.** An accepted cancel request. The API flips the order to `cancelling` under a compare-and-swap and writes a row to the cancellation outbox in the same transaction. A dispatcher starts one workflow run per episode.
 
-**What it guarantees.** The run always *completes*: the order's state carries the outcome, not the workflow's. Money is returned according to what the payment service actually says it did, never according to what this workflow assumed. Stock is released only when a reservation is genuinely still held. Anything that does not converge parks the order in `manual_review` with a reason code chosen to answer the operator's first question, and nothing is ever settled silently.
+**What it guarantees.** The run *completes* even when a step fails: the order's state carries the outcome, not the workflow's. The one exception is a run that cannot write `manual_review` either. That run fails, and the order stays `cancelling`. Money is returned according to what the payment service actually says it did, never according to what this workflow assumed. Stock is released only when a reservation is genuinely still held. Anything that does not converge parks the order in `manual_review` with a reason code chosen to answer the operator's first question, and nothing is ever settled silently.
 
 It is a separate workflow type rather than a signal into the fulfilment saga because by the time a shopper may cancel, that saga is long finished.
 
@@ -500,7 +502,7 @@ sequenceDiagram
     W->>O: CompleteCancellation(epoch)
 ```
 
-Every step reads the true state before acting, which is why there are three `Get…` calls in that sequence. The workflow never trusts the amount it was started with, and it never releases stock it cannot prove is held.
+Every step reads the true state before acting, which is why the sequence reads the shipment, the payment and the reservation. The workflow never trusts the amount it was started with, and it never releases stock it cannot prove is held.
 
 Customer cancellation is a **separate workflow type** on the same task queue (`CancellationWorkflow`, id `order-cancellation-<orderID>-v<epoch>`, `REJECT_DUPLICATE`, Pinned per ADR-030), not a signal into the fulfillment saga. A completed saga cannot be signalled, and the accepted `completed → cancelling` edge means cancellation must outlive fulfillment history anyway ([ADR-033](../decisions/adr/ADR-033-order-status-cancellation/)).
 
@@ -512,21 +514,21 @@ Every step reads **current server-side state** rather than trusting inputs:
 |------|-------|--------|
 | `CheckCancellationPolicy` | shipment | Pass when the shipment is pending, cancelled, or absent; a dispatched shipment parks the episode |
 | `CancelShipment` | None | Reused saga compensation (idempotent) |
-| Payment unwind | current payment state | Void an authorization; refund the **remainder** (`amount − refunded`) of a capture |
+| Payment unwind | current payment state | Void an authorization; refund the **remainder** (`amount − refunded`) of a capture, then send a best-effort refund notification |
 | Inventory disposition | current reservation | `RESERVED` → `Release(ORDER_CANCELLED)`; `COMMITTED` → `RESTOCK_SKIPPED` (accepted shrinkage: inventory.v1 has no Return RPC); race → re-read |
 | `CompleteCancellation` | None | CAS `cancelling → cancelled` |
 
-The workflow **always completes**, and the order state carries the outcome. Any step exhausting its compensation-grade retry budget parks the order in `manual_review` instead of failing the workflow. Backstops: `OrderStuckCancelling` (critical) and `OrderCancellationOutboxStalled` ([runbooks](../runbooks/services/OrderStuckCancelling.md)).
+Any step that exhausts its compensation-grade retry budget parks the order in `manual_review` instead of failing the workflow. Only a park that cannot land fails it. Backstops: `OrderStuckCancelling` (critical) and `OrderCancellationOutboxStalled` ([runbooks](../runbooks/services/OrderStuckCancelling.md)).
 
 ## AbandonedCheckoutWorkflow
 
-**What it is for.** A checkout session is a thirty-minute quote. This workflow is the thing that notices when a shopper walked away and marks the session expired, so an abandoned basket does not sit forever holding a promo redemption and a price snapshot.
+**What it is for.** A checkout session is a thirty-minute quote. This workflow is the thing that notices when a shopper walked away and marks the session expired, so an abandoned basket does not sit forever holding a price snapshot.
 
 **What starts it.** Every successful session mutation, through **Signal-With-Start**: one call that signals the workflow if it is running and starts it if it is not. There is no separate "start the timer" step to forget, and no reuse policy is needed, because the workflow ID is the session ID.
 
 **What it guarantees.** The database is the only clock. The workflow's timer is a wake-up call, never a verdict. When it fires, an activity re-reads `checkout_sessions.expires_at` and expires the row *only* if the deadline has genuinely passed and the session is still in a state that can expire. Losing a signal can therefore **delay** an expiry, never cause a wrong one. If Temporal is unreachable entirely, session mutations still succeed: the signal is logged and dropped, and correctness falls back to the lazy check every read and write already performs.
 
-That last property is why this workflow is not versioned. It holds no money and no stock, its single write is conditional and idempotent, and its authority lives in a database column rather than in workflow history.
+That last property is why this workflow could run unversioned until ADR-064 pinned it. It holds no money and no stock, its single write is conditional and idempotent, and its authority lives in a database column rather than in workflow history.
 
 ```mermaid
 flowchart TD
@@ -627,7 +629,7 @@ The common path never touches the dispatcher: the inline start keeps the latency
 | `order_fulfillment_start_outbox_failed` | Is anything stuck needing a human? |
 | `order_fulfillment_start_dispatch_total{result}` | What is the dispatcher doing: `dispatched` / `already_started` / `retry` / `failed` / `skipped` |
 
-The three gauges read the table on every collection cycle rather than being incremented, so they cannot drift across restarts. They are registered in the API **and** the worker, because the worker exits when Temporal is unreachable, which is exactly when a backlog builds. Alerting on them is owed, and needs `absent()` handling: a database failure blanks all three together, so a naive threshold would *resolve* during the incident. Full rationale and the accepted trade-offs are in [ADR-031](../decisions/adr/ADR-031-fulfillment-start-outbox/).
+The three gauges read the table on every collection cycle rather than being incremented, so they cannot drift across restarts. They are registered in the API **and** the worker, because the worker exits when Temporal is unreachable, which is exactly when a backlog builds. `FulfillmentStartOutboxStalled` and `FulfillmentStartOutboxFailed` alert on the age and failed gauges. Neither has `absent()` handling: a database failure blanks all three gauges together, so both alerts would *resolve* during that incident. Full rationale and the accepted trade-offs are in [ADR-031](../decisions/adr/ADR-031-fulfillment-start-outbox/).
 
 ### The stock participant
 
@@ -672,7 +674,7 @@ Two properties are load-bearing:
 - **Once per order, not once per pass.** A permanently stuck order must not be indistinguishable from a stream of fresh failures (1,440 increments/day otherwise).
 - **A reservation the row does not account for is repaired but never silently** (`order_reconciler_participant_disagreements_total{row_participant}` + one error line). It is the fingerprint of a saga start that chose its branch from a flag, and this loop is the only thing left that sees the evidence.
 
-Exactly **one** worker runs the judge (its scan has no `SKIP LOCKED` claim). The kill switch is `ORDER_RECONCILER_ENABLED=false`, for when its judgement is suspect. It is not for dependency outages, which the reconciler defers on by itself.
+The judge runs in **every** `order-worker` process, and its scan has no `SKIP LOCKED` claim. Several replicas or live versions therefore judge the same orders. The repairs are idempotent, so this is safe, but `order_reconciler_repairs_total` can count one repair more than once. The kill switch is `ORDER_RECONCILER_ENABLED=false`, for when its judgement is suspect. It is not for dependency outages, which the reconciler defers on by itself.
 
 | Signal | Answers |
 |---|---|
@@ -691,7 +693,7 @@ The east-west contracts live in the `duynhlab/pkg` repository (`pkg/proto`, `buf
 
 **Telemetry in `pkg/temporalx`.** Since v0.38.0 (ADR-063) telemetry rides the SDK's **OpenTelemetry v2 plugin**. Workflow/activity spans join the originating request's trace with corrected parenting, SDK counters export as monotonic sums (`_total` names), and workflow code may create replay-safe spans via `temporalx.Tracer`. A precondition is wired in each service main: the global tracer provider is `temporalx.NewReplaySafeTracerProvider`, installed through `obsx.WithTracerProviderFactory`.
 
-**Logs in `pkg/temporalx`** (`temporalx` v0.43.0, pinned by order and checkout). Every `temporalx.Dial` passes `temporalx.WithLogger(logger.Slog())`, so the SDK's own lines and everything `workflow.GetLogger` / `activity.GetLogger` write flow through the service's `slog` logger: redacted, to stdout and OTLP like any other record. The wrapper does three more things:
+**Logs in `pkg/temporalx`** (`temporalx` v0.46.0, pinned by order and checkout). Every `temporalx.Dial` passes `temporalx.WithLogger(logger.Slog())`, so the SDK's own lines and everything `workflow.GetLogger` / `activity.GetLogger` write flow through the service's `slog` logger: redacted, to stdout and OTLP like any other record. The wrapper does three more things:
 
 - It lifts the SDK tracing interceptor's `TraceID`/`SpanID` attributes into the record's span context, so the record carries the platform `trace_id`/`span_id`, not a second pair of fields.
 - It reshapes the SDK's raw `Error` attribute into `error.type` + `exception.message`.
@@ -699,11 +701,11 @@ The east-west contracts live in the `duynhlab/pkg` repository (`pkg/proto`, `buf
 
 Events decided in workflow code go through `temporalx.WorkflowEvent`, the SDK's replay-aware logger, so a replayed history writes nothing twice (order's saga: `order.compensation.completed`, `order.failed`, `order.retry.exhausted`). `temporalx.WorkflowFailed` writes `temporal.workflow.failed` from a caller that observed the run end (order's reconciler), never from workflow code. Catalog and field rules: [logs.md § Event catalog](../observability/instrumentation/logs.md#event-catalog).
 
-**Checkout is async.** After [checkout confirm](../services/api/checkout.md), checkout calls `order.v1/CreateOrder` over gRPC. order-service persists the row as **`pending`** and starts the workflow on a detached context. Checkout confirm returns **201** with `order_id`. The SPA shows "Processing…" and polls `GET /order/v1/private/orders/:id` for `confirmed`/`failed`.
+**Checkout is async.** After [checkout confirm](../services/api/checkout.md), checkout calls `order.v1/CreateOrder` over gRPC. order-service commits the **`pending`** order and its outbox row, then starts the workflow inline on a detached context with a 5-second limit. If that start fails, the RPC answers `Unavailable`, the caller can retry with the same key, and the dispatcher starts the saga anyway. On success, checkout confirm returns **201** with `order_id`. The SPA shows "Processing…" and polls `GET /order/v1/private/orders/:id` for `confirmed`/`failed`.
 
 The HTTP request does **not** block on the saga. Activity retries can take seconds to minutes, blocking would couple user latency to downstream health, and an API-pod restart would lose the response while the durable workflow keeps running.
 
-The gRPC `CreateOrder` is the only starter. The legacy `POST /order/v1/private/orders` create was removed in RFC-0021 P5, and `order-service` now registers only the four read/cancel routes ([order.md](../services/api/order.md)). A future nicety: Temporal **Update-With-Start** could return an early "stock reserved" ack in the initial call.
+The gRPC `CreateOrder` is the only way to create an order. The start itself comes from that handler or from the outbox dispatcher. The legacy `POST /order/v1/private/orders` create was removed in RFC-0021 P5, and the private HTTP group of `order-service` now holds only read and cancel routes ([order.md](../services/api/order.md)). A future nicety: Temporal **Update-With-Start** could return an early "stock reserved" ack in the initial call.
 
 ## Worker deployment versioning (as-built)
 
@@ -741,13 +743,13 @@ sequenceDiagram
     Note over TS,H: no error, no failed activity —<br/>the order simply stops moving
 ```
 
-Read the last three lines as the failure mode the design exists to make unreachable, not as something that happens. A stamped execution whose build has no poller does not fail. It goes quiet, which is why `OrderSagaNotCompleting` is the backstop. Under ADR-030 a human kept that from happening by reading `describe-version` before deleting a file. Under ADR-054 `sunset` keeps it from happening on its own: a version is scaled to zero only an hour after the server reports it `drained`, and deleted on the next reconcile after that (`deleteDelay: 0s`, ADR-055). It is still reachable by force, by deleting the `WorkerDeployment` or scaling a draining version to zero by hand. That is why the shape is worth knowing rather than forgetting.
+Read the last three lines as the failure mode the design exists to make unreachable, not as something that happens. A stamped execution whose build has no poller does not fail. It goes quiet, which is why `OrderSagaNotCompleting` is the backstop. Under ADR-030 a human kept that from happening by reading `describe-version` before deleting a file. Under ADR-054 `sunset` keeps it from happening on its own: a version is scaled to zero only an hour after the server reports it `drained`, and deleted on the next reconcile after that (`deleteDelay: 0s`, ADR-055). It is still reachable by force, by deleting the `WorkerDeployment` or a versioned Deployment. That is why the shape is worth knowing rather than forgetting.
 
 **Identity.** The worker registers as deployment **`order/order-fulfillment`**. The controller composes the server-side name as `<k8s-namespace>/<resource-name>`, so it is no longer the bare `order-fulfillment` ADR-030 used. The **build id is derived** by the controller from the image reference plus a hash of the pod template, so it is not written down anywhere in git. Read the live value from `kubectl -n order get wd order-fulfillment`, whose printer columns are Current, Target and Ramp %. The identity reaches the pod as `TEMPORAL_DEPLOYMENT_NAME` + `TEMPORAL_WORKER_BUILD_ID`, **injected by the controller** and read by `pkg/temporalx` (both-or-neither; half-set refuses to start). The workflow registers **`VersioningBehaviorPinned`** in order-service: a saga holding money and stock is never moved onto a new build mid-flight.
 
 **A new build is one line.** That line is the image tag in the order worker manifest, a single `WorkerDeployment` that is never copied. The controller creates the new versioned Deployment, registers the version, ramps `10% → 50%` with 30-second pauses, and promotes it to Current. There is no CronJob, no `kubectl create job`, and nothing to run on a freshly built cluster. `make validate` checks what is still checkable: one `WorkerDeployment` whose `connectionRef.objectRef` names the cluster-wide `ClusterConnection` `temporal-mop`, no namespaced `Connection` beside it, no leftover per-build manifests, and no hand-set version identity.
 
-**Retirement is declarative.** `sunset.scaledownDelay 1h` then `deleteDelay 0s` (24h until ADR-055). A drained version is deleted on the reconcile after it is zeroed, so its KEDA `ScaledObject` cannot raise it back. Both are keyed off the server's own `status.deprecatedVersions[].drainedSince`, the machine-checkable gate ADR-030 recorded as follow-up 2 and nothing checked.
+**Retirement is declarative.** `sunset.scaledownDelay 1h` then `deleteDelay 0s` (24h until ADR-055). The controller removes the KEDA `ScaledObject` of a drained version when it starts to hold it at zero, and deletes the Deployment once no pod is active. Both delays are keyed off the server's own `status.deprecatedVersions[].drainedSince`, the machine-checkable gate ADR-030 recorded as follow-up 2 and nothing checked.
 
 **How to release a new build.** It is one line, and the procedure is [Roll out a service image § Release the order worker](../platform/roll-out-a-service-image.md#release-the-order-worker). Read that rather than this section if the task is "a new tag exists, now what".
 
@@ -765,8 +767,8 @@ flowchart TD
   ramp --> cur["Promoted to Current<br/>new workflows stamp here"]
   cur --> dpr["Previous version deprecated<br/>keeps serving its pinned work"]
   dpr --> drn["Server reports drained<br/>status.deprecatedVersions[].drainedSince"]
-  drn --> sd["scaledownDelay 1h<br/>controller writes replicas -> 0"]
-  sd --> del["deleteDelay 0s (ADR-055)<br/>next reconcile deletes the Deployment<br/>and its ScaledObject"]
+  drn --> sd["scaledownDelay 1h<br/>controller writes replicas -> 0<br/>and deletes the ScaledObject"]
+  sd --> del["deleteDelay 0s (ADR-055)<br/>next reconcile deletes the Deployment"]
 
   classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
   classDef worker fill:#fef3c7,color:#78350f,stroke:#d97706;
@@ -782,22 +784,22 @@ In plain terms: exactly three of these boxes used to be a person, and they are n
 - **Server reports drained** was a human reading `describe-version` and judging it. It is now a field.
 - **Resources removed** was that same human deleting a file. It is now a timer.
 
-The margin for the second answer being wrong is the hour between `drained` and zero. The pods keep polling through it, so a version called drained too early still serves what it holds. After that nothing waits: `deleteDelay: 0s` (ADR-055) removes the Deployment and its `ScaledObject` on the next reconcile, because any longer delay would let KEDA raise the zeroed version back to its floor.
+The margin for the second answer being wrong is the hour between `drained` and zero. The pods keep polling through it, so a version called drained too early still serves what it holds. After that nothing waits: `deleteDelay: 0s` (ADR-055) removes the Deployment on the next reconcile. The reason for the zero is in [Worker autoscaling](worker-autoscaling.md#retirement-delays-and-the-replica-floor).
 
 ## As-built notes and roadmap
 
 Deliberate deviations from the original design:
 
 - **Pivot = ConfirmOrder** (step 4 in [Steps and compensation](#steps-and-compensation)). Post-pivot steps are best-effort.
-- **Workflow start is centralized in `internal/fulfillment`** (RFC-0015 P2, ADR-018). Both the web handler and the gRPC `CreateOrder` server delegate to the same starter, so the logic layer stays Temporal-free. If Temporal is unavailable the order is still created (`pending`) and the start is logged. Order creation never fails on Temporal.
+- **Workflow start is centralized in `internal/fulfillment`** (RFC-0015 P2, ADR-018). The gRPC `CreateOrder` server and the outbox dispatcher delegate to the same starter, so the logic layer stays Temporal-free. If Temporal is unavailable the order is still committed (`pending`) and the dispatcher starts it later, although the RPC itself answers `Unavailable`.
 - **`ClearCart` uses cart's tokenless internal route** (`DELETE /cart/v1/internal/cart/:userId`, NetworkPolicy-fenced). The workflow input carries no bearer token, so a saga that outlives the user's access token still clears the cart.
 - **Idempotency is DB-enforced.** Inventory's reservation model (one reservation per saga id, movements append-only so a retried activity cannot double-apply) and shipping `UNIQUE(order_id)` enforce it. It used to be product's `stock_reservations` ledger (PK `reservation_id,product_id`). That table was dropped in RFC-0021 phase 4 (product migration `000006`) with the RPCs that wrote it.
 
 **Roadmap.** It is tracked as **Future work in [RFC-0001](../decisions/rfc/RFC-0001/)**:
 
 - The platform-db DR replica cluster (**Planned**) remains.
-- The Grafana dashboard shipped (`temporal-workflows`, in the observability dashboards kustomization).
-- The server bump shipped past the 1.27.x target (1.31.2, ADR-030 re-platform).
+- The Grafana dashboard shipped. It is now `temporal-worker`, in the `duynhlab/grafana-dashboards` repository.
+- The server bump shipped past the 1.27.x target (1.31.2 at the ADR-030 re-platform; the current pin is in [Temporal infrastructure](#temporal-infrastructure)).
 - The first GameDay drill ran 2026-08-06 ([RFC-0021 gameday](../decisions/rfc/RFC-0021/gameday.md), G2).
 
 Already shipped from that list:
@@ -814,13 +816,13 @@ How the worker is deployed, how the saga runs locally, and how to watch it in pr
 
 **Worker mode.** Each owning service ships a **`worker` subcommand** (mirrors `migrate`). It dials Temporal + the downstreams, registers the workflow/activities, and polls the task queue. It also serves `/health` and `/ready`: the process has no application HTTP API, but still needs liveness and readiness probes. Worker metrics export over OTLP.
 
-**In-cluster.** Since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/) the worker is **not chart-rendered at all**. It is a `WorkerDeployment` in namespace `order`, wired to the cluster-wide `ClusterConnection` `temporal-mop` (Worker Controller ≥ 1.10), whose `spec.template` is a raw pod spec. The service chart is deliberately out of the path. The accepted cost is that nothing keeps that template in step with the chart's future defaults.
+**In-cluster.** Neither worker is **chart-rendered**: the order worker since [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/), the checkout worker since [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/). Each is a `WorkerDeployment` in the namespace of its service. Both are wired to the cluster-wide `ClusterConnection` `temporal-mop`, a kind that needs Worker Controller 1.10 or later, and each `spec.template` is a raw pod spec. The service chart is deliberately out of the path. The accepted cost is that nothing keeps that template in step with the chart's future defaults.
 
 The Temporal Worker Controller creates one Deployment per version and deletes a drained one on `sunset` timers, so there is no per-version file and no human deletion step (see [Worker deployment versioning](#worker-deployment-versioning-as-built)).
 
-The template carries the order DB address, `TEMPORAL_HOSTPORT` / `TEMPORAL_NAMESPACE` / `TASK_QUEUE`, and the downstream `*_GRPC_ADDR` targets (inventory, shipping, notification, payment; each `dns:///<service>.<ns>.svc.cluster.local:9090`, the single multi-port Service). **There is no product target since 1.13.0**: the saga's product stock branch is gone, so the order namespace stops needing product's `:9090` at all. The NetworkPolicy allow is withdrawn once the pre-phase-4 builds finish draining.
+The order worker's template carries the order DB address, `TEMPORAL_HOSTPORT` / `TEMPORAL_NAMESPACE` / `TASK_QUEUE`, and the downstream `*_GRPC_ADDR` targets (inventory, shipping, notification, payment; each `dns:///<service>.<ns>.svc.cluster.local:9090`, the single multi-port Service). **There is no product target since 1.13.0**: the saga's product stock branch is gone, and product's NetworkPolicy no longer admits the order namespace on `:9090`.
 
-`apps-local` `dependsOn` `temporal-local` so it deploys after the cluster is Ready. Historical: earlier drafts used a `worker.enabled` chart toggle, then the separate-release model. Since ADR-054 the order worker is not a chart release at all; `checkout-worker` still is.
+`apps-local` `dependsOn` `temporal-config-local`, which `dependsOn` `temporal-local`, so the workers deploy after the server is Ready and the search attributes exist.
 
 **Locally.** The local-stack Compose file runs `temporalio/server` **1.32.2**, the same server version the cluster chart deploys, with all four roles in one container. It is backed by the shared PostgreSQL through the `postgres12` plugin (databases `temporal` and `temporal_visibility`). A run-once `temporal-schema` container applies the schema, a run-once `temporal-bootstrap` registers `mop` with the cluster's `168h` retention, `temporal-admintools` is the CLI target, and `temporal-ui` serves `:8233`. `docker compose up -d --build` then a checkout exercises the live saga.
 
@@ -828,7 +830,7 @@ Because state lives in PostgreSQL, workflow history, timers, and Worker Deployme
 
 ### Finding and reading executions
 
-Three UI/CLI affordances ride every execution (Phase-4 conformance wave of ADR-063/064; SDK ≥ 1.47).
+Three UI/CLI affordances help to find and read an execution (Phase-4 conformance wave of ADR-063/064). `CancellationWorkflow` sets no search attribute and no summary, so find it by its workflow ID.
 
 **Custom Search Attributes.** Namespace `mop` registers two `Keyword` attributes, and services stamp them in `StartWorkflowOptions`. They are start options only, with no mid-workflow upsert, so recorded histories replay unchanged.
 
@@ -846,15 +848,15 @@ Registration is part of the namespace contract: a start referencing an unregiste
 ### Operations and observability
 
 - **Temporal Web UI.** `temporal.duynh.me` (cluster) / `localhost:8233` (local-stack): every execution, its inputs, history, retries, and failures.
-- **Metrics.** The operator scrapes Temporal **server** metrics via a `ServiceMonitor`. Alerts: `TemporalServerDown`, `TemporalServiceErrorRateHigh`, `TemporalPersistenceErrorRateHigh`. The worker pushes activity, gRPC RED, and Go-runtime metrics over OTLP. It has no application `/metrics` scrape endpoint.
-- **Write-migration alerts.** Twelve RFC-0021 alerts, in one rule file with one runbook each, cover what RED cannot see: saga liveness (`OrderSagaNotCompleting`), the reconciler family (backlog not draining / unreadable / breach / truncated), participant skew (`OrderParticipantDisagreement`, `OrderStartParticipantUnrecognised`), outbox age and terminal rows, commit lag, and compensation failures.
+- **Metrics.** VMAgent scrapes the Temporal **server** through the ServiceMonitors that the Temporal chart renders, one per server role. Alerts: `TemporalServerDown`, `TemporalServiceErrorRateHigh`, `TemporalPersistenceErrorRateHigh`. The worker pushes activity, gRPC RED, and Go-runtime metrics over OTLP. It has no application `/metrics` scrape endpoint.
+- **Write-migration alerts.** The RFC-0021 alerts, in one rule file with a runbook each, cover what RED cannot see: saga liveness (`OrderSagaNotCompleting`), the reconciler family (backlog not draining / unreadable / breach / truncated), participant skew (`OrderParticipantDisagreement`, `OrderStartParticipantUnrecognised`), outbox age and terminal rows, commit lag, and compensation failures.
 - **Logs.** SDK, workflow and activity records go through the service's `slog` logger via `temporalx.WithLogger`. Workflow-decided events are replay-safe (see the `pkg/temporalx` paragraphs in [Contracts and the checkout flow](#contracts-and-the-checkout-flow)).
 - **Profiles.** All four Temporal identities (`order`, `order-worker`, `checkout`, `checkout-worker`) push profiles, but none has span-scoped CPU profiles: [profiling.md § Trace correlation (app side)](../observability/instrumentation/profiling.md#trace-correlation-app-side).
 - **Failure handling.** Insufficient stock fails fast (non-retryable) and compensates. Transient downstream errors retry per policy. A stuck workflow is visible (and terminable) in the UI.
 
 ## On this platform
 
-All three workflows are implemented and verified end-to-end in local-stack. Temporal and both workers are deployed in the cluster. Every workflow runs in the Temporal namespace `mop`, on the task queues `order-fulfillment` (both order workflows) and `checkout`.
+All three workflows are implemented. Temporal and both workers run in local-stack and are deployed in the cluster. All three run in the Temporal namespace `mop`, on the task queues `order-fulfillment` (both order workflows) and `checkout`. The server also has a `peerdb` namespace for PeerDB's own CDC workflows, which this page does not cover.
 
 | Object | File |
 |---|---|
@@ -866,6 +868,7 @@ All three workflows are implemented and verified end-to-end in local-stack. Temp
 | `WorkerResourceTemplate order-fulfillment-scaler` | [`kubernetes/apps/order-fulfillment-scaler.yaml`](repo:homelab/kubernetes/apps/order-fulfillment-scaler.yaml) |
 | `WorkerResourceTemplate checkout-abandon-scaler` | [`kubernetes/apps/checkout-abandon-scaler.yaml`](repo:homelab/kubernetes/apps/checkout-abandon-scaler.yaml) |
 | `WorkerDeployment order-fulfillment` (namespace `order`) | [`kubernetes/apps/order-worker.yaml`](repo:homelab/kubernetes/apps/order-worker.yaml) |
+| `WorkerDeployment checkout-abandon` (namespace `checkout`) | [`kubernetes/apps/checkout-worker.yaml`](repo:homelab/kubernetes/apps/checkout-worker.yaml) |
 | `ClusterConnection temporal-mop` | [`kubernetes/infra/configs/temporal/clusterconnection.yaml`](repo:homelab/kubernetes/infra/configs/temporal/clusterconnection.yaml) |
 | CloudNativePG cluster `platform-db` | [`kubernetes/infra/configs/databases/clusters/platform-db/`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/) |
 | `HTTPRoute temporal-ui` | [`kubernetes/infra/configs/envoy-gateway/routes/temporal.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/temporal.yaml) |
@@ -902,7 +905,7 @@ flowchart LR
         CW[checkout worker pods<br/>one Deployment per version<br/>task queue: checkout]
     end
     subgraph ns_keda[ns keda]
-        KEDA[KEDA 2.20.2<br/>temporal scaler · ADR-055]
+        KEDA[KEDA<br/>temporal scaler · ADR-055]
     end
     WC --> WD
     WD --> OW
@@ -913,7 +916,7 @@ flowchart LR
     WDC --> CW
     WC --> SOC
     SOC -- "replicas 1–3" --> CW
-    KEDA -- "DescribeTaskQueue stats :7233<br/>per build id" --> TC
+    KEDA -- "DescribeWorkerDeploymentVersion :7233<br/>per build id" --> TC
     KEDA -- "backlog metric" --> SO
     KEDA -- "backlog metric" --> SOC
     WC -- "set Current / Ramping" --> TC
@@ -940,7 +943,7 @@ Temporal is deployed via the **official `temporalio/helm-charts`** release. **[A
 
 - `numHistoryShards: 512`.
 - Persistence → `platform-db-rw.platform:5432` (`temporal` + `temporal_visibility`, `createDatabase: false` because the role has no CREATEDB) via **`platform-db-temporal-secret`**.
-- The `mop` namespace (retention 168h), created by the chart's namespace Job.
+- The `mop` and `peerdb` namespaces (retention 168h), created by the chart's namespace Job.
 - `web.enabled`, `admintools.enabled` and `server.metrics.serviceMonitor.enabled`.
 - `schema.useHelmHooks: false` and `server.config.namespaces.useHelmHooks: false`, because Flux does not reconcile Helm hooks.
 - Resources on every component.
@@ -949,23 +952,23 @@ The frontend Service keeps the name **`temporal-frontend`**, so `TEMPORAL_HOSTPO
 
 **`HelmRelease temporal-worker-controller-crds` → `temporal-worker-controller`** (ADR-054). Charts `0.34.0` (appVersion `1.15.0`) from `docker.io/temporalio`, pinned as OCIRepositories. The CRDs chart goes first via `dependsOn`.
 
-- The manager runs **one** replica. It is a single-writer controller with no HA requirement locally. The replica count does not follow from node count (the cluster has 4).
+- The manager runs **one** replica. It is a single-writer controller with no HA requirement locally.
 - `metrics.disableAuth: true` with `prometheus.enabled: true`. The chart renders a plain-HTTP metrics Service on :8080 and a ServiceMonitor, and VMAgent scrapes it, so the kube-rbac-proxy sidecar would guard a port a reader already reaches.
 - The optional `WorkerDeployment` webhook stays off. The CRD's own CEL rules already reject the mistakes that matter, and `make validate` never sees an admission webhook.
 - The always-on `WorkerResourceTemplate` webhook is why cert-manager is required. The chart issues that cert from its own namespaced self-signed `Issuer`, not from the `homelab-ca` root.
 - Since 2026-09-05 `workerResourceTemplate.allowedResources` also lists `ScaledObject` (`keda.sh`), which is both the webhook allow-list and the controller's RBAC.
 
-**`HelmRelease keda`** ([ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/)). Chart `2.20.2` in namespace `keda`, in its own Flux wave `keda-local` (after `controllers-local` + `monitoring-local`; `temporal-local` and `apps-local` depend on it).
+**`HelmRelease keda`** ([ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/)). Chart `2.21.2` in namespace `keda`, in its own Flux wave `keda-local` (after `controllers-local` + `monitoring-local`; `temporal-local` and `apps-local` depend on it).
 
 - There is one `WorkerResourceTemplate` per worker, `order-fulfillment-scaler` and `checkout-abandon-scaler`. Each embeds a `ScaledObject` (`minReplicaCount 1`, `maxReplicaCount 3`, `targetQueueSize 5`, `pollingInterval 15`, `cooldownPeriod 120`) with a `temporal` trigger against `temporal-frontend:7233`.
 - The controller renders one copy per running build id and injects `workerDeploymentName`, `workerDeploymentBuildId` and `namespace` wherever the template carries the `""` sentinel.
-- KEDA polls `DescribeWorkerDeploymentVersion` (stats on) for that version's backlog. This is the same per-version number the matching service also exposes as `approximate_backlog_count{worker_build_id,…}`.
+- KEDA polls `DescribeWorkerDeploymentVersion` (stats on) for that version's backlog. This is the same per-version number the matching service also exposes as `approximate_backlog_count{worker_version,…}`.
 - KEDA won because it ships its own external-metrics adapter and needs no relabeling to upstream's `temporal_approximate_backlog_count` / `temporal_worker_*` vocabulary (ADR-055 § Alternatives).
-- Kind audit (2026-09-05): 11 of 12 rows verified. ADR-055 Adoption stays Partial. See [Worker autoscaling](worker-autoscaling.md).
+- The Kind audit of 2026-09-05 verified 11 of 12 rows, on KEDA 2.20.2 and Worker Controller 1.9.0. [ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/) owns the current adoption status. See [Worker autoscaling](worker-autoscaling.md).
 
 **Retired operator.** Its HelmRelease, both CRs and its HelmRepository were kept as `*.yaml.bak` after the re-platform and deleted on 2026-10-02. Git history holds them (ADR-030). The `TemporalCluster`/`TemporalNamespace` CRDs and the cert-manager admission webhook are gone with the operator.
 
-**`platform-db`.** The consolidated CloudNativePG cluster (RFC-0018) hosts `temporal` + `temporal_visibility` alongside the `keycloak`, `user`, `review`, `notification` and `shipping` databases. 3-node HA. Barman backups at `s3://pg-backups-cnpg/platform-db/`.
+**`platform-db`.** The consolidated CloudNativePG cluster (RFC-0018) hosts `temporal` + `temporal_visibility` alongside the `keycloak`, `user`, `review`, `notification` and `shipping` databases and the PeerDB catalog. It has 3 instances for HA. Barman backups at `s3://pg-backups-cnpg/platform-db/`.
 
 **Edge and alerts.** The edge `HTTPRoute temporal-ui` has hostname `temporal.duynh.me`. The Kind gate's k6 saga suite reads the UI's JSON API through it ([k6](../reliability/k6.md)). `TemporalServerDown` and the service/persistence error-rate `PrometheusRule`s are applied by `temporal-config-local`, after the chart.
 
@@ -973,14 +976,14 @@ The frontend Service keeps the name **`temporal-frontend`**, so `TEMPORAL_HOSTPO
 
 - `controllers` holds the namespace only. There is no operator, and the cert-manager dependency retired with the webhook.
 - `databases → platform-db`.
-- A `temporal` Kustomization (`dependsOn` controllers, databases, monitoring, keda) runs before `apps`. It is health-checked on the `HelmRelease` + `temporal-frontend` Deployment. helm-controller waits for release resources, so Ready also means the `mop` namespace Job completed, which is the ordering guarantee `apps-local` needs.
-- The order worker `dependsOn` temporal.
+- A `temporal` Kustomization (`dependsOn` controllers, databases, monitoring, keda) runs before `apps`. It sets `wait: true`, so it is Ready only when every object it applies is Ready, the HelmReleases included. helm-controller waits for release resources, so Ready also means the namespace Job completed.
+- `temporal-config-local` (`dependsOn` `temporal-local`) registers the search attributes, and `apps-local`, which holds both workers, `dependsOn` it.
 
-Since ADR-054 that ordering is load-bearing in a second way: the worker **CRDs and manager ride inside `temporal-local`** precisely so `apps-local`'s existing `dependsOn` covers them before it applies any `WorkerDeployment`. The `healthChecks` list still names only `temporal` + `temporal-frontend`, so a Ready `temporal-local` does not by itself prove the controller is up. `wait: true` is what covers it.
+Since ADR-054 that ordering is load-bearing in a second way: the worker **CRDs and manager ride inside `temporal-local`** precisely so the `dependsOn` chain of `apps-local` covers them before it applies any `WorkerDeployment`. `wait: true` checks the controller's HelmRelease too. The manifest also carries a `healthChecks` list with two entries, but Flux ignores that list while `wait` is true.
 
 #### History sizing and persistence pools
 
-The manifest's historical sizing investigation (chart 1.7.0; no observation date recorded) measured History at 337m CPU against a 50m request and 363Mi RSS against a 512Mi limit while shard acquisition was still incomplete. Other services used 16 to 20Mi. The same investigation saw cgroup `sock_throttled` increase from 189 to 243 in 40 seconds without an OOM. Socket buffers also consume the memory budget. History therefore has a separate resource profile and no CPU limit. These are historical observations, not a fresh runtime test.
+The sizing investigation behind the current values (homelab #985, chart 1.7.0; no observation date recorded) measured History at 337m CPU against a 50m request and 363Mi RSS against a 512Mi limit while shard acquisition was still incomplete. Other services used 16 to 20Mi. The same investigation saw cgroup `sock_throttled` increase from 189 to 243 in 40 seconds without an OOM. Socket buffers also consume the memory budget. History therefore has a separate resource profile and no CPU limit. These are historical observations, not a fresh runtime test.
 
 All four server services share the persistence configuration and open pools for both datastores. `maxConns: 20` bounds that topology to 160 connections. `platform-db` has 197 usable slots shared with other clients. The investigation found only four History connections before explicit sizing and eight connections in `starting` state in one sample. `maxIdleConns: 10` retains warm capacity without reserving the entire ceiling. Recalculate it when scaling replicas or changing the database connection budget.
 
@@ -998,12 +1001,12 @@ Cold-start `relation "schema_version" does not exist` failures with `oom_kill 0`
 | Checkout session TTL | 30 min |
 | Signal resets before Continue-As-New | 500 |
 | Reconciler scan | 5-minute settle delay, 24 h window, 200-row batch cap |
-| Workers that run the reconciler judge | 1 |
+| Reconciler exclusivity | None. Every `order-worker` process runs the judge |
 | Worker replicas per version | 1 to 3 |
 | Temporal persistence pool | `maxConns: 20`, 160 connections for the topology |
 | `mop` namespace retention | 168h |
 | Restock on cancelling a committed reservation | None. inventory.v1 has no Return RPC, so the disposition is `RESTOCK_SKIPPED` |
-| Payment reconciliation | Detect-only v1 |
+| Payment reconciliation | Repairs only a missed capture; every other class of drift is detected and not repaired |
 | Span-scoped CPU profiles | None of the four Temporal identities has them |
 | platform-db DR replica cluster | Planned |
 
@@ -1012,7 +1015,7 @@ Cold-start `relation "schema_version" does not exist` failures with `oom_kill 0`
 - **Two-phase commit.** It needs XA participants and a blocking coordinator. See [Why 2PC does not fit this platform](#why-2pc-does-not-fit-this-platform).
 - **Transactional outbox, message-queue choreography, hand-rolled orchestration.** Rejected in [ADR-001](../decisions/adr/ADR-001-adopt-temporal-for-order-fulfillment/).
 - **A signal into the fulfillment saga for cancellation.** A completed saga cannot be signalled. See [ADR-033](../decisions/adr/ADR-033-order-status-cancellation/).
-- **The per-version backlog number that the matching service exposes as `approximate_backlog_count`.** KEDA won because it ships its own external-metrics adapter and needs no relabeling. See [ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/), § Alternatives.
+- **A HorizontalPodAutoscaler with prometheus-adapter on `approximate_backlog_count`.** KEDA won because it ships its own external-metrics adapter and needs no relabeling. See [ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/), § Alternatives.
 
 ## Related
 

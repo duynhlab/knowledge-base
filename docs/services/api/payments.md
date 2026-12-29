@@ -44,7 +44,7 @@ The service answers with four mechanisms: an explicit **payment FSM**
 (auth-early / capture-late, [ADR-009](../../decisions/adr/ADR-009-saga-authorize-early-capture-late/)),
 **idempotency everywhere** (`pkg/idempotency`, [ADR-010](../../decisions/adr/ADR-010-shared-idempotency-library/)),
 an **append-only double-entry ledger** ([ADR-007](../../decisions/adr/ADR-007-double-entry-payment-ledger/)),
-and **detect-only reconciliation** ([ADR-011](../../decisions/adr/ADR-011-detect-only-reconciliation/)/[ADR-012](../../decisions/adr/ADR-012-reconciliation-auto-heal/)).
+and **reconciliation** that reports drift and, on this platform, heals one class of it ([ADR-011](../../decisions/adr/ADR-011-detect-only-reconciliation/)/[ADR-012](../../decisions/adr/ADR-012-reconciliation-auto-heal/)).
 The provider is **mockpay** ([ADR-008](../../decisions/adr/ADR-008-mockpay-standalone-provider/)),
 a standalone process (the `mockpay` subcommand of the same binary) so webhooks,
 latency, and reconciliation stay honest against a process that can fail independently.
@@ -85,7 +85,7 @@ is the east-west fence ([api.md](../communication.md#security)).
 | `POST` | `/payment/v1/private/payments` | Signed-in user | Create and authorize a payment intent; requires `Idempotency-Key` |
 | `GET` | `/payment/v1/private/payments` | Signed-in user | List the caller's payments with pagination |
 | `GET` | `/payment/v1/private/payments/:id` | Signed-in user | Read one owner-scoped payment |
-| `POST` | `/payment/v1/public/payments/webhooks/mockpay` | Provider | Apply an HMAC-verified provider event |
+| `POST` | `/payment/v1/public/payments/webhooks/mockpay` | Provider | Verify, deduplicate and record a provider event; it changes no payment state |
 | `POST` | `/payment/v1/internal/payments/:id/refunds` | In-cluster operator | Create an idempotent partial or full refund |
 | `POST` | `/payment/v1/internal/payments/reconciliation/runs` | In-cluster operator | Run reconciliation |
 | `GET` | `/payment/v1/internal/payments/reconciliation/runs/:id` | In-cluster operator | Read a reconciliation report |
@@ -282,17 +282,19 @@ instead of learning about it from a customer complaint. The ledger proves the
 books are *internally consistent*; reconciliation proves they *match reality*.
 Drift sources: a **crash between the local commit and the provider confirm**
 (the ADR-007 internally-invisible window — the ledger balances against itself,
-so no local check can see it), a **lost webhook**, and a **lost capture
-response** (the provider committed, the response vanished, every retry failed).
+so no local check can see it) and a **lost capture response** (the provider
+committed, the response vanished, every retry failed). A lost webhook is not a
+source, because a webhook changes no payment state.
 
 ```mermaid
 flowchart LR
     subgraph payment-service
-        TICK["ticker (5 min)"] --> R["Reconciler<br/>detect-only"]
+        TICK["ticker (5 min)"] --> R["Reconciler<br/>detect, then heal one class"]
         API["internal API<br/>POST …/reconciliation/runs"] --> R
         LEASE[("advisory lease")] -.->|"single writer"| R
         R -->|"ListReconcilable<br/>(provider id, in window)"| DB[(payments)]
         R -->|"advance on completion"| WM[(reconciliation_watermark)]
+        R -->|"heal: authorized → captured<br/>(RECON_HEAL_ENABLED)"| DB
         R -->|"persist run + discrepancies"| RDB[(reconciliation_runs /<br/>reconciliation_discrepancies)]
         API2["GET …/reconciliation/runs/:id"] --> RDB
     end
@@ -326,7 +328,9 @@ that do not exist.
 
 **Payments in `processing` are excluded.** Their disagreement is not drift — it is
 a question the attempt log owns, with its own resolution path — and leaving them in
-re-reported the same mismatch on every run.
+re-reported the same mismatch on every run. The filter covers our side only: the
+provider still lists the charge, so a pass can report a parked payment as
+`missing_internal`.
 
 Only **one pass runs at a time, across processes**: a session-level advisory lease
 is taken before anything is written ([ADR-036](../../decisions/adr/ADR-036-single-writer-lease/)).
@@ -339,10 +343,10 @@ Each pairing inside the window is classified:
 
 | Class | Meaning | Typical cause |
 |---|---|---|
-| `missing_internal` | Provider has a charge we have no payment for | Should be impossible (payment row precedes the charge) → bug signal |
+| `missing_internal` | Provider has a charge we have no comparable payment for | A payment parked in `processing`; otherwise a bug signal, because the payment row precedes the charge |
 | `missing_provider` | We have a payment the provider never recorded | In-flight authorize, or a genuinely lost charge |
 | `amount_mismatch` | Both sides disagree on the amount | Data corruption / provider adjustment |
-| `status_mismatch` | Both sides disagree on the state | The ADR-007 crash window; a lost webhook |
+| `status_mismatch` | Both sides disagree on the state | The ADR-007 crash window; a lost capture response |
 
 When both amount and status differ, **amount wins** (one discrepancy per
 charge — fix the amount first; the next run catches residual status drift).
@@ -361,11 +365,14 @@ page with a hard 1M-transaction cap; a run's discrepancies commit **atomically**
 (`completed`/`failed`) on a detached context, so an aborted trigger or shutdown
 can't strand a row in `running`.
 
-**Heals?** Detect-only by default ([ADR-011](../../decisions/adr/ADR-011-detect-only-reconciliation/)).
-With `RECON_HEAL_ENABLED` (default off) it heals exactly one class — the
-lost-capture-response window (internal `authorized` vs provider `captured`)
-via an idempotent re-capture ([ADR-012](../../decisions/adr/ADR-012-reconciliation-auto-heal/));
-all other classes stay human-corrected: pull both sides (payment row + ledger
+**Heals?** Yes, one class. The code default is detect-only
+([ADR-011](../../decisions/adr/ADR-011-detect-only-reconciliation/)), but the cluster and
+local-stack both set `RECON_HEAL_ENABLED` to `true`. The reconciler then heals the
+lost-capture-response window (internal `authorized` vs provider `captured`). It
+moves our row to `captured` and posts the ledger entry, and it never calls the
+provider ([ADR-012](../../decisions/adr/ADR-012-reconciliation-auto-heal/)). The report is saved
+before the heal, and each discrepancy then records `healed`, `skipped` or
+`failed`. All other drift stays human-corrected: pull both sides (payment row + ledger
 entries vs the provider record), decide which is right, and correct via the
 normal APIs (refund endpoint, state transitions) — never by editing rows, so every correction leaves its own audit trail.
 
@@ -400,7 +407,7 @@ Read-only: refunds and recon triggers stay `internal`.
 | `GET` | `/payment/v1/protected/payments?status=` | Cross-customer list (FSM-vocabulary filter) |
 | `GET` | `/payment/v1/protected/payments/:id` | Case view: payment + **full attempt history** + append-only **ledger lineage summary** (`{payment, attempts, ledger}`) |
 | `GET` | `/payment/v1/protected/payments/attempts?status=open` | The doubt worklist: every attempt still `UNKNOWN` and unresolved, across customers, oldest first. `status` is required and `open` is the only accepted value (anything else is 400). Paginated total is the dashboard's count; the reconciler still owns resolving them |
-| `GET` | `/payment/v1/protected/payments/reconciliation/runs` | Run headers, newest first — the detect-only recon records' first reader |
+| `GET` | `/payment/v1/protected/payments/reconciliation/runs` | Run headers, newest first |
 | `GET` | `/payment/v1/protected/payments/reconciliation/runs/:id` | Run + its discrepancies (`{run, discrepancies}`) — the triage view |
 
 The pre-canonical `GET /payment/v1/protected/attempts/open` and
@@ -443,7 +450,7 @@ mockpay posts its events back to payment's signed webhook,
   `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (pkg v0.37.0 — empty derives
   `<issuer>/protocol/openid-connect/certs`), `GRPC_PORT`, `MOCKPAY_URL`, `MOCKPAY_WEBHOOK_SECRET`,
   `MOCKPAY_WEBHOOK_URL`, `AUTH_HOLD_TTL`, `IDEMPOTENCY_KEY_TTL`,
-  `IDEMPOTENCY_LOCK_TAKEOVER`, `RECON_HEAL_ENABLED`.
+  `IDEMPOTENCY_LOCK_TAKEOVER`, `RECON_HEAL_ENABLED` (code default `false`, set to `true` on the platform).
 - **Reconciliation API** (internal audience — never routed through the
   gateway: on the cluster the payment NetworkPolicy is the fence — the edge
   reaches `:8080` only, the order namespace alone reaches `:9090` — and in
@@ -539,11 +546,12 @@ Paths in [`duynhlab/payment-service`](https://github.com/duynhlab/payment-servic
 
 - [api.md](../communication.md) — shared HTTP/gRPC conventions (auth, error envelope, pagination, gRPC runtime)
 - [order.md](./order.md) · [temporal.md](../../workflows/temporal.md) — saga handoff and compensation
-- [workflows.md](../../workflows/registry.md) · [Service contracts](../README.md#service-contracts)
+- [workflows.md](../../workflows/registry.md) · [Service contracts](../contracts.md#service-contracts)
 - [RFC-0010](../../decisions/rfc/RFC-0010/) — full design; ADRs [007](../../decisions/adr/ADR-007-double-entry-payment-ledger/) ledger · [008](../../decisions/adr/ADR-008-mockpay-standalone-provider/) mockpay · [009](../../decisions/adr/ADR-009-saga-authorize-early-capture-late/) auth-early/capture-late · [010](../../decisions/adr/ADR-010-shared-idempotency-library/) idempotency · [011](../../decisions/adr/ADR-011-detect-only-reconciliation/) detect-only · [012](../../decisions/adr/ADR-012-reconciliation-auto-heal/) auto-heal
 
 ## Revision history
 
 | Date | Revision | Changes |
 |---|---|---|
+| 2026-12-29 | 1.1 | Reconciliation and webhook text corrected to the deployed behaviour. No contract change. |
 | 2026-12-25 | 1.0 | Sections renamed and ordered to the page standard. No contract change. |

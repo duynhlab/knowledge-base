@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The tracing design explains how request spans reach two storage paths."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Distributed tracing architecture
@@ -204,7 +204,6 @@ by ratio, downstream honours the parent.
 **Future Improvements:**
 
 - Adaptive sampling based on error rate
-- Head-based sampling in collector (probabilistic, on top of the edge decision)
 - Tail-based sampling for errors
 
 ## Why two backends?

@@ -58,9 +58,9 @@ is now the only source.
 **Live cluster:** the bootstrap Job cannot re-apply policies (root is revoked).
 Apply the updated policy by hand with an `infra-team` OIDC token
 (`bao login -method=oidc`, then `bao policy write eso-read <file>` —
-[ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)); the
-[generate-root ceremony](./add-secret-live-cluster.md) is the issuer-down
-fallback.
+[ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)). There is no other
+admin path: see
+[If the issuer or the edge is down](./add-secret-live-cluster.md#if-the-issuer-or-the-edge-is-down).
 
 ## Point both ExternalSecrets at the engine
 

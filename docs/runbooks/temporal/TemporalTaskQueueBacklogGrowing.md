@@ -5,7 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`approximate_backlog_count` — **Temporal server** gauge (matching service), scraped through the chart's ServiceMonitors"
 status: active
-dashboard: "Temporal → Server (panel \"Task-queue backlog (server view)\")"
+dashboard: "Observability → Temporal — Workflows & Activities (panel \"Task-queue backlog (server view)\")"
 local_stack: "present — the compose twin scrapes the server too, but nothing scales there"
 ---
 
@@ -87,12 +87,12 @@ rate(keda_scaler_detail_errors_total{scaler="temporalScaler"}[5m])
 
 ### Grafana
 
-- **Temporal → Server** — backlog and backlog age side by side: a growing age
+- **Observability → Temporal — Workflows & Activities**, row "Server" — backlog and backlog age side by side: a growing age
   with a flat count means the queue is starved of pollers, not flooded.
 - **Kubernetes → Workloads** — replicas of the versioned worker Deployments over
   the same window.
 
-- **Workflows / Async → KEDA — Worker Autoscaling** — what the scaler computed
+- **Kubernetes → KEDA — Worker Autoscaling** — what the scaler computed
   per version, what the HPA did, and KEDA's own errors; the first place to look
   when replicas do not follow the backlog.
 

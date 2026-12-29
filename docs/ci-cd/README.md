@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Follow a pull request through checks, build and promotion to a release."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # CI/CD

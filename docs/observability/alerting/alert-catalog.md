@@ -28,7 +28,8 @@ This page is the complete reference of every alerting rule deployed on the platf
 
 **272 hand-written alert rules are deployed**: 260 from `prometheusrules/**`
 and 12 Temporal rules in `configs/temporal/prometheusrule.yaml`. Derive the
-numbers from what Flux applies rather than incrementing them:
+numbers from what Flux applies rather than incrementing them. The script is in the
+documentation repository and reads the platform repository beside it, or at `$HOMELAB`:
 
 ```bash
 ./scripts/alert-catalog-counts.sh
@@ -347,7 +348,7 @@ The older `CNPGInactiveSlotRetainingWAL` cannot cover these slots: it waits for
 | CDCReplicationSlotRetentionHigh | warning | `cnpg_pg_replication_slots_pg_wal_lsn_diff` > 512 MiB | Half-way to slot invalidation | 5m | [CDC operations](../../databases/postgresql/cdc/operations.md#check-health) |
 | CDCReplicationSlotNearInvalidation | critical | same > 900 MiB | The next step is a full resync | 1m | [CDC operations](../../databases/postgresql/cdc/operations.md#check-health) |
 | CDCReplicationSlotMissing | warning | fewer than 3 CDC slots on product-db | A mirror was terminated or never created | 15m | [CDC operations](../../databases/postgresql/cdc/operations.md#recreate-a-mirror-that-stopped) |
-| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies (#1377) | 15m | [CDC operations](../../databases/postgresql/cdc/operations.md#check-the-old-primary-after-a-switchover) |
+| CDCStandbySlotsNotSynced | warning | a product-db standby holds fewer than 3 synced `peerflow_slot_*` copies (`cnpg_cdc_standby_slots_synced`, custom query) | A promotion of it would lose the mirrors; after a switchover the demoted primary keeps non-synced copies | 15m | [CDC operations](../../databases/postgresql/cdc/operations.md#check-the-old-primary-after-a-switchover) |
 | PeerDBMirrorNotRunning | warning | `peerdb_flow_status{flowStatus!="STATUS_RUNNING"}` | Mirror paused, resyncing or failed | 10m | [CDC operations](../../databases/postgresql/cdc/operations.md#recreate-a-mirror-that-stopped) |
 | PeerDBMetricsMissing | warning | `absent_over_time(peerdb_instance_status[10m])` | flow-worker or its export is down; mirror alerts blind | 5m | [CDC operations](../../databases/postgresql/cdc/operations.md#check-health) |
 | AnalyticsSourceStale | warning | `analytics_source_state_ratio{analytics_source_state="stale"}` | A source heartbeat is 120 to 300 s old | 1m | [Analytics recovery](../../databases/clickhouse/analytics/README.md#investigation-and-recovery) |
@@ -448,21 +449,26 @@ time to expiry and renewal, controller sync errors, work queues.
 Source: `prometheusrules/kyverno/alerts.yaml`. New on 2026-08-21. Kyverno had
 **no signals at all** before it: no scrape, no dashboard, no alert, no runbook.
 The values carried a top-level `metricsService` + `serviceMonitor` pair, which
-chart 3.8.2 does not define (each of the four controllers owns its own), so Helm
+the chart does not define (each of the four controllers owns its own), so Helm
 accepted them and ignored them. The cluster ran with zero ServiceMonitors while
 the manifest read as if metrics were solved.
 
-Every expression below was checked against live series before being written:
-`kyverno_info` from all four jobs, `kyverno_policy_results_total` at 324 series
+Every expression below was checked against live series on 2026-08-21, on the
+engine of that day: `kyverno_info` from all four jobs, `kyverno_policy_results_total` at 324 series
 with `rule_result` ∈ {pass 316, fail 1, skip 7}, and an admission-review p99 of
 **4.95 ms** on an idle cluster.
+
+**`KyvernoPolicyRuleErrors` cannot fire today.** Kyverno 1.20, the deployed engine,
+does not emit `kyverno_policy_results_total`. The replacement is
+`kyverno_validating_policy_results_total{result="error"}`, and the rule does not
+read it yet. The other three alerts read series that 1.20 still emits.
 
 | Alert | Sev | Metric & trigger | Impact | for | Runbook |
 |-------|-----|------------------|--------|-----|---------|
 | KyvernoControllerDown | critical | `up{job=~"kyverno-.*-metrics\|kyverno-svc-metrics"}==0` or `absent(kyverno_info)` | Admission can be **refused**, not only unpoliced: `disallow-default-namespace` denies, with `failurePolicy: Fail`. Background/reports/cleanup fail silently instead | 5m | [KyvernoControllerDown](../../runbooks/kyverno/KyvernoControllerDown.md) |
 | KyvernoAdmissionDenying | warning | `rate(kyverno_admission_requests_total{request_allowed="false"}[5m])>0` | Something cannot be created and its controller will retry forever; a Flux Kustomization stalls behind a message that names the dependency, never the denial | 10m | [KyvernoAdmissionDenying](../../runbooks/kyverno/KyvernoAdmissionDenying.md) |
 | KyvernoAdmissionLatencyHigh | warning | p99 `kyverno_admission_review_duration_seconds` > 1s | Kyverno is on the write path of every apply; past the webhook timeout this surfaces as Flux dry-run `InternalError`s and an API server returning `EOF` (never as a Kyverno alert) | 10m | [KyvernoAdmissionLatencyHigh](../../runbooks/kyverno/KyvernoAdmissionLatencyHigh.md) |
-| KyvernoPolicyRuleErrors *(arms when emitted: live `rule_result` set is {pass,fail,skip})* | warning | `rate(kyverno_policy_results_total{rule_result="error"}[10m])>0` | A rule returned no verdict. In `Audit` an `error` is indistinguishable from a compliant resource, so the policy protects nothing while appearing healthy | 10m | [KyvernoPolicyRuleErrors](../../runbooks/kyverno/KyvernoPolicyRuleErrors.md) |
+| KyvernoPolicyRuleErrors *(cannot fire: the metric is gone in Kyverno 1.20)* | warning | `rate(kyverno_policy_results_total{rule_result="error"}[10m])>0` | A policy returned no verdict. In `Audit` an `error` is indistinguishable from a compliant resource, so the policy protects nothing while appearing healthy | 10m | [KyvernoPolicyRuleErrors](../../runbooks/kyverno/KyvernoPolicyRuleErrors.md) |
 
 The threshold on the latency rule sits ~200× above the measured idle p99 on
 purpose: it is not a tuning alert, it is a "the platform is in trouble and
@@ -872,7 +878,9 @@ from the chart and `sloth/slo-alerts.yaml` (see the guard below). Detail:
   metric it never emits: no SLI series, no budget, no alert that could fire. Replaced by
   `grpc-availability` (99.9%, server faults only) and `reserve-latency`
   (`Reserve` p95 < 250 ms, RFC-0021 targets) on `rpc_server_call_duration_seconds`:
-  `InventoryGrpcHighErrorRate`, `InventoryReserveHighLatency`.
+  `InventoryGrpcHighErrorRate`, `InventoryReserveHighLatency`. The second one cannot fire
+  today: its query reads a histogram bucket that does not exist
+  ([service SLOs](../../reliability/slo/service-slos.md#limits)).
 - **keycloak joined 2026-08-20**: not a chart-rendered service (deployed from
   `kubernetes/infra/controllers/keycloak`), so its SLOs are hand-written too
   (`sloth/keycloak-login-slo.yaml`): `login-availability` (99.9%, login events with a

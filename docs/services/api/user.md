@@ -287,7 +287,7 @@ Paths in [`duynhlab/user-service`](https://github.com/duynhlab/user-service). Tr
 
 - [api.md](../communication.md) — shared HTTP conventions, auth model, error envelope, pagination
 - [workflows.md](../../workflows/registry.md) — Temporal registry (user: None)
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 - [microservices.md](../catalog.md) — feature matrix
 
 ## Revision history

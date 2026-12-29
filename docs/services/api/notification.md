@@ -261,7 +261,7 @@ Cluster gRPC address: `dns:///notification.notification.svc.cluster.local:9090`
   the old headless `notification-grpc` twin was removed). The gRPC port is
   unauthenticated by design and fenced by the namespace NetworkPolicy;
   east-west mTLS is **Planned** (see
-  [Service contracts](../README.md#service-contracts)).
+  [Service contracts](../contracts.md#service-contracts)).
 - **Key env:** `PORT` (8080), `GRPC_PORT` (9090), `DB_*` (`DB_PASSWORD_FILE`:
   mounted runtime Secret, read per new connection; on the cluster it replaces
   `DB_PASSWORD`, rotated by OpenBAO — the first service on this pattern,
@@ -320,7 +320,7 @@ Paths in [`duynhlab/notification-service`](https://github.com/duynhlab/notificat
 - [workflows.md](../../workflows/registry.md) — workflow registry
 - [temporal.md](../../workflows/temporal.md) — saga theory + as-built steps
 - [order.md](./order.md) — the orchestrator's contract
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 - [microservices.md](../catalog.md) — feature matrix
 
 ## Revision history

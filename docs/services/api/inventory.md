@@ -364,7 +364,7 @@ Transport peers call `logic/v1`; logic calls `core` only
 ## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, gRPC runtime model, versioning
-- [Service contracts](../README.md#service-contracts) — deployment rollup
+- [Service contracts](../contracts.md#service-contracts) — deployment rollup
 - [product.md](./product.md) — the predecessor `stock_quantity`/`ReserveStock` model, **removed** in RFC-0021 phase 4 (schema dropped by product migration `000006`)
 - [checkout.md](./checkout.md) · [order.md](./order.md) — the callers: checkout for availability, the order saga for reserve/commit/release
 - [RFC-0021](../../decisions/rfc/RFC-0021/) — inventory extraction program (supersedes [RFC-0003](../../decisions/rfc/RFC-0003/))

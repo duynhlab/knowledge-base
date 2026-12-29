@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How OpenBAO stores, unseals, authenticates and issues credentials on the platform, and which parts are deployed on local Kind or still planned."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # OpenBAO architecture
@@ -10,27 +10,29 @@ This page explains the OpenBAO internals for platform operators: storage and HA,
 
 ## Why it exists
 
-OpenBAO HA is the migration target that replaces HashiCorp Vault in dev mode.
+OpenBAO HA replaced HashiCorp Vault in dev mode as the secret store of the platform.
 
 **OpenBAO** is an open-source fork of HashiCorp Vault, created after the BSL license change in 2023. It is:
 
-- **Apache 2.0 licensed**: truly open-source, no enterprise licensing concerns
-- **API-compatible with Vault**: ESO, Kubernetes auth, all existing patterns carry over unchanged
-- **CNCF Sandbox project** under the OpenSSF
-- **Drop-in replacement**: rename `vault` CLI to `bao`, same REST API paths (`/v1/...`)
-- **Actively maintained**: the platform currently deploys OpenBAO 2.7.0 via the OpenBAO Helm chart (pinned at 0.30.8)
+- **MPL 2.0 licensed**: an OSI-approved open-source licence
+- **API-compatible with Vault** for what the platform uses: ESO connects through its Vault provider, and Kubernetes auth works the same way
+- **OpenSSF Sandbox project**: hosted by the Open Source Security Foundation, part of the Linux Foundation
+- **Familiar to Vault users**: the CLI is `bao` instead of `vault`, with the same REST API paths (`/v1/...`)
+- **Actively maintained**: the platform deploys OpenBAO 2.7.4 with the OpenBAO Helm chart, pinned at 0.30.9
 
 ### Migration from Vault dev mode
 
-| Problem | Vault Dev Mode | OpenBAO Production |
-|---------|---------------|-------------------|
-| Data persistence | ❌ In-memory, lost on restart | ✅ Raft PVC, survives reboots |
-| Unseal | ❌ Always unsealed with root token | ✅ Auto-unseal via KMS / Transit |
-| TLS | ❌ HTTP only | ✅ TLS everywhere |
-| High availability | ❌ Single node | ✅ 3-node Raft cluster |
-| Root token | ❌ Static `root` in Git | ✅ Revoked after init, operator access via OIDC |
-| DB credentials | ❌ Static `postgres/postgres` | ✅ Dynamic, TTL-based, per-service |
-| Multi-environment | ❌ One flat namespace | ✅ KV path prefixes: `secret/local/`, `secret/staging/`, `secret/prod/` (OSS has no namespaces) |
+The migration is finished: no Vault runs on the platform. The third column is the production target, and the last one is what local Kind runs today.
+
+| Problem | Vault dev mode | OpenBAO production target | OpenBAO on local Kind |
+|---------|---------------|-------------------|---|
+| Data persistence | ❌ In-memory, lost on restart | ✅ Raft PVC, survives reboots | Deployed |
+| Unseal | ❌ Always unsealed with root token | ✅ Auto-unseal via a cloud KMS | Deployed with the floci KMS emulator |
+| TLS | ❌ HTTP only | ✅ TLS everywhere | Planned: the listener is plain HTTP |
+| High availability | ❌ Single node | ✅ 3-node Raft cluster | Deployed |
+| Root token | ❌ Static `root` in Git | ✅ Revoked after init, operator access via OIDC | Deployed |
+| DB credentials | ❌ Static `postgres/postgres` | ✅ Dynamic, TTL-based, per-service | Partly: static roles rotate the ten runtime logins. Per-request credentials are planned |
+| Multi-environment | ❌ One flat namespace | ✅ KV path prefixes: `secret/local/`, `secret/staging/`, `secret/prod/` | Only `secret/local/` exists |
 | License | ❌ BSL (non-OSS) | ✅ Apache 2.0 |
 
 This table is the canonical **Vault → OpenBAO** comparison (the legacy
@@ -122,9 +124,11 @@ confidentiality.
 | Backend | Use it for | Homelab status |
 |---------|-----------|----------------|
 | Integrated Raft (recommended) | Built-in distributed storage, no external database. Three peers form a quorum. | Deployed: 3-node HA, 10Gi PVC per node |
-| Consul | HashiCorp service discovery and KV store. Less common with OpenBao. | Not used |
-| File | Single-node deployments only. No HA. | Not used |
-| PostgreSQL / MySQL | Database-backed storage. Availability follows that database. | Not used |
+| PostgreSQL | Database-backed storage with HA. Availability follows that database. | Not used |
+| PebbleDB | Single-node deployments only. No HA. | Not used |
+| In-memory | Development and tests. Nothing survives a restart. | Not used |
+
+Vault's Consul and MySQL backends are not in OpenBAO.
 
 ### Raft peers and quorum
 
@@ -137,7 +141,7 @@ sequenceDiagram
     participant Standby2 as openbao-2 (Standby)
     participant Raft as Raft Log (PVC)
 
-    Client->>Active: HTTP :8200 (TLS planned) — read/write request
+    Client->>Active: HTTP :8200 (TLS planned) — write request
     Active->>Raft: Append log entry
     Active->>Standby1: Replicate (port 8201)
     Active->>Standby2: Replicate (port 8201)
@@ -145,7 +149,7 @@ sequenceDiagram
     Standby2-->>Active: ACK
     Active-->>Client: Response
 
-    note over Standby1,Standby2: Reads forwarded to Active\nvia request forwarding (TLS)
+    note over Standby1,Standby2: A standby serves a read that needs no storage write.\nIt forwards everything else to the active node (mTLS, port 8201)
 
     note over Active: If Active crashes:
     Standby1->>Standby2: Leader election
@@ -171,10 +175,10 @@ flowchart LR
         kms --> env --> baoP["OpenBAO self-unseals<br/>on pod start"]
     end
 
-    subgraph shamir["Shamir + generate-root (break-glass) — historical default"]
+    subgraph recovery["Recovery key — authorization only"]
         sk["Recovery key (1 share)<br/>in openbao-init-keys"]
-        ops["Operator quorum"]
-        ops -->|"generate-root / unseal"| sk --> baoS["OpenBAO unsealed"]
+        sk -->|"authorizes"| baoS["root token generation<br/>unseal API after a manual seal"]
+        sk -.->|"cannot decrypt"| rk["root key"]
     end
 
     classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
@@ -185,8 +189,12 @@ flowchart LR
 
 On this platform OpenBAO no longer uses the Shamir + unsealer-CronJob path: pods
 **self-unseal at boot** via `seal "awskms"` pointed at the floci emulator
-(`alias/openbao-unseal`). Shamir survives only as the **recovery-key break-glass**
-(`bao operator generate-root`). Production swaps floci's `endpoint` for a real cloud KMS.
+(`alias/openbao-unseal`). Production swaps floci's `endpoint` for a real cloud KMS.
+
+Shamir's algorithm now only splits the **recovery key**. That key authorizes operations
+such as root token generation. It cannot decrypt the root key, so it cannot unseal
+OpenBAO when the KMS key is lost. A permanently lost KMS key means the cluster cannot
+be recovered, even from a Raft snapshot.
 
 ### The awskms seal is a plugin (OpenBAO 2.7+)
 
@@ -225,14 +233,16 @@ How it behaves, as measured on Kind on 2026-09-29:
 
 With auto-unseal, `operator init` issues **recovery keys** (break-glass) instead of
 Shamir unseal keys: the KMS wraps/unwraps the root key, so nodes self-unseal at boot.
-Recovery keys are still split with PGP so no single operator holds the full key:
+In production the recovery key is split into shares, and each share is encrypted with one
+operator's PGP key, so no single operator holds the full key. The first command below is
+the production target. Both initialize a new, empty cluster and are not for a running one:
 
 ```bash
 # Production: KMS auto-unseal, recovery key split across operators' PGP keys
 bao operator init \
   -recovery-shares=5 \
   -recovery-threshold=3 \
-  -pgp-keys="keybase:devops1,keybase:devops2,keybase:devops3,keybase:devops4,keybase:devops5" \
+  -recovery-pgp-keys="keybase:devops1,keybase:devops2,keybase:devops3,keybase:devops4,keybase:devops5" \
   -root-token-pgp-key="keybase:devops-lead"
 
 # Local Kind (this platform, floci awskms): single recovery key, stored in openbao-init-keys
@@ -241,7 +251,15 @@ bao operator init -recovery-shares=1 -recovery-threshold=1
 
 **Deployed here (RFC-0008 / ADR-024):** the bootstrap Job runs the local form above,
 configures OpenBAO, then **revokes the root token** (its copy in `openbao-init-keys`
-becomes inert). Day-2 admin uses `bao operator generate-root` from the recovery key.
+becomes inert). Day-2 admin uses the staff OIDC login with the `infra-team` policy.
+
+**Note:** The recovery key alone does not give access on this platform. Since OpenBAO 2.6
+`bao operator generate-root` calls an authenticated endpoint, and the older unauthenticated
+endpoints are disabled by default. The command answered `403 permission denied` on Kind on
+2026-08-07 (2.6.1) and 2026-08-25 (2.6.2), and the server config does not change those
+defaults. If the OIDC login is down, restore Keycloak and the edge first. The listener option
+that enables the older endpoints again is in
+[If the issuer or the edge is down](../runbooks/secrets/add-secret-live-cluster.md#if-the-issuer-or-the-edge-is-down).
 
 ### Provisioning the floci KMS alias
 
@@ -259,8 +277,7 @@ startup**, so the alias must already exist in floci, or every OpenBAO pod crashe
    If it instead lived in `secrets-local` (which `dependsOn: controllers-local`,
    `wait: true`) it could only run *after* the OpenBAO HR is Ready, which never happens
    without the alias → a hard deadlock on a clean boot. Co-located, the Job creates the
-   alias (~10s once floci is up) while OpenBAO crash-retries, so both converge in one
-   wave (on a clean `make down && make up`, OpenBAO then boots with **0 restarts**).
+   alias while OpenBAO crash-retries, so both converge in one wave.
    `controllers-local` `wait: true` is satisfied meanwhile because OpenBAO's readiness
    probe is deliberately permissive (`sealedcode=200&uninitcode=200` → a running-but-sealed
    pod counts Ready).
@@ -297,7 +314,7 @@ deploys today.
 | Userpass (`auth/userpass/`) | A small set of named users without an identity provider | Username and password stored in OpenBAO | Not used: OIDC covers human access |
 | Cert (`auth/cert/`) | Clients holding a TLS client certificate | Login with a certificate that chains to a trusted CA | Not used: needs the TLS listener, which is disabled (`tlsDisable: true`) |
 | JWT (`auth/jwt/`) | Workloads or CI with signed JWTs from a trusted issuer | Validates JWTs against an issuer. The `oidc` mount name is an alias of the same method. | Not used: the staff login uses `auth/oidc/` |
-| AWS, Azure, GCP | Workloads running on the matching cloud | Authenticate with the cloud provider's identity | Not used: the platform runs on Kind with no cloud identity |
+| AWS, Azure, GCP | Workloads running on the matching cloud | Authenticate with the cloud provider's identity. They are external plugins, not part of the OpenBAO binary. | Not used: the platform runs on Kind with no cloud identity |
 | Token (`auth/token/`) | Direct access and bootstrap | Simple, but the token itself is the credential, so it is the least secure option | Bootstrap only: the root token is revoked after init ([Sealing and unsealing](#sealing-and-unsealing)) |
 
 ```mermaid
@@ -342,7 +359,7 @@ sequenceDiagram
     participant K8s as Kubernetes API (TokenReview)
     participant BAO as OpenBAO
 
-    ESO->>ESO: Read own SA token\n/var/run/secrets/kubernetes.io/serviceaccount/token
+    ESO->>K8s: TokenRequest for ServiceAccount external-secrets\n(serviceAccountRef in the store)
     ESO->>BAO: POST /v1/auth/kubernetes/login\n{role: "eso-reader", jwt: "<SA token>"}
     BAO->>K8s: POST /apis/authentication.k8s.io/v1/tokenreviews\n{token: "<SA token>"}
     K8s-->>BAO: TokenReview response\n{authenticated: true, serviceaccount: "external-secrets"}
@@ -353,7 +370,7 @@ sequenceDiagram
     ESO->>K8s: Create/Update K8s Secret
 ```
 
-**Note:** Reviewer-JWT pitfall (commit `fb14349`): when configuring `auth/kubernetes/config`, **omit** `token_reviewer_jwt` and set `disable_local_ca_jwt=false`. OpenBAO will then call `TokenReview` using its own pod's auto-rotated SA token (long-lived projected token, refreshed by kubelet).
+**Note:** Reviewer-JWT pitfall: when configuring `auth/kubernetes/config`, **omit** `token_reviewer_jwt` and set `disable_local_ca_jwt=false`. OpenBAO will then call `TokenReview` using its own pod's auto-rotated SA token (long-lived projected token, refreshed by kubelet).
 
 If you instead pass `token_reviewer_jwt=@/var/run/secrets/.../token` from the bootstrap Job's pod, that token is bound by `BoundServiceAccountTokenVolume` to ~1 h. After it expires every login fails with `permission denied` and ESO breaks platform-wide. See [Reviewer JWT auth failure](../runbooks/secrets/reviewer-jwt-auth-failure.md) for the runtime recovery procedure.
 
@@ -362,10 +379,10 @@ If you instead pass `token_reviewer_jwt=@/var/run/secrets/.../token` from the bo
 One identity for every infra tool: the same staff-realm token model Grafana
 uses. The server-side discovery fetch reaches the PUBLIC issuer host through
 the in-cluster hairpin (CoreDNS rewrite → `edge` Service), trusted via the
-trust-manager `homelab-ca-bundle`, because OpenBAO's single
+CA of the live `homelab-ca` issuer (the `openbao-idp-trust` Certificate), because OpenBAO's single
 `oidc_discovery_url` must equal the token issuer and cannot split URLs the way
 Grafana does. Config is written by the `openbao-oidc-config` Job (the second
-[ADR-025] pattern-A configurator: k8s auth, no root token), one Flux wave
+ADR-025 pattern-A configurator: k8s auth, no root token), one Flux wave
 after the edge is serving.
 
 ```mermaid
@@ -378,7 +395,7 @@ sequenceDiagram
     Op->>BAO: UI: Method "OIDC" · CLI: bao login -method=oidc
     BAO->>KC: fetch .well-known/openid-configuration<br/>(https://id.duynh.me — CoreDNS hairpin → edge)
     BAO-->>Op: Redirect browser to authorization_endpoint
-    Op->>KC: Login duyne / password (staff realm)
+    Op->>KC: Log in with a staff account of the infra-team group
     KC-->>BAO: code → tokens (claims: groups=["infra-team"])
     BAO->>BAO: groups claim → external identity group infra-team<br/>(group-alias on the oidc mount)
     BAO-->>Op: token {policies: default + infra-team, ttl: 1h}
@@ -406,8 +423,9 @@ See the [KV v2 paths, keys and consumers](openbao-deployment.md#static-secrets-i
 **✅ Deployed: pattern-A static roles on both clusters** ([ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/) records the pattern choice, [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/) the one-writer rule; [RFC-0008](../decisions/rfc/RFC-0008/) the roadmap).
 The database secrets engine is **enabled** and rotates all ten service runtime
 logins: four on platform-db and six on product-db. Everything below describing
-*per-request dynamic* roles is still **planned**; migrators, `db_authz`, Temporal and
-Keycloak stay on KV v2 static credentials.
+*per-request dynamic* roles is still **planned**; migrators, `db_authz`, `vault_rotator`,
+Temporal, Keycloak, the PeerDB roles and the CDC heartbeat role stay on KV v2 static
+credentials.
 
 **What is deployed today.** The engine rotates the passwords of *fixed* PostgreSQL
 roles instead of minting per-request users:
@@ -441,7 +459,7 @@ roles instead of minting per-request users:
   no `DB_PASSWORD` env. The `DatabaseRole` has no `passwordSecret`, so OpenBAO is the
   only writer.
 - **Rotation window.** OpenBAO changes the password in PostgreSQL at once; a pod
-  sees it after the ESO refresh (≤ 15 s) plus the kubelet's Secret-volume sync (up to
+  sees it after the next ESO refresh (every 15 s) plus the kubelet's Secret-volume sync (up to
   its sync period, 1 m by default). Open connections are unaffected; a *new*
   connection inside that window fails authentication. Measured numbers live in the
   ADR-089 history.
@@ -477,7 +495,8 @@ flowchart LR
 
 The rest of this section is the **planned** end-state: the engine generating
 short-lived, unique PostgreSQL credentials on demand, so no static application
-passwords need exist.
+passwords need exist. ESO does not renew a lease. Each refresh requests a new
+credential, and the old one ends with its lease.
 
 #### Per-request dynamic credentials (planned)
 
@@ -489,7 +508,7 @@ sequenceDiagram
     participant PG as PostgreSQL (product-db)
     participant App as Application Pod
 
-    note over ESO,App: Every 1h refresh (before the lease expires)
+    note over ESO,App: Every refresh (interval shorter than the lease TTL)
 
     ESO->>BAO: GET /v1/database/creds/product-app-rw\n(using K8s auth token)
     BAO->>PG: CREATE ROLE "v-k8s-product-app-rw-1711584000"\nWITH LOGIN PASSWORD 'Xk9mN3pQ...'\nVALID UNTIL '2026-03-27T15:00:00Z'
@@ -567,7 +586,8 @@ DROP ROLE IF EXISTS "{{name}}";
 ## Database credential workflows
 
 **Current state.** No database password is in Git: migrator, `db_authz`,
-`vault_rotator`, Temporal and Keycloak passwords are random per cluster in KV v2,
+`vault_rotator`, Temporal, Keycloak, PeerDB and CDC heartbeat passwords are random per
+cluster in KV v2,
 and OpenBAO rotates all ten service runtime passwords through static roles
 ([Static roles and planned dynamic credentials](#static-roles-and-planned-dynamic-credentials)). Per-request dynamic application users ([Database users in the planned design](#database-users-in-the-planned-design), [Credential flow for CloudNativePG product-db](#credential-flow-for-cloudnativepg-product-db) runtime part, [Leases, renewal and revocation](#leases-renewal-and-revocation)) are
 still **planned**.
@@ -694,11 +714,12 @@ sequenceDiagram
 
 Every cluster now runs on **CloudNativePG**, so credentials follow the same
 pattern everywhere: runtime passwords come from the database engine's static
-roles, migrator, `db_authz`, `vault_rotator`, Temporal and Keycloak passwords from
-OpenBAO KV v2, all synced by ESO. Each service's runtime role and database are
+roles, and every other platform-managed login password comes from OpenBAO KV v2, all
+synced by ESO. Each service's runtime role and database are
 declared in its **RFC-0012 file** (`ExternalSecret`s + `DatabaseRole` + `Database`)
 that the operator applies; the owner and migrator roles come from the role catalog
-Job. There are no operator-generated credential secrets to reconcile against.
+Job. No service uses an operator-generated credential: CloudNativePG generates one only
+for `platform`, the owner of the neutral bootstrap database in `platform-db`.
 
 **Historical:** the retired Zalando operator managed its own K8s secrets
 (`{user}.{cluster}.credentials.postgresql.acid.zalan.do`). The former `auth-db`,
@@ -738,8 +759,8 @@ flowchart LR
 with no `caBundle` (`kubernetes/infra/configs/secrets/cluster-secret-store.yaml`, OpenBAO runs
 `tlsDisable: true` locally). The `https` + `caBundle` shape below is the
 [RFC-0020](../decisions/rfc/RFC-0020/) Slice 1 target (listener TLS from `homelab-ca`; RFC-0008 owns the rest of the hardening).
-Multi-env isolation is by **KV path prefix** (`secret/local/…`), not an OpenBAO namespace:
-OpenBAO (OSS) has no Enterprise-style namespaces feature.
+Multi-env isolation is by **KV path prefix** (`secret/local/…`). OpenBAO also supports
+namespaces, but the platform does not use them.
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -819,7 +840,7 @@ flowchart TD
 
 ## Policies
 
-Policies follow the principle of **least privilege**. No wildcard access in production.
+Policies follow the principle of **least privilege**. The one exception is `infra-team`, the administrator policy, which covers every path. `dev-team-rw`, `service-product` and `cicd-deploy` in the diagram are reference designs, not deployed policies.
 
 ### Policy hierarchy
 
@@ -835,15 +856,16 @@ flowchart TD
 
     subgraph service["Service Policies"]
         eso_read["eso-read\nRead secret/{data,metadata}/local/{databases,infra,services,auth}/*\nRead database/static-creds/svc-runtime (10)\nUsed by: ESO K8s auth role"]
-        svc_product["service-product\nRead database/creds/product-app-rw\nUsed by: product SA (future direct auth)"]
+        configurators["db-configurator · oidc-configurator\nWrite database/config + static-roles · auth/oidc + groups\nUsed by: the two kinds of configurator Job"]
+        svc_product["service-product (reference, not deployed)\nRead database/creds/product-app-rw\nUsed by: product SA (future direct auth)"]
     end
 
     subgraph cicd["CI/CD Policies"]
-        cicd_deploy["cicd-deploy\nWrite secret/local/cicd/*\nRead secret/local/infra/*\nNo database access\nUsed by: GitHub Actions AppRole"]
+        cicd_deploy["cicd-deploy (planned)\nWrite secret/local/cicd/*\nRead secret/local/infra/*\nNo database access\nUsed by: GitHub Actions AppRole"]
     end
 
     root_policy -.->|"revoked after bootstrap"| devops_admin
-    devops_admin & sre_ro & dev_rw & eso_read & svc_product & cicd_deploy
+    devops_admin & sre_ro & dev_rw & eso_read & configurators & svc_product & cicd_deploy
 ```
 
 ### Policy syntax example
@@ -897,7 +919,7 @@ path "database/creds/*-readonly" {
 
 ## KV path prefixes across environments
 
-OpenBAO OSS has **no namespaces** (that is an Enterprise feature, consistent with [ESO integration](#eso-integration)). Multiple environments share a single instance, isolated by **KV v2 path prefixes** under one `secret/` mount (`secret/{environment}/…`) plus scoped policies. A single ESO `ClusterSecretStore` (`openbao`) targets that mount.
+The platform isolates environments by **KV v2 path prefixes** under one `secret/` mount (`secret/{environment}/…`) plus scoped policies, not by OpenBAO namespaces. Only `secret/local/…` exists today. The design lets several environments share a single instance. A single ESO `ClusterSecretStore` (`openbao`) targets that mount.
 
 ```mermaid
 flowchart TD
@@ -922,13 +944,13 @@ flowchart TD
 
 ## Leases, renewal and revocation
 
-Every dynamic credential in OpenBAO has a **lease**, a time-bounded grant to the secret.
+Every dynamic credential in OpenBAO has a **lease**, a time-bounded grant to the secret. No dynamic role is deployed, so this section describes the planned design.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Issued : bao read database/creds/product-app-rw
     Issued --> Active : App uses credentials
-    Active --> Renewed : ESO renews each 1h refresh (before lease expiry)
+    Active --> Renewed : a client renews the lease (up to max TTL)
     Renewed --> Active : New TTL reset to 1h
     Active --> Expired : TTL elapsed (not renewed)
     Expired --> Revoked : OpenBAO auto-revokes
@@ -949,7 +971,7 @@ bao list sys/leases/lookup/database/creds/product-app-rw/
 # Inspect a specific lease
 bao lease lookup database/creds/product-app-rw/<lease-id>
 
-# Renew a lease manually (normally done by ESO)
+# Renew a lease manually (ESO does not renew leases, it requests a new credential)
 bao lease renew database/creds/product-app-rw/<lease-id>
 
 # Revoke a single lease (compromised credential)
@@ -964,14 +986,13 @@ bao lease revoke -prefix database/creds/product-app-rw/
 A custom password policy can enforce strength requirements for dynamically
 generated credentials. **Reference, not deployed:** no manifest writes
 `db-strong` and no role sets `password_policy`. Today the ten runtime static
-roles use OpenBAO's default generator (letters, digits, `-`).
+roles use OpenBAO's default policy: 20 characters from letters, digits and `-`.
 
-**Note:** Do not wire this policy (or any symbol set with `%`, `@`, `#`, `&`, `=`,
-`+`, `/`, `:` or a space) to a database role until every service builds
-its Postgres DSN with `url.UserPassword`. Nine services still paste the raw
-password into `postgresql://user:password@…`, so such a password corrupts
-the DSN. With pgx ≥ 5.11, malformed percent-encoding is a parse error, and
-the service cannot connect.
+**Note:** A symbol set with `%`, `@`, `#`, `&`, `=`, `+`, `/`, `:` or a space is safe
+only when every client escapes the password in its connection string. A raw password in
+`postgresql://user:password@…` corrupts the DSN. All ten services build theirs with
+`url.UserPassword`, which escapes it. Check any other client of the role before you set
+this policy.
 
 ```hcl
 # Policy: db-strong (reference only; not applied to any role)
@@ -1015,9 +1036,10 @@ audit "file" "to-stdout" {
 }
 ```
 
-- Every request and every response is one JSON line on stdout. Only the active
-  node writes (standbys ignore the stanza), so a line is never duplicated across
-  pods. Secret values and tokens are HMAC-ed before writing: a KV read shows
+- Every request and every response is one JSON line on stdout. The active node
+  creates the device from the stanza. A standby loads it from storage and records
+  the requests that it serves itself, so read the logs of all three pods. Secret
+  values and tokens are HMAC-ed before writing: a KV read shows
   `password: hmac-sha256:…`, never the value.
 - It is declared, not API-created. OpenBAO refuses API-created audit devices by
   default (`unsafe_allow_api_audit_creation = false`), and the root token is
@@ -1044,9 +1066,10 @@ audit "file" "to-stdout" {
 **Telemetry.** `telemetry { prometheus_retention_time = "12h" }` plus
 `unauthenticated_metrics_access` on the listener expose `vault_*` metrics at
 `/v1/sys/metrics?format=prometheus`; the chart's ServiceMonitor (enabled) lets
-vmagent scrape them (≈260 series names, `vault_core_*`, `vault_audit_*`,
+vmagent scrape them (`vault_core_*`, `vault_audit_*`,
 `vault_raft_*`, `vault_token_*`, …). The chart points the ServiceMonitor at the
-`openbao-active` Service, so the series describe the node that serves requests.
+`openbao-active` Service, so the series describe only the active node, not the
+reads that a standby serves.
 Retention must outlive `usage_gauge_period` (10m): the usage gauges
 (`vault_secret_kv_count`, `vault_token_count`, identity counts) are emitted once
 per period, and with a 30s retention they disappeared between scrapes, which left
@@ -1070,7 +1093,7 @@ populate. Three things stay blank, none of them a scrape fault:
 
 ### Planned phases
 
-The chart shows the phases of the migration from Vault dev mode to OpenBAO production.
+Historical: the chart shows the plan of 2026 for the move from Vault dev mode, with its planned dates. The platform runs OpenBAO, every ExternalSecret reads from it, staff log in with OIDC, and Vault is removed. Of phases 3 and 4, per-request dynamic credentials and the developer and data team workflows are not deployed.
 
 ```mermaid
 gantt
@@ -1113,7 +1136,8 @@ The full list of manifests and Helm sources is in the [deployment reference](ope
 | Item | Limit |
 |---|---|
 | Local listener | Kind uses plaintext HTTP. Listener TLS is planned in RFC-0020 Slice 1. |
-| Audit durability | Only the active node writes audit records to stdout. The local deployment has no durable `auditStorage`. |
+| Audit durability | Audit records go only to stdout. The local deployment has no durable `auditStorage`. |
+| Break-glass access | The recovery key cannot unseal OpenBAO, and `generate-root` answers 403 without a token ([Recovery keys at initialization](#recovery-keys-at-initialization)). |
 | Dynamic database credentials | The platform rotates ten static runtime roles. Per-request credentials and their leases are planned. |
 
 ## Related

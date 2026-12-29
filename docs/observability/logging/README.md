@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the platform's logs travel: application logs over OTLP, infrastructure logs through Vector, and edge access logs to ClickHouse only."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Logging
@@ -166,7 +166,7 @@ What this design does well at scale, and the upgrade path:
   protect the pipeline under bursts; at scale, size buffers up or switch to
   disk buffers.
 - **Storage sizing.** 7d / 20Gi suits a homelab; size production by
-  *ingest-rate × retention* (VictoriaLogs compresses well). Use tiered retention
+  *ingest-rate × retention*. Use tiered retention
   if needed.
 - **Horizontal scale-out when one node isn't enough.** Migrate **VLSingle →
   VictoriaLogs cluster** (`vlinsert` / `vlstorage` / `vlselect`): same LogsQL,
@@ -267,21 +267,20 @@ is a deliberate second store for long-retention SQL (`GROUP BY`, correlation ove
 |---|---|---|---|
 | Query language | LogsQL (full-text **and** structured) | LogQL | Lucene / KQL |
 | Index model | Columnar + bounded **streams** | Label index + chunks | Inverted index |
-| High-cardinality fields | Tolerant: put them in the message, not the stream | **Fragile**: high-cardinality labels degrade it | Tolerant but RAM/disk-heavy |
-| Resource footprint | Very low (single small binary) | Low–moderate | High (JVM, shards) |
-| Trace correlation | Native (`trace_id` ↔ VictoriaTraces) | Native | Plugin/manual |
-| Ops cost | Minimal | Moderate | High |
+| High-cardinality fields | Ordinary log fields; keep them out of the stream fields | Not as labels: [high-cardinality labels](https://grafana.com/docs/loki/latest/get-started/labels/cardinality/) create many small streams | Ordinary indexed fields |
+
+The [VictoriaLogs FAQ](https://docs.victoriametrics.com/victorialogs/faq/) compares it with Elasticsearch and Loki on RAM, disk and query speed. Those are the vendor's own figures: this platform has not measured the three side by side.
 
 #### Strengths / weaknesses
 
-**Strengths:** tiny resource footprint; tolerant of high-cardinality fields
+**Strengths:** high-cardinality fields are searchable without a label index
 (`trace_id` lives in the record, not in the stream index); LogsQL does
 both full-text and structured filtering; single-binary simplicity; native Grafana
 plugin and trace correlation; Elasticsearch-compatible ingest endpoint.
 
 **Weaknesses (honest):** **VLSingle is single-node**: no replication/HA, so it is
-homelab-grade as deployed; LogsQL is less widely known than LogQL/KQL; the
-community/ecosystem is smaller than Loki's or Elastic's; the 7d / 20Gi window is
+homelab-grade as deployed; LogsQL is specific to VictoriaLogs, so queries do not
+carry over from LogQL or KQL; the 7d / 20Gi window is
 small and **PVC fill is the practical limit**. The guard for it,
 `KubePersistentVolumeFillingUp`, is **inactive on Kind** (the local-path CSI
 reports no kubelet VolumeStats: [alert catalog](../alerting/alert-catalog.md)),

@@ -396,7 +396,7 @@ Paths in [`duynhlab/checkout-service`](https://github.com/duynhlab/checkout-serv
 - [RFC-0015](../../decisions/rfc/RFC-0015/) — full design record (alternatives, phases, exit criteria)
 - [ADR-020](../../decisions/adr/ADR-020-checkout-revalidation-policy/) · [ADR-021](../../decisions/adr/ADR-021-cart-grpc-read-surface/)
 - [api.md](../communication.md) — shared HTTP and gRPC conventions
-- [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../README.md#service-contracts)
+- [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../contracts.md#service-contracts)
 - [cart.md](./cart.md) · [product.md](./product.md) · [shipping.md](./shipping.md) · [order.md](./order.md) — dependency contracts
 - [microservices.md](../catalog.md) — feature matrix
 

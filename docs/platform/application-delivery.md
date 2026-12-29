@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How domain ResourceSets and per-service InputProviders deliver the services, and the template rules that keep a render from failing."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Application delivery
@@ -12,15 +12,15 @@ Services reach the cluster through the **Hybrid ResourceSet** architecture: doma
 
 Compared with a traditional GitOps approach (Kustomize + Helm), Flux Operator ResourceSets bring these improvements:
 
-- **No repetition.** A shared `resourcesTemplate` replaces 8-10 near-identical HelmRelease files. Standard updates (OTel endpoints, common labels) happen in one place per domain.
+- **No repetition.** One `resourcesTemplate` for each domain replaces a HelmRelease file for each service. A standard update (OTel endpoint, common labels) is one edit for each domain.
 - **Decoupled inputs.** Each service defines its own `ResourceSetInputProvider` (Static), so teams manage config independently without merge conflicts.
 - **Template logic.** Go templating gives `if/else` and `range` logic directly in manifests for complex requirements, for example caching for specific services only.
-- **Domain isolation.** Domain-scoped ResourceSets limit the blast radius of one failure to one domain: between 10% and 40% of the 10 backend services, depending on the domain (see [Scaling](#scaling)).
-- **Self-service onboarding.** A new microservice needs one small InputProvider file (~15 lines) with the correct domain label.
+- **Domain isolation.** Domain-scoped ResourceSets limit the blast radius of one failure to one domain, at most 4 of the 11 backend services (see [Scaling](#scaling)).
+- **Self-service onboarding.** A new microservice needs one small InputProvider file with the correct domain label, next to its namespace, database and network rules.
 
 ## How it works
 
-Each service has one `ResourceSetInputProvider` that carries a domain label. Each domain has one `ResourceSet` that selects the InputProviders of its domain by that label and renders a HelmRelease for each. The frontend and the back-office portal each have a standalone ResourceSet with inline inputs.
+Each service has one `ResourceSetInputProvider` that carries a domain label. Each domain has one `ResourceSet` that selects the InputProviders of its domain by that label and renders a HelmRelease for each, plus a second one for its request SLO unless the service sets `slo_disabled`. The frontend and the back-office portal each have a standalone ResourceSet with inline inputs.
 
 ```mermaid
 flowchart TD
@@ -35,6 +35,7 @@ flowchart TD
         inventoryIP["rsip-inventory<br/>domain: fulfillment"]
         notifIP["rsip-notification<br/>domain: comms"]
         shipIP["rsip-shipping<br/>domain: comms"]
+        analyticsIP["rsip-analytics<br/>domain: analytics"]
     end
 
     subgraph domains [Domain ResourceSets]
@@ -43,6 +44,7 @@ flowchart TD
         rsCheckout["rs-checkout"]
         rsFulfillment["rs-fulfillment"]
         rsComms["rs-comms"]
+        rsAnalytics["rs-analytics"]
     end
 
     subgraph standalone [Standalone ResourceSets - inline inputs]
@@ -51,13 +53,14 @@ flowchart TD
     end
 
     subgraph output [Generated Resources]
-        hrIdentity["NS + HR: user"]
-        hrCatalog["NS + HR: product, review"]
-        hrCheckout["NS + HR: cart, checkout, order, payment"]
-        hrFulfillment["NS + HR: inventory"]
-        hrComms["NS + HR: notification, shipping"]
-        hrFrontend["NS + HR: frontend"]
-        hrBackoffice["NS + HR: backoffice"]
+        hrIdentity["HR: user"]
+        hrCatalog["HR: product, review"]
+        hrCheckout["HR: cart, checkout, order, payment"]
+        hrFulfillment["HR: inventory"]
+        hrComms["HR: notification, shipping"]
+        hrAnalytics["HR: analytics"]
+        hrFrontend["HR: frontend"]
+        hrBackoffice["HR: admin-service"]
     end
 
     userIP -->|"label selector"| rsIdentity
@@ -70,12 +73,14 @@ flowchart TD
     inventoryIP -->|"label selector"| rsFulfillment
     notifIP -->|"label selector"| rsComms
     shipIP -->|"label selector"| rsComms
+    analyticsIP -->|"label selector"| rsAnalytics
 
     rsIdentity --> hrIdentity
     rsCatalog --> hrCatalog
     rsCheckout --> hrCheckout
     rsFulfillment --> hrFulfillment
     rsComms --> hrComms
+    rsAnalytics --> hrAnalytics
     rsFrontend --> hrFrontend
     rsBackoffice --> hrBackoffice
 ```
@@ -100,6 +105,7 @@ A **service domain** is the label `platform.duynhlab.dev/domain` on a service. I
 | checkout | `rs-checkout` | cart, checkout, order, payment | product-db (CNPG), purchase flow |
 | fulfillment | `rs-fulfillment` | inventory | product-db (CNPG) via PgDog, stock/availability boundary |
 | comms | `rs-comms` | notification, shipping | platform-db (CNPG), auxiliary services |
+| analytics | `rs-analytics` | analytics | Read model: ClickHouse serving views, no PostgreSQL, no gRPC (RFC-0030) |
 | frontend | `rs-frontend` | frontend | Standalone (React SPA, no DB) |
 | backoffice | `rs-backoffice` | admin-service | Standalone operator portal (React SPA, no DB); staff realm, own host |
 
@@ -111,7 +117,7 @@ Each InputProvider uses two labels for selector matching:
 metadata:
   labels:
     app.kubernetes.io/part-of: backend-services
-    platform.duynhlab.dev/domain: identity  # identity | catalog | checkout | fulfillment | comms
+    platform.duynhlab.dev/domain: identity  # identity | catalog | checkout | fulfillment | comms | analytics
 ```
 
 Each domain ResourceSet selects by domain:
@@ -142,7 +148,9 @@ Global defaults (registry URL, OTel endpoint, log level) are embedded as `index`
 
 ### One template in five files
 
-All 5 domain ResourceSets share the same `resourcesTemplate`. It is duplicated across 5 files. When you update the template, change all 5 domain files. This is the accepted tradeoff for blast radius isolation.
+The five PostgreSQL-backed domains (identity, catalog, checkout, fulfillment and comms) carry copies of one `resourcesTemplate`. The copies differ only in the optional variables that their services use. A change to the common part goes into all five files. This is the accepted tradeoff for blast radius isolation.
+
+`analytics-rs.yaml` has a shorter template of its own, with no database variables and no `migrate` init container. A change to telemetry, probes or the SLO release goes into that file too.
 
 ## Template contract
 
@@ -164,8 +172,8 @@ When to use which pattern:
 
 | Pattern | Use when |
 |---------|----------|
-| `inputs.name` | Key is **required** and present in every InputProvider (`name`, `namespace`, `db_host`, `db_runtime_secret`, `db_migrator_secret`, `pool_max`, `replicaCount`) |
-| `index inputs "key" \| default "val"` | Key is **optional** or only present in some InputProviders (`db_port`, `db_user`, `db_sslmode`, `cache_enabled`, `review_url`, `auth_url`) |
+| `inputs.name` | Key is **required** and present in every InputProvider (`name`, `namespace`, `image_tag`, `replicaCount`; in the PostgreSQL-backed domains also `db_host`, `db_migration_host`, `pool_max`) |
+| `index inputs "key" \| default "val"` | Key is **optional** or only present in some InputProviders (`db_port`, `db_sslmode`, `db_runtime_secret`, `db_ca_secret`, `cache_enabled`, `review_grpc_addr`) |
 
 ### String typing for env values
 
@@ -233,7 +241,7 @@ Pinned tags are the current default. The `ResourceSetInputProvider` of each serv
 
 ### Dynamic tags through OCIArtifactTag
 
-Dynamic tags are a future option. To enable automatic semver-based rollouts, define a `ResourceSetInputProvider` of type `OCIArtifactTag` per service and include its exported `tag` in the InputProvider of the service with the `Permute` input strategy.
+Dynamic tags are a future option. To enable automatic semver-based rollouts, define a `ResourceSetInputProvider` of type `OCIArtifactTag` per service and combine its exported `tag` with the InputProvider of the service through the `Permute` input strategy of the ResourceSet.
 
 | Choice | When |
 |---|---|
@@ -246,10 +254,10 @@ Dynamic tags are a future option. To enable automatic semver-based rollouts, def
 
 | Metric | Value |
 |--------|-------|
-| **Blast radius** | One domain: 10–40% of the 10 backend services. `rs-checkout` carries 4 of 10 (40%), a known concentration above the < 30% target (see [Operability targets](#operability-targets)) |
+| **Blast radius** | One domain: 1 to 4 of the 11 backend services. `rs-checkout` carries 4 of 11 (36%), a known concentration above the < 30% target (see [Operability targets](#operability-targets)) |
 | **Merge conflicts** | None (1 file per service) |
-| **Onboarding time** | < 5 min (create InputProvider + push) |
-| **Health granularity** | 1 check per domain (5 domains) + `rs-frontend` + `rs-backoffice` = 7 ResourceSet checks; `mockpay` is a standalone HelmRelease, and `order-worker` and `checkout-worker` are standalone `WorkerDeployment`s, all outside the ResourceSet checks |
+| **Onboarding** | One InputProvider file for a service whose namespace and database exist |
+| **Health granularity** | 1 check for each domain ResourceSet, plus `rs-frontend` and `rs-backoffice`: 8 ResourceSet checks; `mockpay` is a standalone HelmRelease, and `order-worker` and `checkout-worker` are standalone `WorkerDeployment`s, all outside the ResourceSet checks |
 | **Team autonomy** | Full (each service owns its InputProvider) |
 
 ### Beyond 50 services
@@ -286,7 +294,7 @@ kubectl describe resourceset <name> -n default | grep -A5 "Message:"
 #    "can't evaluate field X"       -> Check the chart value shape (Chart value shapes)
 
 # 4. Is the HelmRelease itself failing?
-flux get hr -A | grep False
+flux get helmreleases -A --status-selector ready=false
 
 # 5. Check generated HelmRelease values:
 kubectl get helmrelease <name> -n <ns> -o yaml | yq '.spec.values'
@@ -294,7 +302,7 @@ kubectl get helmrelease <name> -n <ns> -o yaml | yq '.spec.values'
 # 6. Check pod status:
 kubectl get pods -n <ns>
 kubectl describe pod <pod> -n <ns>
-kubectl logs <pod> -n <ns> -c init
+kubectl logs <pod> -n <ns> -c migrate   # the schema migration
 ```
 
 ### Kustomization failure
@@ -324,7 +332,8 @@ kubernetes/apps/
 │   ├── catalog-rs.yaml            # rs-catalog: product, review
 │   ├── checkout-rs.yaml           # rs-checkout: cart, checkout, order, payment
 │   ├── fulfillment-rs.yaml        # rs-fulfillment: inventory
-│   └── comms-rs.yaml              # rs-comms: notification, shipping
+│   ├── comms-rs.yaml              # rs-comms: notification, shipping
+│   └── analytics-rs.yaml          # rs-analytics: analytics
 ├── services/                      # Per-service InputProviders (Static)
 │   ├── user.yaml                  # labels: domain=identity
 │   ├── product.yaml               # labels: domain=catalog
@@ -335,7 +344,8 @@ kubernetes/apps/
 │   ├── payment.yaml               # labels: domain=checkout
 │   ├── inventory.yaml             # labels: domain=fulfillment
 │   ├── notification.yaml          # labels: domain=comms
-│   └── shipping.yaml              # labels: domain=comms
+│   ├── shipping.yaml              # labels: domain=comms
+│   └── analytics.yaml             # labels: domain=analytics
 ├── frontend-rs.yaml               # rs-frontend (standalone, inline inputs)
 ├── backoffice-rs.yaml             # rs-backoffice (standalone) — operator portal SPA
 ├── mockpay.yaml                   # standalone HelmRelease — mock payment provider (payment ns)
@@ -344,7 +354,7 @@ kubernetes/apps/
 │                                  # Controller creates one Deployment per build id (ADR-054)
 ├── checkout-worker.yaml           # standalone WorkerDeployment — checkout abandonment
 │                                  # worker (checkout ns), same lifecycle as order-worker (ADR-064)
-├── order-fulfillment-scaler.yaml  # WorkerResourceTemplate — one KEDA ScaledObject per order-worker
+├── order-fulfillment-scaler.yaml  # WorkerResourceTemplate — one KEDA ScaledObject per order-worker version
 └── checkout-abandon-scaler.yaml   # WorkerResourceTemplate — one per checkout-worker version (ADR-055)
 ```
 
@@ -361,9 +371,9 @@ kubernetes/apps/
 
 | Item | Limit |
 |---|---|
-| Blast radius of `rs-checkout` | It bundles cart, checkout, order and payment: 40% of the fleet in one domain, above the < 30% target. Splitting it is the lever if the target must hold. |
+| Blast radius of `rs-checkout` | It bundles cart, checkout, order and payment: 4 of the 11 backend services (36%) in one domain, above the < 30% target. Splitting it is the lever if the target must hold. |
 | `disallow-latest-tag` | Audit mode: a `:latest` tag is reported, not blocked. |
-| Copies of the `resourcesTemplate` | 5, one for each domain file. |
+| Copies of the `resourcesTemplate` | 5 near-identical copies, one for each PostgreSQL-backed domain, plus the separate analytics template. |
 
 ## Related
 

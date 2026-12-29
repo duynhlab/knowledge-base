@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the platform's two alerting layers work, and how a metric becomes an alert, a route and a notification."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Alerting strategy
@@ -288,11 +288,10 @@ Karma is the dedicated alert dashboard, reading directly from VMAlertmanager's A
 
 **Why Karma:**
 
-- Industry-standard Alertmanager dashboard used widely in production SRE teams
-- Reads VMAlertmanager API natively (zero config on AM side)
+- Reads the VMAlertmanager API directly, with no change on the Alertmanager side
 - Silence management from the UI (create/expire silences for maintenance windows)
 - Multi-instance aggregation (production HA Alertmanager support)
-- Alert history visualization (24h trend blocks for incident review)
+- Alert history (24 one-hour blocks), which needs an alert `source` link that Karma can query
 
 **Deployment:** Raw K8s manifest, listed under [Manifest locations](#manifest-locations).
 

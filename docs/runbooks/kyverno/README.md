@@ -10,7 +10,7 @@ alerts — the first signals Kyverno has ever had on this platform. Before
 2026-08-21 the admission webhook that sits on the write path of every apply had
 **no scrape, no dashboard, no alert and no runbook**, and the manifest read as if
 metrics were solved: `metricsService` and `serviceMonitor` were set at the top
-level of the Kyverno values, where chart 3.8.2 has no such keys. Helm accepted
+level of the Kyverno values, where the chart has no such keys. Helm accepted
 them and ignored them.
 
 | Quick facts | |
@@ -31,19 +31,24 @@ independently and only one of them can stop an apply:
 
 | Job | Controller | What breaks when it stops |
 |---|---|---|
-| `kyverno-svc-metrics` | admission | **Can refuse admission.** `disallow-default-namespace` is `Enforce` + `failurePolicy: Fail` |
-| `kyverno-background-controller-metrics` | background | `generate` rules stop — `default-deny-networkpolicy` no longer seeds new namespaces. Silent until a namespace is created |
-| `kyverno-reports-controller-metrics` | reports | PolicyReports go stale. Findings stop updating, which looks like compliance |
+| `kyverno-svc-metrics` | admission | **Can refuse admission.** `disallow-default-namespace` is `[Deny]` + `failurePolicy: Fail` |
+| `kyverno-background-controller-metrics` | background | Generating policies stop — `default-deny-networkpolicy` no longer seeds new namespaces. Silent until a namespace is created |
+| `kyverno-reports-controller-metrics` | reports | The background scan stops and PolicyReports go stale. Findings stop updating, which looks like compliance |
 | `kyverno-cleanup-controller-metrics` | cleanup | `cleanup-completed-pods` stops; finished Pods accumulate |
 
 ## Domain specifics
 
-- **An `error` is not a verdict.** Four of the five validate policies run in
-  `Audit`, where a `fail` is a report entry — and so is an `error`. On a
-  dashboard the two are not distinguishable from a compliant resource unless you
-  split by `rule_result`. This is why
+- **An `error` is not a verdict.** Every validating policy but
+  `disallow-default-namespace` runs in `Audit`, where a `fail` is a report entry —
+  and so is an `error`. On a dashboard the two are not distinguishable from a
+  compliant resource unless you split by `result`. This is why
   [KyvernoPolicyRuleErrors](./KyvernoPolicyRuleErrors.md) exists as its own
-  alert rather than being folded into a failure-rate rule.
+  alert rather than being folded into a failure-rate rule. That alert cannot fire
+  today: it reads a metric that Kyverno 1.20 removed.
+- **Each policy kind has its own metrics.** Kyverno 1.20 emits
+  `kyverno_validating_policy_results_total` and
+  `kyverno_generating_policy_results_total`, with the label `result`. The older
+  `kyverno_policy_results_total` and its label `rule_result` are gone.
 - **Kyverno is usually the symptom, not the cause.** It sits on the write path,
   so platform-level slowness reaches an operator as webhook timeouts, Flux
   dry-run `InternalError`s, and a chain of `dependency ... is not ready`
@@ -67,4 +72,4 @@ independently and only one of them can stop an apply:
 | KyvernoControllerDown | [KyvernoControllerDown](./KyvernoControllerDown.md) | Which controller is gone, and can applies still land? |
 | KyvernoAdmissionDenying | [KyvernoAdmissionDenying](./KyvernoAdmissionDenying.md) | What is being refused, and is the refusal correct? |
 | KyvernoAdmissionLatencyHigh | [KyvernoAdmissionLatencyHigh](./KyvernoAdmissionLatencyHigh.md) | Is Kyverno slow, or waiting on something slower? |
-| KyvernoPolicyRuleErrors | [KyvernoPolicyRuleErrors](./KyvernoPolicyRuleErrors.md) | Which rule stopped deciding, and what is now unprotected? |
+| KyvernoPolicyRuleErrors | [KyvernoPolicyRuleErrors](./KyvernoPolicyRuleErrors.md) | Which policy stopped deciding, and what is now unprotected? The alert cannot fire today |

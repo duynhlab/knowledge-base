@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The Grafana page covers data sources and dashboards for metrics, logs, traces and profiles."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Grafana
@@ -162,7 +162,7 @@ Kind). The `GrafanaDashboard` carries no `Ready` condition, so `monitoring-local
 VictoriaMetrics, Cache, Secrets) keep a title. The Flux boards use `folderRef`, to a folder
 tree the operator owns.
 
-**On Kind the operator creates but cannot update.** The detail is in [Limits](#limits).
+A changed board or datasource updates in place on a running cluster. This was checked on Kind on 2026-10-29 with operator 5.25.0 and Grafana 13.2.3.
 
 ### Alerting UI
 
@@ -171,7 +171,7 @@ Grafana's **Alerting > Alert rules** page shows two types of rules:
 1. **Grafana-managed rules**: created in Grafana UI, stored in Grafana DB
 2. **Data source-managed rules (read-only)**: fetched from external systems via `/api/v1/rules`
 
-On the platform, **rule evaluation** is always **VMAlert** (from `PrometheusRule` / VMRule in GitOps). Grafana lists those rules as read-only through the `VictoriaMetrics (Prometheus)` datasource, which has type `prometheus` and `manageAlerts: true`. The default **`victoriametrics-metrics-datasource`** serves queries and does not take part in that list.
+On the platform, **rule evaluation** is always **VMAlert** (from `PrometheusRule` / VMRule in GitOps). Grafana lists those rules as read-only, and only through the `VictoriaMetrics (Prometheus)` datasource, which has type `prometheus` and `manageAlerts: true`. The default **`victoriametrics-metrics-datasource`** serves queries and does not take part in that list.
 
 See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-and-datasource-types)** for why the type matters, and for the views that do not depend on Grafana (VMAlert UI, Karma, `kubectl`, API).
 
@@ -203,7 +203,7 @@ See **[Grafana Alerting and datasource types](datasources.md#grafana-alerting-an
 
 | Item | Limit |
 |---|---|
-| GrafanaManifest updates on Kind | **On Kind the operator creates but cannot update.** Since 2026-10-16 every GrafanaManifest re-apply reports `ApplyFailed: not allowed to update resource`, and datasource and alert-rule-group updates get 403 (#1273, cause still open). A fresh `make up` looks green because the first create works, so a bumped `grafana-dashboards-as-code-oci` does not land on a running cluster. Verify a dashboard change on a fresh bring-up, or under a new uid. |
+| Readiness of the classic boards | `GrafanaDashboard` has no `Ready` condition, so a green `monitoring-local` does not prove that those boards loaded. |
 
 ## Related
 

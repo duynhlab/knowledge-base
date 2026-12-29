@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Trace an order through Temporal and determine whether the right worker queue is scaling."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Temporal & KEDA

@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Find reconciliation targets, image pins, source paths and integrations for the example platform."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Delivery reference

@@ -16,15 +16,17 @@ does and why it is configured as it is: see [MCP servers](mcp-servers.md).
 ## Before you start
 
 - The MCP servers are deployed. They have not been since 2026-08-21:
-  [MCP servers](mcp-servers.md) names the three lines to uncomment.
+  [MCP servers](mcp-servers.md) lists the four edits that turn them on again.
+- Your client trusts the `homelab-ca` certificate, which signs the edge
+  certificate on local Kind.
 - Your client address is inside the allowed CIDRs of the admin CIDR fence. Any
   other address gets 403.
 
 ## Steps
 
 1. Provision the hostnames. This command writes the managed `/etc/hosts` block
-   on your own machine. It provisions all four MCP hostnames alongside the
-   other `*.duynh.me` entries.
+   on your own machine. The script leaves the four MCP hostnames out while the
+   servers are off, so add them to its `HOSTS` list first.
 
    ```bash
    sudo scripts/setup-hosts.sh
@@ -32,9 +34,9 @@ does and why it is configured as it is: see [MCP servers](mcp-servers.md).
 
 2. Add the four servers to your client. Use the section for your client:
    [Crush](#crush), [VS Code or Cursor](#vs-code-or-cursor) or
-   [Claude Desktop](#claude-desktop). The configurations use `http://` URLs:
-   the gateway's `https-redirect` route answers 301, and the client follows to
-   the `https` listener.
+   [Claude Desktop](#claude-desktop). The configurations use `https://` URLs.
+   The gateway answers plain `http://` with a 301, and a client may replay the
+   redirected POST as a GET, which is not a valid MCP request.
 
 3. Confirm that the client lists the servers. In Crush, run `/info`. All four
    servers should show `connected (N tools, 0 resources)`.
@@ -43,7 +45,8 @@ does and why it is configured as it is: see [MCP servers](mcp-servers.md).
 
 Crush is a CLI agent and the primary client. The `.crush.json` file at the root
 of the platform repository is committed and points at the gateway hostnames.
-Crush picks it up automatically in that project:
+Crush picks it up automatically in that project. The committed URLs start with
+`http://`: change them to `https://`, as here, before you use the file:
 
 ```json
 {
@@ -51,30 +54,31 @@ Crush picks it up automatically in that project:
   "mcp": {
     "victoria-metrics": {
       "type": "http",
-      "url": "http://vm-mcp.duynh.me/mcp",
+      "url": "https://vm-mcp.duynh.me/mcp",
       "timeout": 30
     },
     "victoria-logs": {
       "type": "http",
-      "url": "http://vl-mcp.duynh.me/mcp",
+      "url": "https://vl-mcp.duynh.me/mcp",
       "timeout": 30
     },
     "flux-operator": {
       "type": "http",
-      "url": "http://flux-mcp.duynh.me/mcp",
+      "url": "https://flux-mcp.duynh.me/mcp",
       "timeout": 30
     },
     "grafana": {
       "type": "http",
-      "url": "http://grafana-mcp.duynh.me/mcp",
+      "url": "https://grafana-mcp.duynh.me/mcp",
       "timeout": 30
     }
   }
 }
 ```
 
-Project-local config merges with `~/.local/share/crush/crush.json`, so globally
-configured MCPs remain available.
+Crush merges the project file with the global configuration in
+`~/.config/crush/`, so globally configured MCPs remain available. The JSON
+format still works, but upstream has deprecated it in favour of `crushrc`.
 
 Usage examples:
 
@@ -82,50 +86,81 @@ Usage examples:
 # Metrics
 > "Show me top 10 metrics by cardinality"
 > "List all active alerts and their severity"
-> "Explain this query: rate(http_requests_total{namespace='auth'}[5m])"
+> "Explain this query: rate(http_server_request_duration_seconds_count[5m])"
 
 # Logs
-> "Show me error logs from the auth namespace in the last hour"
+> "Show me error logs from the checkout namespace in the last hour"
 > "Search logs for 'connection refused' across all namespaces"
 
 # Flux
 > "Show me all failed HelmReleases"
-> "Reconcile the infrastructure-local Kustomization"
+> "Reconcile the controllers-local Kustomization"
 ```
 
 ## VS Code or Cursor
 
-Add this to `.vscode/settings.json` or to the Cursor settings. The hostnames
-are the same:
-
-```json
-{
-  "mcp": {
-    "servers": {
-      "victoria-metrics": { "type": "http", "url": "http://vm-mcp.duynh.me/mcp" },
-      "victoria-logs": { "type": "http", "url": "http://vl-mcp.duynh.me/mcp" },
-      "flux-operator": { "type": "http", "url": "http://flux-mcp.duynh.me/mcp" },
-      "grafana": { "type": "http", "url": "http://grafana-mcp.duynh.me/mcp" }
-    }
-  },
-  "chat.mcp.enabled": true
-}
-```
-
-For VS Code, enable **Agent mode** in GitHub Copilot Chat to access MCP tools.
-
-## Claude Desktop
-
-Add this to `~/Library/Application Support/Claude/claude_desktop_config.json`
-(macOS) or `~/.config/claude/claude_desktop_config.json` (Linux):
+For VS Code, add this to `.mcp.json` at the workspace root:
 
 ```json
 {
   "mcpServers": {
-    "victoria-metrics": { "type": "http", "url": "http://vm-mcp.duynh.me/mcp" },
-    "victoria-logs": { "type": "http", "url": "http://vl-mcp.duynh.me/mcp" },
-    "flux-operator": { "type": "http", "url": "http://flux-mcp.duynh.me/mcp" },
-    "grafana": { "type": "http", "url": "http://grafana-mcp.duynh.me/mcp" }
+    "victoria-metrics": { "type": "http", "url": "https://vm-mcp.duynh.me/mcp" },
+    "victoria-logs": { "type": "http", "url": "https://vl-mcp.duynh.me/mcp" },
+    "flux-operator": { "type": "http", "url": "https://flux-mcp.duynh.me/mcp" },
+    "grafana": { "type": "http", "url": "https://grafana-mcp.duynh.me/mcp" }
+  }
+}
+```
+
+Then use **Agent mode** in GitHub Copilot Chat to access the MCP tools.
+
+For Cursor, add this to `.cursor/mcp.json` in the project, or to
+`~/.cursor/mcp.json` for every project:
+
+```json
+{
+  "mcpServers": {
+    "victoria-metrics": { "url": "https://vm-mcp.duynh.me/mcp" },
+    "victoria-logs": { "url": "https://vl-mcp.duynh.me/mcp" },
+    "flux-operator": { "url": "https://flux-mcp.duynh.me/mcp" },
+    "grafana": { "url": "https://grafana-mcp.duynh.me/mcp" }
+  }
+}
+```
+
+## Claude Desktop
+
+`claude_desktop_config.json` starts local servers only. A remote connector does
+not help here: it connects from Anthropic's cloud, which cannot reach a
+`*.duynh.me` name that resolves to your own machine. Run the `mcp-remote` bridge
+as a local server instead. It needs Node.js, and `NODE_EXTRA_CA_CERTS` points at
+your copy of the CA certificate. The file is
+`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and
+`~/.config/Claude/claude_desktop_config.json` on Linux:
+
+```json
+{
+  "mcpServers": {
+    "victoria-metrics": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://vm-mcp.duynh.me/mcp"],
+      "env": { "NODE_EXTRA_CA_CERTS": "/path/to/homelab-ca.crt" }
+    },
+    "victoria-logs": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://vl-mcp.duynh.me/mcp"],
+      "env": { "NODE_EXTRA_CA_CERTS": "/path/to/homelab-ca.crt" }
+    },
+    "flux-operator": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://flux-mcp.duynh.me/mcp"],
+      "env": { "NODE_EXTRA_CA_CERTS": "/path/to/homelab-ca.crt" }
+    },
+    "grafana": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://grafana-mcp.duynh.me/mcp"],
+      "env": { "NODE_EXTRA_CA_CERTS": "/path/to/homelab-ca.crt" }
+    }
   }
 }
 ```
@@ -144,7 +179,8 @@ kubectl port-forward -n monitoring svc/grafana-mcp 18000:8000 &
 ```
 
 Then point clients at `http://localhost:18080/mcp` and so on. The flux MCP
-NetworkPolicy only allows ingress from the `envoy-gateway` namespace.
+NetworkPolicy only allows ingress from the `envoy-gateway` and `flux-system`
+namespaces.
 `kubectl port-forward` still works because it tunnels through the kubelet, not
 pod-network ingress.
 
@@ -191,12 +227,12 @@ replica returns **429** with `X-RateLimit-*` headers.
 |---|---|
 | VictoriaMetrics MCP | "Show me the top 10 metrics by cardinality" |
 | VictoriaMetrics MCP | "List all active alerts" |
-| VictoriaMetrics MCP | "Explain this query: `rate(http_requests_total[5m])`" |
-| VictoriaLogs MCP | "Show me recent error logs from the auth namespace" |
+| VictoriaMetrics MCP | "Explain this query: `rate(http_server_request_duration_seconds_count[5m])`" |
+| VictoriaLogs MCP | "Show me recent error logs from the checkout namespace" |
 | VictoriaLogs MCP | "What log streams are available?" |
 | Flux Operator MCP | "What version of Flux is running?" |
 | Flux Operator MCP | "Are there any failed Kustomizations?" |
-| Flux Operator MCP | "Reconcile the infrastructure-local Kustomization" |
+| Flux Operator MCP | "Reconcile the controllers-local Kustomization" |
 | Grafana MCP | "List the provisioned datasources" |
 | Grafana MCP | "Which dashboard panel shows checkout error rate, and what query does it use?" |
 | Grafana MCP | "Try to create a dashboard" |
@@ -223,8 +259,8 @@ kubectl get helmrelease -n monitoring victoria-metrics-mcp victoria-logs-mcp gra
 kubectl get helmrelease -n flux-system flux-operator-mcp
 
 # Pods
-kubectl get pods -n monitoring -l app.kubernetes.io/name=victoria-metrics-mcp
-kubectl get pods -n monitoring -l app.kubernetes.io/name=victoria-logs-mcp
+kubectl get pods -n monitoring -l app.kubernetes.io/name=vmm
+kubectl get pods -n monitoring -l app.kubernetes.io/name=vlm
 kubectl get pods -n monitoring -l app.kubernetes.io/name=grafana-mcp
 kubectl get pods -n flux-system -l app.kubernetes.io/name=flux-operator-mcp
 
@@ -278,8 +314,8 @@ CR, or delete the CR and let it be recreated.
 ### Flux MCP permission or network errors
 
 - RBAC: `kubectl get clusterrolebinding | grep flux-operator-mcp`
-- NetworkPolicy: pod-network ingress is limited to the `envoy-gateway`
-  namespace. Test through the hostname or a port-forward, not from an arbitrary
+- NetworkPolicy: pod-network ingress is limited to the `envoy-gateway` and
+  `flux-system` namespaces. Test through the hostname or a port-forward, not from an arbitrary
   pod.
 
 ## Related
@@ -290,4 +326,6 @@ CR, or delete the CR and let it be recreated.
 
 ### External references
 
-- [Crush MCP Config Docs](https://charm.land/crush) (see MCP Servers section)
+- [Crush MCP configuration](https://crush.charm.land/integrations/mcps)
+- [VS Code MCP configuration](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration)
+- [Claude Desktop local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers)

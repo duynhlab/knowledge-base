@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "A service's reliability target determines how much failure its error budget allows."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Error budget policy
@@ -55,15 +55,17 @@ Time until error budget is fully consumed:
 time_to_exhaustion = remaining_budget / (burn_rate * target_error_rate)
 ```
 
+The remaining budget is a duration, and so is the result. With the full 3.6 hours of a 99.5% target and a burn rate of 14.4: `3.6 h / (14.4 * 0.005) = 50 h`, about 2 days.
+
 ## Deployment gates
 
-Deployment decisions based on error budget:
+Deployment decisions follow the remaining budget. People apply these gates: no pipeline reads the budget or blocks a deployment. The examples use the 3.6 hours of a 99.5% target.
 
 | Budget | Status | Actions | Example |
 |---|---|---|---|
 | > 50% | ✅ Healthy | Normal deployments allowed. Feature development continues. No restrictions. | 60% budget remaining = 2.16 hours/month |
 | 20-50% | ⚠️ Warning | Deployments require approval. Review recent changes. Monitor closely. Consider pausing risky features. | 30% budget remaining = 1.08 hours/month |
-| < 20% | 🔴 Critical | Deployments paused. Focus on stability. Investigate root causes. Fix existing issues first. | 15% budget remaining = 32.4 minutes/month |
+| 10-20% | 🔴 Critical | Deployments paused. Focus on stability. Investigate root causes. Fix existing issues first. | 15% budget remaining = 32.4 minutes/month |
 | < 10% | 🚨 Emergency | All deployments blocked. Emergency response mode. Immediate investigation. Rollback if needed. | 5% budget remaining = 10.8 minutes/month |
 
 ## Budget tracking
@@ -74,10 +76,10 @@ Query error budget remaining:
 
 ```promql
 # Error budget remaining (0-1 scale)
-slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"}
+slo:period_error_budget_remaining:ratio{sloth_service="user", sloth_slo="availability"}
 
 # Error budget remaining (percentage)
-slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"} * 100
+slo:period_error_budget_remaining:ratio{sloth_service="user", sloth_slo="availability"} * 100
 ```
 
 ### Burn rate monitoring
@@ -86,7 +88,7 @@ Query burn rate:
 
 ```promql
 # Current burn rate
-slo:current_burn_rate:ratio{sloth_service="auth", sloth_slo="availability"}
+slo:current_burn_rate:ratio{sloth_service="user", sloth_slo="availability"}
 ```
 
 ## Budget consumption by team
@@ -97,10 +99,10 @@ Track budget consumption by team/service:
 
 ```promql
 # Budget consumed by service
-1 - slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"}
+1 - slo:period_error_budget_remaining:ratio{sloth_service="user", sloth_slo="availability"}
 
 # Budget consumed percentage
-(1 - slo:error_budget_remaining:ratio{sloth_service="auth", sloth_slo="availability"}) * 100
+(1 - slo:period_error_budget_remaining:ratio{sloth_service="user", sloth_slo="availability"}) * 100
 ```
 
 ### Reporting
@@ -125,8 +127,14 @@ Use error budget to balance:
 |--------|------------------|-------------------|
 | > 50% | High | Maintain |
 | 20-50% | Medium | Improve |
-| < 20% | Low | Stabilize |
+| 10-20% | Low | Stabilize |
 | < 10% | None | Emergency |
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Window | VMSingle keeps 7 days of data and the objective window is 30 days. The recorded remaining budget covers at most the last 7 days, so an older burn no longer counts. |
 
 ## Related
 

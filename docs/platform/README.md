@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Trace an image from a Git change to the Pod that serves a request."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Platform & GitOps

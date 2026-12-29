@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explains how the VictoriaMetrics Operator runs the metrics stack, why two CRD sets are required, and what is deployed."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # VictoriaMetrics operator stack
@@ -10,7 +10,7 @@ This platform uses the **VictoriaMetrics Operator** to manage the metrics stack 
 
 ## Why it exists
 
-The operator stack replaces the previous `kube-prometheus-stack` (Prometheus server + Prometheus Operator) with a fully operator-managed setup that provides lower resource usage, Prometheus API compatibility, and consistent configuration across environments.
+The operator stack replaces the previous `kube-prometheus-stack` (Prometheus server + Prometheus Operator) with a fully operator-managed setup that provides Prometheus API compatibility and one set of CRDs for metrics, logs and traces. Its resource use has not been compared with `kube-prometheus-stack` here.
 
 ## How it works
 
@@ -142,9 +142,9 @@ This is the most important concept to understand. The cluster runs **two separat
 | `PrometheusRule` (SLO rules) | Sloth Operator (from PrometheusServiceLevel). Created at runtime by Sloth |
 
 **Why these CRDs are required**:
-1. Third-party Helm charts (Valkey, CloudNativePG, etc.) only know how to create `ServiceMonitor` resources. They have no concept of VictoriaMetrics CRDs.
-2. The Sloth SLO operator generates `PrometheusRule` resources. It does not support VMRule.
-3. These are the de-facto standard for Kubernetes monitoring. Keeping them means compatibility with thousands of Helm charts.
+1. The pinned Valkey chart (1.1.1) has templates for `ServiceMonitor`, `PodMonitor` and `PrometheusRule` only, and none for the VictoriaMetrics CRDs.
+2. The Sloth SLO operator (v0.16.0) generates `PrometheusRule` resources. Its one built-in Kubernetes transform writes that kind, and none writes `VMRule`.
+3. Many other charts create these kinds, so keeping the CRDs lets them install unchanged.
 
 #### Set 2: VictoriaMetrics CRDs (`operator.victoriametrics.com/v1beta1` and `v1`)
 

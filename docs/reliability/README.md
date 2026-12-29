@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Turn a user journey into a measurable objective and interpret the error budget under load."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Reliability & SLOs

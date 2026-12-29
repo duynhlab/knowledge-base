@@ -71,8 +71,8 @@ Each item is **current (local) → production target**:
    unsealer CronJob**.
 2. **TLS** — `tlsDisable: true` (plaintext HTTP) → cert-manager `Certificate` +
    `tls_disable=0` + `caBundle` in the ESO `ClusterSecretStore`.
-3. **Credentials in Git** — dev passwords seeded from the bootstrap ConfigMap
-   (`*-K1nd-2026!`) → **generated at bootstrap** (OpenBAO password policies) or
+3. **Credentials in Git** — dev passwords seeded from the
+   `openbao-bootstrap-script` ConfigMap → **generated at bootstrap** (OpenBAO password policies) or
    dynamic; **zero secret values in Git**; rotate the already-committed ones.
 4. **DB credential bypass** — `cart`/`order` users created with hardcoded
    `postInitSQL` passwords (ESO-bypassed) → CNPG `managed.roles` with an
@@ -189,7 +189,7 @@ plaintext HTTP to mTLS-validated HTTPS.
 
 Add verification that the audit device is enabled and ingested (alert if absent), and
 a sealed-node alert. No application SLO change. During rollout, watch ESO
-`sync_calls_error_total` and OpenBAO seal status.
+`externalsecret_sync_calls_error` and OpenBAO seal status.
 
 ## Rollout & rollback
 
@@ -241,6 +241,14 @@ The parity matrix + testing tiers above are the verification plan. Each overlay 
   unsealed, raft storage. Eighteen days and a minor version later the ceremony
   has not started working on its own, so this slice needs the fix it names, not
   another drill.
+
+- 2026-12-29 — **Cause of the 403 found in the OpenBAO 2.7.4 source and
+  documentation.** Since 2.6 `bao operator generate-root` calls the authenticated
+  `sys/generate-root-token` endpoint, so it needs a privileged token. The older
+  `sys/generate-root` endpoint is disabled by default since 2.5.3. The listener
+  option `disable_unauthed_generate_root_endpoints = false` enables it again; the
+  platform does not set it, and the path is not tested. The slice still has to
+  choose between that option and a separate write path.
 
 ## Related
 

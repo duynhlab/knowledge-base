@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "Look up cluster topology, connections, recovery procedures and the documented database inventory."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL cluster reference
 
-Use this directory to connect a PostgreSQL behavior to its CloudNativePG configuration or runbook. The inventory describes manifests at homelab revision `958176b6`. Historical drills retain the versions they measured.
+Use this directory to connect a PostgreSQL behavior to its CloudNativePG configuration or runbook. The inventory describes manifests at homelab revision `3bf76ae5`. Historical drills retain the versions they measured.
 
 ## Cluster design
 

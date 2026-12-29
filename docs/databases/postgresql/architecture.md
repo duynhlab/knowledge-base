@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Two CloudNativePG clusters serve workloads while a third continuously recovers a local copy of product-db."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Database architecture
@@ -55,7 +55,7 @@ flowchart TB
     CNPG --> Product
     CNPG --> DR
     PlatformApps -->|"client TLS · verify-full"| PgBouncer -->|"TLS · verify-full"| Platform
-    DirectPlatform -->|"direct · pg_hba host (#1296)"| Platform
+    DirectPlatform -->|"direct · pg_hba host"| Platform
     ProductApps -->|"client TLS · verify-full"| PgDog -->|"TLS · verify-full"| Product
     PeerDB -->|"client TLS · replication"| CDCPool -->|"TLS · verify-full"| Product
     PeerDB -->|"peerdb_catalog · verify-full"| Platform
@@ -119,7 +119,7 @@ it shares the same Kubernetes environment and object-storage failure domain.
 - Every product-db service uses PgDog as its `<svc>_runtime` login. PgDog
   sends reads and writes to `product-db-rw`. The `product` database also lists
   `product-db-ro` for connections that opt in (`-c pgdog.role=replica`); only
-  product-service's related-products reads do (ADR-089, #1304).
+  product-service's related-products reads do (ADR-089).
 - Every product-db service and both workers reach PgDog over client TLS and
   verify it (`sslmode=verify-full` against `homelab-ca`); PgDog refuses
   plaintext ([poolers](./poolers.md#tls)).

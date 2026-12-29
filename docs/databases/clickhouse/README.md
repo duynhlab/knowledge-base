@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "ClickHouse keeps 90 days of OTel logs and traces for SQL on the platform; this page explains how it is wired and routes to the other ClickHouse pages."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # ClickHouse
@@ -170,10 +170,12 @@ SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1, storage_policy = 'ho
 
 ### Retention & compression
 
-| Table | Retention | Measured compression (local-stack) |
+| Table | Retention | Compression measured on Kind, 2026-09-29, ClickHouse 26.7 |
 |-------|-----------|-----------------------------------|
-| `otel_traces` | 90d | **10.5×** (1.20 MiB → 117 KiB) |
-| `otel_logs` | 90d | **8×** (2.06 MiB → 262 KiB) |
+| `otel_traces` | 90d | **12.8×** (4.94 MiB → 395 KiB) |
+| `otel_logs` | 90d | **17.6×** (115.66 MiB → 6.57 MiB) |
+
+The query and its full output are in the [Playground](playground.md#parts-rows-and-compression).
 
 Retention is **90 days** here vs **7 days** on VictoriaLogs/VictoriaTraces: the reason
 ClickHouse exists on this platform.
@@ -444,8 +446,8 @@ Rollback is `ALTER TABLE … DROP INDEX <name>`, which is instant.
 `idx_log_attr_kv` was added this way on Kind on 2026-10-05 (clickhouse-ddl
 1.1.0). The materialize finished in about 17s for 42 parts and 34M rows, the
 index is 3.0 MiB, and memory stayed near 350 MiB per replica. On the deployed
-26.11 it answers `LogAttributes['k'] = 'v'`, `IN` and `mapContainsKeyValue`;
-`!=`, `LIKE` and `mapContainsKey` still use the key/value indexes or a scan. Its gain shows when the value also appears
+26.11 it answers `LogAttributes['k'] = 'v'`, `IN` and `mapContainsKeyValue`.
+`LIKE` and `mapContainsKey` use only the key index, and `!=` uses no index. Its gain shows when the value also appears
 under other keys. Measured on Kind with the index ignored vs used:
 
 | Predicate | Rows read without | Rows read with |

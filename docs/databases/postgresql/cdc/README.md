@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "PeerDB streams order, checkout and payment ledger changes from product-db into ClickHouse."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Commerce CDC with PeerDB
@@ -60,9 +60,9 @@ PeerDB does not run its own loop. Every mirror is a long-running **Temporal
 workflow**, and every step of it (pull a batch, stage it, load it, normalize)
 is an activity that Temporal records, times out and retries with backoff. That
 is what makes a restart harmless: when `flow-worker` dies, another worker
-picks the workflow up at the step it reached. On Kind a primary restart
-reconnected in about three minutes and a PeerDB restart in about six, with no
-manual step. Pause, resume and terminate are signals to the workflow, so a
+picks the workflow up at the step it reached. On Kind on 2026-10-23 a primary
+restart reconnected in about three minutes and a PeerDB restart in about six,
+with no manual step. Pause, resume and terminate are signals to the workflow, so a
 mirror stops at a safe point instead of mid-batch. A separate scheduled
 workflow records slot sizes and metrics every minute.
 
@@ -72,8 +72,8 @@ external server. This platform uses the external mode with the server it
 already runs for the order and checkout sagas: namespace `peerdb`, task queue
 `homelab`, search attribute `MirrorName` (ADR-066, *Dependency isolation*).
 The cost is a shared blast radius. If Temporal stops, the mirrors stop but lose
-nothing: the slots keep the WAL, and `CDCReplicationSlotInactive` fires long
-before the 1 GB cap. Move PeerDB to its own Temporal only if CDC and the sagas
+nothing while the slots keep the WAL. `CDCReplicationSlotInactive` fires after
+five minutes; past the 1 GB cap a mirror needs a resync. Move PeerDB to its own Temporal only if CDC and the sagas
 start to contend for the frontend or the history shards.
 
 ### Architecture
@@ -118,8 +118,8 @@ The files are in [On this platform](#on-this-platform).
 
 #### Who may read what
 
-Each `peerdb_<db>` is a CNPG `DatabaseRole` (REPLICATION is a superuser-only
-attribute) with SELECT on its published tables only, granted by
+Each `peerdb_<db>` is a CNPG `DatabaseRole` (only a superuser or a role that
+has REPLICATION itself can grant that attribute) with SELECT on its published tables only, granted by
 `product-db-cdc-bootstrap` (Job, then a CronJob every 10 min): in one
 transaction it revokes the role's table privileges and grants SELECT on exactly
 the tables in publication `analytics_<db>`, so the publication is the only list.
@@ -188,8 +188,9 @@ mirror from filling the primary's disk.
 
 PeerDB creates its slots with `FAILOVER true`
 (`PEERDB_POSTGRES_ENABLE_FAILOVER_SLOTS`), and CNPG syncs failover slots to
-every standby (`replicationSlots.highAvailability.synchronizeLogicalDecoding`,
-which sets `sync_replication_slots` and `synchronized_standby_slots`). After a
+every standby: `replicationSlots.highAvailability.synchronizeLogicalDecoding`
+makes the operator manage `synchronized_standby_slots`, and the Cluster sets
+`sync_replication_slots` and `hot_standby_feedback` itself. After a
 promotion the new primary already holds each slot at a position the old
 primary's standbys confirmed, so PeerDB resumes without a resync.
 
@@ -233,7 +234,7 @@ The procedures live in [Operate commerce CDC](operations.md).
 | Item | Limit |
 |---|---|
 | WAL retained by a mirror that stops consuming | 1GB (`max_slot_wal_keep_size`), checked at checkpoints; then PostgreSQL invalidates its slot |
-| Analytics and CDC dashboard | Not installed yet: a candidate in [ClickHouse analytics](../../clickhouse/analytics/) |
+| Analytics and CDC dashboard | Not provisioned: the JSON in [ClickHouse analytics](../../clickhouse/analytics/) is imported by hand |
 | Automatic credential rotation | Not installed yet: ADR-089 asks for a manual rotation every 90 days. Its automatic 720 h rotation covers the service runtime logins only |
 
 ## Alternatives
@@ -272,6 +273,6 @@ platform moves to ClickHouse Cloud. These are the triggers ADR-066 records.
 ### External references
 
 - [PeerDB documentation](https://docs.peerdb.io)
-- CloudNativePG: [publications and logical replication](https://cloudnative-pg.io/documentation/current/logical_replication/), [image catalogs](https://cloudnative-pg.io/documentation/current/image_catalog/), [connection pooling](https://cloudnative-pg.io/documentation/current/connection_pooling/)
+- CloudNativePG: [publications and logical replication](https://cloudnative-pg.io/docs/1.30/logical_replication/), [image catalogs](https://cloudnative-pg.io/docs/1.30/image_catalog/), [connection pooling](https://cloudnative-pg.io/docs/1.30/connection_pooling/)
 - ClickHouse: [Replicated database engine](https://clickhouse.com/docs/engines/database-engines/replicated), [ReplacingMergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree)
 - [pg_cron](https://github.com/citusdata/pg_cron)

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Services and workers verify tokens against the appropriate Keycloak realm at defined trust boundaries."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Identity and tokens
@@ -14,7 +14,7 @@ Every request that carries an identity carries a Keycloak-issued RS256 bearer to
 
 Two things about this contract are easy to get wrong:
 
-1. **The edge is not authoritative.** It checks issuer and signature. It does **not** check the audience. See [Two layers](#two-layers-and-what-each-one-actually-checks).
+1. **The edge is not authoritative.** It checks issuer, signature and expiry. It does **not** check the audience. See [Two layers](#two-layers-and-what-each-one-actually-checks).
 2. **A service needs two env vars per realm, and they are not interchangeable.** One is an identity claim, one is a network path. Getting this wrong is fail-closed and total: every guarded route answers `503`.
 
 ### Contract summary
@@ -23,9 +23,9 @@ Two things about this contract are easy to get wrong:
 |------|-------|--------|
 | Issuer | Keycloak, the only issuer fleet-wide. `auth-service` is deleted. | [RFC-0024](../decisions/rfc/RFC-0024/) P3/P5 |
 | Realms | `duynhlab` (customers) and `duynhlab-staff` (workforce) | [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/) |
-| Clients | Browser: `customer-spa` and `admin-portal` (public, PKCE `S256`). Infra-tool SSO: `grafana` and `openbao` (staff realm, **confidential**, secrets through OpenBAO/ESO). | [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/) |
+| Clients | Browser: `customer-spa` and `admin-portal` (public, PKCE `S256`). Infra-tool SSO: `grafana`, `flux-web` and `openbao` (staff realm, **confidential**, secrets through OpenBAO/ESO). | [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/) |
 | Audience | `duynhlab-platform`, stamped by an audience mapper and enforced **in-service only** | None |
-| Access token | RS256, 900 s (15 min), refresh rotation with reuse revocation | None |
+| Access token | RS256, 900 s (15 min), refresh rotation with reuse revocation | [RFC-0022](../decisions/rfc/RFC-0022/) |
 | `user_id` | The token `sub`, a string UUID, `VARCHAR(255)` in every schema | [ADR-042](../decisions/adr/ADR-042-oidc-sub-as-user-id/) |
 | Library | `pkg/authmw`: fail-closed, local verification against a cached JWKS | [Shared Go library `pkg`](./pkg.md) |
 | Browser flow | Authorization Code + PKCE through `keycloak-js`, with no BFF | [ADR-043](../decisions/adr/ADR-043-oidc-browser-workload-trust/), [ADR-048](../decisions/adr/ADR-048-admin-portal-no-bff/) |
@@ -39,7 +39,7 @@ Customers and staff are separate realms, not separate roles in one realm ([ADR-0
 |---|---|---|
 | Audience | Storefront customers | Back-office operators |
 | Browser client | `customer-spa` | `admin-portal` |
-| Infra-tool clients (ADR-062) | None | `grafana` and `openbao` (confidential; groups claim → tool roles) |
+| Infra-tool clients (ADR-062) | None | `grafana`, `flux-web` and `openbao` (confidential; groups claim → tool roles) |
 | Realm role | `customer` | `backoffice_admin` |
 | Issuer | `https://id.duynh.me/realms/duynhlab` | `https://id.duynh.me/realms/duynhlab-staff` |
 | Access token | 900 s | 900 s |
@@ -56,7 +56,7 @@ Both realms share the deliberate parts for their **browser clients**:
 - `revokeRefreshToken: true` with `refreshTokenMaxReuse: 0`.
 - A `platform-audience` mapper that puts `duynhlab-platform` in the access token but not in the ID token.
 
-The two **infra-tool clients** of the staff realm ([ADR-062](../decisions/adr/ADR-062-staff-groups-sso/)) differ on purpose. `grafana` and `openbao` are **confidential**: they are server-side apps that can keep a secret. The values live in OpenBAO and reach Keycloak as realm-import `${ENV}` placeholders through ESO, never in git. Each has an `oidc-group-membership-mapper` that emits the `groups` claim, which the tools map to roles and policies. They serve tools, not the platform APIs, so they have no `platform-audience` mapper.
+The three **infra-tool clients** of the staff realm ([ADR-062](../decisions/adr/ADR-062-staff-groups-sso/)) differ on purpose. `grafana`, `flux-web` and `openbao` are **confidential**: they are server-side apps that can keep a secret. The values live in OpenBAO and reach Keycloak as realm-import `${ENV}` placeholders through ESO, never in git. Each has an `oidc-group-membership-mapper` that emits the `groups` claim, which the tools map to roles and policies. They serve tools, not the platform APIs, so they have no `platform-audience` mapper.
 
 Realm JSON is imported, not managed live. One manifest holds both realms. Import is one-shot: see [realm delivery](../security/keycloak.md#realm-delivery).
 
@@ -74,7 +74,7 @@ flowchart LR
   kc[("Keycloak<br/>2 realms")]
 
   browser -->|"Authorization: Bearer …"| eg
-  eg -->|"remoteJWKS<br/>iss + signature only"| kc
+  eg -->|"remoteJWKS<br/>iss + signature + exp"| kc
   eg -->|"forwarded"| svc
   svc -->|"cached JWKS"| kc
 
@@ -88,16 +88,18 @@ flowchart LR
   class browser external
 ```
 
-**The edge** attaches a `SecurityPolicy` with `remoteJWKS` to each guarded route: 7 `jwt-edge` (customer realm) and 6 `jwt-edge-staff` (staff realm). It holds no key material. It fetches the JWKS of the realm.
+**The edge** attaches a `SecurityPolicy` with `remoteJWKS` to each guarded route: one `jwt-edge` for each of the seven `/private/` surfaces (customer realm) and one `jwt-edge-staff` for each of the seven `/protected/` surfaces (staff realm). It holds no key material. It fetches the JWKS of the realm.
 
-**The edge does not verify the audience.** There is no `audiences:` field in any SecurityPolicy, in the cluster or in local-stack. That is deliberate, so the edge cannot start rejecting a token that the services would have accepted. The practical consequence: *any* token the realm signed passes the edge, including one minted for a different client. `aud=duynhlab-platform` is enforced only by `pkg/authmw`, in-process.
+**The edge does not verify the audience.** There is no `audiences:` field in any SecurityPolicy, in the cluster or in local-stack. That is deliberate, so the edge cannot start rejecting a token that the services would have accepted. The practical consequence: *any* unexpired token the realm signed passes the edge, including one minted for a different client. `aud=duynhlab-platform` is enforced only by `pkg/authmw`, in-process.
 
 **The service** is authoritative. `pkg/authmw` verifies issuer, signature, audience and expiry locally against a cached JWKS, normalizes `realm_access.roles`, and takes `user_id` from `sub`. It is **fail-closed**: a token it cannot verify and a JWKS it cannot reach both deny.
 
 Public routes carry no edge JWT policy at all, on purpose:
 
 - `api-user-public`
+- `api-product`
 - `api-review-public`
+- `api-shipping`
 - `api-payment-webhooks`, where an HMAC over the raw body is the credential, not a bearer token
 - the `id.duynh.me` login surface itself
 
@@ -127,7 +129,7 @@ The domain ResourceSets inject these variables from per-service input flags. Ser
 
 **Issuer and JWKS URL are different kinds of thing.** The issuer is an identity claim. It must equal the `iss` that the realm stamps, so it stays the *public* host. The JWKS URL is a network path. It must be fetchable from inside the pod, so it names the *in-cluster* Service. Declare both.
 
-Left unset, the JWKS URL is derived from the issuer, hairpins to the public host and resolves in-cluster to `127.0.0.1`. The fail-closed verifier then answers every guarded request `503 Authentication temporarily unavailable`. This shipped as a live defect and was fixed 2026-08-22. The incident detail is in [protected route conventions](./communication.md#protected-route-conventions).
+Left unset, the JWKS URL is derived from the issuer, hairpins to the public host and resolves in-cluster to `127.0.0.1`. The fail-closed verifier then answers every guarded request `503 Authentication temporarily unavailable`. The rule for staff routes is in [protected route conventions](./communication.md#protected-route-conventions).
 
 Which services carry which flag:
 
@@ -137,7 +139,7 @@ Which services carry which flag:
 | inventory, order, payment, product, shipping, user | Yes | Yes |
 | analytics | No | Yes |
 
-Ten services verify customer tokens. Seven of the eleven verify staff tokens (analytics verifies only the staff realm). That list is load-bearing beyond the env: the `identity` NetworkPolicy allows JWKS egress from **exactly these eleven namespaces**, so adding a twelfth consumer means editing the policy too. See [network reachability](../security/keycloak.md#network-reachability).
+Ten services verify customer tokens. Seven of the eleven verify staff tokens (analytics verifies only the staff realm). That list is load-bearing beyond the env: the `identity` NetworkPolicy admits ingress on `:8080` for JWKS fetches from **exactly these eleven service namespaces**, so adding a twelfth consumer means editing the policy too. See [network reachability](../security/keycloak.md#network-reachability).
 
 `frontend` and `backoffice` get no `OIDC_*` env: they are browsers. The realm, client and Keycloak origin are baked into their images at build time.
 
@@ -151,7 +153,7 @@ OAuth stops at the browser edge. East-west calls between services are not OAuth-
 
 ## Getting a token for tests
 
-Direct Access Grants are disabled on both realms, so there is no `grant_type=password` shortcut. Use the headless Authorization Code + PKCE helper:
+Direct Access Grants are disabled on both realms, so there is no `grant_type=password` shortcut. Use the headless Authorization Code + PKCE helper. The users are the demo identities of the realm import. `KC_REDIRECT` must be a redirect URI of the client, and its default fits `customer-spa` only:
 
 ```bash
 # local-stack (defaults: customer realm, alice)
@@ -159,7 +161,7 @@ local-stack/scripts/keycloak-token.sh
 
 # staff realm
 KC_REALM=duynhlab-staff KC_CLIENT_ID=admin-portal \
-  USERNAME=duyne PASSWORD='p@ss1234' local-stack/scripts/keycloak-token.sh
+  KC_REDIRECT=http://localhost:3009/ USERNAME=duyne PASSWORD='p@ss1234' local-stack/scripts/keycloak-token.sh
 
 # against the cluster edge (self-signed CA)
 KC_URL=https://id.duynh.me KC_INSECURE=1 local-stack/scripts/keycloak-token.sh

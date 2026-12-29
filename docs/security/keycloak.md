@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How Keycloak, the platform's only token issuer, is deployed, reached, operated and watched."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Keycloak
@@ -55,7 +55,7 @@ flowchart LR
     kc["Keycloak<br/>:8080 http · :9000 management"]
     realm["ConfigMap<br/>keycloak-realm<br/>2 realm JSONs"]
   end
-  subgraph svcNs["10 service namespaces"]
+  subgraph svcNs["11 service namespaces"]
     svc["Go services<br/>pkg/authmw"]
   end
   subgraph platformNs["ns platform"]
@@ -64,6 +64,7 @@ flowchart LR
   subgraph monNs["ns monitoring"]
     vmagent["VMAgent"]
     otel["otel-collector"]
+    graf["Grafana"]
   end
 
   browser -->|"HTTPS id.duynh.me"| eg
@@ -73,6 +74,7 @@ flowchart LR
   kc -->|"JDBC :5432<br/>no pooler"| db
   vmagent -->|"scrape :9000/metrics"| kc
   kc -->|"OTLP gRPC spans"| otel
+  graf -->|":8080 token + userinfo"| kc
 
   classDef edge fill:#dbeafe,color:#1e3a8a,stroke:#2563eb;
   classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
@@ -82,7 +84,7 @@ flowchart LR
   classDef external fill:#f1f5f9,color:#334155,stroke:#64748b;
   class eg edge
   class svc service
-  class kc,realm platform
+  class kc,realm,graf platform
   class db data
   class vmagent,otel collector
   class browser external
@@ -112,8 +114,9 @@ The full graph is in [Flux waves](../platform/flux-waves.md#waves).
 
 ### Database, and why the pooler is bypassed
 
-Keycloak connects **direct to `platform-db-rw:5432`**, not through the PgDog
-pooler that application services use. Its Agroal connection pool needs
+Keycloak connects **direct to `platform-db-rw:5432`**, not through the PgBouncer
+pooler (`platform-db-pooler-rw`) that the application services on `platform-db`
+use. Its Agroal connection pool needs
 long-lived connections and server-side prepared statements, both of which
 transaction pooling breaks (RFC-0022 OQ#8,
 [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/)).
@@ -156,21 +159,23 @@ flowchart LR
 ### Network reachability
 
 The NetworkPolicy file for `identity` holds `deny-all-ingress`
-plus one `allow-internal-callers` policy with three rules:
+plus one `allow-internal-callers` policy with four rules:
 
 | From | To port | Why |
 |------|---------|-----|
 | ns `monitoring` | 9000 | VMAgent scrape |
+| ns `monitoring` | 8080 | Grafana staff SSO: the token and userinfo calls go to the in-cluster Service |
 | ns `envoy-gateway` | 8080 | The `id.duynh.me` route + the edge's `remoteJWKS` fetches |
 | 11 service namespaces | 8080 | In-service `pkg/authmw` / `staffauthmw` JWKS fetches |
 
 The eleven namespaces are `analytics`, `cart`, `checkout`, `inventory`,
 `notification`, `order`, `payment`, `product`, `review`, `shipping`, `user`:
 the exact set of in-service verifiers (`analytics` verifies only the staff
-realm). This rule closed a real outage on 2026-08-22 in which every
-private and protected route returned `401`: the policy had been written for seven
-namespaces when ten services needed it. **Adding another in-service verifier
-means editing this policy**, or that service fails closed.
+realm). The rule was added on 2026-08-22 to close an outage: without it no service
+could fetch the JWKS, and every private and protected route returned `401`. Its
+first version listed seven namespaces and missed three of the ten verifiers of
+that day; `analytics` came later. **Adding another in-service verifier means
+editing this policy**, or that service fails closed.
 
 `frontend` and `backoffice` are deliberately absent: the browser holds the
 token, so those pods never fetch a JWKS.
@@ -211,7 +216,8 @@ staff realm is broken. Always do both.
 
 ### Mint a token
 
-Direct Access Grants are disabled on both realms, so there is no password grant.
+Direct Access Grants are disabled on every client that the realm files define, so
+the platform's clients have no password grant.
 Use the PKCE helper; see
 [Identity and Tokens § Getting a token](../services/identity.md#getting-a-token-for-tests).
 
@@ -243,7 +249,9 @@ reset procedure below is a full cluster rebuild. The alternative,
 exercised for `flux-web` (2026-08-27), is to make the live realm match git
 with `kcadm`. Order matters: seed the client secret in OpenBAO first (the
 [live-seed runbook](../runbooks/secrets/add-secret-live-cluster.md)), let ESO
-sync it, then create the client with that same value so both sides agree.
+sync it, then create the client with that same value so both sides agree. The
+commands change the live staff realm. In the Secret key, `<client>` uses `_` for
+`-`: the key of `flux-web` is `flux_web_client_secret`.
 
 ```bash
 POD=$(kubectl get pod -n identity -l app.kubernetes.io/name=keycloak -o name | head -1)
@@ -289,11 +297,11 @@ The destructive procedure, needed because realm import is one-shot. **This wipes
 application data**: every store here holds demo data by design (the greenfield
 contract in RFC-0022).
 
-This is also the still-outstanding half of the RFC-0024 P3 cutover: the
-local-stack rehearsal is done, the cluster run is **pending the Kind gate**. Do
-not run the cluster steps until the edge and realms have been verified on Kind.
+Both paths build the stores from zero. The cluster path is an ordinary rebuild,
+and a cluster built this way passed the Kind gate on 2026-08-25
+([RFC-0024](../decisions/rfc/RFC-0024/)).
 
-**local-stack** (executed, PR #752):
+**local-stack**:
 
 ```bash
 cd local-stack
@@ -302,15 +310,16 @@ docker compose down -v          # drops volumes: Postgres, Temporal, realms
 docker compose up -d --build    # realm import + migrate + seed
 ```
 
-**Cluster** (pending the Kind gate):
+**Cluster**:
 
-1. Scale both workers to zero so no saga is mid-flight.
-2. `make down && make up`: CNPG `initdb` + `postInitSQL` recreate every
-   database including `keycloak`, Temporal history is wiped, and the realm
-   ConfigMap imports on first start.
-3. Confirm the `ResourceSetInputProvider`s pin the intended image tags, and that
+1. Confirm the `ResourceSetInputProvider`s pin the intended image tags, and that
    the frontend tag was built with `KEYCLOAK_URL=https://id.duynh.me`.
-4. `make validate` before pushing.
+2. `make validate`.
+3. `make down && make up`: this deletes the cluster and every store in it. CNPG
+   creates the databases again (`keycloak` comes from its `Database` and
+   `DatabaseRole` objects), Temporal starts with no history, and the realm
+   ConfigMap imports on first start.
+4. `make seed` when the cluster is ready. `make up` does not load the demo data.
 
 **Verification after either path:**
 
@@ -330,13 +339,13 @@ Both environments use the following signals unless a row specifies otherwise.
 |--------|----------|----------|----------|
 | Metrics | Keycloak `:9000/metrics` (`KC_METRICS_ENABLED`, user-event metrics tagged `realm,clientId`) | `ServiceMonitor keycloak` → auto-converted to `VMServiceScrape` | VictoriaMetrics → Grafana, vmalert |
 | Traces | Keycloak OTLP exporter (`KC_TRACING_ENABLED`, ParentBased ratio 0.1 cluster / 1.0 local) | otel-collector | VictoriaTraces + ClickHouse |
-| Logs | JSON console (`KC_LOG_CONSOLE_OUTPUT=json`), pod label `app: keycloak` | Vector | VictoriaLogs |
-| SLO | `keycloak_user_events_total`, `http_server_requests_seconds` | Sloth `PrometheusServiceLevel keycloak-login` | Burn-rate alerts |
+| Logs | JSON console (`KC_LOG_CONSOLE_OUTPUT=json`), log stream `service` = `keycloak` | Vector | VictoriaLogs |
+| SLO | `keycloak_user_events_total`, `http_server_requests_seconds` | Sloth `PrometheusServiceLevel keycloak-login` renders the SLI recording rules | Two burn-rate alerts in `slo-alerts.yaml`: `KeycloakLoginHighErrorRate`, `KeycloakAuthHighLatency` |
 
 - **Dashboard**: `Keycloak — Identity`, uid `keycloak-identity`: overview
   (logins/min, auth failure ratio, p95, SLO compliance), latency, auth events by
   type/error/realm, and infrastructure (Agroal pool, JVM heap, GC).
-- **Alerts**: five, each with a `runbook_url` and a runbook file under
+- **Threshold alerts**: five, each with a `runbook_url` and a runbook file under
   `docs/runbooks/keycloak/`: `KeycloakDown`,
   `KeycloakRestartLoop`, `KeycloakLoginFailureRatioHigh`,
   `KeycloakTokenLatencyHigh`, `KeycloakDbPoolExhausted`. Catalogued in
@@ -344,20 +353,20 @@ Both environments use the following signals unless a row specifies otherwise.
 - **SLOs**: `login-availability` at 99.9 % (login events carrying a non-empty
   `error` label: Keycloak 26.x emits no `login_error` event, so the ratio is
   built from the error label) and `auth-latency` at 95 % under 250 ms.
-- local-stack carries four of the five alerts; `KeycloakRestartLoop` needs
+- local-stack carries four of the five threshold alerts; `KeycloakRestartLoop` needs
   kube-state-metrics and so is cluster-only.
 
 ## On this platform
 
 | Component | Configuration |
 |---|---|
-| **Image** | `quay.io/keycloak/keycloak:26.8.1`, digest-pinned (same digest in the cluster and local-stack) |
+| **Image** | `quay.io/keycloak/keycloak:26.8.3`, digest-pinned (same digest in the cluster and local-stack) |
 | **Shape** | Raw `Deployment`, `replicas: 1`, no Helm chart, no Keycloak Operator |
 | **Namespace** | `identity`, a platform component, not an app-tier service |
 | **Realms** | `duynhlab` (customers) · `duynhlab-staff` (workforce, [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/)) |
 | **Database** | `keycloak` on `platform-db`, **direct to `platform-db-rw`**, pooler bypassed |
 | **Edge** | `https://id.duynh.me`, fully public, no auth, no rate limit |
-| **Signals** | ServiceMonitor on `:9000` · 5 alerts + 5 runbooks · Sloth `keycloak-login` · dashboard `keycloak-identity` |
+| **Signals** | ServiceMonitor on `:9000` · 5 threshold alerts + 5 runbooks · Sloth `keycloak-login` · dashboard `keycloak-identity` |
 | **Environments** | Local Kind cluster + local-stack compose. **No production deployment**: `clusters/production/` is a stub |
 | **Design record** | [RFC-0022](../decisions/rfc/RFC-0022/) (design) · [RFC-0024](../decisions/rfc/RFC-0024/) P1/P3/P5 (execution) · [ADR-041](../decisions/adr/ADR-041-keycloak-platform-idp/) |
 
@@ -374,11 +383,11 @@ Both environments use the following signals unless a row specifies otherwise.
 | `Database` + `DatabaseRole` + `ExternalSecret`. The declarative CNPG triplet: database `keycloak`, owner role, credential | [`kubernetes/infra/configs/databases/clusters/platform-db/services/keycloak.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/services/keycloak.yaml) |
 | `ExternalSecret` (identity ns copy). Same OpenBAO path, second namespace: the Deployment reads it locally | [`.../platform-db/secrets/platform-db-keycloak-secret-identity-ns.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/secrets/platform-db-keycloak-secret-identity-ns.yaml) |
 | `HTTPRoute keycloak`. `id.duynh.me` → `keycloak:8080` | [`kubernetes/infra/configs/envoy-gateway/routes/keycloak.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/routes/keycloak.yaml) |
-| 13 `SecurityPolicy`. Edge JWT per guarded route, `remoteJWKS` against both realms | [`kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml) |
-| `NetworkPolicy` ×2. Default-deny ingress + three explicit allows | [`kubernetes/infra/configs/network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml) |
+| 14 `SecurityPolicy`. Edge JWT for the guarded routes of each namespace and realm, `remoteJWKS` against both realms | [`kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/security-jwt.yaml) |
+| `NetworkPolicy` ×2. Default-deny ingress + four explicit allows | [`kubernetes/infra/configs/network-policies/identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml) |
 | A/B/C E2E release audit | [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) |
 
-Runtime configuration: requests `500m` CPU / `1Gi` memory, limit `2Gi`
+Runtime configuration: requests `500m` CPU / `1Gi` memory, limit `1536Mi`
 memory and **no CPU limit**; probes all on `:9000` (`/health/started` with a
 5-minute startup budget, then `/health/ready` and `/health/live`); JSON console
 logging; OTLP tracing at 10 % ratio in-cluster.
@@ -389,14 +398,14 @@ logging; OTLP tracing at 10 % ratio in-cluster.
 |-----|-------------|
 | **No production deployment** | `clusters/production/` is a stub. Everything above is Kind + compose. |
 | `replicas: 1`, no PDB, no HPA, no anti-affinity | A single pod restart takes down **all new logins**. Existing tokens keep working until they expire. |
-| No CPU limit | Memory is capped at `2Gi`; CPU is not. A hot JVM can starve neighbours on the node. |
+| No CPU limit | Memory is capped at `1536Mi`; CPU is not. A hot JVM can starve neighbours on the node. |
 | Realm import is one-shot | No drift detection, no reconciliation. See [Realm delivery](#realm-delivery). |
 | Bootstrap admin is never removed | The ExternalSecret keeps it alive; Keycloak warns about it indefinitely. |
 | Edge does not verify `aud`, and has no rate limit | Any realm-signed token passes the edge; the public login surface has no throttle or CIDR fence. |
 | No egress NetworkPolicy for `identity` | Outbound traffic from Keycloak is unrestricted. |
-| No log parsing, trace-based signals, or recording rules | Logs land in VictoriaLogs unparsed; spans are collected but nothing alerts on them. |
+| Little log parsing, no trace-based signals | In the cluster only `level` becomes a VictoriaLogs field; the rest of the JSON stays in the message. Spans are collected but nothing alerts on them. |
 | `OTEL_RESOURCE_ATTRIBUTES` says `deployment.environment.name=production` | Set on the **local** cluster, to satisfy the vmagent promote allowlist. Misleading when read at face value. |
-| local-stack realm JSONs have drifted | Their `redirectUris`/`webOrigins` differ from the cluster ConfigMap while a compose comment still calls them verbatim copies. (The ADR-062 groups/clients/events shape IS carried in both.) |
+| local-stack realm JSONs are separate files | They are kept in step with the cluster ConfigMap by hand. They differ on purpose in redirect URIs, web origins, client display names and client secrets. |
 | Local Grafana/OpenBAO client secrets in local-stack are dev literals | The cluster generates them randomly in OpenBAO; the compose realm uses placeholder strings, same class as the other committed dev creds below. |
 | Credentials are committed in git | The OpenBAO bootstrap ConfigMap and realm JSONs carry dev-only passwords in plaintext. Acceptable for a demo platform, disqualifying for anything real. |
 

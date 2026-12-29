@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "WAL-G, pgBackRest and Barman differ in how they manage physical backups, storage and recovery automation."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL physical backup tooling
