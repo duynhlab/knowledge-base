@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "What OpenTelemetry is, how the API differs from the SDK, and when to use each signal."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # OpenTelemetry fundamentals
@@ -41,7 +41,7 @@ The instrumentation libraries split into two deliberately separate layers:
 | Layer | What it is | Weight & stability | Who imports it here |
 |-------|------------|--------------------|---------------------|
 | **API** | Interfaces only (`otel.Tracer`, `otel.Meter`, …), Go module `go.opentelemetry.io/otel`. **No-op without an SDK**: calls run, nothing is emitted | Lightweight, minimal deps; the **stable contract** instrumentation is written against | Everything: `pkg/grpcx`, `pkg/dbx`, middleware, service code |
-| **SDK** | The implementation: sampling, Resource, batching, Views, exporters (`go.opentelemetry.io/otel/sdk*` + exporter modules) | Heavier dependency tree; evolves faster than the API | **Only `pkg/obsx`** |
+| **SDK** | The implementation: sampling, Resource, batching, Views, exporters (`go.opentelemetry.io/otel/sdk*` + exporter modules) | Heavier dependency tree; evolves faster than the API | **`pkg/obsx`**, plus `pkg/temporalx` for its replay-safe tracer provider. No service imports it |
 
 The API is the contract; the SDK is one implementation of it, so **swapping or upgrading the SDK touches only setup code, never instrumentation**. That asymmetry (stable API, fast-moving SDK) is why `pkg/obsx` pins the SDK/contrib/semconv triple and bumps it as a deliberate `obsx` release: one module absorbs SDK churn for the whole fleet.
 
@@ -281,7 +281,7 @@ The metric **names** changed too (`request_duration_seconds` → `http_server_re
 
 ### Logs: Vector-only vs OTLP tee
 
-**Old.** Three services used three logging libraries; all wrote JSON to stdout; one Vector DaemonSet tailed every container and shipped the lines to VictoriaLogs. The catch: `trace_id` was **not** a queryable field, so "show me the logs for this trace" silently returned nothing.
+**Old.** The fleet used three logging libraries; all wrote to stdout; one Vector DaemonSet tailed every container and shipped the lines to VictoriaLogs. The catch: `trace_id` was **not** a queryable field, so "show me the logs for this trace" silently returned nothing.
 
 **New (P4).** The fleet converged on `zapx`. The logger is **teed**: the same lines still go to stdout (for `kubectl logs`), and a second core (`obs.ZapCore`, an `otelzap` bridge) sends them over OTLP to the Collector → VictoriaLogs, where `trace_id` **is** a real field. Vector stays, but only for things without an SDK (databases, Postgres `auto_explain` plans, the frontend). It skips the app pods so no line is ingested twice.
 

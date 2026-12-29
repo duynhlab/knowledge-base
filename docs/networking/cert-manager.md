@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Flux configures issuers for the internal CA and the planned public wildcard certificate."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # cert-manager with Let's Encrypt and Flux
@@ -51,10 +51,10 @@ flowchart LR
 
 | PKI | Issuer chain | Used by | Trusted by |
 |---|---|---|---|
-| Internal | `selfsigned-bootstrap` → `homelab-ca` Certificate → `homelab-ca` ClusterIssuer | The PostgreSQL server and pooler certificates and the per-namespace `*-db-ca-trust` anchors (ADR-089), future internal mTLS (RFC-0020, planned), the two live-CA trust anchors (`openbao-idp-trust`, `flux-web-idp-trust`), **and `platform-edge-tls` on local Kind** (via the overlay patch; reconciled with the RFC-0024 bring-up) | Workloads that mount `homelab-ca-bundle` (trust-manager) |
+| Internal | `selfsigned-bootstrap` → `homelab-ca` Certificate → `homelab-ca` ClusterIssuer | The PostgreSQL server and pooler certificates and the per-namespace `*-db-ca-trust` and `peerdb-ca-trust` anchors (ADR-089), future internal mTLS (RFC-0020, planned), the two live-CA trust anchors (`openbao-idp-trust`, `flux-web-idp-trust`), **and `platform-edge-tls` on local Kind** (via the overlay patch; reconciled with the RFC-0024 bring-up) | Workloads that mount `homelab-ca-bundle` (trust-manager) |
 | Public | `letsencrypt-staging` / `letsencrypt-prod` (DNS-01 via Cloudflare) | `platform-edge-tls` (browser-facing wildcard) **on prod (planned, not deployed)** | Browsers (Mozilla bundle covers LE roots) |
 
-**Local vs prod:** on the local Kind cluster the `platform-edge-tls` wildcard is issued by the internal `homelab-ca` (Kind has no real `duynh.me` DNS zone / Cloudflare token, so LE DNS-01 can't complete; a browser warning is expected unless `homelab-ca` is trusted). On prod it would be Let's Encrypt via Cloudflare DNS-01. That is **planned**: `kubernetes/clusters/production/` declares no cert-manager or edge Kustomization yet. Webhook serving certs do not come from `homelab-ca` either: each chart (cert-manager, Kyverno, Temporal Worker Controller, Barman plugin) runs its own self-signed Issuer. The switch is a `spec.patches` override in `clusters/local/envoy-gateway-config.yaml` (not `cert-manager-config.yaml`: the edge Certificate lives in the `envoy-gateway` Kustomization, not the `cert-manager` one); prod has no such patch. The patch reconciled on Kind with the RFC-0024 bring-up (#791) and has since passed the end-to-end Kind gate ([Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+**Local vs prod:** on the local Kind cluster the internal `homelab-ca` issues the `platform-edge-tls` wildcard (Kind has no real `duynh.me` DNS zone / Cloudflare token, so LE DNS-01 can't complete; a browser warning is expected unless `homelab-ca` is trusted). On prod it would be Let's Encrypt via Cloudflare DNS-01. That is **planned**: the production cluster declares no cert-manager or edge Kustomization yet. The switch is a `spec.patches` override on the Flux Kustomization `envoy-gateway-config-local`, which owns the edge Certificate. `cert-manager-local` does not own it, and the base manifest carries no patch. Webhook serving certificates do not come from `homelab-ca` either: each chart (cert-manager, Kyverno, Temporal Worker Controller, Barman plugin) makes its own CA.
 
 ## Platform edge Certificate
 
@@ -67,7 +67,7 @@ HTTPRoutes do not carry any TLS configuration because the Gateway listener
 references the Secret directly via `certificateRefs`. The manifest and its
 local overlay are in [Configure the wildcard certificate](cert-manager-setup.md#configure-the-wildcard-certificate).
 
-**No redundant SANs.** Do not add an explicit SAN that is already covered by the wildcard (e.g. `local.duynh.me`): ACME (RFC 8555 §7.1.3) rejects a SAN redundant with a wildcard in the same request (Let's Encrypt returns `400 malformed`).
+**No redundant SANs.** Do not add an explicit SAN that the wildcard already covers (e.g. `local.duynh.me`): Let's Encrypt rejects a name that is redundant with a wildcard in the same request (`400 malformed`).
 
 ## Gateway API TLS termination (no per-route TLS)
 
@@ -100,8 +100,8 @@ Why trust-manager over reflector / kubernetes-replicator:
   cannot accidentally fan a private key out across namespaces.
 - **Combine sources**: one Bundle merges Mozilla CAs (`useDefaultCAs: true`) +
   the homelab CA into a single `ca-bundle.pem` per workload.
-- **Same upstream as cert-manager**: identical release cadence, GitOps flow,
-  Helm chart, security review.
+- **Same upstream as cert-manager**: one Helm repository and one GitOps flow
+  serve both.
 - **Output formats**: PEM by default; JKS / PKCS#12 exist but stay disabled
   here (Go uses PEM only).
 
@@ -109,9 +109,10 @@ Client-trust implications of the two PKIs (see [issuer chains](#how-it-works)): 
 on **prod (planned)** would not need the bundle: the cert is Let's Encrypt and Mozilla
 roots already cover it. On **local Kind** the edge cert is `homelab-ca`-issued,
 so an in-cluster client verifying it does need the bundle. Opt a
-namespace in only when it consumes a **homelab-CA-signed** endpoint; adding a
-browser-facing host means adding a SAN to `platform-edge-tls` (see [platform edge Certificate](#platform-edge-certificate)), never
-issuing a separate homelab-ca leaf for the same SNI.
+namespace in only when it consumes a **homelab-CA-signed** endpoint. A new
+browser-facing host under `*.duynh.me` needs no Certificate change: the wildcard
+covers it (see [platform edge Certificate](#platform-edge-certificate)). Never issue a separate `homelab-ca` leaf for the same
+host.
 
 ### Bundle architecture
 
@@ -132,8 +133,8 @@ flowchart LR
     NS2[...]
   end
 
-  Issuer --> CA
   CA --> Secret
+  Secret --> Issuer
   Secret -. one-time export .-> Copy
   Copy --> Bundle
   Default --> Bundle
@@ -150,15 +151,13 @@ rotate underneath us.
 ## On this platform
 
 **Cluster status:** the `envoy-gateway-config-local` Kustomization that owns
-this Certificate **has reconciled on Kind** during the RFC-0024 bring-up
-(#791; see the status table in
-[`docs/networking/envoy-gateway.md`](envoy-gateway.md)) and has since
-passed the end-to-end Kind gate (see
-[`kind-e2e-audit.md` § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)). The ClusterIssuers,
-`homelab-ca` Certificate, and trust-manager Bundle described on this page are live.
-[Platform edge Certificate](#platform-edge-certificate) and steps 3–6 of the [deployment procedure](cert-manager-setup.md#deployment-step-by-step) describe the edge Certificate's behavior.
+this Certificate reconciles on Kind and passed the end-to-end Kind gate
+on 2026-09-29 (see
+[Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)). The same cluster runs the ClusterIssuers, the
+`homelab-ca` Certificate and the trust-manager Bundle described on this page.
+[Platform edge Certificate](#platform-edge-certificate) and steps 3 to 6 of the [deployment procedure](cert-manager-setup.md#deployment-step-by-step) describe the edge Certificate's behavior.
 
-**ACME solver:** **DNS-01 via Cloudflare** is the only solver in use. The Kind cluster does not need to be reachable from the internet: only Cloudflare API access (publish a TXT on the `duynh.me` zone) is required. HTTP-01 is intentionally not configured (it would require a public LB).
+**ACME solver:** **DNS-01 via Cloudflare** is the only solver configured. No certificate uses it on Kind. The Kind cluster does not need to be reachable from the internet: only Cloudflare API access (publish a TXT on the `duynh.me` zone) is required. HTTP-01 is intentionally not configured (it would require a public LB).
 
 **Compatibility:** Flux **Kustomization** `kustomize.toolkit.fluxcd.io/v1`, **HelmRelease** `helm.toolkit.fluxcd.io/v2`, **GitOps** best practices (declarative sources, `dependsOn`, prune).
 

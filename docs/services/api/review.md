@@ -315,7 +315,7 @@ are reserved for that future surface).
 
 - [api.md](../communication.md) — shared URL model, auth, error envelope, pagination, gRPC runtime model
 - [workflows.md](../../workflows/registry.md) — Temporal registry (review: None)
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 - [product.md](./product.md) — the details aggregation that calls `GetProductReviews`
 - [microservices.md](../catalog.md) — feature matrix
 

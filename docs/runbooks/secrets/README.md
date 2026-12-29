@@ -21,7 +21,7 @@ secrets-related Flux dependencies.
 | When to use | Runbook |
 |---|---|
 | Add a new static secret synced by ESO | [Add ESO-managed secret](./add-eso-secret.md) |
-| Write a KV secret on a live cluster (staff OIDC login; ceremony = issuer-down fallback) | [Add or write a KV secret on a live cluster](./add-secret-live-cluster.md) |
+| Write a KV secret on a live cluster (staff OIDC login), or find out what to do when the issuer is down | [Add or write a KV secret on a live cluster](./add-secret-live-cluster.md) |
 | Rotate a static OpenBAO KV v2 secret | [Rotate static secret](./rotate-static-secret.md) |
 | Put a new service's runtime DB password under OpenBAO rotation (ADR-025, ADR-089) | [Add service dynamic credentials](./add-service-dynamic-credentials.md) |
 | Revoke a token or credential after compromise | [Revoke compromised credential](./revoke-compromised-credential.md) |

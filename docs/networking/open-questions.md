@@ -1,36 +1,17 @@
 ---
 type: audit
-summary: "The open questions about the networking guides: statements that may be wrong or stale, and why."
+summary: "The open questions about the networking guides: what the repositories cannot settle, and what would settle it."
 verified: ""
 ---
 
 # Open questions about the networking guides
 
-These are doubts raised while the pages were restructured. Nobody has checked them against the platform yet. No page was changed on their account.
+The guides were checked against the platform repository on 2026-12-29. These are the statements that check could not settle. Each one names the test that would settle it. The dated audits and the diagrams were not part of the check.
 
-## cert-manager with Let's Encrypt and Flux
+## GKE internal DNS on GCP
 
-Page: [cert-manager.md](cert-manager.md).
-
-| Statement on the page | Doubt |
-|---|---|
-| Adding a browser-facing host means adding a SAN. | The wildcard instructions say a covered subdomain needs no Certificate change, and that ACME rejects a redundant SAN. |
-| The local and prod paragraph in "How it works" names `kubernetes/clusters/production/` and `clusters/local/envoy-gateway-config.yaml`. | A mechanism section should name objects, not repository paths. Which object names replace them? |
-
-## Configure platform certificates
-
-Page: [cert-manager-setup.md](cert-manager-setup.md).
+Page: [gke-internal-dns.md](gke-internal-dns.md).
 
 | Statement on the page | Doubt |
 |---|---|
-| Mozilla roots cover `gateway.duynh.me`. | The issuance explanation says Kind signs the edge certificate with `homelab-ca`, and only the planned production issuance uses Let's Encrypt. |
-| Verify: three `kubectl get` commands without an expected output. | What does a healthy cluster print for the issuers and the Certificate? |
-
-## Envoy Gateway
-
-Page: [envoy-gateway.md](envoy-gateway.md).
-
-| Statement on the page | Doubt |
-|---|---|
-| The full end-to-end Kind gate pass (K-rows) is still pending. | The cert-manager page says the same Kustomization "has since passed the end-to-end Kind gate". Which revision should the gateway status describe? |
-| The resource model diagram labels the proxy object `EnvoyProxy: platform-edge`. | The "Core resources" table names it `EnvoyProxy platform`. Which name is deployed? |
+| Pods resolve a Cloud DNS private zone when the cluster DNS provider sends the query to the VPC resolver, and custom upstream servers can hide the zone. | The Google pages read on 2026-12-29 describe `stubDomains`, `upstreamNameservers` and `169.254.169.254`, but none states the default path from kube-dns to a private zone. To settle it: on a GKE Standard cluster, run `nslookup` for a private-zone name from a Pod, with and without `upstreamNameservers`. |

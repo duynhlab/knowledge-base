@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the analytics sampler reports commerce data freshness without portal traffic, what its signals and alerts mean, and how to investigate them."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Analytics telemetry and operations
@@ -78,7 +78,7 @@ Public API errors remain `ANALYTICS_UNAVAILABLE`.
 Use `service.name=analytics` (the fleet short name from `OTEL_SERVICE_NAME`, as compose and the ResourceSet set it) and the shared resource builder. Set the
 release version and a distinct pod identity on every replica. The current
 vmagent promotion allowlist preserves `k8s.pod.name`, **not**
-`service.instance.id`; the candidate dashboard therefore splits by
+`service.instance.id`; the dashboard therefore splits by
 `k8s_pod_name` and `analytics_source_name`. In Compose, supply a distinct
 `k8s.pod.name` resource value per simulated replica. Do not expand the platform's
 promotion allowlist as a side effect of this service rollout.
@@ -100,8 +100,8 @@ active head and the retention-window total separately.
 
 ## Dashboard and alerts
 
-[dashboard.json](dashboard.json) is an importable Grafana dashboard, using a
-Prometheus-compatible datasource variable. It shows individual source/pod lag,
+[dashboard.json](dashboard.json) is a Grafana dashboard to import by hand, using a
+Prometheus-compatible datasource variable. No cluster and no local-stack provisions it. It shows individual source/pod lag,
 one-hot state, time since sampler success, and query p95. **Never sum lag across
 replicas**: summation makes two healthy replicas appear twice as stale.
 
@@ -151,36 +151,30 @@ use scrape `up` as the health signal for an OTLP push application.
    that evidence.
 
 The one-minute dwell is a noise guard across two 30-second sampler cycles; the 120/300-second
-thresholds come from the API freshness contract. Validate delivery and tune the
-dwell from Linux failure/recovery evidence before enabling notifications.
+thresholds come from the API freshness contract. Tune the dwell from recorded
+failure and recovery runs.
 
 ## Linux qualification
 
-Run on the exact PR head, then repeat the release audit on the exact merged
-SHAs before tagging:
+The platform gates qualify this telemetry before a release is tagged. Run them on
+the exact commits to be released:
 
-1. Run `bash scripts/test-integration.sh` in analytics-service with Docker.
-   CI uses the existing pinned reusable integration job and its coverage artifact.
-2. Start local-stack with the registry mounted for C22;
-   verify the backend names/units, resource identity and trace/log correlation.
-3. With **zero API traffic**, advance heartbeat age through 120/300 s and assert
-   the state matrix. Exact 120 is healthy; exact 300 is stale. Correct any gate
-   shorthand that uses `>=` for those transitions.
-4. Break the heartbeat read, then restore it; verify unknown, omitted lag,
-   retained last-success timestamp and recovery. Exercise snapshot expiry,
-   source duplicates/missing/future rows, query timeout, limits and validation.
-5. Run two replicas with distinct pod resources; confirm separate gauge series,
-   one-hot sums, cardinality budget and no duplicate HTTP/DB duration streams.
-6. Test SIGTERM with an in-flight sample/request and exporter failure. Verify
-   bounded exit, process outcome and final log/trace delivery.
-7. Confirm real HTTP → overview → ClickHouse client ancestry and server-side
-   trace correlation in `system.opentelemetry_span_log`. C22, G8 performance, G9 browser and
-   G10 full A/B/C qualification remain independent runtime gates.
+| Proof | Where |
+|---|---|
+| Query, scan and grant behaviour against a real ClickHouse | `bash scripts/test-integration.sh` in analytics-service, with Docker |
+| Names, units and attributes match the registry | local-stack audit row C22 |
+| Gauges without API traffic, one-hot state, trace from HTTP to `system.opentelemetry_span_log` | Audit row C23 on local-stack, K5.11 on Kind |
+| Two replicas give separate gauge series inside the cardinality budget | Kind audit row K5.11 |
+| Heartbeat age through 120 s and 300 s, ClickHouse paused and resumed | Audit row A25 on local-stack, K4.12 on Kind |
+
+No audit row covers snapshot expiry, malformed heartbeat rows or shutdown with a
+sample in flight. The unit tests of analytics-service cover them, so run
+`go test ./...` there when the sampler changes.
 
 ## On this platform
 
-**Status: the signals and the alert rules are deployed; the dashboard in this
-directory is still a candidate.** The sampler, its three gauges, the DB duration
+**Status: the signals and the alert rules are deployed. The dashboard in this
+directory is not provisioned.** The sampler, its three gauges, the DB duration
 histogram and the ClickHouse client spans ship with `analytics-service` in
 local-stack (audit row C23) and on Kind (audit row K5.11). The five alerts in [Dashboard and alerts](#dashboard-and-alerts) load on Kind from
 `analytics-alerts.yaml`.

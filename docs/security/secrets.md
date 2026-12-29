@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "How a secret travels from OpenBAO through External Secrets Operator to a workload, which secrets exist and how they rotate, and where certificates and trust come from."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Secrets, TLS and trust
@@ -25,22 +25,22 @@ present as active).
 | Secret store | OpenBAO HA, 3 Raft pods, PVC-backed | Same HA shape, production seal/TLS hardening |
 | App secret delivery | ESO reads OpenBAO KV v2 for static secrets; every service runtime password comes from a **database engine static role** ([ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | Per-request dynamic roles for humans and jobs |
 | OpenBAO endpoint | Plain HTTP in-cluster (`tlsDisable: true`) | TLS via cert-manager (planned: RFC-0020 Slice 1) |
-| OpenBAO unseal | `awskms` auto-unseal via the floci KMS emulator (pods self-unseal at boot); `openbao-init-keys` holds only a break-glass recovery key; root token revoked ([ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap floci `endpoint`) |
-| TLS issuer split | Local `platform-edge-tls` is signed by `homelab-ca` (reconciled on Kind in the RFC-0024 bring-up; has since passed the Kind gate) | Prod `platform-edge-tls` from Let's Encrypt via Cloudflare DNS-01 (planned: no production cluster deploys the edge yet) |
+| OpenBAO unseal | `awskms` auto-unseal via the floci KMS emulator (pods self-unseal at boot); `openbao-init-keys` holds the recovery key; root token revoked, its stored copy is inert ([ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap floci `endpoint`) |
+| TLS issuer split | Local `platform-edge-tls` is signed by `homelab-ca` | Prod `platform-edge-tls` from Let's Encrypt via Cloudflare DNS-01 (planned: no production cluster deploys the edge yet) |
 | Trust distribution | trust-manager distributes `homelab-ca-bundle` to labeled namespaces | Same, with rotation runbooks |
-| Unsafe local choices | Dev placeholders, root token persistence, plaintext listener | Remove before production; tracked by RFC-0008 |
+| Unsafe local choices | Dev values seeded from Git, recovery key in a Kubernetes Secret, KMS emulator without authentication, plaintext listener | Remove before production; tracked by RFC-0008 |
 
 ## OpenBAO and ESO responsibilities
 
-The platform uses **OpenBAO** (Apache 2.0 fork of HashiCorp Vault) as the source of
+The platform uses **OpenBAO** (MPL 2.0 fork of HashiCorp Vault) as the source of
 truth for secrets, with **External Secrets Operator (ESO)** syncing secrets to
 Kubernetes. This approach:
 
 - Centralizes secret management in OpenBAO
-- Eliminates plaintext secrets in Git (eventual goal)
+- Eliminates plaintext secrets in Git (a goal: some dev values are still seeded from Git)
 - Provides audit trails for secret access
 - Enables secret rotation without redeployment
-- Runs a production-ready HA cluster (3-node Raft), not dev mode
+- Runs an HA cluster (3-node Raft), not dev mode
 
 ## Architecture
 
@@ -166,10 +166,10 @@ classDef planned fill:#fff,color:#475569,stroke:#64748b,stroke-dasharray:5 5;
 
 | Component | Purpose | Namespace | Version |
 |-----------|---------|-----------|---------|
-| OpenBAO (HA) | Secret storage (3-node Raft) | `openbao` | 2.7.0 (chart 0.30.0) |
-| External Secrets Operator | Sync secrets to K8s | `external-secrets-system` | **v2.11.0** |
+| OpenBAO (HA) | Secret storage (3-node Raft) | `openbao` | 2.7.4 (chart 0.30.9) |
+| External Secrets Operator | Sync secrets to K8s | `external-secrets-system` | 2.15.0 |
 | ClusterSecretStore | OpenBAO connection config | cluster-scoped | `openbao` (KV v2) + `openbao-db` (database engine, KV v1 read, ADR-025) |
-| ClusterExternalSecret | Shared secrets across namespaces | cluster-scoped | Backup creds |
+| ClusterExternalSecret | Shared secrets across namespaces | cluster-scoped | S3 and ClickHouse credentials |
 | ExternalSecret | Per-secret definition | app namespaces | Creates K8s Secrets |
 
 OpenBAO runs HA with Raft integrated storage (3 replicas, 10Gi PVC per node),
@@ -188,9 +188,9 @@ root token revoked; production target is a real cloud KMS. See
 | 2b | openbao-oidc-config Job | A later Flux wave (after the edge) writes `auth/oidc/config` against the staff realm + team external groups: the ADR-062 human door; no root token (k8s-auth role from step 2) |
 | 3 | ClusterSecretStores | `openbao` (KV v2) and `openbao-db` (raw `database/` engine paths) point ESO at `http://openbao.openbao.svc.cluster.local:8200` with Kubernetes auth role `eso-reader` |
 | 4 | ESO | Reads OpenBAO paths and materializes Kubernetes Secrets: KV with `refreshInterval: 1h`, the runtime database passwords (`database/static-creds/<svc>-runtime`) with `15s` |
-| 5 | cert-manager | Uses `cloudflare-api-token` only for prod Let's Encrypt DNS-01; local Kind patches `platform-edge-tls` to `homelab-ca` (the patch in `envoy-gateway-config.yaml` has reconciled on Kind in the RFC-0024 bring-up) |
+| 5 | cert-manager | Uses `cloudflare-api-token` only for prod Let's Encrypt DNS-01; local Kind patches `platform-edge-tls` to `homelab-ca` (the patch in `envoy-gateway-config.yaml`) |
 | 6 | trust-manager | Combines Mozilla CAs and the committed `homelab-ca` PEM into `homelab-ca-bundle` ConfigMaps |
-| 7 | Workloads | Consume Kubernetes Secrets or mount trust bundles; they do not call OpenBAO directly |
+| 7 | Workloads | Consume Kubernetes Secrets or mount trust bundles; they do not call OpenBAO directly. No workload mounts the CA bundle yet |
 
 ## Secret organization
 
@@ -201,8 +201,8 @@ scalability:
 |----------|----------|-----------|-----------|
 | **DB credentials** | `configs/databases/clusters/*/secrets/` | ExternalSecret | Co-located with the DB cluster they serve |
 | **Pooler credentials** | none | n/a | PgBouncer authenticates to PostgreSQL with a CNPG client certificate (`auth_query`); PgDog passes each client's password through (ADR-025) |
-| **Backup credentials** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | Shared across CloudNativePG cluster namespaces via namespace labels |
-| **Future shared secrets** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | Any secret needed by multiple namespaces |
+| **Backup credentials** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | Shared across the labeled namespaces |
+| **Other shared secrets** | `configs/secrets/cluster-external-secrets/` | ClusterExternalSecret | S3 and ClickHouse credentials, and any secret that several namespaces need |
 
 ### Path naming convention
 
@@ -215,12 +215,11 @@ secret/{environment}/{category}/{service-or-component}/{resource}
 | Level | Values | Purpose |
 |-------|--------|---------|
 | `{environment}` | `local`, `staging`, `prod` | Environment isolation; same paths across envs |
-| `{category}` | `databases`, `services`, `infra` | Top-level grouping; maps to policy templates |
-| `{service-or-component}` | `product`, `keycloak`, `clickhouse`, `rustfs` | Specific service or infra component |
-| `{resource}` | `credentials`, `jwt-signing-key`, `api-keys`, `backup-credentials` | Type of secret |
+| `{category}` | `databases`, `services`, `infra` | Top-level grouping; maps to the `eso-read` policy paths |
+| `{service-or-component}` | `product-db`, `payment`, `keycloak`, `clickhouse`, `rustfs` | Database cluster, service or infra component |
+| `{resource}` | `cart-migrator`, `webhook-hmac`, `admin`, `cnpg` | Login or type of secret |
 
-For the **full canonical KV catalog** (all paths currently seeded plus
-future-app placeholders) see
+For the **full canonical KV catalog** (all paths that the bootstrap seeds) see
 [Static secrets in KV v2](./openbao-deployment.md#static-secrets-in-kv-v2).
 
 **Note:** `secret/local/infra/cloudflare/api-token` (key `api_token`): on **local Kind**
@@ -231,9 +230,8 @@ re-seeded after every fresh cluster; see
 
 ### Kubernetes secret catalog
 
-ESO-managed secrets use the **same name** as the original secret they replace
-(e.g., `product-db-secret`). The `managed-by: external-secrets` label identifies
-OpenBAO-backed secrets. No `-vault` suffix is used.
+The label `app.kubernetes.io/managed-by: external-secrets` identifies the
+OpenBAO-backed secrets.
 
 #### Database secrets (ExternalSecret per cluster)
 
@@ -245,9 +243,14 @@ OpenBAO-backed secrets. No `-vault` suffix is used.
 | `platform-db-shipping-migrator-secret` | shipping, platform | `secret/data/local/databases/platform-db/shipping-migrator` (random per cluster; RFC-0029) |
 | `platform-db-review-migrator-secret` | review, platform | `secret/data/local/databases/platform-db/review-migrator` (random per cluster; `review_migrator`, RFC-0029) |
 | `platform-db-temporal-secret` | temporal, platform | `secret/data/local/databases/platform-db/temporal` |
-| `platform-db-keycloak-secret` | identity | `secret/data/local/databases/platform-db/keycloak` |
+| `platform-db-keycloak-secret` | identity, platform | `secret/data/local/databases/platform-db/keycloak` |
+| `platform-db-peerdb-catalog-secret`, `peerdb-catalog` | platform, peerdb | `secret/data/local/databases/platform-db/peerdb-catalog` (random per cluster) |
+| `platform-db-db-authz-secret` | platform | `secret/data/local/databases/platform-db/db-authz` (random per cluster) |
 | `platform-db-vault-rotator-secret` | platform | `secret/data/local/databases/platform-db/vault-rotator` (random per cluster; CNPG + OpenBAO database configurator) |
 | `product-db-secret` | product | `secret/data/local/databases/product-db/product` (bootstrap role `product`, NOLOGIN; RFC-0029) |
+| `product-db-db-authz-secret` | product | `secret/data/local/databases/product-db/db-authz` (random per cluster) |
+| `product-db-peerdb-{order,checkout,payment}-secret` | peerdb, product | `secret/data/local/databases/product-db/peerdb-<db>` (random per cluster) |
+| `product-db-analytics-heartbeat-secret` | product | `secret/data/local/databases/product-db/analytics-heartbeat` (random per cluster) |
 | `product-db-vault-rotator-secret` | product | `secret/data/local/databases/product-db/vault-rotator` (random per cluster; CNPG + OpenBAO database configurator) |
 | `product-db-{product,inventory,cart,order,checkout,payment}-runtime-secret` | each service's ns, product | `database/static-creds/<svc>-runtime` via store `openbao-db` (ADR-025 static role, 720h rotation, ESO refresh 15s) |
 | `product-db-product-migrator-secret` | product | `secret/data/local/databases/product-db/product-migrator` (random per cluster; RFC-0029) |
@@ -267,19 +270,21 @@ file. PgDog holds no copy (passthrough auth).
 
 #### Shared secrets (ClusterExternalSecret)
 
-Namespace-label-selected **ClusterExternalSecrets** auto-deploy shared
-credentials to every namespace that opts in:
+**ClusterExternalSecrets** deploy a shared credential to several namespaces. Most select
+the namespaces by label, and three name them:
 
-| ClusterExternalSecret | Label Selector | Currently matched | Purpose |
+| ClusterExternalSecret | Selector | Namespaces | Purpose |
 |----------------------|----------------|-------------------|---------|
-| `pg-backup-rustfs-cnpg` | `platform.duynhlab/backup: "cnpg"` | platform, product | CNPG/Barman: `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` |
+| `pg-backup-rustfs-cnpg` | `platform.duynhlab/backup: "cnpg"` | cart, order, platform, product, user | CNPG/Barman, used in platform and product: `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` |
 | `clickhouse-credentials` | `platform.duynhlab/clickhouse: "true"` | monitoring | ClickHouse admin login |
 | `pyroscope-rustfs` | `platform.duynhlab/s3-pyroscope: "true"` | monitoring | Pyroscope S3 (RustFS) credentials |
 | `clickhouse-rustfs` | `platform.duynhlab/clickhouse: "true"` | monitoring | ClickHouse S3 (RustFS) cold-tier credentials, bucket `clickhouse-otel` |
+| `peerdb-rustfs` | `platform.duynhlab/s3-peerdb: "true"` | peerdb | PeerDB S3 (RustFS) staging credentials |
+| `clickhouse-pg-stat-ch` | by name | monitoring, flux-system | ClickHouse `pg_stat_ch` login; Flux substitutes the copy in `flux-system` into the CNPG Clusters |
+| `clickhouse-analytics-ingest` | by name | monitoring, peerdb | ClickHouse login of the PeerDB peer |
+| `clickhouse-analytics-reader` | by name | monitoring, analytics | ClickHouse login of analytics-service |
 
-Since the Zalando→CNPG migration every cluster backs up via Barman, so `cnpg` is
-the only **backup** label (the old WAL-G `pg-backup-rustfs-walg` / `backup: walg`
-mapping was removed).
+Every cluster backs up via Barman, so `cnpg` is the only **backup** label value.
 
 **Adding backup credentials to a new namespace**: add the label to the namespace
 in `kubernetes/infra/controllers/namespaces.yaml`:
@@ -291,11 +296,8 @@ metadata:
 ```
 
 **Namespace labels have one owner**: `platform.duynhlab/backup` is set only in
-`controllers/namespaces.yaml`.
-The ResourceSet templates under
-`kubernetes/apps/domains/` used to render the
-same Namespaces, and each apply dropped any label missing from their copy. This page once said to duplicate the label there (via `platform_backup_label`) to keep ClusterExternalSecret matching. Since 2026-09-29 the templates render no
-Namespace and that input is gone: set the label in `namespaces.yaml`.
+`controllers/namespaces.yaml`. The ResourceSet templates under
+`kubernetes/apps/domains/` render no Namespace.
 
 #### Infrastructure ExternalSecrets (per-namespace)
 
@@ -304,17 +306,21 @@ Namespace and that input is gone: set the label in `namespaces.yaml`.
 | `cloudflare-api-token` | `cert-manager` | `secret/data/local/infra/cloudflare/api-token` | `configs/secrets/cluster-external-secrets/cloudflare.yaml` (kind `ExternalSecret` despite the directory: the ClusterIssuer needs it in one namespace) |
 | `payment-webhook-hmac` | `payment` | `secret/data/local/services/payment/webhook-hmac` | `configs/secrets/payment-webhook-external-secrets.yaml`: the HMAC key mockpay signs webhooks with and payment verifies |
 | `keycloak-bootstrap-admin` | `identity` | `secret/data/local/infra/keycloak/admin` | `controllers/keycloak/external-secret.yaml` |
+| `keycloak-oidc-clients` | `identity` | `secret/data/local/infra/keycloak/oidc-clients` | `controllers/keycloak/external-secret-oidc-clients.yaml` |
+| `grafana-oidc-client` | `monitoring` | `secret/data/local/infra/keycloak/oidc-clients` | `configs/observability/grafana/external-secret-oidc.yaml` |
+| `flux-web-config` | `flux-system` | `secret/data/local/infra/keycloak/oidc-clients` | `configs/flux-web/external-secret.yaml` |
 | `rustfs-credentials` | `rustfs` | `secret/data/local/infra/rustfs/root` | `controllers/storage/rustfs/external-secret.yaml` |
+| `rustfs-consumer-credentials` | `rustfs` | `secret/data/local/infra/rustfs/{cnpg,pyroscope,clickhouse,peerdb}` | `controllers/storage/rustfs/external-secret.yaml` |
 
 ## Rotation schedule
 
 | Credential | Type | Rotation today | Target |
 |-----------|------|----------------|--------|
-| Service runtime DB creds (10) | Database-engine static role | Automatic, `rotation_period=720h`; scheduler-driven rotation audited 2026-10-19 (#1303) | Same: [rotation runbook](../runbooks/postgresql/rotate-cnpg-service-password.md) |
-| Migrator / `db_authz` / Temporal / Keycloak DB creds (KV) | Static | Manual: [rotate-static-secret](../runbooks/secrets/rotate-static-secret.md) | Manual on a schedule (ADR-089); Temporal/Keycloak in #1296 |
+| Service runtime DB creds (10) | Database-engine static role | Automatic, `rotation_period=720h`; scheduler-driven rotation audited on 2026-10-19 | Same: [rotation runbook](../runbooks/postgresql/rotate-cnpg-service-password.md) |
+| Migrator / `db_authz` / Temporal / Keycloak / PeerDB / CDC heartbeat DB creds (KV) | Static | Manual: [rotate-static-secret](../runbooks/secrets/rotate-static-secret.md) | Manual on a schedule (ADR-089) |
 | ESO OpenBAO token | Kubernetes-auth service token | Auto (auth TTL) | Same |
 | S3/backup creds (KV) | Static | Manual (`bao kv put` via staff OIDC login) | Static roles where supported |
-| Break-glass root token | Generated per ceremony (issuer-down fallback only since ADR-062) | Revoked after each use | Same |
+| Root token | Initial token of the bootstrap | Revoked at the end of the bootstrap. A new one needs an existing privileged token ([Recovery keys](./openbao.md#recovery-keys-at-initialization)) | Same |
 
 **Pooler passwords:** neither pooler holds one. PgDog uses passthrough auth
 (`enabled_allow_change`, ADR-025) and PgBouncer `auth_query`, so a rotation
@@ -327,9 +333,9 @@ External Secrets Operator exposes Prometheus metrics, scraped by the
 
 | Metric | Description | Proposed threshold |
 |--------|-------------|--------------------|
-| `externalsecret_sync_calls_error_total` | Total sync failures | Any increase |
+| `externalsecret_sync_calls_error` | Total sync failures | Any increase |
 | `externalsecret_status_condition{condition="Ready",status="False"}` | Unhealthy ExternalSecrets | Any value > 0 |
-| `externalsecret_reconcile_duration` | Reconcile latency | p99 > 30s |
+| `externalsecret_reconcile_duration` | Duration of the last reconcile (a gauge, in nanoseconds) | Above 30 seconds |
 
 **Note:** The thresholds above are proposed. No PrometheusRule implements them yet
 (a recorded gap; no OpenBAO/ESO alerts exist, consistent with the
@@ -354,7 +360,7 @@ kubectl get clustersecretstore
 
 | Current | Planned / not yet deployed |
 |---|---|
-| KV v2 static secrets + database engine **static roles** for all ten service runtime logins (720h rotation; [ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | Migrators, `db_authz`, Temporal and Keycloak off KV; per-request dynamic roles |
+| KV v2 static secrets + database engine **static roles** for all ten service runtime logins (720h rotation; [ADR-025](../decisions/adr/ADR-025-pgdog-passthrough-dynamic-db-creds/), [ADR-089](../decisions/adr/ADR-089-postgresql-access-contract/)) | A rotation schedule for the logins that stay in KV; per-request dynamic roles |
 | Kubernetes auth for ESO **+ OIDC for humans (shipped; [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/))** | AppRole for CI/CD |
 | Best-effort audit to stdout | Durable, fail-closed audit storage |
 | Local floci KMS emulator (`awskms` auto-unseal, root token revoked; [ADR-024](../decisions/adr/ADR-024-floci-kms-emulator-auto-unseal/)) | Real cloud KMS (swap `endpoint`) |
@@ -367,8 +373,8 @@ kubectl get clustersecretstore
 |---|---|---|
 | TLS for OpenBAO | Prevent plaintext OpenBAO traffic and allow ESO `caBundle` validation | [RFC-0020](../decisions/rfc/RFC-0020/) Slice 1 (planned) |
 | Real cloud KMS | Swap the floci emulator's `endpoint` for a managed KMS (auto-unseal itself shipped: ADR-024) | [RFC-0008](../decisions/rfc/RFC-0008/) |
-| Database-engine credentials fleet-wide | Replace the remaining long-lived KV passwords (migrators, `db_authz`, Temporal, Keycloak) with rotated/leased users; all ten runtime logins already rotate (ADR-025, ADR-089) | [Static roles and planned dynamic credentials](./openbao.md#static-roles-and-planned-dynamic-credentials) |
-| ~~OIDC human access~~ **shipped** (ADR-062): day-to-day ceremony use is gone; ceremony is the issuer-down fallback | Remove day-to-day break-glass ceremony use | [OpenBAO Architecture](./openbao.md) |
+| Rotation of the KV database logins | Migrators, `db_authz`, Temporal, Keycloak, PeerDB and the CDC heartbeat rotate by hand, with no schedule yet; all ten runtime logins already rotate (ADR-025, ADR-089) | [Static roles and planned dynamic credentials](./openbao.md#static-roles-and-planned-dynamic-credentials) |
+| Break-glass access | Staff OIDC is the only working admin path. The recovery-key ceremony answers 403, so an outage of Keycloak or the edge locks admins out | [RFC-0008](../decisions/rfc/RFC-0008/) |
 | Durable audit | Make secret access reconstructable after incidents | [ADR-004](../decisions/adr/ADR-004-enable-openbao-audit-logging/) |
 | Cloudflare token handling | Keep production DNS-01 token outside Git and re-seed fresh clusters safely | [Seed bootstrap-only token](../runbooks/secrets/openbao-initial-setup.md) |
 

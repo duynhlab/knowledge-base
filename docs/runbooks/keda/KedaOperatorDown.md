@@ -5,7 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
 metrics: "`up{job=~\".*keda-operator.*\"}` (the chart's ServiceMonitor), `keda_build_info`"
 status: active
-dashboard: "Workflows / Async → KEDA — Worker Autoscaling (row \"KEDA health\")"
+dashboard: "Kubernetes → KEDA — Worker Autoscaling (row \"KEDA health\")"
 local_stack: "not present — compose runs no KEDA"
 ---
 
@@ -50,7 +50,7 @@ up{job=~".*keda.*metrics-apiserver.*"}
 
 ### Grafana
 
-- **Workflows / Async → KEDA — Worker Autoscaling** — the "Operator up" and
+- **Kubernetes → KEDA — Worker Autoscaling** — the "Operator up" and
   "Metrics adapter up" stats, and whether "ScaledObjects registered" dropped to
   no data at the same moment.
 

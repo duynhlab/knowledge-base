@@ -12,7 +12,7 @@ Use this when OpenBAO pods are sealed, `ClusterSecretStore/openbao` returns 503,
 | Seal type | `awskms` auto-unseal via the in-cluster floci KMS emulator (ADR-024) |
 | KMS endpoint | `http://floci.openbao.svc.cluster.local:4566`, key `alias/openbao-unseal` |
 | Manual unseal | **Does not exist** — there is no Shamir unseal key on this platform |
-| `openbao-init-keys` | Holds `recovery_key` (break-glass) + an **inert, revoked** `root_token` |
+| `openbao-init-keys` | Holds `recovery_key` (cannot unseal, see below) + an **inert, revoked** `root_token` |
 
 Pods self-unseal **at boot** by unwrapping the root key through floci. A pod
 stuck sealed therefore means OpenBAO **could not reach floci (or the KMS
@@ -20,11 +20,11 @@ alias) when it started** — the fix is to repair the floci path and restart the
 pods so they retry auto-unseal, not to type an unseal key.
 
 The `recovery_key` is **not an unseal key**. It cannot unseal anything; it
-exists to drive the `bao operator generate-root` ceremony — since
-[ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/) that ceremony is the
-**fallback** for day-2 admin access (normal path: staff OIDC login,
-`bao login -method=oidc`) — see
-[Add or write a KV secret on a live cluster](./add-secret-live-cluster.md).
+only authorizes operations such as root token generation. Day-2 admin access is
+the staff OIDC login (`bao login -method=oidc`,
+[ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)). The recovery key does
+not replace that login when Keycloak or the edge is down: see
+[If the issuer or the edge is down](./add-secret-live-cluster.md#if-the-issuer-or-the-edge-is-down).
 
 ```mermaid
 sequenceDiagram
@@ -101,8 +101,9 @@ sequenceDiagram
    > floci 2.1 the seal's wrapped key is AES-GCM under a backing key stored in
    > `floci-data`. A *new* key cannot decrypt it, so if the alias is missing
    > while the `data-openbao-*` volumes still hold a cluster, restore the
-   > `floci-data` volume (or unseal with the recovery key) instead of re-running
-   > the Job. On Kind, `make down` / `make up` rebuilds both volumes together,
+   > `floci-data` volume instead of re-running the Job. The recovery key cannot
+   > unseal OpenBAO, and neither can a Raft snapshot: without the backing key the
+   > data is lost. On Kind, `make down` / `make up` rebuilds both volumes together,
    > which is the only case where a fresh key is correct.
 
 3. **Check the OpenBAO pod logs for seal errors**

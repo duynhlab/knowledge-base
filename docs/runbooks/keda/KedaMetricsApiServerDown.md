@@ -5,7 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
 metrics: "`up{job=~\".*keda.*metrics-apiserver.*\"}` **or `absent()` of it** (the chart's ServiceMonitor for `keda-operator-metrics-apiserver`)"
 status: active
-dashboard: "Workflows / Async → KEDA — Worker Autoscaling (row \"KEDA health\", stat \"Metrics adapter up\")"
+dashboard: "Kubernetes → KEDA — Worker Autoscaling (row \"KEDA health\", stat \"Metrics adapter up\")"
 local_stack: "not present — compose runs no KEDA"
 ---
 
@@ -68,10 +68,10 @@ sum by (exported_namespace, scaledObject, scaler) (rate(keda_scaler_detail_error
 
 ### Grafana
 
-- **Workflows / Async → KEDA — Worker Autoscaling**, row "KEDA health" — the
+- **Kubernetes → KEDA — Worker Autoscaling**, row "KEDA health" — the
   "Metrics adapter up" stat against "Operator up". One down and one up is this
   alert; both down is `KedaOperatorDown`.
-- Row "Scaling" — `kube_horizontalpodautoscaler_status_current_replicas` going
+- Row "Scale target — what the HPA did" — `kube_horizontalpodautoscaler_status_current_replicas` going
   flat while the backlog panel keeps climbing is the visible signature.
 
 ### kubectl

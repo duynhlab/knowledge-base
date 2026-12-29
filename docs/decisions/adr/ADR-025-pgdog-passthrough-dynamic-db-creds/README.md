@@ -312,7 +312,7 @@ read-only role + TTL + audit) are rehearsable but OIDC itself is production-only
 - **Static-rotated cost:** one `ALTER ROLE … PASSWORD` per period per role; pooler stays at
   one pool per (user, db); the only real complexity is **seamless app reconnection** (§6).
 - **Monitor:** rotation success/age, pooler auth failures, sealed/expired-cred errors,
-  ESO `sync_calls_error_total`.
+  ESO `externalsecret_sync_calls_error`.
 - **Pragmatic recommendation:** static-rotated for app service accounts is the lower-risk,
   lower-noise default at scale; spend the dynamic complexity budget where it pays off —
   human access.

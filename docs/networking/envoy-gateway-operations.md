@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Change edge routing and policies and verify the resulting data plane."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Change and verify Envoy Gateway
@@ -44,14 +44,15 @@ reveals. The [EnvoyProxy attachment check](#the-envoyproxy-actually-attached) ex
 ```bash
 # cluster
 kubectl -n envoy-gateway get gatewayclass,gateway,envoyproxy
-kubectl -n envoy-gateway get gateway platform -o jsonpath='{.status.conditions[*].type}{"\n"}'
+kubectl -n envoy-gateway get gateway platform -o jsonpath='{range .status.conditions[*]}{.type}={.status}{"\n"}{end}'
+kubectl -n envoy-gateway get gateway platform -o jsonpath='{range .status.listeners[*]}{.name}={.attachedRoutes}{"\n"}{end}'
 # local-stack
 curl -s http://localhost:8099/readyz
 ```
 
 **Expected**: the `GatewayClass` is `Accepted`, the `Gateway` reports
-`Programmed` **and** `Accepted`, and every listener shows its attached-route
-count. Locally, `readyz` returns OK.
+`Programmed=True` **and** `Accepted=True`, and every listener shows its
+attached-route count. Locally, `readyz` returns OK.
 
 ### Every route and policy was accepted
 
@@ -116,19 +117,21 @@ than 404 here is a security finding, not a routing bug.
 ### Rate limiting returns 429 with headers
 
 ```bash
-for i in $(seq 1 60); do
-  curl -so /dev/null -w '%{http_code} ' http://localhost:8080/product/v1/public/products
-done; echo
+seq 200 | xargs -P 20 -I{} curl -so /dev/null -w '%{http_code}\n' \
+  http://localhost:8080/product/v1/public/products | sort | uniq -c
 ```
 
-**Expected**: 200s then 429s, with `X-RateLimit-*` (draft-03) on the responses.
-The bucket is 25/s **per instance**. See
+**Expected**: both 200s and 429s, with `X-RateLimit-*` (draft-03) on the responses.
+A slow client that stays under the ceiling sees no 429, so the requests run in
+parallel. The local edge has one instance with a 50/s bucket. The cluster has 25/s
+**per instance** on two instances. `make e2e-ratelimit GATE=compose` asserts the same. See
 [Design decisions](envoy-gateway.md#design-decisions) for why that number, and why it is not a
 per-caller guarantee.
 
 ### Telemetry is arriving
 
 ```bash
+# local-stack
 curl -s http://localhost:8080/product/v1/public/products >/dev/null
 docker compose logs --tail=5 gateway | grep -o '"response_flags":"[^"]*"'
 ```
@@ -141,7 +144,7 @@ value rather than assuming it.
 ### The full gate
 
 `make e2e GATE=compose` asserts the HTTP-shaped rows of the audit, including the
-route, JWT and rate-limit rows above. The complete gate is
+route and JWT rows above. The rate limit has its own target, `make e2e-ratelimit`. The complete gate is
 the E2E release audit (see [Where it lives](#where-it-lives)); its cluster twin is
 [kind-e2e-audit.md](../reliability/kind-e2e-audit.md).
 

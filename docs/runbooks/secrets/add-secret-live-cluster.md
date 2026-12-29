@@ -64,57 +64,52 @@ Two traps, both measured:
 - **KV-v2 HTTP merge-patch does not merge here** — it bumped the version and
   dropped the new key. Read the full data map, add the key, POST the whole
   map back (`v1/secret/data/<path>`).
-- The recovery-key ceremony below still answers **403** (re-confirmed
-  2026-08-27) — do not plan on it.
+- `bao operator generate-root` is not a way around the login (next section).
 
-## Fallback: recovery-key ceremony (issuer down)
+## If the issuer or the edge is down
 
-If Keycloak or the edge is down, the designed break-glass is minting a
-temporary root from the **recovery key** (`openbao-init-keys`, field
-`recovery_key` — full-admin material, treat accordingly). **Known gap:** on
-this platform the ceremony has answered the attempt endpoint with **403**
-(recorded in [RFC-0008](../../decisions/rfc/RFC-0008/), re-verified
-2026-08-25) — if it does, restore Keycloak first (it is GitOps: one
-`flux reconcile` away) and use the OIDC path above.
+There is currently no admin path without Keycloak and the edge. The recovery key
+(`openbao-init-keys`, field `recovery_key`) does not give one:
 
-All inside `openbao-0` (`kubectl -n openbao exec -it openbao-0 -- sh`,
-`export BAO_ADDR=http://127.0.0.1:8200`):
+- Since OpenBAO 2.6 `bao operator generate-root` calls the authenticated endpoint
+  `sys/generate-root-token`, so it needs a privileged token before it starts. It
+  answered **403** on Kind on 2026-08-07, 2026-08-25 and 2026-08-27
+  ([RFC-0008](../../decisions/rfc/RFC-0008/)).
+- The older endpoint `sys/generate-root` takes the recovery key without a token,
+  but OpenBAO disables it by default since 2.5.3.
 
-```bash
-# 1. Start a root-generation ceremony: prints a NONCE and an OTP
-bao operator generate-root -init
+Do this instead:
 
-# 2. Feed the recovery key (from the openbao-init-keys Secret, field
-#    recovery_key) with the nonce; prints an ENCODED token
-echo "<recovery_key>" | bao operator generate-root -nonce=<nonce> -
+1. Restore the issuer: Keycloak, then the edge. Both are GitOps, so start with
+   `flux get kustomizations -A` and reconcile the one that failed. Then log in
+   as above.
+2. On Kind, if the issuer cannot be restored, rebuild the cluster (`make down`,
+   then `make up`). This deletes all cluster data, and the bootstrap seeds fresh
+   secrets.
 
-# 3. Decode with the OTP from step 1 → the temporary root token
-bao operator generate-root -decode=<encoded_token> -otp=<otp>
-
-# 4. Write, verify, and revoke the temporary root
-export BAO_TOKEN=<token>
-bao kv put secret/local/<category>/<service>/<name> key="value"
-bao kv get secret/local/<category>/<service>/<name>
-bao token revoke -self
-```
-
-Then force the ExternalSecret to pick it up:
-
-```bash
-kubectl annotate externalsecret <name> -n <ns> force-sync="$(date +%s)" --overwrite
-```
+**A way out that is not configured:** the listener option
+`disable_unauthed_generate_root_endpoints = false` enables the older endpoint
+again. The platform does not set it, and nobody has tested the path here. It goes
+into the `listener "tcp"` block of
+`kubernetes/infra/controllers/secrets/openbao/helmrelease.yaml`, and the chart
+replaces a server pod only when you delete it (`OnDelete`). The `bao` command
+still calls the newer endpoint, so the attempt goes through the HTTP API
+(`/v1/sys/generate-root/attempt` and `/v1/sys/generate-root/update`). While the
+option is on, any client that reaches the listener can start or cancel an
+attempt. OpenBAO advises to enable it only for the time it takes to create the
+token.
 
 ## If the secret is also seeded by the bootstrap script
 
 Add the `bao kv put` line to
 `kubernetes/infra/configs/secrets/openbao-bootstrap/configmap.yaml` **as well**
-(fresh clusters seed from there), and do the break-glass write for the cluster
+(fresh clusters seed from there), and do the write above for the cluster
 already running. One without the other leaves either the live cluster or the
 next `make up` without the value.
 
 ## The proper fix (planned)
 
 A scoped **AppRole/Kubernetes-auth role with write on `secret/data/local/*`**
-for operator seeding would retire this ceremony — tracked as an RFC-0008
-follow-up. Until then the trade-off is deliberate: no standing write
+for operator seeding would give a path that does not depend on the issuer — an
+RFC-0008 follow-up. Until then the trade-off is deliberate: no standing write
 credential exists to steal.

@@ -33,9 +33,10 @@ flux reconcile kustomization databases-local -n flux-system --with-source
 ```
 
 For direct engine reads, log in with the staff OIDC method
-(`bao login -method=oidc`, `infra-team` — [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/));
-the [generate-root ceremony](./add-secret-live-cluster.md) is the fallback
-when the issuer is down. Then:
+(`bao login -method=oidc`, `infra-team` — [ADR-062](../../decisions/adr/ADR-062-staff-groups-sso/)).
+There is no other admin path: see
+[If the issuer or the edge is down](./add-secret-live-cluster.md#if-the-issuer-or-the-edge-is-down).
+Then:
 
 ```bash
 # 3. Inspect the engine (never print the password itself)
@@ -46,7 +47,7 @@ bao read -format=json database/static-creds/<svc>-runtime \
 
 # 4. Force a rotation and watch it propagate
 bao write -f database/rotate-role/<svc>-runtime
-bao token revoke -self                        # revoke a ceremony token when done
+bao token revoke -self                        # revoke your login token when done
 ```
 
 The ExternalSecret refreshes every **15 s**, and the kubelet then refreshes the

@@ -1,6 +1,6 @@
 {
   "uid": "analytics-freshness",
-  "title": "Analytics freshness \u2014 planned ADR-069",
+  "title": "Analytics freshness",
   "schemaVersion": 39,
   "version": 1,
   "tags": [

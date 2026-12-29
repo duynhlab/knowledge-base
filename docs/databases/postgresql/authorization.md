@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Every service database has an owner, a migrator and a runtime role, and the platform decides what each may do."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Database authorization
@@ -89,13 +89,13 @@ flowchart TB
     pmig -->|"verify-full"| prw
     pjob -->|"verify-full"| prw
     bao -->|"sslmode=require"| prw
-    other -->|"pg_hba host (#1296)"| prw
+    other -->|"pg_hba host"| prw
     rpod -->|"pooled · TLS, verify-full"| pgdog -->|"same login · TLS, verify-full"| rrw
     rmig -->|"verify-full"| rrw
     rjob -->|"verify-full"| rrw
     bao -->|"sslmode=require"| rrw
-    pgr -->|"sslMode require (#1306)"| prw
-    pgr -->|"sslMode require (#1306)"| rrw
+    pgr -->|"sslMode require"| prw
+    pgr -->|"sslMode require"| rrw
 
     classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
     classDef worker fill:#fef3c7,color:#78350f,stroke:#d97706;
@@ -305,7 +305,7 @@ each `instance.yaml`, because CNPG cannot express the edges' options;
 revoke them. The runtimes' `DatabaseRole`s have no `passwordSecret`, and ESO
 reads `database/static-creds/<svc>-runtime` every 15 seconds. On product-db,
 `vault_rotator` logs in through `hostssl product vault_rotator`; on platform-db
-through `host notification vault_rotator` (#1296). `ALTER ROLE` works on the
+through `host notification vault_rotator`. `ALTER ROLE` works on the
 whole cluster, so one database per cluster is enough for every runtime. On a cluster created before
 this change, the edges are granted once by hand (rotator credential runbook).
 

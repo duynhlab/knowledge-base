@@ -3,9 +3,9 @@ type: runbook
 severity: warning
 category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
-metrics: "`keda_scaler_detail_errors_total` (KEDA 2.20 name — `keda_scaler_errors_total` does not exist)"
+metrics: "`keda_scaler_detail_errors_total` (`keda_scaler_errors_total` does not exist)"
 status: active
-dashboard: "Workflows / Async → KEDA — Worker Autoscaling (panel \"Scaler errors\")"
+dashboard: "Kubernetes → KEDA — Worker Autoscaling (panel \"Scaler errors\")"
 local_stack: "not present — compose runs no KEDA"
 ---
 
@@ -62,7 +62,7 @@ count by (scaler) (rate(keda_scaler_detail_errors_total[5m]) > 0)
 # Drill-down: latency of the calls that do succeed
 max by (scaler, scaledObject) (keda_scaler_metrics_latency_seconds{exported_namespace=~"order|checkout"})
 # (a GAUGE of the last fetch, not a histogram — keda_scaler_metrics_latency_seconds_bucket
-#  does not exist; verified against pkg/metricscollector/prommetrics.go at v2.20.2)
+#  does not exist; verified against pkg/metricscollector/prommetrics.go at v2.21.2)
 
 # Drill-down: is the frontend itself unhappy
 sum(rate(service_error_with_type{job=~".*temporal.*"}[5m]))
@@ -70,8 +70,8 @@ sum(rate(service_error_with_type{job=~".*temporal.*"}[5m]))
 
 ### Grafana
 
-- **Workflows / Async → KEDA — Worker Autoscaling** — "Scaler errors" says which
-  ScaledObject; "Scaler metric latency p95" says whether the frontend is slow
+- **Kubernetes → KEDA — Worker Autoscaling** — "Scaler errors" says which
+  ScaledObject; "Scaler metric latency (last fetch)" says whether the frontend is slow
   for the calls that do succeed.
 
 ### kubectl / logs
@@ -109,7 +109,7 @@ kubectl -n keda run probe --rm -it --restart=Never --image=busybox:1.37 -- \
 | Observation | Confirm | Next step |
 |---|---|---|
 | **Frontend unreachable:** every scaler errors | Network or the frontend Service; `TemporalServerDown` or `TemporalServiceErrorRateHigh` usually co-fires | Mitigation 1 |
-| **Unknown build id:** one scaler errors with "build id not found" or "deployment not found" | The version was deleted on the server but its `ScaledObject` copy is still there. The controller removes the copy with the Deployment (`deleteDelay` 24h); until then the poll fails harmlessly. `kubectl -n "$NS" get wrt -o yaml` shows the per-version apply status | Mitigation 2 |
+| **Unknown build id:** one scaler errors with "build id not found" or "deployment not found" | The version was deleted on the server but its `ScaledObject` copy is still there. The controller removes the copy when it scales the drained version to zero, so a copy that stays means that delete failed. `kubectl -n "$NS" get wrt -o yaml` shows the per-version apply status | Mitigation 2 |
 | **Wrong trigger metadata:** `workerDeploymentName`, `workerDeploymentBuildId` or `namespace` is empty or hardcoded | Empty means the controller did not inject (the template is missing the `""` sentinel keys); hardcoded means the webhook was bypassed | Mitigation 3 |
 | **Rate limited:** resource exhausted | The frontend's 50 RPS per-namespace budget. Two scalers at 15 s cannot reach it; something else is calling the API | Mitigation 4 |
 
@@ -117,7 +117,7 @@ kubectl -n keda run probe --rm -it --restart=Never --image=busybox:1.37 -- \
 
 1. **Frontend unreachable.** Fix the frontend first; the scaler recovers on its
    next poll.
-2. **Unknown build id.** Nothing, unless the copy outlives its Deployment: then
+2. **Unknown build id.** Nothing, unless the copy stays: then
    `kubectl -n "$NS" get wrt -o yaml` and check the controller logs for the
    failed delete.
 3. **Wrong trigger metadata.** Edit

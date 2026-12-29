@@ -423,7 +423,7 @@ Paths in [`duynhlab/order-service`](https://github.com/duynhlab/order-service). 
 ## Related
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, pagination
-- [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../README.md#service-contracts)
+- [workflows.md](../../workflows/registry.md) — workflow registry · [Service contracts](../contracts.md#service-contracts)
 - [temporal.md](../../workflows/temporal.md) — saga theory + as-built + runbook
 - [checkout.md](./checkout.md) · [payments.md](./payments.md) · [shipping.md](./shipping.md) — adjacent contracts
 - [ADR-018](../../decisions/adr/ADR-018-checkout-order-boundary/) — checkout→order boundary

@@ -5,7 +5,7 @@ category: workflow
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`temporal_worker_task_slots_available` — **Go SDK** gauge"
 status: active
-dashboard: "Temporal → Workers"
+dashboard: "Observability → Temporal — Workflows & Activities (row \"Worker / SDK\")"
 local_stack: present
 ---
 

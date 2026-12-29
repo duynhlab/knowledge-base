@@ -6,7 +6,7 @@ verified: ""
 
 # Alert dashboard tools compared
 
-This page is a deep-dive comparison of the alert dashboard and receiver tools evaluated for the platform. It serves as a reference for future re-evaluation when requirements change. The decision date is March 2026 and the chosen tool is Karma. Versions, star counts and activity notes on this page are from that date.
+This page is a deep-dive comparison of the alert dashboard and receiver tools evaluated for the platform. It serves as a reference for future re-evaluation when requirements change. The decision date is March 2026 and the chosen tool is Karma. The versions, star counts, activity notes and feature lists are a record of that date, and nobody has compared the tools again since.
 
 ## Tools evaluated
 
@@ -38,7 +38,6 @@ The repository and documentation of each tool are in [External references](#exte
 | K8s health probes | Yes | Yes | No | Yes (/livez, /readyz) | N/A |
 | Dark mode | Yes | Partial | No | Yes | Yes |
 | Mobile responsive | Partial | Yes | No | Yes | Yes |
-| Production adoption | Widespread | Niche | Minimal | None yet | Widespread |
 
 ## Detailed assessments
 
@@ -50,7 +49,6 @@ The repository and documentation of each tool are in [External references](#exte
 
 **Key strengths:**
 
-- Industry standard for Alertmanager dashboards in production SRE teams
 - VMAlertmanager exposes the same Alertmanager API, so Karma works out of the box
 - Silence management directly from the UI (critical for maintenance windows)
 - Multi-instance aggregation supports production HA Alertmanager setups
@@ -62,7 +60,7 @@ The repository and documentation of each tool are in [External references](#exte
 - The Wiremind Helm chart lagged behind upstream in March 2026 (app v0.83 vs v0.131), so the platform deploys a raw manifest with its own image pin (`kubernetes/infra/configs/observability/metrics/karma/deployment.yaml`)
 - Read-only for alert data: no assignment to team members, and its acknowledgement is a short silence, off by default
 
-**Production relevance:** High. Karma is what most SRE teams use alongside Alertmanager. Learning it translates directly to production work.
+**Production relevance:** High. It works with any Alertmanager, so what is learned here carries over.
 
 ### Alerta
 
@@ -164,7 +162,7 @@ UAR is short for Uncomplicated Alert Receiver.
 
 1. **Zero AM config change.** Karma reads VMAlertmanager API directly. No need to add webhook receivers. UAR and Alerta both require modifying VMAlertmanager `configRawYaml`.
 2. **Silence management.** Creating and expiring silences from the dashboard is essential in production (planned maintenance, known issues). Only Karma and Grafana offer this. UAR and Siren do not.
-3. **Production skill transfer.** Karma is the de facto standard Alertmanager dashboard in SRE teams. Learning it on a homelab translates directly to production work.
+3. **Production skill transfer.** Karma works with any Alertmanager, so what is learned on a homelab carries over to production work.
 4. **Lightweight.** Single stateless container, no database, single env var. Same complexity as UAR/Siren but with significantly more features.
 5. **Multi-instance ready.** When moving to production with HA Alertmanager (multiple replicas), Karma aggregates them automatically. This is a skill and architecture that scales.
 6. **Active maintenance.** Frequent releases and a healthy community in March 2026.

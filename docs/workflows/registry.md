@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The workflow registry lists each Temporal workflow with its purpose, owner, worker and task queue, and gives the naming rules for a new one."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Temporal workflow registry
@@ -10,13 +10,13 @@ This page is the index of every Temporal workflow on the platform: what each one
 
 ## Registry
 
-Three workflows and two workers are implemented. All of them run in local-stack and in the cluster. The Temporal namespace is `mop`.
+Three workflows and two workers are implemented. All of them run in local-stack and in the cluster. The Temporal namespace is `mop`. The `peerdb` namespace on the same server holds PeerDB's own workflows, which are not listed here.
 
 | Workflow | Purpose | Owner | Worker | Task queue | Detail |
 |----------|---------|-------|--------|------------|--------|
 | `OrderFulfillmentWorkflow` | Turn a committed order into money taken, stock committed and a shipment created, or undo all of it | order | `order-worker`, **versioned** as `order/order-fulfillment`, `Pinned` (ADR-030 model, ADR-054 mechanism) | `order-fulfillment` | [temporal.md § OrderFulfillmentWorkflow](./temporal.md#orderfulfillmentworkflow) |
 | `CancellationWorkflow` | Give back what a cancelled order took, and park loudly when it cannot | order | `order-worker` (same worker) | `order-fulfillment` | [temporal.md § CancellationWorkflow](./temporal.md#cancellationworkflow) |
-| `AbandonedCheckoutWorkflow` | Expire a checkout session the shopper walked away from | checkout | `checkout-worker` | `checkout` | [temporal.md § AbandonedCheckoutWorkflow](./temporal.md#abandonedcheckoutworkflow) |
+| `AbandonedCheckoutWorkflow` | Expire a checkout session the shopper walked away from | checkout | `checkout-worker`, **versioned** as `checkout/checkout-abandon`, `Pinned` (ADR-064) | `checkout` | [temporal.md § AbandonedCheckoutWorkflow](./temporal.md#abandonedcheckoutworkflow) |
 
 ## Work layer topology
 
@@ -56,7 +56,7 @@ flowchart TD
     CDB[("checkout DB<br/>its own rows only")]
   end
 
-  KEDA["KEDA + one ScaledObject per version<br/>scales on task-queue backlog<br/>ADR-055 — installed 2026-09-05<br/>Kind audit: 11 of 12 rows verified"]
+  KEDA["KEDA + one ScaledObject per version<br/>scales on task-queue backlog<br/>ADR-055 — installed 2026-09-05"]
 
   OAPI --> OFW
   OAPI --> CW
@@ -130,7 +130,7 @@ There are three workflows, two queues and two workers. Since [ADR-064](../decisi
 
 Both order workflows share **one** queue and therefore one worker, so a build that refuses one of them refuses both. Each worker exists in the plural. The Current build takes new workflows while a draining build keeps serving only the executions stamped with it. A controller, not a person, decides when the draining build may go.
 
-`AbandonedCheckoutWorkflow` sits alone on its own queue and touches nothing but its own rows. It Continue-as-News every ≤30 minutes, so under Pinned versioning an old build drains in about one timer cycle. That is the cheapest drain on the platform.
+`AbandonedCheckoutWorkflow` sits alone on its own queue and touches nothing but its own rows. A run ends when its session is confirmed, cancelled or expired, which is normally within about 30 minutes of the last activity. So an old build drains soon after shoppers stop touching the sessions it watches. Only a run with 500 resets rolls over with Continue-As-New, and the new run stays on the same pinned build.
 
 KEDA runs since 2026-09-05 ([ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/)). The controller renders one `ScaledObject` per running build id from a `WorkerResourceTemplate`. The `temporal` scaler of KEDA polls the frontend for the backlog of that version every 15 s. Replicas go 1 → 3 at five queued tasks per replica, and never below 1 while a build may still hold pinned workflows. The state of the Kind audit is in [Limits](#limits).
 
@@ -142,7 +142,7 @@ KEDA runs since 2026-09-05 ([ADR-055](../decisions/adr/ADR-055-keda-worker-autos
 
 ### Order cancellation
 
-**`CancellationWorkflow`** starts when a cancel request is accepted. It reads what the order actually took (shipment, payment state, reservation state) and returns each of them, then completes the cancellation. It always finishes. The state of the order carries the outcome, and anything that will not converge parks in `manual_review` with a reason an operator can act on. Participants: shipping, payment, inventory, notification.
+**`CancellationWorkflow`** starts when a cancel request is accepted. It reads what the order actually took (shipment, payment state, reservation state) and returns each of them, then completes the cancellation. The state of the order carries the outcome, and anything that will not converge parks in `manual_review` with a reason an operator can act on. The run itself fails only when that park cannot be written. Participants: shipping, payment, inventory, notification.
 
 ### Abandoned checkout
 
@@ -152,9 +152,9 @@ KEDA runs since 2026-09-05 ([ADR-055](../decisions/adr/ADR-055-keda-worker-autos
 
 Both workers run in local-stack and in the cluster on namespace `mop`. Since ADR-064 each is **one** manifest for the same reason: one `WorkerDeployment` per worker, forever. A release edits the image tag line. The files are in [Where it lives](#where-it-lives).
 
-The order worker is **versioned**, and its lifecycle belongs to the Temporal Worker Controller (ADR-054). A single `WorkerDeployment` declares the worker. The controller derives a build id from the pod template, creates one Deployment per version, ramps traffic onto it, and deletes a version once the server reports it drained. A release edits the image tag and nothing else.
+The order worker is **versioned**, and its lifecycle belongs to the Temporal Worker Controller (ADR-054). A single `WorkerDeployment` declares the worker. The controller derives a build id from the image tag and the pod template, creates one Deployment per version, ramps traffic onto it, and deletes a version an hour after the server reports it drained. A release edits the image tag and nothing else.
 
-The determinism contract is unchanged and is still the point. A pre-phase-4 saga left with no poller would stall holding stock and an authorization, because every build **since order 1.13.0 refuses** a product-participant history and does not re-route it. That is why retirement waits on `drainedSince` and not on the judgement of a person.
+The determinism contract is unchanged and is still the point. Phase 4 of [RFC-0021](../decisions/rfc/RFC-0021/) removed the branch that kept stock at product-service, in order 1.13.0. Every build since then **refuses** a history from before it and does not re-route it. Such a saga, left with no poller, would stall holding stock and an authorization. That is why retirement waits on `drainedSince` and not on the judgement of a person.
 
 The checkout worker follows the same mechanism since [ADR-064](../decisions/adr/ADR-064-all-workers-under-controller/): it is a `WorkerDeployment` (`checkout-abandon`, Pinned) with the same Progressive rollout. [RFC-0026](../decisions/rfc/RFC-0026/) originally left it unversioned.
 
@@ -172,10 +172,10 @@ The checkout worker follows the same mechanism since [ADR-064](../decisions/adr/
 
 | Service | Temporal role | Detail |
 |---------|---------------|--------|
-| auth, user, review | **None** | |
+| user, review, analytics | **None** | |
 | shipping, payment, notification, inventory | **Participant (gRPC)** | Order saga |
 | product | **None** | Former participant. `ReserveStock`/`ReleaseStock` left the contract in pkg v0.33.0 / product 1.7.0. It serves `BatchGetCurrentPrices` to checkout, which is not a saga step |
-| cart | **Participant (REST)** | ClearCart activity |
+| cart | **Participant (side-effect)** | `ClearCart` activity, over REST |
 | order | **Orchestrator** | `OrderFulfillmentWorkflow` + `CancellationWorkflow` |
 | checkout | **Orchestrator** | `AbandonedCheckoutWorkflow` |
 
@@ -186,7 +186,8 @@ The checkout worker follows the same mechanism since [ADR-064](../decisions/adr/
 | Workflow type | `{Domain}{Process}Workflow` | `OrderFulfillmentWorkflow`, `AbandonedCheckoutWorkflow` |
 | Task queue | kebab-case, one queue per worker pool | `order-fulfillment`, `checkout` |
 | Workflow ID | `{process-kebab}-{business-key}` | `order-fulfillment-<orderID>`, `order-cancellation-<orderID>-v<epoch>` |
-| Worker deployment | `{owner-service}-worker` (same image, `args: ["worker"]`) | `order-worker`, `checkout-worker` |
+| Worker | `{owner-service}-worker` (same image, `args: ["worker"]`) | `order-worker`, `checkout-worker` |
+| `WorkerDeployment` object | the process it runs, in kebab-case | `order-fulfillment`, `checkout-abandon` |
 | Activity | `{Verb}{Noun}` in orchestrator repo | `ReserveInventory`, `ExpireIfDue`, `ClearCart` |
 | Participant contract | gRPC/HTTP doc in **owning service** | `PaymentService.Authorize` → [payments.md](../services/api/payments.md) |
 
@@ -212,7 +213,7 @@ A workflow ID carries a version suffix only when the same business key may legit
 
 | Item | Limit |
 |---|---|
-| Kind audit of the KEDA scaler (ADR-055) | 11 of its 12 rows are verified. The one left is the delete of a drained build, which needs a `drainedSince + 1h` wait to be observed. |
+| Kind audit of the KEDA scaler (ADR-055), 2026-09-05 | 11 of its 12 rows were verified. The delete of a drained build was not observed, because it needs a `drainedSince + 1h` wait. |
 
 ## Related
 

@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Follow a request across HTTP and gRPC and find the service that owns each decision."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Services & APIs

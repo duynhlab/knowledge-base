@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Grafana queries metrics stored in VMSingle through the VictoriaMetrics plugin and two prometheus-type datasources."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Grafana metrics datasource: VictoriaMetrics plugin
@@ -78,7 +78,7 @@ Alerts do **not** need a Prometheus datasource to work: they are evaluated by **
 
 #### VictoriaMetrics plugin vs Grafana’s ruler integration
 
-- The **`victoriametrics-metrics-datasource`** plugin is aimed at **metrics queries** (dashboards, Explore, MetricsQL). Grafana’s **Unified Alerting** UI discovers **data source–managed** rules most reliably for datasources Grafana treats as **Prometheus-compatible rulers**: typically **`type: prometheus`** (and **`loki`** for log-based rules).
+- The **`victoriametrics-metrics-datasource`** plugin is aimed at **metrics queries** (dashboards, Explore, MetricsQL). The **Alert rules** page of Grafana 13.4.0 reads **data source–managed** rules only from a datasource with `manageAlerts` on and a supported type: `prometheus`, its Amazon and Azure variants, or `loki` ([source](https://github.com/grafana/grafana/blob/v13.4.0/packages/grafana-alerting/src/grafana/dataSources/predicates.ts)). The plugin's type is not in that list.
 - That is why `VictoriaMetrics (Prometheus)` sets `manageAlerts: true`. The `Prometheus` alias sets it to `false`, so the same rules are not listed twice.
 - An empty rule list in Grafana is a problem of that integration, **not** proof that rules are missing from the cluster.
 
@@ -156,7 +156,7 @@ VictoriaLogs holds seven days of logs from two writers: the OTel Collector for t
 
 | Approach | Pros | Cons |
 |--------|------|------|
-| **VM plugin only** | One metrics datasource, no duplicate endpoint in the UI list | Upstream boards that ask for `prometheus` find nothing, and the Alerting UI may not list read-only rules |
+| **VM plugin only** | One metrics datasource, no duplicate endpoint in the UI list | Upstream boards that ask for `prometheus` find nothing, and the Alerting UI does not list read-only rules |
 | **VM plugin + `prometheus` datasources** (current GitOps) | Upstream and as-code boards work unchanged; the Alerting UI lists the rules | Three definitions of the same HTTP API to tell apart |
 
 ## Related

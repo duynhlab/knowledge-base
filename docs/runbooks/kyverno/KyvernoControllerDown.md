@@ -18,7 +18,7 @@ whole `kyverno_*` scrape is absent. The `absent(kyverno_info)` half is not
 redundant: it is the only thing that catches the scrape **disappearing**, which
 is a real regression mode here. Until 2026-08-21 this repo set
 `metricsService` / `serviceMonitor` at the **top level** of the Kyverno values,
-where chart 3.8.2 has no such keys — Helm accepted them, ignored them, and the
+where the chart has no such keys — Helm accepted them, ignored them, and the
 cluster ran with zero ServiceMonitors while the manifest read as if metrics were
 solved. `up == 0` cannot see a target that was never created.
 
@@ -38,10 +38,10 @@ Depends on the controller:
   `config.resourceFilters` and `excludeKyvernoNamespace` keep `kube-system`,
   `flux-system`, `cert-manager` and `external-secrets-system` out of the
   webhook, which is what stops this from wedging the platform outright.
-- **Background** — `generate` and mutate-existing rules stop reconciling, so
+- **Background** — generating policies stop reconciling, so
   `default-deny-networkpolicy` will not seed NetworkPolicies into new
   namespaces. Silent until someone creates a namespace.
-- **Reports** — PolicyReports go stale. Audit findings simply stop updating,
+- **Reports** — the background scan runs here, so PolicyReports go stale. Audit findings simply stop updating,
   which looks exactly like compliance.
 - **Cleanup** — `cleanup-completed-pods` stops, so finished Pods accumulate.
 
@@ -99,7 +99,8 @@ _time:30m namespace:"kyverno" level:~"error|ERROR" | limit 50
    anything — a background/reports/cleanup outage needs no urgency:
    ```bash
    kubectl -n kyverno get pods
-   kubectl auth can-i create pods -n product     # then try a harmless dry-run apply
+   # Passes through the webhook, creates nothing
+   kubectl run kyverno-probe --image=nginx:1.29-alpine -n product --dry-run=server
    ```
 2. If a controller is `CrashLoopBackOff`, read why. During the 2026-08-21 disk
    incident the webhook was **healthy** and merely slow — the symptom was
@@ -108,8 +109,11 @@ _time:30m namespace:"kyverno" level:~"error|ERROR" | limit 50
 3. Let Flux restore it: `flux reconcile kustomization controllers-local`.
 4. If the scrape is missing rather than the pod, check the values nesting —
    `serviceMonitor` belongs under each of the four controllers, never at the top
-   level. `yq '.spec.values.admissionController.serviceMonitor' …` must not be
-   `null`.
+   level. This must not print `null`:
+   ```bash
+   yq '.spec.values.admissionController.serviceMonitor' \
+     kubernetes/infra/controllers/kyverno/helmrelease.yaml
+   ```
 
 **Do not** delete the `MutatingWebhookConfiguration` or
 `ValidatingWebhookConfiguration` to "unblock" an apply. The other runbooks say

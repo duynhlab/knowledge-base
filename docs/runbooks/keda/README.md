@@ -38,7 +38,7 @@ and status of each alert are in its runbook's frontmatter.
 
 ## Domain specifics
 
-- **Metric names are KEDA 2.20's.** `keda_scaler_detail_errors_total` is the
+- **Metric names** are the ones KEDA 2.21.2 exports. `keda_scaler_detail_errors_total` is the
   per-scaler error counter; `keda_scaler_errors_total` does not exist, and the
   chart's own values example still cites a pre-2.x name. Check
   `label_values(up, job)` before trusting a job regex.

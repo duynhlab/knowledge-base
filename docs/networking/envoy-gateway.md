@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Envoy Gateway translates Gateway API routes and policies into proxy configuration."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Envoy Gateway
@@ -10,13 +10,13 @@ Envoy Gateway is the platform edge: a Gateway API control plane that compiles de
 
 ## Why it exists
 
-A service mesh's north-south edge has to answer four questions on every request,
-and the platform wants those answers in git rather than in a running process:
+The north-south edge has to answer four questions on every request, and the
+platform wants those answers in git rather than in a running process:
 
 1. **Does this path exist?** Routing is an allowlist, not a default. A path with
    no route is a 404 from the edge, and nothing behind it is contacted.
-2. **May this caller proceed?** Token validation happens before routing, so an
-   unauthenticated request never reaches a service.
+2. **May this caller proceed?** On a guarded route the edge validates the token before
+   it forwards the request, so an unauthenticated request never reaches the service.
 3. **Is this request within its budget?** Body size and request rate are capped
    at the edge, where a rejection costs one proxy decision.
 4. **What happened?** Every request produces a span and a structured log line
@@ -39,15 +39,15 @@ extension kind. Solid arrows point from a resource to the resource it names.
 ```mermaid
 flowchart TD
   gc["GatewayClass<br/>platform"]
-  ep["EnvoyProxy: platform-edge<br/>infrastructure + telemetry"]
+  ep["EnvoyProxy: platform<br/>infrastructure + telemetry"]
   gw["Gateway: platform<br/>listeners"]
   cors["SecurityPolicy: cors-policy<br/>CORS baseline"]
   hr["HTTPRoute<br/>path matches, one per surface"]
   jwt["SecurityPolicy: jwt-edge + jwt-edge-staff<br/>edge JWT, two realms (ADR-050)"]
   cidr["SecurityPolicy: admin-cidr-internal<br/>admin-surface client-CIDR fence"]
   btp["BackendTrafficPolicy: btp-api + btp-admin<br/>rate limit + body cap"]
-  be["Service backendRefs (cluster)<br/>Backend × 11 FQDN (compose only)"]
-  svc["10 application services + platform UIs"]
+  be["Service backendRefs (cluster)<br/>Backend FQDN (compose only)"]
+  svc["application services + platform UIs"]
 
   gc -->|"parametersRef<br/>namespace load-bearing"| ep
   gw -->|gatewayClassName| gc
@@ -67,8 +67,8 @@ flowchart TD
   class svc service
 ```
 
-Counts are deliberately **not** in the diagram labels, because they drifted there
-before. They live in [Resource inventory](#resource-inventory), which is one
+The diagram names the cluster objects. The local `EnvoyProxy` is called
+`platform-edge`. Counts live in [Resource inventory](#resource-inventory), which is one
 table per kind and can be checked against the manifests in a single pass.
 
 **GatewayClass** names the controller that will act on a Gateway, and, through
@@ -183,9 +183,9 @@ sent.
 
 ### Routing is audience-scoped
 
-Every service exposes three audiences under one prefix: `/public/` (anonymous),
-`/private/` (caller-authenticated), and `/internal/` (east-west only). The edge
-publishes the first two and **must never publish the third**. Some internal
+A service path names one of four audiences: `/public/` (anonymous), `/private/`
+(signed-in customer), `/protected/` (staff) and `/internal/` (east-west only).
+The edge publishes the first three and **must never publish the fourth**. Some internal
 endpoints take the target user from the path, and some accept writes with no
 authentication of their own, because their only intended caller is another
 service inside the network.
@@ -209,7 +209,7 @@ browser-driven trace), and it propagates W3C `traceparent` to the upstream, so
 the service's span is parented rather than starting a second disconnected trace.
 The sampler is `ParentBased`, so `samplingRate` only decides what the edge does
 when *it* starts a trace; an already-sampled inbound trace is always honoured.
-Its `service.name` is not configured anywhere: Envoy Gateway derives it from the
+The `service.name` of its spans is not configured anywhere: Envoy Gateway derives it from the
 Gateway's identity as `<gateway>.<namespace>`. Discover that value rather than
 assuming it, because renaming the Gateway changes it.
 
@@ -234,7 +234,7 @@ spanmetrics connector, so the two are complementary rather than redundant.
 | Signal | Producer | Pipeline | Consumer |
 |--------|----------|----------|----------|
 | Traces | Envoy, `ParentBased(TraceIDRatio)`, 50 % cluster baseline, 100 % local | OTLP **gRPC** → otel-collector | VictoriaTraces + ClickHouse; spanmetrics connector derives edge RED |
-| Access logs | Envoy, custom JSON | Two sinks: stdout (`File`) → Vector, and OTLP → collector ([ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/)) | VictoriaLogs |
+| Access logs | Envoy, custom JSON | Two sinks: stdout (`File`) for `kubectl logs`, and OTLP → collector ([ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/)) | ClickHouse only. The collector filters these lines out of its VictoriaLogs pipeline (ADR-061) |
 | Metrics | Envoy Prometheus stats endpoint | VMAgent scrape | VictoriaMetrics |
 
 Consumers that exist today:
@@ -259,9 +259,8 @@ Consumers that exist today:
   [`runbooks/envoy-gateway/`](../runbooks/envoy-gateway/README.md);
   the `High`/`Critical` pairs share one runbook each.
 
-Two of those alerts only exist because of this platform's specific failure
-history: `EdgeJWKSFetchFailing` watches the dependency that took every guarded
-route down when the identity NetworkPolicy was short two namespaces, and
+Two of those alerts guard quiet failures: `EdgeJWKSFetchFailing` watches the
+key fetch that every guarded route depends on, and
 `EdgeNoTraffic` catches the silent-misconfiguration class where the edge serves
 200s while emitting nothing. A third joined them on 2026-09-08:
 `EdgeUpstreamTimeoutRatioHigh` is the checkout CPU-limit incident expressed as a
@@ -281,9 +280,9 @@ because each one has bitten a change to this directory.
 ADR-006's Kong binding). Two amendments to that ADR are live constraints today:
 
 - **CRDs are delivered as vendored manifests with Flux server-side apply, not
-  Helm.** The CRD Helm release Secret measured ~2.06 MB against a 1 MiB ceiling,
-  and client-side `kubectl apply` hit the 256 KB annotation limit. The accepted
-  cost is ~3.4 MB of generated YAML in git.
+  Helm.** The CRD Helm release Secret measured ~2.06 MB at v1.8.3 against a 1 MiB
+  ceiling, and client-side `kubectl apply` hit the 256 KB annotation limit. The
+  accepted cost is several megabytes of generated YAML in git.
 - **Adding `mergeType` to `cors-policy`, or re-targeting any merging policy at
   the `Gateway`, is an admission failure** since the v1.9.0 / Gateway API v1.6.1
   bump. The Gateway-level baseline stays as it is.
@@ -294,9 +293,10 @@ Redis at the edge, so there is no stateful edge component and a whole class of
 failure cannot occur. The honest cost: a bucket is **per instance and
 aggregate**, not per caller, so with 2 replicas the effective ceiling is double
 the configured number and one noisy client can consume another's budget. The
-sizing was raised 2/s → 25/s per instance on 2026-08-22 after the original
+cluster sizing was raised 2/s → 25/s per instance on 2026-08-22 after the original
 number turned out to compare two incomparable things; `scripts/k6/ratelimit.js`
-now asserts it.
+now asserts it. The local edge runs one instance with 50/s, so both edges have
+the same ceiling.
 
 **Exactly one selector-less rate-limit rule per policy.** A rule without
 `clientSelectors` is the catch-all descriptor. Two of them are a duplicate, the
@@ -331,20 +331,20 @@ The deployed edge, in summary:
 
 | Component | Configuration |
 |------|-------|
-| Control plane | Envoy Gateway v1.10.0, cluster (chart digest-pinned) and the local standalone edge (compose image digest-pinned), skew closed 2026-08-19 |
+| Control plane | Envoy Gateway v1.10.1, on the cluster (chart digest-pinned) and on the local standalone edge (compose image digest-pinned) |
 | Data plane | Envoy proxy, configured over xDS by the control plane |
 | API surface | Gateway API standard channel, bundle-version `v1.6.1` (`GatewayClass`, `Gateway`, `HTTPRoute`) + Envoy Gateway extensions (`Backend`, `EnvoyProxy`, `SecurityPolicy`, `BackendTrafficPolicy`) |
 | Cluster config | `kubernetes/infra/configs/envoy-gateway/`, Kubernetes provider, 2 replicas, NodePort 30080/30443 |
-| Local config | `local-stack/gateway/eg/`, standalone provider, one Envoy child process, published on `:8080`; `envoyproxy/gateway:v1.10.0` (bumps ride the compose E2E audit) |
+| Local config | `local-stack/gateway/eg/`, standalone provider, one Envoy child process, published on `:8080`; `envoyproxy/gateway:v1.10.1` (bumps ride the compose E2E audit) |
 | Edge authentication | `SecurityPolicy.jwt` with `remoteJWKS` against **two realms**: `duynhlab` (customer `/private/` surfaces) and `duynhlab-staff` (Backoffice `/protected/` surfaces, ADR-050); no key material in git |
 | Edge telemetry | OTLP **gRPC** traces, JSON access log on **two** sinks, stdout (`File`) and OTLP to the collector ([ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/)), Prometheus stats endpoint |
-| Edge `service.name` in traces | Derived as `<gateway>.<namespace>`, locally `platform.envoy-gateway-system` |
+| Edge `service.name` in traces | Derived as `<gateway>.<namespace>`: `platform.envoy-gateway` on the cluster, `platform.envoy-gateway-system` locally |
 | Resources | 40 HTTPRoutes defined / **36 reconciled** (`routes/mcp.yaml` disabled) + 34 policy objects, [inventory](#resource-inventory) |
 | Design records | [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) (edge) · [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/) (the gate), see [Design decisions](#design-decisions) |
 
 **Verified:** local edge end-to-end on 2026-08-12: root span, trace continuity, access log field set, edge JWT 401/200.
 
-**Cluster status:** **reconciled on Kind** during the RFC-0024 bring-up. #791 fixed two runtime defects against the live edge (CRD delivery, data-plane node placement). The full end-to-end Kind gate pass (K-rows) is still pending.
+**Cluster status:** the edge reconciles on Kind and passed the end-to-end Kind gate on 2026-09-29, with every HTTPRoute and policy Accepted and the Gateway Programmed. Later runs are in the [Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history).
 
 ### Resource inventory
 
@@ -381,15 +381,15 @@ Their backends are gone, so leaving them active would resolve a route and then
 
 | File | Routes | Hostnames | Edge JWT | Rate limit | CIDR fence |
 |------|:-----:|-----------|:--------:|:----------:|:----------:|
-| `routes/api.yaml` | 19 | `gateway.duynh.me` | 14 of 19 | `btp-api` (not `analytics`) | N/A |
-| `routes/monitoring.yaml` | 8 | `grafana`, `victoriametrics`, `vmalert`, `karma`, `victoriatraces`, `pyroscope`, `logs`, `slo` | N/A | `btp-admin` | ✅ |
+| `routes/api.yaml` | 19 | `gateway.duynh.me` | 14 of 19 | `btp-api` on the 12 public and private routes, none on the 7 `/protected/` routes | N/A |
+| `routes/monitoring.yaml` | 8 | `grafana`, `vmui`, `vmalert`, `karma`, `victoriatraces`, `pyroscope`, `logs`, `slo` | N/A | `btp-admin` | ✅ |
 | `routes/infra.yaml` | 4 | `ui`, `source`, `openbao`, `kyverno` | N/A | `btp-admin` | ✅ |
 | `routes/frontend.yaml` | 1 | `local.duynh.me` | N/A | N/A | N/A |
 | `routes/backoffice.yaml` | 1 | `backoffice.duynh.me` | N/A | N/A | N/A |
 | `routes/keycloak.yaml` | 1 | `id.duynh.me` | N/A | N/A | N/A |
 | `routes/temporal.yaml` | 1 | `temporal.duynh.me` | N/A | N/A | N/A |
 | `gateway.yaml` | 1 | `*.duynh.me` (`http` listener) | N/A | N/A | N/A |
-| `routes/mcp.yaml` | 4 | `vm-mcp`, `vl-mcp`, `flux-mcp`, `grafana-mcp` | N/A | N/A | ✅ |
+| `routes/mcp.yaml` | 4 | `vm-mcp`, `vl-mcp`, `flux-mcp`, `grafana-mcp` | N/A | `btp-admin` | ✅ |
 
 The last row is **not reconciled**. `frontend`, `backoffice`, `id` and
 `temporal` carrying no fence and no limit is deliberate in each case: the first
@@ -409,7 +409,7 @@ changing a prefix: the prefix *is* the security boundary
 | `api-product` | product | `/product/v1/public` | none, anonymous |
 | `api-review-public` | review | `/review/v1/public` | none, anonymous |
 | `api-shipping` | shipping | `/shipping/v1/public` | none, anonymous |
-| `api-payment-webhooks` | payment | `/payment/v1/public/payments/webhooks`, `/payment/v1/public/webhooks` | none, **HMAC over the raw body is the credential** |
+| `api-payment-webhooks` | payment | `/payment/v1/public/payments/webhooks` | none, **HMAC over the raw body is the credential** |
 | `api-user-private` | user | `/user/v1/private` | `duynhlab` |
 | `api-cart` | cart | `/cart/v1/private` | `duynhlab` |
 | `api-order` | order | `/order/v1/private` | `duynhlab` |
@@ -423,11 +423,16 @@ changing a prefix: the prefix *is* the security boundary
 | `api-order-protected` | order | `/order/v1/protected` | `duynhlab-staff` |
 | `api-payment-protected` | payment | `/payment/v1/protected` | `duynhlab-staff` |
 | `api-shipping-protected` | shipping | `/shipping/v1/protected` | `duynhlab-staff` |
-| `api-analytics-protected` | analytics | `/analytics/v1/protected` | `duynhlab-staff`, no `BackendTrafficPolicy` in this namespace |
+| `api-analytics-protected` | analytics | `/analytics/v1/protected` | `duynhlab-staff` |
+
+No `/protected/` route has a `BackendTrafficPolicy` on the cluster: no rate
+limit, no body cap, and no timeout, retry or health check set at the edge. The
+local edge attaches `btp-api` to all 19 routes, so the two edges differ here.
 
 Every one of the 19 also carries a `ResponseHeaderModifier` security-headers
 filter (`nosniff`, `strict-origin-when-cross-origin`, `X-Frame-Options: DENY`,
-HSTS). The one exception is `backoffice`, which sends `X-Frame-Options:
+HSTS). The UI routes send the same set, with two exceptions. `keycloak` has no filter,
+because Keycloak sets its own headers. `backoffice` sends `X-Frame-Options:
 SAMEORIGIN` plus `Content-Security-Policy: frame-ancestors 'self'`: keycloak-js
 `check-sso` loads `/silent-check-sso.html` in a same-origin iframe on every
 reload with a live session, and `DENY` blocks that frame and leaves the portal
@@ -445,7 +450,7 @@ repeated names below are not duplicates.
 | `SecurityPolicy` | `jwt-edge` | 7 | customer `/private/` routes | `remoteJWKS` against realm `duynhlab` |
 | `SecurityPolicy` | `jwt-edge-staff` | 7 | staff `/protected/` routes | `remoteJWKS` against realm `duynhlab-staff` (ADR-050) |
 | `SecurityPolicy` | `admin-cidr-internal` | 5 | admin UI routes in `monitoring`, `flux-system`, `rustfs`, `openbao`, `policy-reporter` | `defaultAction: Deny` + a private/in-cluster allow list |
-| `BackendTrafficPolicy` | `btp-api` | 9 | the API routes, per namespace (none in `analytics`) | Local rate limit 25/s **per instance**, 10Mi body cap, retries, timeouts, active + passive health checks |
+| `BackendTrafficPolicy` | `btp-api` | 9 | the public and private API routes, per namespace (none in `analytics` or `inventory`, which have only a `/protected/` route) | Local rate limit 25/s **per instance**, 10Mi body cap, retries, timeouts, active + passive health checks |
 | `BackendTrafficPolicy` | `btp-admin` | 5 | the same 5 admin namespaces | Local rate limit 600/min per instance |
 
 All 14 JWT policies and all 5 CIDR policies set `mergeType: StrategicMerge`.
@@ -470,19 +475,19 @@ rotation live in [cert-manager.md](cert-manager.md), not here.
 #### Flux position
 
 ```text
-controllers-local ─→ envoy-gateway-local ─┐
-gateway-api-crds-local ───────────────────┤
-cert-manager-local ───────────────────────┼─→ envoy-gateway-config-local
-keycloak-local ───────────────────────────┘            │
-secrets-local ──────────────────────────────────┬──────┘
-                                                └─→ openbao-oidc-config-local
+gateway-api-crds-local ─┐
+cert-manager-local ─────┴─→ envoy-gateway-local ─┐
+cert-manager-local ──────────────────────────────┤
+keycloak-local ──────────────────────────────────┴─→ envoy-gateway-config-local ─┐
+secrets-local ───────────────────────────────────────────────────────────────────┴─→ openbao-oidc-config-local
 ```
 
 `envoy-gateway-config-local` waits on **cert-manager** (the listener needs its
 Secret) and on **keycloak-local** (every JWT policy carries a `remoteJWKS` URL:
 configuring the edge before the JWKS endpoint resolves would fail every guarded
-route closed). It also owns the two local-only patches: the `homelab-ca` issuer
-swap and 100 % trace sampling. **`openbao-oidc-config-local`** hangs off it
+route closed). It also owns the local-only patches: the `homelab-ca` issuer
+swap, 100 % trace sampling, and the node selector and toleration that keep Envoy
+on the control-plane node, where Kind maps the host ports. **`openbao-oidc-config-local`** hangs off it
 (ADR-062): that Job's `auth/oidc/config` write makes OpenBAO fetch the
 discovery document through the CoreDNS hairpin above, so the edge must be
 serving first. Full graph: [Flux waves](../platform/flux-waves.md#waves).
@@ -491,7 +496,7 @@ serving first. Full graph: [Flux waves](../platform/flux-waves.md#waves).
 
 | Item | Limit |
 |---|---|
-| Kind gate | The full end-to-end Kind gate pass (K-rows) is still pending |
+| Staff API routes | No `BackendTrafficPolicy` targets the seven `/protected/` routes on the cluster |
 | Rate limit scope | A bucket is per instance and aggregate, not per caller. With 2 replicas the effective ceiling is double the configured number |
 | Audience check | The edge does not verify the audience. `pkg/authmw` is authoritative |
 | Standalone provider | Experimental upstream. Suitable for a local gate, not for production |

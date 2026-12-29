@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How pg_stat_ch records one event per statement execution in PostgreSQL and ships it to ClickHouse, what it costs, and how to operate it."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL query telemetry
@@ -83,7 +83,8 @@ flowchart LR
 
 The diagram answers *where an execution goes and who can lose it*. The hot
 path is a `memcpy` into the ring under a try-lock; a full ring drops the event
-and bumps `dropped_events`. The background worker owns the only network
+and bumps `dropped_events`. When the lock is busy, the backend keeps the event in
+a local buffer and flushes it at the end of the transaction. The background worker owns the only network
 connection, and what a failure costs depends on where it happens:
 
 - **No connection** (ClickHouse down, rolling, unreachable): the worker
@@ -215,8 +216,8 @@ joins an event to `pg_stat_statements` and to an auto_explain plan.
   `batch_max: 8192`: a one-second burst of ~8000 statements per instance fits,
   anything beyond is counted as dropped rather than buffered.
 - **No new Flux edge.** `databases-local` does not wait for the ClickHouse
-  waves: the extension tolerates an absent ClickHouse by dropping and
-  counting, which the alerts surface, and the first successful flush needs no
+  waves: the extension tolerates an absent ClickHouse by buffering, then
+  dropping and counting, which the alerts surface, and the first successful flush needs no
   restart.
 
 ## Reading the data
@@ -326,7 +327,7 @@ and the CNPG 1.30 image-volume documentation. Runtime test on a fresh Kind
 the rollups, a forced `42P01` reaches `errors_recent` within a second, the
 writer is refused `SELECT` (Code 497), and an 18-minute ClickHouse outage
 fired `PgStatChExportFailing` and `PgStatChDroppingEvents` without slowing
-PostgreSQL. Evidence: issue #1265.
+PostgreSQL.
 
 ## Limits
 

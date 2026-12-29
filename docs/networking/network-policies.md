@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How NetworkPolicy fences traffic between the platform's namespaces, and which namespace may call which on which port."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # NetworkPolicies
@@ -30,11 +30,11 @@ flowchart TD
 |-------|----------|----------|--------|
 | **Baseline** | `deny-all-ingress` | `podSelector: {}` (all pods), `policyTypes: [Ingress]`, no rules | Once any policy selects a pod, **all** ingress is denied unless another policy allows it. |
 | **Namespace-wide allowlist** | `allow-internal-callers` | `podSelector: {}`, ingress `from` a fixed set of `namespaceSelector`s per port | Adds the permitted sources back for every pod in the namespace. |
-| **Pod-scoped allowlist** | `allow-product-grpc`, `allow-inventory-grpc`, `allow-inventory-protected-http` | `podSelector` on `app.kubernetes.io/name`, ingress `from` `namespaceSelector`s | Adds sources back **only for the service pods**. Other pods in the same namespace (for example PgDog, which also listens on `:9090`) stay behind the deny-all. |
+| **Pod-scoped allowlist** | `allow-product-grpc`, `allow-inventory-grpc`, `allow-inventory-protected-http`, `peerdb-to-cdc-pooler` | `podSelector` on `app.kubernetes.io/name` (`cnpg.io/poolerName` for the CDC pooler), ingress `from` `namespaceSelector`s | Adds sources back **only for the selected pods**. Other pods in the same namespace (for example PgDog, which also listens on `:9090`) stay behind the deny-all. |
 
 Most namespaces use a single namespace-wide `allow-internal-callers`. A namespace is not always exactly "deny-all + allow-internal-callers":
 
-- `product` runs all three shapes. PgDog also listens on `:9090` there (openmetrics), so a namespace-wide `:9090` allow would hand the metrics port to app callers. The pod-scoped `allow-product-grpc` admits callers only to the service pods themselves.
+- `product` runs all three shapes. PgDog also listens on `:9090` there (openmetrics), so a namespace-wide `:9090` allow would hand the metrics port to app callers. The pod-scoped `allow-product-grpc` admits callers only to the service pods themselves. The CDC pooler has a pod-scoped allow of its own, `peerdb-to-cdc-pooler`.
 - `inventory` runs **only** pod-scoped allows (`allow-inventory-grpc`, `allow-inventory-protected-http`). A pod there without the `app.kubernetes.io/name: inventory` label receives no ingress at all.
 
 ### Who owns the baseline
@@ -60,11 +60,12 @@ Enforcement was first verified on Kind K8s 1.34.3 during the bring-up hardening 
 
 ## Who may call whom
 
-The matrix lists the allowed **ingress** callers per callee namespace, one row per committed policy file. `envoy-gateway` is the Envoy Gateway proxy fleet and carries the north-south traffic. RFC-0024 P2.3 re-pointed every edge allow to it from the retired `kong` namespace. The other callers mirror the east-west call graph. Ports are TCP.
+The matrix lists the allowed **ingress** callers per callee namespace, one row per namespace. `envoy-gateway` is the Envoy Gateway proxy fleet and carries the north-south traffic. RFC-0024 P2.3 re-pointed every edge allow to it from the retired `kong` namespace. The other callers mirror the east-west call graph. Ports are TCP.
 
 | Callee ns | Allowed callers (policy) | Why |
 |-----------|--------------------------|-----|
-| **identity** (Keycloak) | `envoy-gateway` → `:8080`; `monitoring` → `:9000` **and `:8080`** (ADR-062 Grafana OAuth backchannel); the ten `pkg/authmw` namespaces → `:8080` | The edge serves the `id.duynh.me` route and fetches the JWKS for its `remoteJWKS` SecurityPolicy. VMAgent scrapes the management interface. The ten `pkg/authmw` services fetch the same JWKS themselves. Details: [the token issuer](#the-token-issuer). |
+| **identity** (Keycloak) | `envoy-gateway` → `:8080`; `monitoring` → `:9000` **and `:8080`** (ADR-062 Grafana OAuth backchannel); the eleven `pkg/authmw` namespaces → `:8080` | The edge serves the `id.duynh.me` route and fetches the JWKS for its `remoteJWKS` SecurityPolicy. VMAgent scrapes the management interface. The eleven `pkg/authmw` services fetch the same JWKS themselves. Details: [the token issuer](#the-token-issuer). |
+| **analytics** | `envoy-gateway` → `:8080` | Serves only the staff `/protected/` route. No gRPC port and no in-cluster caller. |
 | **user** | `envoy-gateway` → `:8080` | Browser-only today. No service-to-service caller. |
 | **product** | `envoy-gateway` → `:8080`; `checkout` → `:9090` (**pod-scoped** `allow-product-grpc`) | Checkout re-validates prices via `product.v1` (RFC-0015). `order` was deliberately **removed** from the gRPC allow: RFC-0021 P4 deleted the saga's product stock activities, and keeping the allow would let a rolled-back build silently reserve stock at product again. DB-tier allows: [table below](#db-tier-allows). |
 | **cart** | `envoy-gateway`, `order` → `:8080`; `checkout` → `:9090` | `order` reads the cart during checkout. The checkout service reads it over `cart.v1` gRPC only (RFC-0015), never the HTTP API. |
@@ -92,7 +93,7 @@ Keycloak in the `identity` namespace is the token issuer (RFC-0024). Four source
 | `envoy-gateway` | `:8080` | The `id.duynh.me` route, and the edge SecurityPolicy `remoteJWKS` fetches of `/realms/duynhlab/protocol/openid-connect/certs`. |
 | `monitoring` | `:9000` | Keycloak management and metrics. `:9000` is reachable from `monitoring` alone. |
 | `monitoring` | `:8080` | Grafana's `generic_oauth` backchannel, added with [ADR-062](../decisions/adr/ADR-062-staff-groups-sso/). `token_url`/`api_url` hit the in-cluster Service. Without this allow every SSO code exchange dies at kindnet. |
-| The ten service namespaces that run `pkg/authmw` | `:8080` | Their own JWKS fetch. Added 2026-08-22. |
+| The eleven service namespaces that run `pkg/authmw` | `:8080` | Their own JWKS fetch. |
 
 The allow for the service namespaces does not widen a boundary casually. [Service communication](../services/communication.md) names the edge check **coarse** and the in-service `pkg/authmw` verifier **authoritative**. `authmw` is fail-closed, so a JWKS it cannot reach rejects every token. Before the allow existed, **every `private` and `protected` route in the cluster answered 401**. The Kind gate's K4.10 row found it, and it is the reason K4.5 onward had never passed on a cluster. The edge check is kept. It is the coarse first pass, not the only one.
 
@@ -107,6 +108,7 @@ The DB-hosting namespaces (`platform`, `product`) each host a CloudNativePG clus
 | **platform** | `cloudnative-pg` operator | `:8000` (status), `:5432` | Operator extracts instance status + manages SQL. |
 | **platform** | `user`, `notification`, `shipping`, `review` (cross-ns) | `:5432` | Platform apps share `platform-db` via the CNPG PgBouncer `Pooler` `platform-db-pooler-rw` (ADR-026, which replaced `pgdog-platform`). PgBouncer listens on 5432, so runtime and migration traffic use the same port. |
 | **platform** | `temporal` (cross-ns) | `:5432` | Temporal server connects **direct** to `platform-db-rw` (no pooler). |
+| **platform** | `peerdb` (cross-ns) | `:5432` | PeerDB connects **direct** to its catalog `peerdb_catalog` on `platform-db-rw` (RFC-0030). |
 | **platform** | `identity` (cross-ns) | `:5432` | Keycloak connects **direct** to `platform-db-rw`, no pooler (RFC-0022 OQ#8 / ADR-041). |
 | **platform** | `openbao` (cross-ns) | `:5432` | OpenBAO database secrets engine rotates the four platform-db runtime passwords (static roles, ADR-025 / ADR-089). |
 | **platform** | `pgroles-system` (cross-ns) | `:5432` | pgroles operator applies the PostgresPolicies that own in-database grants (ADR-088). |
@@ -116,7 +118,8 @@ The DB-hosting namespaces (`platform`, `product`) each host a CloudNativePG clus
 | **product** | `cart`, `order`, `payment`, `checkout`, `inventory` (cross-ns) | `:6432` (PgDog), `:5432` (`product-db-rw`) | Sibling apps use the PgDog pooler for runtime + the primary for migration initContainers. Every runtime, `payment`'s included, reaches PgDog over client TLS (`sslmode=verify-full`, ADR-089). |
 | **product** | `openbao` (cross-ns) | `:5432` | OpenBAO database secrets engine rotates the six product-db runtime passwords (static roles, ADR-025 / ADR-089). |
 | **product** | `pgroles-system` (cross-ns) | `:5432` | pgroles operator applies the PostgresPolicies that own in-database grants (ADR-088). |
-| **product** | intra-namespace | `:5432`, `:6432`, `:8000` | CNPG replica WAL streaming + product-service → PgDog + PgDog → Postgres + operator status probe. |
+| **product** | `peerdb` (cross-ns, **pod-scoped** `peerdb-to-cdc-pooler`) | `:5432` | PeerDB reads the CDC sources through `product-db-pooler-cdc` only. The database pods admit nothing from `peerdb`. |
+| **product** | intra-namespace | `:5432`, `:6432`, `:8000` | CNPG replica WAL streaming + product-service → PgDog + PgDog and the CDC pooler → Postgres + operator status probe. |
 | **product** | `monitoring` | `:9187` (postgres exporter), `:9090` (PgDog openmetrics) | VMAgent scrapes the postgres/pooler exporters. |
 
 The diagram shows the same allows, one box per namespace, with the identity tier and the floci KMS pod added. It answers one question: **who may reach the data and identity tier, and on which port.** The app-to-app mesh is in [Allowed ingress](#allowed-ingress).
@@ -143,16 +146,17 @@ flowchart LR
     NOTIF[notification]
     SHIP[shipping]
     PAYMENT[payment]:::pay
+    ANALYTICS[analytics]
 
     %% North-south: the gateway's ingress allows
-    EDGE --> USER & PRODUCT & CART & ORDER & CHECKOUT & REVIEW & NOTIF & SHIP & PAYMENT
+    EDGE --> USER & PRODUCT & CART & ORDER & CHECKOUT & REVIEW & NOTIF & SHIP & PAYMENT & ANALYTICS
     EDGE -->|"id.duynh.me + remoteJWKS"| IDP
     EDGE -->|":8080 Backoffice only"| INV
 
-    %% The ten pkg/authmw services fetch the JWKS themselves (added 2026-08-22).
+    %% The eleven pkg/authmw services fetch the JWKS themselves.
     %% Their verifier is the authoritative one and is fail-closed, so this is not
     %% redundancy with the edge -- without it every private route answers 401.
-    USER & CART & ORDER & CHECKOUT & REVIEW & NOTIF & PAYMENT & PRODUCT & INV & SHIP -->|":8080 JWKS"| IDP
+    USER & CART & ORDER & CHECKOUT & REVIEW & NOTIF & PAYMENT & PRODUCT & INV & SHIP & ANALYTICS -->|":8080 JWKS"| IDP
 
     %% Staff SSO backchannel (ADR-062): Grafana exchanges the OAuth code and
     %% reads userinfo against the in-cluster Service.
@@ -179,7 +183,7 @@ flowchart LR
 What to read from the graph:
 
 - One arrow does **not** exist: nothing → `checkout` on `:9090`. Checkout is a gRPC client, never a server to the mesh.
-- The ten `pkg/authmw` namespaces **do** reach `identity:8080` since 2026-08-22. That arrow was missing from both this diagram and the policy, and its absence 401'd every authenticated route on the cluster.
+- The eleven `pkg/authmw` namespaces reach `identity:8080`. Without that allow every authenticated route answers `401`.
 - The `pod-scoped` labels mark allows that admit callers only to the service pods (`allow-product-grpc`, `allow-inventory-grpc`), not the whole namespace.
 - Internal-audience routes ride these same hops. The NetworkPolicy is the fence, never a route rule.
 
@@ -199,8 +203,8 @@ Kyverno generates the baselines and Flux reconciles the committed allow policies
 
 ```mermaid
 flowchart LR
-    KY["Kyverno<br/>default-deny-networkpolicy"] -->|generates| DENY["deny-all-ingress<br/>(11 tier:app namespaces)"]
-    FLUX["Flux Kustomization<br/>network-policies-local"] -->|reconciles| ALLOW["allow policies<br/>(12 committed files)"]
+    KY["Kyverno<br/>default-deny-networkpolicy"] -->|generates| DENY["deny-all-ingress<br/>(tier:app namespaces)"]
+    FLUX["Flux Kustomization<br/>network-policies-local"] -->|reconciles| ALLOW["allow policies<br/>(one file per namespace)"]
     DENY --> NET["Net allowlist per namespace"]
     ALLOW --> NET
     NET -->|"enforced by kindnet<br/>(K8s 1.35.8)"| EFF["Effective boundary"]
@@ -208,26 +212,29 @@ flowchart LR
 
 | Object | File |
 |--------|------|
-| Allow policies, one file per callee namespace | [`kubernetes/infra/configs/network-policies/cart.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/cart.yaml), [`checkout.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/checkout.yaml), [`identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml), [`inventory.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/inventory.yaml), [`notification.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/notification.yaml), [`order.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/order.yaml), [`payment.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/payment.yaml), [`platform.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/platform.yaml), [`product.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/product.yaml), [`review.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/review.yaml), [`shipping.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/shipping.yaml), [`user.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/user.yaml) |
+| Allow policies, one file per callee namespace | [`kubernetes/infra/configs/network-policies/analytics.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/analytics.yaml), [`cart.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/cart.yaml), [`checkout.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/checkout.yaml), [`identity.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/identity.yaml), [`inventory.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/inventory.yaml), [`notification.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/notification.yaml), [`order.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/order.yaml), [`payment.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/payment.yaml), [`platform.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/platform.yaml), [`product.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/product.yaml), [`review.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/review.yaml), [`shipping.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/shipping.yaml), [`user.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/user.yaml) |
 | Kustomize entry for the allow policies | [`kubernetes/infra/configs/network-policies/kustomization.yaml`](repo:homelab/kubernetes/infra/configs/network-policies/kustomization.yaml) |
 | GeneratingPolicy `default-deny-networkpolicy` (generated baseline) | [`kubernetes/infra/configs/kyverno/cluster-policies/default-deny-networkpolicy.yaml`](repo:homelab/kubernetes/infra/configs/kyverno/cluster-policies/default-deny-networkpolicy.yaml) |
+| NetworkPolicy `peerdb-to-cdc-pooler` (CDC pooler) | [`kubernetes/infra/configs/databases/clusters/product-db/cdc/pooler.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/cdc/pooler.yaml) |
 | NetworkPolicy `floci-allow-openbao` (secrets tier) | [`kubernetes/infra/controllers/secrets/floci/networkpolicy.yaml`](repo:homelab/kubernetes/infra/controllers/secrets/floci/networkpolicy.yaml) |
 | Flux Kustomization `network-policies-local` (reconciliation) | [`kubernetes/clusters/local/network-policies.yaml`](repo:homelab/kubernetes/clusters/local/network-policies.yaml) |
 | Edge isolation sweep (verification) | [`scripts/edge-isolation-sweep.sh`](repo:homelab/scripts/edge-isolation-sweep.sh) |
 
-**Allow policies.** The 12 files hold 15 policy objects covering the **10 deployed services** plus `platform` (DB tier) and `identity` (Keycloak). Most files carry one `allow-internal-callers`. `product` and `inventory` add the pod-scoped policies described in [the three policy shapes](#the-three-policy-shapes). Only `identity.yaml` commits a `deny-all-ingress`. Every other baseline is generated.
+**Allow policies.** The files cover the **11 service namespaces** plus `platform` (DB tier) and `identity` (Keycloak). Most files carry one `allow-internal-callers`. `product` and `inventory` add the pod-scoped policies described in [the three policy shapes](#the-three-policy-shapes). Only `identity.yaml` commits a `deny-all-ingress`. Every other baseline is generated.
 
-**Generated baseline.** The GeneratingPolicy generates `deny-all-ingress` into all **11 `tier: app` namespaces** (the 10 service namespaces + `platform`) and is their sole owner. Measured on Kind: a deleted baseline is back in ~1 s, and a newly labelled namespace gets one in ~1 s. `identity` is not `tier: app` and relies on its committed baseline.
+**Generated baseline.** The GeneratingPolicy generates `deny-all-ingress` into every `tier: app` namespace (the 11 service namespaces + `platform`) and is their sole owner. Measured on Kind on 2026-09-30: a deleted baseline is back in ~1 s, and a newly labelled namespace gets one in ~1 s. `identity` is not `tier: app` and relies on its committed baseline.
+
+**CDC pooler policy.** `peerdb-to-cdc-pooler` ships with the CDC pooler in the `databases-local` wave, not with the other allow policies.
 
 **Secrets-tier policy.** `floci-allow-openbao` lives in namespace `openbao` and is pod-scoped to the floci KMS emulator. Only pods in the `openbao` namespace may reach `:4566`. Anyone who can reach floci can decrypt OpenBAO's root key.
 
 **Reconciliation.** The Flux Kustomization `network-policies-local` sets `path: ./configs/network-policies`, `prune: true`, `wait: true` and `dependsOn: controllers-local`, because the namespaces must exist first. `databases-local` depends on this Kustomization, so operators initialise behind an already-fenced network.
 
-**Verification.** `scripts/edge-isolation-sweep.sh` guards the edge allow list. Manifest mode greps every committed file for its expected `envoy-gateway` allow. A missed file is a silent traffic blackhole: the route resolves, the pod is healthy, and every request times out at the CNI. `--live` mode TCP-probes each backend port from a pod in the `envoy-gateway` namespace.
+**Verification.** `scripts/edge-isolation-sweep.sh` guards the edge allow list. Manifest mode greps the policy file of each namespace in the `EDGE_ALLOWS` list of the script for its expected `envoy-gateway` allow. `analytics` is not in that list, so check its file by hand. A missed file is a silent traffic blackhole: the route resolves, the pod is healthy, and every request times out at the CNI. `--live` mode TCP-probes each backend port from a pod in the `envoy-gateway` namespace.
 
 ### How the identity allow list is scoped
 
-The list of `pkg/authmw` namespaces admitted to `identity` on `:8080` first held seven. It was scoped by enumerating the Deployments that carried `OIDC_JWKS_URL`, and it excluded `product`/`shipping`/`inventory` as having "no in-service verifier". That was corrected on 2026-08-22: all three build `pkg/authmw` in `cmd/main.go`. What they lacked was the env pair, so they used compiled defaults pointing at the public host. Enumerating by which manifest happened to set a variable found the symptom rather than the set.
+The list of `pkg/authmw` namespaces admitted to `identity` on `:8080` first held seven. It was scoped by enumerating the Deployments that carried `OIDC_JWKS_URL`, and it excluded `product`/`shipping`/`inventory` as having "no in-service verifier". That was corrected on 2026-08-22: all three build `pkg/authmw` in `cmd/main.go`. What they lacked was the env pair, so they used compiled defaults pointing at the public host. The list follows the services that build `pkg/authmw`, which now include `analytics`, not the manifests that set a variable.
 
 ### Add or change an allowed caller
 

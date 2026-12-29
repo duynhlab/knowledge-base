@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The metrics index connects application and infrastructure time series to monitoring and diagnosis."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Metrics
@@ -19,9 +19,9 @@ industry-standard methodologies, each answering a different question:
 
 | Method | View | Signals | Best for | Origin |
 |--------|------|---------|----------|--------|
-| **RED** | External (request) | **R**ate, **E**rrors, **D**uration | APIs, microservices, user-facing endpoints | Tom Wilkie (Weaveworks) |
-| **USE** | Internal (resource) | **U**tilization, **S**aturation, **E**rrors | CPU, memory, disk, network, DB, cache | Brendan Gregg |
-| **Golden Signals** | Superset | Latency, Traffic, Errors, **Saturation** | Full-stack (RED + saturation) | Google SRE |
+| **RED** | External (request) | **R**ate, **E**rrors, **D**uration | APIs, microservices, user-facing endpoints | [Tom Wilkie](https://grafana.com/blog/the-red-method-how-to-instrument-your-services/) |
+| **USE** | Internal (resource) | **U**tilization, **S**aturation, **E**rrors | CPU, memory, disk, network, DB, cache | [Brendan Gregg](https://www.brendangregg.com/usemethod.html) |
+| **Golden Signals** | Superset | Latency, Traffic, Errors, **Saturation** | Full-stack (RED + saturation) | [Google SRE book](https://sre.google/sre-book/monitoring-distributed-systems/) |
 
 **How they combine here:** the Go microservices are request-driven, so they use
 **RED**: all three signals come from a single `http_server_request_duration_seconds`
@@ -211,8 +211,8 @@ histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_
 The platform runs **VictoriaMetrics** (VMAgent + VMSingle), **not** a Prometheus
 server or `kube-prometheus-stack`. The reasons:
 
-- **Lower footprint**: VMSingle uses far less RAM/disk than Prometheus for the
-  same series count, which matters on a Kind homelab and keeps prod cheap.
+- **One binary for storage and queries**: VMSingle needs no separate server or
+  sidecar. Its RAM and disk use has not been compared with Prometheus here.
 - **Drop-in compatibility**: VMSingle speaks the Prometheus remote-write and
   PromQL APIs, so Grafana, dashboards, and queries are unchanged; MetricsQL adds
   conveniences on top. The exception is exemplars, covered in [Limits](#limits).

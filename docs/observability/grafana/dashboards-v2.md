@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Grafana dashboard resources and their embedded schemas use separate version identifiers."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Dashboard V2: which resource carries which schema
@@ -356,9 +356,10 @@ what made every obs-as-code board render empty at v0.4.0.
 
 ## Reproducing any of this
 
-These commands create the Kind cluster `grafana-v2-lab`, install the operator and Grafana
-in it, apply a folder and a board from the pinned artifact, read the board back and delete
-the cluster.
+The block uses the versions the platform pins now, and it has not been run with them: the
+results on this page come from operator 5.25.0 and Grafana 13.2.0. These commands create
+the Kind cluster `grafana-v2-lab`, install the operator and Grafana in it, apply a folder
+and a board from the pinned artifact, read the board back and delete the cluster.
 
 ```bash
 kind create cluster --name grafana-v2-lab
@@ -420,8 +421,8 @@ Failure signatures and where they show up:
 | Dashboard Kustomization | [`kubernetes/clusters/local/grafana-dashboards-as-code-dashboards.yaml`](repo:homelab/kubernetes/clusters/local/grafana-dashboards-as-code-dashboards.yaml) |
 | Prometheus alias | [`kubernetes/infra/configs/observability/grafana/datasource-prometheus-alias.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/datasource-prometheus-alias.yaml) |
 
-This Flux wiring, including the `healthCheckExprs` block, replaced the `obs-as-code-*`
-files (deleted in #1085).
+This Flux wiring, including the `healthCheckExprs` block, replaced the
+`obs-as-code-*` files.
 
 ### The `spec.oci` boards, and why they are gone
 

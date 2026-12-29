@@ -364,7 +364,7 @@ Paths in [`duynhlab/product-service`](https://github.com/duynhlab/product-servic
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules, error envelope, pagination, gRPC runtime model
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 - [temporal.md](../../workflows/temporal.md) — saga deep dive
 - [checkout.md](./checkout.md) · [review.md](./review.md) — dependency contracts
 - [Application caching](../../databases/valkey/application-caching.md) — cache-aside pattern theory

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The PostgreSQL recovery plan defines how to respond to data loss and restore database service."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL disaster recovery plan
@@ -179,13 +179,13 @@ A production DRP must define:
 
 | Scenario | Primary recovery path | Expected RPO | Expected RTO | Verification status |
 |----------|-----------------------|--------------|--------------|---------------------|
-| `product-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Seconds to under a minute | Estimated. DR-2026-08-B measured a planned switchover (11.4 s, RPO 0), not a crash |
-| `product-db` replica failure | CNPG recreates or resyncs replica | 0 for primary writes | No app downtime expected | Estimated |
+| `product-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Not measured | Requires drill. DR-2026-08-B measured a planned switchover (11.4 s, RPO 0), not a crash |
+| `product-db` replica failure | CNPG recreates or resyncs replica | 0 for primary writes | No failover needed | Requires drill |
 | All `product-db` replicas unavailable | With `dataDurability: required`, synchronous commits can block until an eligible standby returns | Depends on sync availability | No failover capacity until repaired | Requires drill |
-| Entire `product-db` cluster lost | Promote `product-db-replica` or restore to new cluster | Bounded by WAL archive/replay lag | Minutes to hours | Requires drill |
+| Entire `product-db` cluster lost | Promote `product-db-replica` or restore to new cluster | Bounded by WAL archive/replay lag | Not measured | Requires drill |
 | Accidental `DROP TABLE` | PITR restore to timestamp before change | Depends on chosen target | Restore time plus validation | Recorded on `product-db`: DR-2026-08-A, 2 m 12 s to a validated throwaway cluster |
-| RustFS outage | Keep local primary running; archive backlog risk grows | Risk grows if WAL cannot archive | Depends on object-store recovery | Requires alerting |
-| `platform-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Seconds to under a minute | Estimated |
+| RustFS outage | Keep local primary running; archive backlog risk grows | Risk grows if WAL cannot archive | Depends on object-store recovery | `CNPGWALArchiveFailing` and the backup alerts watch it; requires drill |
+| `platform-db` primary pod crash | CNPG HA failover | Zero-loss objective if acknowledged WAL survives on the promoted candidate | Not measured | Requires drill |
 | `platform-db` whole cluster lost | Barman restore-to-new-cluster | Since last WAL archive | Manual restore time | Requires drill |
 
 ```mermaid

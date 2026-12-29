@@ -49,15 +49,19 @@ histogram_quantile(0.99,
 ) > 1
 
 # Is it Kyverno's own work, or is it waiting on the API server?
-histogram_quantile(0.99, sum by (le) (rate(kyverno_policy_execution_duration_seconds_bucket[5m])))
+histogram_quantile(0.99,
+  sum by (le, policy_name) (
+    rate(kyverno_validating_policy_execution_duration_seconds_bucket{execution_cause="admission_request"}[5m])
+  )
+)
 sum by (job) (rate(kyverno_client_queries_total[5m]))
 
 # Is the whole node/API server slow, i.e. is Kyverno the symptom?
 histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket[5m])))
 ```
 
-If `policy_execution_duration` is fast while `admission_review_duration` is
-slow, Kyverno is **waiting**, not computing — look outward.
+If `kyverno_validating_policy_execution_duration_seconds` is fast while
+`kyverno_admission_review_duration_seconds` is slow, Kyverno is **waiting**, not computing — look outward.
 
 ### Grafana
 
@@ -98,9 +102,10 @@ _time:30m namespace:"kyverno" | filter _msg:~"timeout|deadline|slow" | limit 50
    [`kyverno/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/kyverno/helmrelease.yaml)
    — with the measurement in the commit message, matching how the rustfs and
    PgDog limits were raised.
-3. If a single policy dominates `kyverno_policy_execution_duration_seconds`,
-   look at its `match` breadth before its logic. A rule matching `kinds: [Pod]`
-   cluster-wide costs more than one scoped to namespaces.
+3. If a single policy dominates
+   `kyverno_validating_policy_execution_duration_seconds`, look at the breadth of
+   its `matchConstraints` before its CEL. A policy that matches `pods`
+   cluster-wide costs more than one with a `namespaceSelector`.
 
 **Do not** widen `config.resourceFilters` to shed load. Those filters are the
 platform's blast-radius control — `kube-system`, `flux-system`, `cert-manager`

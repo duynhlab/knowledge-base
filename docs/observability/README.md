@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Investigate a slow checkout by connecting metrics, logs, traces and profiles."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Observability

@@ -1,6 +1,7 @@
 ---
-type: hub
+type: reference
 summary: "The PostgreSQL monitoring index links CloudNativePG metrics and custom queries to diagnostics and on-call procedures."
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # PostgreSQL metrics and monitoring
@@ -85,7 +86,7 @@ pg_stat_ch and the DR cluster). Full catalog:
 pod logs, tailed by the Vector DaemonSet into VictoriaLogs (no separate exporter):
 [Vector, PostgreSQL pipeline](../../../observability/logging/vector.md#postgresql-pipeline).
 
-## References
+## Related
 
 - [Database integration guide](../architecture.md)
 - [PgDog operations](../../../runbooks/postgresql/pooler-operations.md)

@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Add a new microservice to an existing domain: declare its namespace, write its InputProvider and confirm that the domain ResourceSet renders it."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Add a service
@@ -34,23 +34,32 @@ Onboard a new microservice into an existing domain. This page is for anyone who 
      defaultValues:
        name: <name>
        namespace: <name>
+       image_tag: "sha-<short>"
        replicaCount: 1
-       # RFC-0018 — pick the cluster for the domain (see Domain Mapping table):
-       # Identity/comms (platform-db):
+       # Pick the cluster of the domain. On platform-db (user, review,
+       # notification, shipping), through the CNPG pooler:
        db_host: "platform-db-pooler-rw.platform.svc.cluster.local"
+       db_port: "5432"
        db_migration_host: "platform-db-rw.platform.svc.cluster.local"
-       # Catalog/checkout/fulfillment on product-db
-       # (product, cart, checkout, order, payment, inventory):
+       # On product-db (product, cart, checkout, order, payment, inventory),
+       # through PgDog:
        # db_host: "pgdog-product.product.svc.cluster.local"
+       # db_port: "6432"
+       # db_pool_max_conn_lifetime: "45s"
        # db_migration_host: "product-db-rw.product.svc.cluster.local"
-       # payment also uses PgDog but with db_sslmode: "require" (PgDog client
-       # TLS) — see the comment in kubernetes/apps/services/payment.yaml.
        db_runtime_secret: "<cluster>-<name>-runtime-secret"
        db_migrator_secret: "<cluster>-<name>-migrator-secret"
+       db_sslmode: "verify-full"
+       db_ca_secret: "<cluster>-ca-trust"
+       db_password_file: "/etc/db/secret/password"
        pool_max: "10"
    ```
 
-3. Validate and deploy. The second command pushes your working tree to the Kind cluster:
+   `<cluster>` is `platform-db` or `product-db`. The database, its roles and the three Secrets (runtime, migrator and CA trust) must exist first: see [PostgreSQL authorization](../databases/postgresql/authorization.md). A service without PostgreSQL, such as `analytics`, needs a domain template of its own.
+
+3. Allow the callers of the service. The generated policy denies all ingress, so add `kubernetes/infra/configs/network-policies/<name>.yaml` with the namespaces that may call it, and list the file in the `kustomization.yaml` of that directory.
+
+4. Validate and deploy. The second command pushes your working tree to the Kind cluster:
 
    ```bash
    make validate
@@ -63,7 +72,7 @@ Onboard a new microservice into an existing domain. This page is for anyone who 
 |---|---|
 | Namespaces, the only owner | [`kubernetes/infra/controllers/namespaces.yaml`](repo:homelab/kubernetes/infra/controllers/namespaces.yaml) |
 | Service InputProviders | [`kubernetes/apps/services/`](repo:homelab/kubernetes/apps/services/) |
-| The payment InputProvider, with the PgDog client TLS comment | [`kubernetes/apps/services/payment.yaml`](repo:homelab/kubernetes/apps/services/payment.yaml) |
+| Ingress allow rules, one file for each namespace | [`kubernetes/infra/configs/network-policies/`](repo:homelab/kubernetes/infra/configs/network-policies/) |
 
 ## Verify
 

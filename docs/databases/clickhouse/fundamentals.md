@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Why the platform runs a columnar OLAP store next to its other stores, how MergeTree prunes granules, and how the deployed cluster maps onto the published ClickHouse architecture."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # ClickHouse fundamentals
@@ -77,8 +77,9 @@ flowchart LR
   class Q platform;
 ```
 
-Measured compression on local-stack (see the hub [Operations](README.md#operations)):
-`otel_traces` ~**10.5×**, `otel_logs` ~**8×**.
+Compression measured on Kind on 2026-09-29, on ClickHouse 26.7
+([Playground](playground.md#parts-rows-and-compression)): `otel_logs` **17.6×**,
+`otel_traces` **12.8×**.
 
 ### MergeTree: parts, partitions, merges, sparse index
 

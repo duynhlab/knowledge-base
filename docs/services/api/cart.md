@@ -310,7 +310,7 @@ Paths in [`duynhlab/cart-service`](https://github.com/duynhlab/cart-service). Tr
 
 - [api.md](../communication.md) — shared HTTP/gRPC rules (auth, error envelope, gRPC runtime model)
 - [workflows.md](../../workflows/registry.md) — Temporal workflow registry
-- [Service contracts](../README.md#service-contracts)
+- [Service contracts](../contracts.md#service-contracts)
 - [ADR-021](../../decisions/adr/ADR-021-cart-grpc-read-surface/) — cart gRPC read surface
 - [ADR-020](../../decisions/adr/ADR-020-checkout-revalidation-policy/) — checkout re-validation policy
 - [checkout.md](./checkout.md) · [product.md](./product.md) · [order.md](./order.md) — neighbor contracts

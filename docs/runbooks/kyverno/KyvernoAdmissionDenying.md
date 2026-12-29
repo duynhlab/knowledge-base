@@ -44,9 +44,9 @@ sum by (resource_kind, request_webhook) (
   rate(kyverno_admission_requests_total{request_allowed="false"}[10m])
 )
 
-# Which policy and rule produced failures, and where
-sum by (policy_name, rule_name, resource_namespace) (
-  rate(kyverno_policy_results_total{rule_result="fail"}[10m])
+# Which denying policy failed, and on which kind
+sum by (policy_name, resource_kind) (
+  rate(kyverno_validating_policy_results_total{policy_validation_mode="Deny", execution_cause="admission_request", result="fail"}[10m])
 )
 ```
 
@@ -61,15 +61,19 @@ sum by (policy_name, rule_name, resource_namespace) (
 kubectl -n kyverno logs -l app.kubernetes.io/component=admission-controller --tail=200 \
   | grep -i -E 'denied|blocked|failed'
 
-# The authoritative verdict list, including Audit-mode findings
-kubectl get policyreport,clusterpolicyreport -A 2>/dev/null | head -20
-kubectl get clusterpolicyreport -o json \
-  | jq -r '.items[].results[] | select(.result=="fail")
-           | "\(.policy)/\(.rule)  \(.resources[0].namespace)/\(.resources[0].name)"' | sort -u
+# Kyverno's own event for a refused request names the policy and the resource
+kubectl get events -A --field-selector reason=PolicyViolation --sort-by=.lastTimestamp | tail -20
+
+# A Pod that a controller creates has no name yet, so Kyverno writes no event.
+# The refusal is on the owner instead
+kubectl get events -A --field-selector reason=FailedCreate --sort-by=.lastTimestamp | tail -20
 
 # Is Flux the one being refused?
 flux get kustomizations -A | grep -v True
 ```
+
+A refused object never exists, so it has no PolicyReport. The reports list only
+the findings on resources that the cluster accepted.
 
 ### VictoriaLogs / traces
 
@@ -79,19 +83,20 @@ _time:30m namespace:"kyverno" | filter _msg:~"denied|not allowed" | limit 50
 
 ## Mitigation
 
-1. Identify the refused resource from the PolicyReport query above. Fix the
+1. Identify the refused resource from the events above. Fix the
    **manifest**, not the policy — a namespace-less workload is a real defect, and
    `disallow-default-namespace` exists because it is.
 2. If the refusal is legitimate but the workload must ship now, the sanctioned
    route is a `PolicyException` under
    [`configs/kyverno/exceptions/`](repo:homelab/kubernetes/infra/configs/kyverno/exceptions/)
-   carrying `platform.duynhlab.dev/owner` and `expires-at`, plus a row in
+   carrying `platform.duynhlab.dev/owner` and `expires-at`
+   and a real `spec.expiresAt`, plus a row in
    [`policy-exceptions.md`](../../security/policy-exceptions.md). Add a
    **skip** case to the policy's fixture under `configs/kyverno/tests/` in the
    same PR, so the exception's blast radius is pinned rather than assumed.
 3. Only then consider whether the policy itself is wrong.
 
-**Do not** flip the policy to `Audit`, and **do not** loosen its pattern, to
+**Do not** flip the policy to `Audit`, and **do not** loosen its CEL expression, to
 clear the alert. That is the documented anti-pattern in
 [`policy-catalog.md`](../../security/policy-catalog.md): the exception
 mechanism exists precisely so the guardrail stays intact and the waiver expires.
@@ -110,5 +115,5 @@ git log --oneline -5 -- kubernetes/infra/configs/kyverno/
 ```
 
 - [KyvernoPolicyRuleErrors](./KyvernoPolicyRuleErrors.md) — the opposite
-  failure: the rule could not decide at all, so nothing is denied and nothing is
-  protected.
+  failure: the policy could not decide at all, so in Audit nothing is reported as
+  a violation.

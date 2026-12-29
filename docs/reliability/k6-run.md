@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Run the k6 checks against the Kind or compose gate, confirm the verdict and diagnose a failed row."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Run the k6 checks
@@ -17,8 +17,8 @@ out what each row claims and why the suite is built this way: see
 - `k6` is on PATH (v2.x).
 - A stack is running: the Kind cluster or the compose stack. Nothing else is
   needed.
-- Pick the gate. Every command below takes `GATE=kind` or `GATE=compose`. The
-  compose environment is untested: see [k6 assertion layer](k6.md#limits).
+- Pick the gate. Every `make e2e*` command below takes `GATE=kind` or
+  `GATE=compose`. There is no default: without `GATE`, make stops with an error.
 
 ## Steps
 
@@ -37,16 +37,26 @@ its `<svc>-seed` services.
 ### Run the gate
 
 ```bash
-make e2e GATE=kind          # smoke + saga
+make e2e GATE=kind          # saga, smoke, staff, operator, in that order
 ```
 
-The run prints a PASS/FAIL table. A unit that has no row
-id for the chosen gate is reported as skipped. If any assertion fails, k6 exits
-non-zero and the table names the checks that failed.
+Each script prints a PASS/FAIL table. In `smoke.js`, a unit that has no row id
+for the chosen gate is reported as skipped. If any assertion fails, k6 exits
+non-zero and the table names the checks that failed. Make stops at the first
+script that fails.
+
+The saga runs first because the trace coverage row in `smoke.js` needs the spans
+it creates. The rest of the suite has its own targets:
+
+| Target | Rows |
+|---|---|
+| `make e2e-session` | `A4`, `A5`. Separate because `A4` ends the realm session on purpose |
+| `make e2e-analytics-api` | `A25` on compose, K4.13 on Kind |
+| `make e2e-observability` | `C17` to `C20`. Compose only, and it ignores `GATE` |
 
 The evidence lands in the suite's output folder (see
 [Where it lives](#where-it-lives)), which is git-ignored: markdown ready to
-paste into a pull request, plus the raw summary JSON.
+paste into a pull request. `smoke.js` also writes the raw summary JSON.
 
 ### Run the rate limit rows
 
@@ -63,8 +73,9 @@ Over it, `429` carries the draft-03 headers a client needs to back off.
 make e2e-load GATE=kind ORDERS_PER_SEC=2
 ```
 
-Row LD.1 appears in the table. It covers orders through the edge at the chosen
-rate, and the Temporal backlog they build.
+The table shows the rate, the confirmed and rejected orders, and the peak
+Temporal backlog. The one assertion, LD.1, is that the backlog series is
+readable. Rejected orders do not fail the run, so read the numbers.
 
 A single SKU carries finite seeded stock. Sustained load meets
 `insufficient stock to reserve` and the saga fails. That is correct: it refuses
@@ -74,12 +85,12 @@ reason. To put the stock back, see [Restore demo stock](#restore-demo-stock).
 
 ### Keep a report or the run metrics
 
-Both are optional.
+Both are optional. Add them to a `make e2e*` command.
 
 | To get | Add |
 |---|---|
 | An HTML report | `K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=report.html` |
-| Run metrics alongside the platform's own | `-o experimental-prometheus-rw`, with `K6_PROMETHEUS_RW_SERVER_URL` pointed at VictoriaMetrics |
+| Run metrics alongside the platform's own | `K6_OUT=experimental-prometheus-rw`, with `K6_PROMETHEUS_RW_SERVER_URL` pointed at VictoriaMetrics. k6 v2.4.0 warns that this output is deprecated and planned for removal in k6 v3 |
 
 ### Compare the profiles of two runs
 
@@ -108,8 +119,7 @@ traffic of the window.
 
 ### Build a Temporal backlog
 
-`load.js` is the only way this platform has produced a non-zero
-`approximate_backlog_count`. That is the signal the
+`load.js` is the script that drives `approximate_backlog_count` above zero. That is the signal the
 [ADR-055](../decisions/adr/ADR-055-keda-worker-autoscaling/) KEDA scaler reads
 (installed 2026-09-05). Run the load test from
 [Run a load test](#run-a-load-test).
@@ -135,8 +145,12 @@ version at 1).
 2. Use the controller's managed mode to set the count to zero.
 
    ```bash
-   kubectl -n order patch wd order-fulfillment --type=merge -p '{"spec":{"replicas":0}}'
+   kubectl -n order patch wd order-fulfillment --type=merge \
+     --field-manager=flux-client-side-apply -p '{"spec":{"replicas":0}}'
    ```
+
+   Without that field manager, Flux removes the field at the next reconcile of
+   `apps-local` and the drill ends early.
 
 This holds the worker at zero for the drill. Revert both afterwards: see
 [Restore the worker after a drill](#restore-the-worker-after-a-drill).
@@ -160,16 +174,13 @@ A run passes when all of these hold:
 
 - k6 exits zero. A failed assertion breaches the threshold of its row, and k6
   exits non-zero.
-- Every row in the PASS/FAIL table reads PASS.
-- No row reads `DID NOT RUN`. That outcome is neither a pass nor a failure: the
-  row never executed.
+- Every row in the PASS/FAIL table reads PASS. Check RL.2 by eye: when the
+  limiter never engages, the table prints FAIL but k6 exits zero.
+- No row reads `DID NOT RUN`, except SG.4 on compose. That outcome means the row
+  never executed, and k6 can still exit zero.
 - The only skipped rows are the ones the chosen gate does not have, such as the
   TLS rows on compose.
-- The output folder holds the markdown table and the raw summary JSON of the
-  run.
-
-**Note:** K5.7 is expected to fail until three dashboards are fixed. See
-[k6 assertion layer](k6.md#limits).
+- The output folder holds the markdown table of each script.
 
 ## Roll back
 
@@ -192,7 +203,7 @@ Leaving `spec.replicas` set is the two-writer bug that `make validate` refuses.
 ### Restore demo stock
 
 ```bash
-make e2e-restock
+make e2e-restock GATE=kind
 ```
 
 `restock.js` tops demo stock back up to the seed baseline. The seed cannot do
@@ -203,12 +214,12 @@ this, because its inserts are `ON CONFLICT DO NOTHING`.
 | Symptom | Meaning |
 |---|---|
 | `DID NOT RUN` | The row never executed. The usual cause is an earlier throw in the same scenario. |
-| `no login form for realm …` | The authorize step followed a redirect to the SPA. The VU already held an SSO session. |
+| `no login form for realm …` | Keycloak answered 200 with a page that has no login form. Check that the realm and the client exist. An SSO session is not the cause: the suite reads the code from that redirect. |
 | `503` on checkout confirm on Kind, and the saga rows fail | The catalog is empty. Run `make seed`. |
 | `503` on `/protected/` | The service's staff JWKS is unreachable. It is not an identity outage. See [service communication](../services/communication.md). |
 | `429` below the ceiling | The configured number moved in the edge policy, and the suite's gate preset is stale. |
-| `total is not what I engineered` | A stale checkout session was adopted. The funnel module handles this, so suspect a script that builds sessions by hand. |
-| `insufficient stock to reserve` | Sustained load used up the seeded stock of a single SKU. Run `make e2e-restock`. |
+| A20 fails on `the total's cents are …` | A stale checkout session was adopted. The funnel module handles this, so suspect a script that builds sessions by hand. |
+| `insufficient stock to reserve` | Sustained load used up the seeded stock of a single SKU. Run `make e2e-restock GATE=kind`. |
 | K5.8 `… -> attributed to the gate` | `CheckoutAvailabilityUnknownSKU` is firing, and every `unknown_sku` event in its 15m window matches an `Untracked Widget <epoch>` trap that A21 created in the last 20m. It is not counted. `NOT the gate` means a real untracked SKU, and the row fails. |
 | `unknown uid <name>` on a dashboard | Older boards reference a datasource by display name, which is legal, and the dashboard reference check counts names as live. A genuinely unknown value is a real dangling reference. |
 | The script stops at init after you set `K6_TEST_RUN_ID` | The value does not match `^[A-Za-z0-9_-]{1,64}$`. |

@@ -190,7 +190,7 @@ Cross-checked against `kubernetes/infra/controllers/secrets/openbao/helmrelease.
 |------|--------------------------|-------------------|
 | **Unseal** *(spine)* | Shamir 1-share; unseal key + root token in `openbao-init-keys` Secret; 60s **unsealer CronJob** | **KMS/HSM auto-unseal** (`seal "awskms"`/`gcpckms`/`pkcs11`); delete the CronJob; keys never in-cluster |
 | **TLS** | `tlsDisable: true` (plaintext HTTP) | cert-manager cert + `tls_disable=0` + `caBundle` in the `ClusterSecretStore` |
-| **Creds in Git** | Dev creds seeded from the bootstrap ConfigMap (`*-K1nd-2026!`), incl. a committed RS256 JWT signing key (public repo) | Generated at bootstrap / dynamic; **zero secret values in Git**; rotate already-committed ones |
+| **Creds in Git** | Dev creds seeded from the bootstrap ConfigMap, incl. a committed RS256 JWT signing key (public repo) | Generated at bootstrap / dynamic; **zero secret values in Git**; rotate already-committed ones |
 | **DB creds** | Static KV + CNPG-managed roles ([RFC-0012](../RFC-0012/) triplet) | Optionally the **OpenBAO database secrets engine** (dynamic, TTL'd `v-k8s-{role}-{ts}` app users); owner roles stay static |
 | **Audit** | Best-effort `file → stdout`, `auditStorage: false` | Fail-closed enablement + durable `auditStorage`; verify ingestion |
 | **Root token** | Persisted in the Secret, reused day-2 | Revoked after bootstrap; operator access via **OIDC / AppRole** |

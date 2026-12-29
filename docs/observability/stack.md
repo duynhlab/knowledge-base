@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "Look up signal paths, storage, component versions, ports, dashboards and verification procedures."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Telemetry stack reference
 
-Use this reference to check how the example platform collects, stores and correlates telemetry. The inventory records the configuration documented at homelab revision `958176b6`. Check the running environment before relying on a version or endpoint.
+Use this reference to check how the example platform collects, stores and correlates telemetry. The inventory records the configuration documented at homelab revision `3bf76ae5`. Check the running environment before relying on a version or endpoint.
 
 ## Choose a reading path
 
@@ -17,7 +17,7 @@ Use this reference to check how the example platform collects, stores and correl
 | Set service targets and error budgets | [SLOs](../reliability/slo/README.md) for Sloth and PrometheusServiceLevel CRDs |
 | Find dashboards, variables and data sources | [Grafana](grafana/README.md) and the [dashboard reference](grafana/dashboard-reference.md) |
 | Query logs and traces beyond seven days | [ClickHouse](../databases/clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
-| Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and Linux qualification. The dashboard remains a candidate |
+| Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and where each proof is checked. The dashboard is imported by hand |
 | Open the flame graph behind a slow span, choose a profile type for a symptom, or find out why profiles are missing | [Investigate profiles](profiling/investigate-profiles.md) |
 
 ## The four pillars

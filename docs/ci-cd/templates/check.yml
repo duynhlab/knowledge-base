@@ -24,8 +24,8 @@
 # identical across all service repos — no placeholders for project keys.
 #
 # Language: this template is for a Go service. A React SPA sets
-# `language: node` on check and security, drops command-test, the policy-lint
-# and integration inputs, and passes `artifact-name: ''` to sonar (no coverage).
+# `language: node` on check and security, sets command-test to
+# `npm run test:coverage`, and drops the policy-lint and integration inputs.
 #
 # Placeholders to replace:
 #   {{SLACK_CHANNEL_ID}}   — Slack channel for PR notifications
@@ -54,7 +54,7 @@ jobs:
   # 1. PR Checks (Branch Name + Slack "PR Opened")
   # ──────────────────────────────────────────────────
   pr-checks:
-    uses: duynhlab/gha-workflows/.github/workflows/pr-checks.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/pr-checks.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     with:
       slack_channel_id: "{{SLACK_CHANNEL_ID}}"
     secrets:
@@ -64,7 +64,7 @@ jobs:
   # 2. Test & Lint
   # ──────────────────────────────────────────────────
   check:
-    uses: duynhlab/gha-workflows/.github/workflows/check.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/check.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     with:
       language: go
       command-test: 'go test -race -coverprofile=coverage.out ./...'
@@ -79,7 +79,7 @@ jobs:
   # Dependency Review needs the repository's dependency graph enabled.
   # ──────────────────────────────────────────────────
   security:
-    uses: duynhlab/gha-workflows/.github/workflows/security.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/security.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     with:
       language: go
     permissions:
@@ -90,7 +90,7 @@ jobs:
   # 2b. Secret Detection (Gitleaks)
   # ──────────────────────────────────────────────────
   gitleaks:
-    uses: duynhlab/gha-workflows/.github/workflows/gitleaks.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/gitleaks.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     permissions:
       contents: read
       security-events: write
@@ -100,7 +100,7 @@ jobs:
   # ──────────────────────────────────────────────────
   sonar:
     needs: [check, gitleaks]
-    uses: duynhlab/gha-workflows/.github/workflows/sonarqube.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/sonarqube.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     with:
       project-key: 'duynhlab_${{ github.event.repository.name }}'
       organization: 'duynhlab'
@@ -113,9 +113,10 @@ jobs:
   # 4. Status Notification
   # ──────────────────────────────────────────────────
   notify:
-    if: always()
+    # A Dependabot run cannot read the repository secrets the notification needs.
+    if: always() && github.actor != 'dependabot[bot]'
     needs: [pr-checks, check, security, gitleaks, sonar]
-    uses: duynhlab/gha-workflows/.github/workflows/status.yml@8862a21c7de9207ce7a60f38235e018f27c6a421 # main
+    uses: duynhlab/gha-workflows/.github/workflows/status.yml@b585c49eeb9a0e687834eaa949f6d3936c00b057 # main
     with:
       slack_channel_id: "{{SLACK_CHANNEL_ID}}"
       slack_thread_ts: ${{ needs.pr-checks.outputs.slack_thread_ts }}

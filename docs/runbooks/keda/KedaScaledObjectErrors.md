@@ -5,7 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
 metrics: "`keda_scaled_object_errors_total`"
 status: active
-dashboard: "Workflows / Async → KEDA — Worker Autoscaling (panel \"ScaledObject errors\")"
+dashboard: "Kubernetes → KEDA — Worker Autoscaling (panel \"ScaledObject errors\")"
 local_stack: "not present — compose runs no KEDA"
 ---
 
@@ -62,7 +62,7 @@ count(kube_deployment_status_replicas{namespace=~"order|checkout", deployment=~"
 
 ### Grafana
 
-- **Workflows / Async → KEDA — Worker Autoscaling** — "ScaledObject errors"
+- **Kubernetes → KEDA — Worker Autoscaling** — "ScaledObject errors"
   names the object; "ScaledObjects registered" against the worker-replica
   panel shows whether there are more copies than versions.
 
@@ -94,7 +94,7 @@ kubectl -n keda logs deploy/keda-operator --since=15m | grep -i "$SO" | tail -20
 
 | Observation | Confirm | Next step |
 |---|---|---|
-| **Target is gone:** `scaleTargetRef` names a Deployment that no longer exists | `kubectl -n "$NS" get wrt -o yaml` no longer lists that build id. The controller deletes the copy with the Deployment; a surviving copy means its delete failed. RBAC on `scaledobjects.keda.sh` comes from `workerResourceTemplate.allowedResources`: check it was not removed | Mitigation 1 |
+| **Target is gone:** `scaleTargetRef` names a Deployment that no longer exists | `kubectl -n "$NS" get wrt -o yaml` no longer lists that build id. The controller deletes the copy when it scales the drained version to zero, before it deletes the Deployment; a surviving copy means its delete failed. RBAC on `scaledobjects.keda.sh` comes from `workerResourceTemplate.allowedResources`: check it was not removed | Mitigation 1 |
 | **HPA rejected:** the `keda-hpa-*` conditions carry a validation error | Usually min/max after a template edit: `minReplicaCount` must be ≤ `maxReplicaCount` | Mitigation 2 |
 | **Object paused:** the annotation `autoscaling.keda.sh/paused: "true"` is on the rendered object | KEDA reports a paused object as an error class. The template does not carry the annotation, so someone set it by hand | Mitigation 3 |
 

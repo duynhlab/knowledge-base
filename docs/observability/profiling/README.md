@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explains how Pyroscope collects, stores and serves continuous profiles from the Go services, and how a profile is matched to a trace."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Continuous profiling with Pyroscope
@@ -183,10 +183,10 @@ storage, a persistent metastore, PSS-restricted security, and self-monitoring.
 
 The platform uses SDK push.
 
-| | SDK push (pyroscope-go) | eBPF agent (Grafana Alloy / Beyla) |
+| | SDK push (pyroscope-go) | eBPF agent (Grafana Alloy) |
 |---|---|---|
 | Setup | Import the SDK, set 2 env vars | DaemonSet, kernel privileges |
-| Granularity | Rich Go runtime profiles (alloc/mutex/block/goroutine) | Mostly CPU, language-agnostic |
+| Granularity | Rich Go runtime profiles (alloc/mutex/block/goroutine) | CPU, for the languages the profiler supports |
 | Code change | Yes (one helper) | Zero |
 | Fit here | Yes: Go-only fleet, already wired via `obsx` | Better for polyglot / unowned binaries |
 

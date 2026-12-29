@@ -15,7 +15,7 @@ Use this reference when choosing a hostname for a GKE workload. For the deployed
 | `notification` | `notification` | `notification.notification.svc.cluster.local` |
 | `product` | `product` | `product.product.svc.cluster.local` |
 
-**`cluster.local`** is Kubernetes' default domain for in-cluster Service discovery. It requires no registrar registration and applies only inside the cluster, including on nodes that resolve names through CoreDNS/kube-dns. A Service FQDN has this form:
+**`cluster.local`** is Kubernetes' default domain for in-cluster Service discovery. It requires no registrar registration and, by default, resolves only inside the cluster. A Service FQDN has this form:
 
 ```text
 <service-name>.<namespace>.svc.cluster.local
@@ -38,23 +38,23 @@ POST http://notification.notification.svc.cluster.local:8080/notification/v1/int
 
 | Component | Role |
 |---|---|
-| DNS server | On modern GKE, Pods use **CoreDNS**, usually in `kube-system`, through the `kube-dns` Service `ClusterIP`. |
-| Pod resolver | The Pod's `/etc/resolv.conf` points to that address. Its search domains typically include `namespace.svc.cluster.local`, `svc.cluster.local` and `cluster.local`, so short names resolve in the appropriate namespace. |
-| Service discovery | The CoreDNS `kubernetes` plugin answers queries for `*.svc.cluster.local` using Services and Endpoints from the API Server. Kubernetes and CoreDNS manage these names without Cloud DNS. |
-| External queries | CoreDNS usually forwards queries for internet names such as `google.com` to the node or VPC upstream resolver, depending on the `forward` or `proxy` configuration in the `Corefile`. |
+| DNS server | A Standard cluster uses **kube-dns** by default, which Pods reach through the `kube-dns` Service in `kube-system`. From kube-dns 1.36 it runs on CoreDNS. A new Autopilot cluster uses **Cloud DNS for GKE**, and that provider cannot be changed. |
+| Pod resolver | The Pod's `/etc/resolv.conf` points to the `kube-dns` Service address with kube-dns, to `169.254.169.254` with Cloud DNS, or to `169.254.20.10` with Cloud DNS and NodeLocal DNSCache. Its search domains typically include `namespace.svc.cluster.local`, `svc.cluster.local` and `cluster.local`, so short names resolve in the appropriate namespace. |
+| Service discovery | The provider answers queries for `*.svc.cluster.local`. With kube-dns, no Cloud DNS zone is involved. With Cloud DNS for GKE, Cloud DNS manages the records of the Services. |
+| External queries | kube-dns acts as a recursive resolver: it forwards other names to its upstream servers. The `upstreamNameservers` and `stubDomains` keys of the `kube-dns` ConfigMap override them. |
 
 ## Private zones
 
 | Setting | Value or effect |
 |---|---|
 | Visibility | A **Cloud DNS private zone** is a managed zone with `visibility=private`. Examples include `gke.internal.` and `svc.gke.prod.`. |
-| Network scope | Attach one or more VPC networks through the private visibility configuration. Only resources in those VPCs or correctly peered networks can resolve the zone. The public internet cannot resolve it. |
-| Records | Add records such as A or CNAME records for internal endpoints such as a ClusterIP, ILB or VM. |
-| Clients | VMs can resolve names such as `notification.prod.gke.internal`. Pods can resolve them if Pod DNS forwards to the VPC resolver or CoreDNS has a stub or forward configuration for the zone. |
+| Network scope | Attach one or more VPC networks through the private visibility configuration. Only the networks you select may query the zone. VPC Network Peering does not share it: authorize the peered network too, or create a DNS peering zone. The public internet cannot resolve it. |
+| Records | Add records such as A or CNAME records for internal endpoints such as an internal load balancer (ILB) or a VM. A ClusterIP is reachable only from inside its cluster, so it is a poor target. |
+| Clients | VMs can resolve names such as `notification.prod.gke.internal`. Pods can resolve them if the cluster DNS provider sends the query to the VPC resolver. |
 
 Pods that need only `svc.cluster.local` names require no Cloud DNS zone. Private zones support stable names per environment, organization-wide naming standards and names for endpoints outside the cluster abstraction, such as ILB or PSC endpoints.
 
-GKE DNS options include kube-dns, CoreDNS and Cloud DNS integration. Cloud DNS for GKE may combine managed zones scoped to a cluster or VPC. Availability varies by time and region.
+GKE offers two DNS providers: kube-dns and Cloud DNS for GKE. Cloud DNS for GKE has three scopes: cluster scope, additive VPC scope on top of it, and VPC scope. VPC scope makes the Service names resolvable in the whole VPC, and Autopilot does not support it.
 
 ### Creating a zone and record with gcloud
 
@@ -67,13 +67,14 @@ gcloud dns managed-zones create "${ZONE_NAME}" \
   --description="Private DNS for GKE internal services" \
   --dns-name="gke.internal." \
   --visibility=private \
-  --networks="https://www.googleapis.com/compute/v1/projects/${PROJECT_ID}/global/networks/${VPC_NAME}"
+  --networks="${VPC_NAME}"
 ```
 
 Add an A record for an internal load balancer or static IP. Replace the example IP with the ILB or endpoint IP in your VPC.
 
 ```bash
 gcloud dns record-sets create notification.prod.gke.internal. \
+  --project="${PROJECT_ID}" \
   --zone="${ZONE_NAME}" \
   --type=A \
   --ttl=300 \
@@ -107,24 +108,39 @@ resource "google_dns_record_set" "notification_prod" {
 }
 ```
 
-### Forwarding a private suffix with CoreDNS
+### Forwarding a private suffix with kube-dns
 
-When Pods need to resolve `*.gke.internal` through VPC Cloud DNS, configure the `coredns` ConfigMap in `kube-system`. Add a stub or forward for the `gke.internal` suffix to the appropriate VPC internal resolver endpoint. Consult Google's GKE documentation for resolver addresses and version constraints.
+On a Standard cluster, custom upstream servers can hide a private zone from Pods. To send one suffix to a chosen resolver, add it to `stubDomains` in the `kube-dns` ConfigMap in `kube-system`. The address `169.254.169.254` is the metadata server, the resolver that VMs of the VPC use:
 
-**Note:** A CoreDNS configuration error can break DNS for the entire cluster. Test the change on a dev cluster and keep a backup of the `Corefile`.
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-dns
+  namespace: kube-system
+data:
+  stubDomains: |
+    {
+      "gke.internal": ["169.254.169.254"]
+    }
+```
+
+Cloud DNS for GKE reads the same ConfigMap on Standard clusters and turns each entry into a forwarding zone. The method does not apply to Autopilot.
+
+**Note:** A wrong entry can break DNS for the entire cluster. Test the change on a dev cluster and keep a backup of the ConfigMap.
 
 ## Environment naming
 
 | Approach | Configuration | Effect |
 |---|---|---|
 | Separate clusters | One GKE cluster or project per environment | Each has separate `cluster.local` namespaces and clearer security boundaries. |
-| Separate namespaces | One cluster with `dev`, `uat` and `prod` namespaces | FQDNs differ by namespace, as in `svc.dev.svc.cluster.local` and `svc.prod.svc.cluster.local`. |
-| Private DNS per environment | Cloud DNS names such as `*.dev.gke.internal` and `*.prod.gke.internal` | Records point to the corresponding ILB or ClusterIP. Clients may need full FQDNs or CoreDNS forwarding. |
+| Separate namespaces | One cluster with `dev`, `uat` and `prod` namespaces | FQDNs differ by namespace, as in `notification.dev.svc.cluster.local` and `notification.prod.svc.cluster.local`. |
+| Private DNS per environment | Cloud DNS names such as `*.dev.gke.internal` and `*.prod.gke.internal` | Records point to the ILB of the environment. Clients use the full name. |
 
 | Optional naming pattern | Example |
 |---|---|
-| Suffix | `api.notification.dev.internal` and `api.notification.prod.internal`. Possible private zones include `internal` and `gke.company.com`. |
-| Subdomain | A private subdomain such as `dev.gke.company.local`. Keep its meaning distinct from `cluster.local` in runbooks. |
+| Suffix | `api.notification.dev.gke.internal` and `api.notification.prod.gke.internal`, both in the private zone `gke.internal`. |
+| Subdomain | A private subdomain such as `dev.gke.example.com`. Keep its meaning distinct from `cluster.local` in runbooks. |
 
 Use one naming standard for application base URLs and one source of truth in Helm values or a ConfigMap. Separate environments through IAM and NetworkPolicy.
 
@@ -132,6 +148,8 @@ Use one naming standard for application base URLs and one source of truth in Hel
 
 - [API hostnames](../services/communication.md#hostnames) lists the platform's in-cluster naming examples.
 - [Understanding DNS options for GKE](https://cloud.google.com/blog/products/networking/understanding-dns-options-for-gke) describes GKE resolver options.
+- [About kube-dns for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/kube-dns) covers the default provider, `stubDomains` and `upstreamNameservers`.
+- [About Cloud DNS for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/about-cloud-dns) covers the scopes and the ConfigMap support.
 - [Troubleshoot Cloud DNS in GKE](https://cloud.google.com/kubernetes-engine/docs/troubleshooting/cloud-dns) covers Cloud DNS integration.
 - [Cloud DNS private zones](https://cloud.google.com/dns/docs/zones#create-private-zones) covers zone creation.
 - [Scopes and hierarchies](https://cloud.google.com/dns/docs/scopes) describes Cloud DNS scopes.

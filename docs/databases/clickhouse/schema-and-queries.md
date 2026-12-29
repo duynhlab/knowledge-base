@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the sort key of the `otel_*` tables decides which queries prune granules, how to prove it with `EXPLAIN indexes = 1`, and why codecs come last."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Schema and queries
@@ -61,22 +61,23 @@ other buckets, with `ServiceName` next so a service filter inside that window
 stays cheap. A filter that matches neither prefix (random map key, no time
 bound) will scan.
 
-**Measured caveat (2026-09-29, ClickHouse 26.7):** a bare `Timestamp` range does
-**not** get that pruning. On a 27-granule part, a five-minute
-`Timestamp >= … AND Timestamp < …` read **17/27** granules. Adding the same
-bounds on the key expression, `toStartOfFiveMinutes(Timestamp) >= … AND < …`,
-read **5/27** and returned the same rows; an equality on the bucket read 1/27.
-Repeat the window on the key expression in any `otel_logs` query that has to be
-cheap. The numbers are in the [Playground](playground.md#see-the-sparse-index-prune-granules).
-On our own boards every `otel_logs` panel repeats the window on the key expression,
-except the one that filters on a single `TraceId`: `$__timeFilter(Timestamp) AND toStartOfFiveMinutes(Timestamp) >=
+**A bare `Timestamp` range gets that pruning on the deployed 26.11.** The server
+derives the bounds on `toStartOfFiveMinutes(Timestamp)` from the range. Measured on
+2026-12-29 on 26.11.33.32 in a local container, with the deployed sort key and
+generated rows: a 15-minute window over one day's part read **7/424** granules, with
+or without explicit bounds on the key expression, for the same 36 087 rows.
+
+ClickHouse 26.7 did not do this. On 2026-09-30, `clickhouse-local` 26.7 read 423/423
+granules for a bare 15-minute window and **6/423** with the bounds repeated on the key
+expression, for the same 36 040 rows. The [Playground](playground.md#see-the-sparse-index-prune-granules)
+has a five-minute window on both versions.
+
+Our own boards still repeat the window on the key expression. This does no harm.
+Every `otel_logs` panel does so, except the one that filters on a single `TraceId`: `$__timeFilter(Timestamp) AND toStartOfFiveMinutes(Timestamp) >=
 toStartOfFiveMinutes($__fromTime) AND toStartOfFiveMinutes(Timestamp) <=
-$__toTime`. The plugin's boards on the cluster do not
-([Grafana limits](grafana.md#limits)). Checked on 2026-09-30 with
-`clickhouse-local` 26.7 on the real sort key: a 15-minute window over one
-day's part read 423/423 granules bare and **6/423** with the key bounds, for the
-same 36 040 rows. The trace-to-log JOIN panels join a time-bounded
-subquery for the same reason.
+$__toTime`. The plugin's boards on the cluster do not, and on 26.11 they do not need it.
+The trace-to-log JOIN panels join a time-bounded subquery, so that the log side
+is pruned too.
 
 Junior rule: *the column you filter most often stands first, unless time
 pruning is the actual first cut, as it is on logs.*
@@ -101,8 +102,8 @@ bloom_filter(0.001)` and the compact
 Skip indexes (bloom, minmax, `text()` on logs) prune extra columns without a
 second sort. On `otel_logs`, `idx_log_attr_kv` (a `keyValuePairs` text index,
 ClickHouse 26.9+) answers `LogAttributes['k'] = 'v'` from one index. On the
-deployed 26.11 it also answers `IN` and `mapContainsKeyValue`; `!=`, `LIKE` and
-`mapContainsKey` fall back to the separate key and value indexes. **Projections** would store another `ORDER BY`; this cluster
+deployed 26.11 it also answers `IN` and `mapContainsKeyValue`. `LIKE` and
+`mapContainsKey` use only the key index, and `!=` uses no index. **Projections** would store another `ORDER BY`; this cluster
 does not use them.
 
 ### Query = `EXPLAIN indexes = 1`

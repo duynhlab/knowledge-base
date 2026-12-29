@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explains how Grafana reads the ClickHouse OTel tables: the datasource, the panel grammar and the provisioned dashboards."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # ClickHouse in Grafana
@@ -121,18 +121,18 @@ in the suite links into the Trace Explorer, which loads an **in-dashboard trace
 waterfall** (`format: 3`, Jaeger-style aliases, window via the MV) with a
 **"Logs for this trace"** panel underneath: logs↔traces on one screen.
 
-Design decisions, all verified against live data:
+Design decisions:
 
 - **Trace-level semantics**: per-trace panels group by `TraceId`; a trace is
   *failed* if ANY span has `StatusCode = 'Error'`; the root span is
-  `ParentSpanId = ''` (exactly one per trace). The *Trace status* filter applies
+  `ParentSpanId = ''`. The *Trace status* filter applies
   to that classification (never to member spans), and the volume-row stats
   ignore it by design (they ARE the status summary).
 - **Native panels**: logs panels are `format: 2` (SQL aliases
   `timestamp`/`body`/`level`); the waterfall is `format: 3`; multi-line
   timeseries are `format: 0`. Only `format` is load-bearing.
-- **Variables**: `$severity` is lowercase (`error,warn,info,notice,debug`: what
-  the services actually emit); `$environment` reads
+- **Variables**: `$severity` is lowercase (`error,warn,info,notice,debug`), so the panels
+  compare it with `lower(SeverityText)`: the Go services write the text in capitals; `$environment` reads
   `deployment.environment.name` (`local` locally, `production` in-cluster) and
   binds to member spans (the edge's own spans carry `deployment.environment.name: local`
   locally via a `customTags` literal, but the cluster CR tags pod identity
@@ -158,7 +158,7 @@ same machinery to **one service at a time**; the platform-wide view, in both env
 | Slow & failing | slowest + error spans, TraceId → Explore data links |
 | Logs | severity-filtered logs, top error messages, error-traces↔logs JOIN |
 
-Two verified facts every new panel must respect: enum spellings are the short
+Two facts every new panel must respect: enum spellings are the short
 ones (`StatusCode` `Ok`/`Error`/`Unset`, `SpanKind` `Server`/`Client`/`Internal`;
 Go-SDK success spans are `Unset`, so error-rate is `countIf(Error)/count()`),
 and proto packages are named after the owning service, so "who calls product" is
@@ -220,7 +220,7 @@ These limits apply to the cluster.
 
 | Item | Limit |
 |---|---|
-| Unpatched, by choice (2026-10-01) | The URL serves upstream as-is, so the `toStartOfFiveMinutes(Timestamp)` sort-key bound that our own boards add to the `otel_logs` queries is missing: the Logs Explorer and the Service Dashboard's logs panel read every granule of the time range (423/423 instead of 6/423 measured on 26.7). Accepted for now; the fix belongs upstream, or the two boards go back to a patched in-repo copy if they get slow. |
+| Unpatched, by choice (2026-10-01) | The URL serves upstream as-is, so the `toStartOfFiveMinutes(Timestamp)` bound that our own boards add to the `otel_logs` queries is missing. ClickHouse 26.7 needed that bound to prune granules. The deployed 26.11 derives it from the time range ([Schema and queries](schema-and-queries.md#logs-time-buckets-then-service)), so the boards prune without it. |
 | Links from our Overview | They point at our own explorers and deep dive, which only local-stack provisions, so they find no board on the cluster. Open the plugin's boards instead. |
 | Runtime dependency | The operator fetches from `raw.githubusercontent.com` at most once a day per board. If GitHub is unreachable the last fetched content stays. |
 | Not delivered | `system-dashboards.json` (no uid, broken as shipped; our `clickhouse-server-engine` covers it) and `otel-logs-explorer-json.json` (for the exporter's JSON schema, which this platform does not use). |

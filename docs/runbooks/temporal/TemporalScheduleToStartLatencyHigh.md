@@ -5,7 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`temporal_workflow_task_schedule_to_start_latency_seconds_bucket` and `temporal_activity_schedule_to_start_latency_seconds_bucket` — **Go SDK** histograms via OTLP, selected by the `task_kind` label on the alert"
 status: active
-dashboard: "Temporal → Workflows (panel \"Workflow task schedule-to-start latency\")"
+dashboard: "Observability → Temporal — Workflows & Activities (panel \"Workflow task schedule-to-start latency\")"
 local_stack: "present (SDK metric arrives through the same OTLP path); the KEDA half is not — compose has no autoscaler"
 ---
 
@@ -82,13 +82,13 @@ keda_scaler_detail_errors_total{scaler="temporalScaler"}
 
 ### Grafana
 
-- **Temporal → Workflows** — the schedule-to-start panel next to the task-slot
-  panel: slots at zero *and* rising schedule-to-start is saturation; slots free
+- **Observability → Temporal — Workflows & Activities**, row "Workflows" — the schedule-to-start panel, read against "Worker
+  task slots" in row "Worker / SDK": slots at zero *and* rising schedule-to-start is saturation; slots free
   *and* rising schedule-to-start is a polling problem.
-- **Temporal → Server** — the backlog panel (`approximate_backlog_count`) tells
+- **Observability → Temporal — Workflows & Activities**, row "Server" — the backlog panel (`approximate_backlog_count`) tells
   whether tasks are queued at all.
 
-- **Workflows / Async → KEDA — Worker Autoscaling** — what the scaler computed
+- **Kubernetes → KEDA — Worker Autoscaling** — what the scaler computed
   per version, what the HPA did, and KEDA's own errors; the first place to look
   when replicas do not follow the backlog.
 

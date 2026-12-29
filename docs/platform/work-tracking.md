@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Platform work is organized through GitHub issues and a private project."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Track platform work
@@ -17,13 +17,10 @@ plugin's `git-pr` skill.
 ## Before you start
 
 - You have repository access. Board updates also need Projects access.
-- The Project is private and requires organization access. This was verified
-  through authenticated `gh`.
+- The Project is private and requires organization access.
 - The work happens in the GitHub organization `duynhlab`. Nothing here mutates
   a cluster.
 - The task changes issues, relationships, labels and Project fields.
-- The Project and issue inventory was inspected on 2026-11-01. See the linked
-  trackers for current work.
 
 ## Steps
 
@@ -197,6 +194,14 @@ own visibility. Adding a public issue does not publish the Project.
 | Release gates | [`AGENTS.md`](repo:homelab/AGENTS.md#build-test-deploy) |
 
 ## Verify
+
+Read the issue back. It is tracked when the output shows its state, one `area/*`
+label, one `priority/*` label and a status in Platform work:
+
+```bash
+gh issue view <number> --repo duynhlab/<repo> --json state,labels,projectItems \
+  --jq '{state, labels: [.labels[].name], project: [.projectItems[] | {title, status: .status.name}]}'
+```
 
 ### Review the queue
 

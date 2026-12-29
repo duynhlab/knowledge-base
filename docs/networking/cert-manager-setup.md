@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Configure certificate issuance, deploy the wildcard certificate and distribute the CA bundle."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Configure platform certificates
@@ -64,7 +64,7 @@ spec:
         kind: HelmRepository
         name: jetstack
         namespace: flux-system
-      version: "v1.21.2"
+      version: "v1.21.3"
   install:
     crds: CreateReplace
     createNamespace: false
@@ -105,8 +105,8 @@ spec:
         limits:
           cpu: 100m
           memory: 256Mi
-    # Chart-native metrics scrape — controller/webhook/cainjector expose
-    # /metrics on :9402; backs the CertManager* alerts and the GitOps board.
+    # Chart-native metrics scrape: controller, webhook and cainjector expose
+    # /metrics on :9402.
     prometheus:
       enabled: true
       servicemonitor:
@@ -121,7 +121,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - helmrelease.yaml
+  - trust-manager-helmrelease.yaml
 ```
+
+The trust-manager HelmRelease uses the chart `trust-manager` from the same `jetstack` repository. It sets `app.trust.namespace: cert-manager` and depends on the cert-manager HelmRelease.
 
 **Wire** `cert-manager/` into `kubernetes/infra/controllers/kustomization.yaml` `resources:` (e.g. after `secrets/`).
 
@@ -131,6 +134,10 @@ resources:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       name: cert-manager
+      namespace: cert-manager
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: trust-manager
       namespace: cert-manager
 ```
 
@@ -237,7 +244,7 @@ spec:
     - "*.duynh.me"
 ```
 
-**Local overlay:** the base manifest above uses `letsencrypt-prod`, but `clusters/local/envoy-gateway-config.yaml` patches `issuerRef.name` → `homelab-ca` on the local Kind cluster (self-signed; no ACME). Only prod would issue this cert from Let's Encrypt (planned: no production cluster deploys it yet). The `envoy-gateway-config-local` Kustomization carrying this patch has reconciled on Kind (RFC-0024 bring-up, #791) and has since passed the full Kind gate (see [`kind-e2e-audit.md` § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+**Local overlay:** the base manifest above uses `letsencrypt-prod`, but `clusters/local/envoy-gateway-config.yaml` patches `issuerRef.name` → `homelab-ca` on the local Kind cluster (self-signed; no ACME). Only prod would issue this cert from Let's Encrypt (planned: no production cluster deploys it yet). The `envoy-gateway-config-local` Kustomization carries this patch.
 
 On prod, switch `letsencrypt-prod` → `letsencrypt-staging` while iterating to avoid LE prod rate limits.
 
@@ -286,23 +293,22 @@ spec:
 ### Deployment (step-by-step)
 
 **Kind status:** steps 3–6 are owned by the `envoy-gateway-config-local`
-Kustomization, which has reconciled on Kind (RFC-0024 bring-up, #791) and has
-since passed the end-to-end Kind gate (see
-[`kind-e2e-audit.md` § Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
-Steps 1–2 (ClusterIssuers + `cloudflare-api-token`) predate it and are live.
+Kustomization, which passed the end-to-end Kind gate on 2026-09-29 (see
+[Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+On Kind `make up` reconciles every wave, so these steps are for a change or a
+repair.
 
-1. **Seed Cloudflare API token in OpenBAO** (host setup, runs once per fresh cluster):
+1. **Seed the Cloudflare API token in OpenBAO.** On **local Kind** there is nothing to do: the bootstrap Job seeds the placeholder. On **prod (planned)** log in with the staff OIDC method, because the bootstrap Job revokes the root token, then write the real token to the cluster's OpenBAO:
    ```bash
-   ROOT=$(kubectl get secret -n openbao openbao-init-keys -o jsonpath='{.data.root_token}' | base64 -d)
-   kubectl exec -n openbao openbao-0 -- sh -c \
-     "BAO_TOKEN=$ROOT bao kv put secret/local/infra/cloudflare/api-token api_token=cfut_..."
+   bao login -method=oidc
+   bao kv put secret/local/infra/cloudflare/api-token api_token=<cloudflare-api-token>
    ```
 2. **Reconcile** `secrets-local` so ESO syncs `cloudflare-api-token` into the `cert-manager` namespace:
    ```bash
    flux reconcile ks secrets-local --with-source
    ```
-3. **Reconcile** `cert-manager-local`, then `envoy-gateway-config-local`. On **local Kind** the overlay patches `platform-edge-tls` to `homelab-ca`, so cert-manager signs the wildcard Secret directly (no ACME Order / DNS-01 / LE validation) and `platform-edge-tls` lands in the `envoy-gateway` namespace. On **prod (planned)** the `letsencrypt-{staging,prod}` ClusterIssuers would go Ready, cert-manager creates an Order, publishes the DNS-01 TXT, LE validates, and the Secret lands.
-4. **Reconcile** `envoy-gateway-local` (and `envoy-gateway-config-local`). Envoy Gateway starts the data plane and mounts the Secret via the Gateway listener's `certificateRefs`.
+3. **Reconcile** `cert-manager-local`, then `envoy-gateway-local`, then `envoy-gateway-config-local`. On **local Kind** the overlay patches `platform-edge-tls` to `homelab-ca`, so cert-manager signs the wildcard Secret directly (no ACME Order / DNS-01 / LE validation) and `platform-edge-tls` lands in the `envoy-gateway` namespace. On **prod (planned)** the `letsencrypt-{staging,prod}` ClusterIssuers would go Ready, cert-manager creates an Order, publishes the DNS-01 TXT, LE validates, and the Secret lands.
+4. Wait for the `platform` Gateway to report `Programmed`. Envoy Gateway starts the data plane and mounts the Secret via the Gateway listener's `certificateRefs`.
 
 Steps 5 and 6 of this procedure are the checks in [Verify](#verify).
 
@@ -324,7 +330,7 @@ metadata:
     platform.duynhlab.dev/needs-trust: "true"
 ```
 
-trust-manager reconciles within ~10s and creates `ConfigMap/homelab-ca-bundle`
+trust-manager then creates `ConfigMap/homelab-ca-bundle` in that namespace
 (`ca-bundle.pem` = Mozilla roots + `homelab-ca`). Verify:
 
 ```bash
@@ -334,9 +340,11 @@ kubectl get cm homelab-ca-bundle -n my-namespace -o jsonpath='{.data.ca-bundle\.
 ```
 
 **Currently labeled:** only `monitoring` (future Vector / Grafana outbound
-HTTPS to homelab-CA-signed targets). `gateway.duynh.me` is **not** a reason to
-opt in: it is trusted via the Mozilla roots already in the bundle and in
-every container's system store.
+HTTPS to homelab-CA-signed targets). On Kind, `gateway.duynh.me` is
+signed by `homelab-ca`, so a Pod that verifies it needs that CA. After a cluster
+rebuild the bundle holds the old CA until the [re-export](#bootstrap-fresh-cluster) runs. With the planned
+Let's Encrypt certificate, the public roots in every container's system store
+would be enough.
 
 ## Mounting the bundle in a workload
 
@@ -360,12 +368,12 @@ spec:
         name: homelab-ca-bundle
 ```
 
-For Go workloads, `SSL_CERT_FILE` makes `crypto/tls` use the bundle as its
-**only** trust store. To merge with the system root pool instead, mount at
-`/etc/ssl/certs/homelab-ca.crt` (subPath) and let Go combine them. That merged
-shape is the one the Bundle manifest's header names
-(`bundles.yaml`);
-both are valid, so pick one per workload. No workload mounts the bundle yet.
+For Go workloads on Linux, `SSL_CERT_FILE` replaces the default certificate
+**file**. Go still reads the default certificate directories, such as
+`/etc/ssl/certs`, unless `SSL_CERT_DIR` is set too. So a mount at
+`/etc/ssl/certs/homelab-ca.crt` (subPath) without the variable also works, and
+it is the shape that the header of `bundles.yaml` names. Both are valid, so pick
+one per workload. No workload mounts the bundle yet.
 
 ## CA rotation
 
@@ -384,18 +392,25 @@ kubectl get secret homelab-ca-v2-secret -n cert-manager \
   -o jsonpath='{.data.tls\.crt}' | base64 -d \
   > kubernetes/infra/configs/cert-manager/ca-source/homelab-ca-v2.crt
 
-# 3. configMapGenerator in ca-source/kustomization.yaml bundles BOTH PEMs —
-#    trust-manager combines all keys from the source.
+# 3. Add the new PEM to the configMapGenerator in ca-source/kustomization.yaml
+#    under its own key, for example ca-v2.crt=homelab-ca-v2.crt. The Bundle
+#    reads only the key ca.crt, so replace `key: ca.crt` with
+#    `includeAllKeys: true` in bundles.yaml.
 
 # 4. PR + merge: every labeled namespace now trusts old AND new.
 
-# 5. Switch leaf Certificates (platform-edge-tls, future ones) issuerRef to
-#    homelab-ca-v2; wait for reissue (kubectl get certificate -A).
+# 5. Switch the issuerRef of the leaf Certificates to homelab-ca-v2 and wait
+#    for the reissue (kubectl get certificate -A).
 
-# 6. PR removing homelab-ca.crt from the generator + deleting the file.
+# 6. PR removing homelab-ca.crt from the generator and deleting the file.
 
-# 7. Eventually delete the old homelab-ca Certificate + ClusterIssuer.
+# 7. Eventually delete the old homelab-ca Certificate and ClusterIssuer.
 ```
+
+**Note:** The bundle gives an overlap only to workloads that mount it. The
+database clients, OpenBAO and the Flux web UI trust the `ca.crt` of their own
+trust-anchor Certificate, which holds one CA. Plan their switch separately: the
+[TLS hop inventory](tls-hops.md) lists the anchors.
 
 ## Bootstrap (fresh cluster)
 
@@ -415,8 +430,8 @@ once cert-manager has issued `homelab-ca-secret`:
 kubectl get secret homelab-ca-secret -n cert-manager \
   -o jsonpath='{.data.tls\.crt}' | base64 -d \
   > kubernetes/infra/configs/cert-manager/ca-source/homelab-ca.crt
-# kustomization.yaml already references the file. Commit the .crt —
-# CA certs are public; only tls.key is sensitive.
+# kustomization.yaml already references the file. Commit the .crt:
+# CA certificates are public, only tls.key is sensitive.
 ```
 
 ## Where it lives
@@ -440,6 +455,7 @@ These two checks continue the [deployment steps](#deployment-step-by-step) as st
    kubectl get certificate -A
    kubectl get secret platform-edge-tls -n envoy-gateway
    ```
+   A healthy cluster shows `READY` as `True` for the four ClusterIssuers (`selfsigned-bootstrap`, `homelab-ca`, `letsencrypt-staging`, `letsencrypt-prod`) and for every Certificate, `platform-edge-tls` among them. The Secret has the type `kubernetes.io/tls`. A Ready Let's Encrypt issuer proves only that its ACME account is registered, not that DNS-01 works.
 6. **Browser test**: `https://local.duynh.me` (after `sudo ./scripts/setup-hosts.sh`). On **local Kind** the cert is `homelab-ca`-signed, so expect an untrusted-CA warning until `homelab-ca` is trusted. On macOS it must go in the **System** keychain. The login keychain makes `curl` trust it while Chrome still refuses, because Chrome reads root trust from the System store only:
 
    ```bash

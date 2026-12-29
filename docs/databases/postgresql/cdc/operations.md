@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Check, bring up, change, recover and drill the PeerDB stream from product-db to ClickHouse."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Operate commerce CDC
@@ -92,7 +92,7 @@ psql "dbname=<db> replication=database" -c \
 
 ### Check the old primary after a switchover
 
-Do this after every switchover (#1377). A primary demoted cleanly (a switchover,
+Do this after every switchover. A primary demoted cleanly (a switchover,
 which also ends every rolling update) keeps its own copies of the PeerDB slots.
 They are not synced, and the slot-sync worker then stops with `same name slot
 "…" already exists on the standby`, so that standby has no valid failover copy
@@ -110,7 +110,7 @@ slot reads `synced = false` and dropping one would break its mirror.
 `CDCStandbySlotsNotSynced` fires when a standby has held fewer than three
 synced copies for 15 minutes (custom query `cdc_standby_slots` in product-db's
 monitoring ConfigMap). Automatic dropping was considered and declined: the
-alert plus this command is the procedure (#1377).
+alert plus this command is the procedure.
 
 ### Restore product-db
 

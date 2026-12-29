@@ -1,7 +1,7 @@
 ---
 type: tutorial
 summary: "Walk the live MergeTree engine by hand: parts, merges, granule pruning, partitions with TTL, and the trace-id materialized view."
-verified: ""
+verified: "2026-12-29 homelab@3bf76ae5"
 ---
 
 # Explore MergeTree by hand
@@ -22,6 +22,11 @@ Kind cluster** (ClickHouse `26.7.16.2`, three replicas, replica `-0-0-0`), about
 hour after a fresh bring-up and half an hour after Vector began sending every pod
 log here too ([vector.md](../../observability/logging/vector.md)). Numbers will differ on your
 run; the shapes and ratios are the point.
+
+The platform now runs ClickHouse 26.11. The queries of the pruning, part, partition
+and view steps were run again on 2026-12-29 on 26.11.33.32 in a local container, with
+the same DDL on plain `MergeTree` and generated rows. One result differs, the pruning of `otel_logs`, and
+[that step](#see-the-sparse-index-prune-granules) shows both versions.
 
 **Note:** Safe to experiment, with one difference between the two stacks.
 local-stack is disposable: create, insert, `OPTIMIZE` and `DROP` freely, and reset
@@ -162,20 +167,23 @@ Gateway derives it as `<gateway>.<namespace>`, so local-stack, where the gateway
 runs in `envoy-gateway-system`, writes `platform.envoy-gateway-system` instead.
 
 **Logs** sort by `(toStartOfFiveMinutes(Timestamp), ServiceName, Timestamp)`,
-which makes time the first cut. Measured on one merged part of 27 granules, for
-a five-minute window holding about 31k rows:
+which makes time the first cut. Both columns below come from one merged part of 27
+granules and a five-minute window. The rows are not the same, so compare the
+lines of one column with each other, not the two columns:
 
-| `WHERE` | Granules read | Search |
-|---|---|---|
-| `Timestamp >= '…02:30' AND Timestamp < '…02:35'` | **17/27** | generic exclusion |
-| the same + `ServiceName = 'clickhouse'` | 13/27 | generic exclusion |
-| `toStartOfFiveMinutes(Timestamp)` bounds + the `Timestamp` range | **5/27** | generic exclusion |
-| the same + `ServiceName = 'clickhouse'` | **4/27** | generic exclusion |
-| `toStartOfFiveMinutes(Timestamp) = '…02:00'` (equality on the key) | 1/27 | binary search |
+| `WHERE` | 26.7, Kind, 2026-09-29 | 26.11, local container, 2026-12-29 | Search |
+|---|---|---|---|
+| `Timestamp >= '…02:30' AND Timestamp < '…02:35'` | **17/27** | **5/27** | generic exclusion |
+| the same + `ServiceName = 'clickhouse'` | 13/27 | 3/27 | generic exclusion |
+| `toStartOfFiveMinutes(Timestamp)` bounds + the `Timestamp` range | **5/27** | **3/27** | generic exclusion |
+| the same + `ServiceName = 'clickhouse'` | **4/27** | 2/27 | generic exclusion |
+| `toStartOfFiveMinutes(Timestamp) = '…02:00'` (equality on the key) | 1/27 | 4/27 | binary search |
 
-On this version a bare `Timestamp` range barely uses the key's first column.
-Repeating the window on the **key expression** is what prunes, and it returns the
-same rows (17456 both ways):
+On 26.7 a bare `Timestamp` range barely used the key's first column, so the window
+had to be repeated on the **key expression**. On 26.11 the server derives the bounds
+itself: the `PrimaryKey` block of a bare range lists
+`toStartOfFiveMinutes(Timestamp)` among its keys. The repeated bounds then only cut
+the bucket at the edge of the window. They return the same rows:
 
 ```sql
 WHERE toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(toDateTime('2026-09-29 02:30:00'))
@@ -183,7 +191,7 @@ WHERE toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(toDateTime('2026-0
   AND Timestamp >= '2026-09-29 02:30:00' AND Timestamp < '2026-09-29 02:35:00'
 ```
 
-The habit, and how to read `Granules: a/b`: [schema-and-queries](schema-and-queries.md).
+How to read `Granules: a/b`: [schema-and-queries](schema-and-queries.md).
 
 ### Inspect partitions & TTL
 
