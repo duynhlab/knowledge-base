@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Services using Valkey follow shared rules for cache keys, cache misses, stampede prevention and fallback on failure."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-29 homelab@195d426b"
 ---
 
 # Application caching
@@ -201,12 +201,11 @@ entry expires on its own TTL.
 |-------|-------------|
 | Create a product (lands `DRAFT`) | the list cache |
 | Update, publish, archive or restore a product | that product's detail key and the list cache |
-| Update a category | the list cache |
+| Update a category | every detail key and the list cache |
 | Create a category | nothing: no cached product refers to it yet |
 
-A cached product carries its category name, and a category rename does not
-invalidate detail keys. `product:{id}` can therefore return the old name until its
-TTL expires.
+A cached product carries its category name, so a rename deletes every `product:*`
+key. The `lock:product:*` stampede locks do not match that pattern and stay.
 
 ## Resilience & failure modes
 
@@ -360,7 +359,6 @@ The reference implementation is product-service.
 | Item | Limit |
 |---|---|
 | **Negative caching** | **Not implemented**: repeated reads of a non-existent id always reach the DB (cache penetration). Acceptable today; revisit if hostile id-scanning appears. |
-| Category rename | Detail keys keep the old category name until their TTL expires |
 | Failed invalidation | Ignored by the handler; the TTL is the only bound |
 | Cross-service cache-bust | Proposed in [RFC-0004](../../decisions/rfc/RFC-0004/) (not implemented). |
 

@@ -19,7 +19,7 @@ Fires when memory usage exceeds **95% of maxmemory** for **2 minutes**
 [ValkeyMemorySaturation](ValkeyMemorySaturation.md). Evictions are likely
 already active.
 
-**Note:** The deployed Valkey sets no `maxmemory`, so `redis_memory_max_bytes` is 0 and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+**Note:** `redis_memory_max_bytes` is `maxmemory` (48 MB), not the 128Mi container limit. See [Caching with Valkey](../../databases/valkey/README.md).
 
 ## Impact
 
@@ -56,6 +56,7 @@ kubectl exec -n cache-system $POD -- valkey-cli INFO memory
 
 1. Raise `maxmemory` now (Valkey Helm values) — this is the fast, reversible
    fix.
+   Raise the container memory limit with it, to at least 2.5 times `maxmemory`.
 2. Or flush low-value key patterns (targeted `DEL`/`UNLINK`, never a blanket
    flush).
 3. Verify the eviction policy is `allkeys-lru` so the instance degrades

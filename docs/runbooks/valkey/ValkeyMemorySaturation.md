@@ -18,7 +18,7 @@ Fires when memory usage exceeds **90% of maxmemory** for **5 minutes**
 `redis_memory_max_bytes > 0`). The cache is approaching its configured ceiling;
 under `allkeys-lru` evictions may start soon.
 
-**Note:** The deployed Valkey sets no `maxmemory`, so `redis_memory_max_bytes` is 0 and this alert cannot fire. See [Caching with Valkey](../../databases/valkey/README.md).
+**Note:** `redis_memory_max_bytes` is `maxmemory` (48 MB), not the 128Mi container limit. See [Caching with Valkey](../../databases/valkey/README.md).
 
 ## Impact
 
@@ -53,6 +53,7 @@ kubectl exec -n cache-system $POD -- valkey-cli INFO memory
 ## Mitigation
 
 1. Increase `maxmemory` in the Valkey Helm values.
+   Raise the container memory limit with it, to at least 2.5 times `maxmemory`.
 2. Review key TTLs: shorten TTLs for less critical data.
 3. Check the eviction policy (`allkeys-lru` recommended for the cache use
    case) — do not switch it to a `noeviction` variant casually.

@@ -70,7 +70,7 @@ PostgreSQL `PrometheusRule`s. Full VM topology and rule pipeline:
 **Scraped clusters:** all three — `platform-db` (ns `platform`), `product-db` and
 `product-db-replica` (ns `product`), each via its own `PodMonitor` selecting
 `cnpg.io/cluster`. The DR replica was deliberately unscraped until it gained a
-`ScheduledBackup`: the backup alerts are cluster-agnostic, so an unscraped cluster
+`ScheduledBackup`: the backup alerts read metrics, so an unscraped cluster
 emits nothing and `PostgresBackupTooOld` can never fire for it — a scheduled
 backup nobody watches. Expect `cnpg_io_cluster` values `platform-db`,
 `product-db`, `product-db-replica`.

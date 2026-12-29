@@ -245,7 +245,7 @@ See [Grafana Alerting and datasource types](../grafana/datasources.md#grafana-al
   loaded 307 alert rules: 62 burn-rate rules and 245 other deployed
   rules. The rule set has changed since. Re-derive at runtime; environment gates make a repository text count
   differ from the local cluster. See the [alert catalog](alert-catalog.md).
-- Stage 5 (VMAlertmanager) routes by severity to `slack-default` (`#alerts`) and `slack-critical` (`#alerts-critical`), with `watchdog-null` for the Watchdog and inhibition rules to suppress cascades. Only `severity: critical` reaches `slack-critical`; the burn-rate alerts carry `severity: page` or `ticket`, so they go to `slack-default`. **Caveat:** `slack_api_url` is a committed placeholder webhook, valid in form but not delivering, so no notifications arrive until a real one is injected through OpenBAO.
+- Stage 5 (VMAlertmanager) routes by severity to `slack-default` (`#alerts`) and `slack-critical` (`#alerts-critical`), with `watchdog-null` for the Watchdog and inhibition rules to suppress cascades. `severity: critical` and `page` (the fast burn-rate alerts) reach `slack-critical`; everything else, `ticket` included, goes to `slack-default`. **Caveat:** `slack_api_url` is a committed placeholder webhook, valid in form but not delivering, so no notifications arrive until a real one is injected through OpenBAO.
 - Stage 6: Grafana provides read-only rule visibility through the prometheus-type datasource and `vmalert.proxyURL`. **Karma** is the dedicated alert dashboard (reads VMAlertmanager API directly), but it is **scaled to 0 replicas** on the local cluster to keep the idle footprint down. Run `kubectl scale deploy/karma -n monitoring --replicas=1` before using it. Slack receivers are wired (webhook URL pending injection); PagerDuty is planned.
 
 ### Manifest locations
@@ -325,7 +325,6 @@ For a detailed comparison of Karma against other alert dashboard tools (Alerta, 
 | Slack notifications | `slack_api_url` is a committed placeholder, so no notifications actually deliver until it is set. |
 | PagerDuty routing | Planned. |
 | Karma on the local cluster | Scaled to 0 replicas. |
-| Burn-rate page alerts | They carry `severity: page`, which no Alertmanager route matches, so they go to `#alerts` rather than `#alerts-critical`. |
 
 ## Related
 
