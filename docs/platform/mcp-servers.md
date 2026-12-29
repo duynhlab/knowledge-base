@@ -51,7 +51,7 @@ Kustomization and reachable through the Envoy Gateway edge:
 
 ```mermaid
 flowchart TD
-    AI["AI client<br/>Crush / Claude / VS Code"] -->|"MCP Streamable HTTP"| GW["Envoy Gateway<br/>platform (https listener)"]
+    AI["AI client<br/>Claude / VS Code / Cursor"] -->|"MCP Streamable HTTP"| GW["Envoy Gateway<br/>platform (https listener)"]
     GW --> FENCE["SecurityPolicy admin-cidr-internal<br/>deny by default, private CIDRs only"]
     FENCE --> BTP["BackendTrafficPolicy btp-admin<br/>600 req/min per proxy replica"]
 
@@ -481,9 +481,8 @@ consistency, not a new hole. It is still a real gap worth naming: anything
 inside the allowed private CIDRs can read every dashboard, datasource, and query
 result this server can reach.
 
-Closing it is viable. The Crush config schema (`https://charm.land/crush.json`)
-**does** support a `headers` map on `http`/`sse` MCP entries, so a client could
-send `Authorization` from a token stored in OpenBAO and delivered through ESO.
+Closing it is viable. VS Code accepts a `headers` map on
+`http` and `sse` MCP entries, so that client could send `Authorization` from a token stored in OpenBAO and delivered through ESO.
 That would also put this credential back on the platform's normal secrets path.
 Not done, not scheduled. It is recorded here so the choice is legible.
 
@@ -496,6 +495,7 @@ Not done, not scheduled. It is recorded here so the choice is legible.
 | 2026-08-12/13 | Access moved from the Kong hostnames to the Envoy Gateway hostnames behind the admin CIDR fence. `.crush.json` followed on 2026-08-19. |
 | 2026-08-20 | The Grafana MCP joins as the fourth server: chart `0.20.0` (mcp-grafana 1.1.0), a `GrafanaServiceAccount` minting its Viewer token, the `grafana-operator-oci` pin tightened from a floating `>=5.0.0` to `5.24.0` to guarantee that CRD, and the 4th HTTPRoute added to both edge policies. Verified by `helm template`, by unpacking the operator chart, and then **live on Kind** (CRD present, token minted, MCP handshake 200 in-cluster and through the edge, wrong-`Host` correctly 403). |
 | 2026-08-21 | All four servers switched off. |
+| 2026-12-29 | Crush is no longer used, and `.crush.json` is gone from the platform repository. |
 
 ## On this platform
 
@@ -547,7 +547,6 @@ Not done, not scheduled. It is recorded here so the choice is legible.
 - [Flux MCP Tools Reference](https://fluxoperator.dev/docs/mcp/tools)
 - [Flux MCP Helm Chart](https://fluxoperator.dev/docs/charts/flux-operator-mcp)
 - [Flux MCP Configuration](https://fluxoperator.dev/docs/mcp/config)
-- [Crush MCP Config Docs](https://charm.land/crush) (see MCP Servers section)
 - [VictoriaMetrics MCP GitHub](https://github.com/VictoriaMetrics/mcp-victoriametrics)
 - [VictoriaLogs MCP GitHub](https://github.com/VictoriaMetrics/mcp-victorialogs)
 - [VM Agent Skills](https://github.com/VictoriaMetrics/skills)

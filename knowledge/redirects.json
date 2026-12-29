@@ -1053,6 +1053,10 @@
       "2026-08-25--the-first-complete-pass": "2026-08-25-the-first-complete-pass",
       "2026-08-20--the-arm64-bring-up": "2026-08-20-the-arm64-bring-up"
     },
+    "docs/platform/mcp-servers-connect.md": {
+      "crush": "vs-code-or-cursor",
+      "crush-shows-disconnected": "the-client-shows-a-server-as-disconnected"
+    },
     "docs/platform/mcp-servers.md": {
       "overview": "why-it-exists",
       "observability-and-gitops-through-mcp": "why-it-exists",
