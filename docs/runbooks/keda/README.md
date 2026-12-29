@@ -1,6 +1,6 @@
 ---
 type: hub
-summary: "The KEDA index links worker autoscaling alerts to diagnostic procedures."
+summary: "Investigate KEDA not scaling a worker, a growing backlog or a failing trigger."
 ---
 
 # KEDA alert runbooks
@@ -10,6 +10,10 @@ task-queue backlog ([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscalin
 What the scaler does to the workers is alerted on the Temporal side
 (`TemporalTaskQueueBacklogGrowing`, `TemporalScheduleToStartLatencyHigh`,
 [runbooks/temporal/](../temporal/README.md)).
+
+## KEDA not scaling
+
+Check whether the failure affects one trigger or every worker before changing a scaling policy.
 
 | Symptom | Check first | Runbook |
 |---|---|---|

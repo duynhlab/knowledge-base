@@ -1,45 +1,48 @@
 ---
 type: hub
-summary: "The platform index links service repositories, API contracts, infrastructure setup, operational procedures and design records."
+summary: "Choose a platform engineering module, troubleshoot an alert or look up a design decision."
 ---
 
-# Documentation
+# Platform engineering modules
 
-The duynhlab platform runs 11 Go services, a React storefront and a back-office portal with Keycloak for identity.
+Choose a topic to learn how a system works. Each module links the concepts to a Kubernetes lab. If an alert is firing, go straight to the [runbooks](./runbooks/README.md).
 
-| I want to | Start here |
-|---|---|
-| Set up the platform on Kind | [Platform setup and delivery](./platform/README.md) |
-| Handle a firing alert | [Alert runbooks](./runbooks/README.md) |
-| Look up an API contract | [API contracts](./services/README.md#service-contracts) |
-| Follow a signal from a service to Grafana | [Observability](./observability/README.md) |
-| Pick a data store: PostgreSQL, ClickHouse or Valkey | [Databases](./databases/README.md) |
-| Understand PostgreSQL, pooling and recovery | [PostgreSQL](./databases/postgresql/README.md) |
-| Expose a route, allow traffic or issue a certificate | [Networking](./networking/README.md) |
-| Trace secret delivery and certificate trust | [Secrets, TLS and trust](./security/secrets.md) |
-| Check admission policy, identity and secrets | [Security](./security/README.md) |
-| Understand how Flux delivers an application | [Platform delivery](./platform/README.md) |
-| Find an architecture decision | [RFCs and ADRs](./decisions/README.md) |
-| Inspect a request path or deployment diagram | [Architecture diagrams](./platform/architecture/README.md) |
-| Understand catalog caching | [Valkey](./databases/valkey/README.md) |
-| Follow a Temporal workflow and how its workers scale | [Temporal and workflows](./workflows/README.md) |
-| Set an SLO, load-test or qualify a release | [Reliability and testing](./reliability/README.md) |
-| Compare the storefront and operator portal | [Frontend](./services/frontend/README.md) |
-| Find a repository, image or CI build | [Repositories](#repositories) |
-| Learn how these pages are written | [Docs conventions](./conventions.md) |
-| Write a page or follow the repository workflow | [Page templates](./_templates/README.md) and [agent instructions](repo:homelab/AGENTS.md) |
+## Learning paths
+
+1. [Platform & GitOps](./platform/README.md) — Trace a change from Git to a running workload.
+2. [CI/CD](./ci-cd/README.md) — Follow a build through quality gates and release.
+3. [Services & APIs](./services/README.md) — Follow a request across service boundaries.
+4. [Temporal & KEDA](./workflows/README.md) — Connect workflow execution to worker scaling.
+5. [Databases](./databases/README.md) — Choose between PostgreSQL, ClickHouse and Valkey.
+6. [Networking](./networking/README.md) — Trace routing, network policy and TLS.
+7. [Observability](./observability/README.md) — Follow a signal from instrumentation to an alert.
+8. [Reliability & SLOs](./reliability/README.md) — Test a service against a reliability target.
+9. [Security & identity](./security/README.md) — Trace authentication, policies and secret delivery.
+
+## Look up a specific answer
+
+- **An alert fired.** Find the [runbook by component](./runbooks/README.md) or search for the exact alert name.
+- **Why did we choose this design?** Read the [decision records](./decisions/README.md) and check their status.
+- **What does this service expose?** Look up its [API contract](./services/README.md#service-contracts).
+- **Where does traffic go?** Open the [architecture atlas](./platform/architecture/README.md).
+
+## Using an AI assistant
+
+Ask for the relevant section, its source file and the revision. Check the deployment separately before treating a documented example as live state.
+
+## Contributing
+
+Read the [writing conventions](./conventions.md) and choose a [page template](./_templates/README.md).
 
 ## Repositories
 
-Polyrepo layout: application code lives in separate GitHub repositories; this
-repo (`homelab`) is the Infrastructure & GitOps hub. API contracts:
-[api/README.md § Service contracts](./services/README.md#service-contracts).
+Infrastructure lives in [homelab](https://github.com/duynhlab/homelab). The modules, runbooks and design records are maintained in this knowledge base.
 
 ### Infrastructure and shared libraries
 
 | Component | Repository | Description | CI |
 |-----------|------------|-------------|-----|
-| **Infrastructure** | [duynhlab/homelab](https://github.com/duynhlab/homelab) | GitOps, K8s manifests, docs | [![CI](https://github.com/duynhlab/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/duynhlab/homelab/actions) |
+| **Infrastructure** | [duynhlab/homelab](https://github.com/duynhlab/homelab) | GitOps and Kubernetes manifests | [![CI](https://github.com/duynhlab/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/duynhlab/homelab/actions) |
 | **Helm Charts** | [duynhlab/helm-charts](https://github.com/duynhlab/helm-charts) | `duynh` (workloads) and `slo` (request SLOs) charts — OCI `ghcr.io/duynhlab/helm-charts/{duynh,slo}` | [![CI](https://github.com/duynhlab/helm-charts/actions/workflows/e2e.yml/badge.svg)](https://github.com/duynhlab/helm-charts/actions) |
 | **Shared Workflows** | [duynhlab/gha-workflows](https://github.com/duynhlab/gha-workflows) | Reusable GitHub Actions | [![CI](https://github.com/duynhlab/gha-workflows/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/duynhlab/gha-workflows/actions) |
 | **Platform Images** | [duynhlab/images](https://github.com/duynhlab/images) | Platform-built OCI images (e.g. `clickhouse-ddl`) — `ghcr.io/duynhlab/images/<image>`, signed, pinned by digest | [![CI](https://github.com/duynhlab/images/actions/workflows/release.yml/badge.svg)](https://github.com/duynhlab/images/actions) |
@@ -64,4 +67,4 @@ repo (`homelab`) is the Infrastructure & GitOps hub. API contracts:
 | Commerce analytics | [analytics-service](https://github.com/duynhlab/analytics-service) | [analytics.md](./services/api/analytics.md) — staff-only ClickHouse read model, fed by PeerDB CDC from product-db ([Commerce CDC](./databases/postgresql/cdc/README.md)) | `ghcr.io/duynhlab/analytics-service/analytics-service` | [![CI](https://github.com/duynhlab/analytics-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/analytics-service/actions) |
 | Backoffice portal | [admin-service](https://github.com/duynhlab/admin-service) | [frontend/admin-portal/](./services/frontend/admin-portal/README.md) — operator SPA; the reads it calls are in each service's contract | `ghcr.io/duynhlab/admin-service/admin-service` | [![CI](https://github.com/duynhlab/admin-service/actions/workflows/build.yml/badge.svg)](https://github.com/duynhlab/admin-service/actions) |
 
-Clone all repositories: [platform/setup.md](./platform/setup.md).
+[Prepare the repositories for the Kind lab](./platform/setup.md).

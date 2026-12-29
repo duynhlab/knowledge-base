@@ -638,7 +638,17 @@
   },
   "anchors": {
     "docs/services/README.md": {
-      "documentation-map": "find-a-shared-contract"
+      "documentation-map": "find-a-shared-contract",
+      "api-contracts": "services--apis",
+      "recommended-learning-path": "chapters",
+      "telemetry-learning-path": "find-a-shared-contract",
+      "availability-vocabulary": "service-contracts",
+      "platform-rollup": "service-contracts",
+      "architecture-and-workflow-guides": "find-a-shared-contract",
+      "related-areas": "reference",
+      "where-a-fact-belongs-here-the-service-readme-or-the-service-agentsmd": "document-ownership",
+      "resolving-a-mismatch": "document-ownership",
+      "updating-this-area": "document-ownership"
     },
     "docs/services/communication.md": {
       "overview": "http-and-grpc-contract-layers",
@@ -748,7 +758,14 @@
       "references": "related"
     },
     "docs/observability/README.md": {
-      "related-documentation": "index-counts-and-scope"
+      "related-documentation": "dashboards-and-alerts",
+      "choose-a-reading-path": "chapters",
+      "the-four-pillars": "architecture",
+      "verify-telemetry": "deployment",
+      "component-inventory": "architecture",
+      "correlation-connecting-the-pillars": "architecture",
+      "quick-start-accessing-the-stack": "deployment",
+      "index-counts-and-scope": "dashboards-and-alerts"
     },
     "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
       "overview": "from-rule-evaluation-to-incident-response",
@@ -985,8 +1002,27 @@
       "related-documentation": "related",
       "references": "external-references"
     },
+    "docs/README.md": {
+      "documentation": "platform-engineering-modules"
+    },
+    "docs/platform/open-questions.md": {
+      "seed-data-and-demo-accounts": "platform-setup"
+    },
     "docs/platform/README.md": {
-      "overview": "delivery-facts"
+      "platform-delivery": "platform--gitops",
+      "set-up-and-verify-kind": "hands-on-labs",
+      "operate-the-cluster": "reference",
+      "plan-and-release-changes": "reference",
+      "compare-historical-and-external-designs": "reference",
+      "references": "reference",
+      "document-map": "chapters",
+      "overview": "where-did-the-change-stop",
+      "troubleshooting": "reference",
+      "related-guides": "reference",
+      "delivery-facts": "where-did-the-change-stop",
+      "flux-dependency-summary": "where-did-the-change-stop",
+      "maintainer-notes": "reference",
+      "source-files": "reference"
     },
     "docs/ci-cd/standard.md": {
       "overview": "pull-request-and-build-workflows",
@@ -1672,6 +1708,35 @@
     },
     "docs/observability/tracing/victoriatraces.md": {
       "deployment--vtsingle-operator-managed": "deployment-vtsingle-operator-managed"
+    },
+    "docs/ci-cd/README.md": {
+      "pages": "chapters",
+      "related": "reference"
+    },
+    "docs/workflows/README.md": {
+      "temporal-and-workflows": "temporal--keda"
+    },
+    "docs/reliability/README.md": {
+      "reliability-and-testing": "reliability--slos"
+    },
+    "docs/security/README.md": {
+      "security": "security--identity",
+      "what-to-read": "chapters",
+      "quick-facts": "reference",
+      "the-two-planes": "reference",
+      "references": "reference"
+    },
+    "docs/databases/postgresql/README.md": {
+      "choose-a-path": "chapters",
+      "learn-postgresql": "chapters",
+      "understand-this-homelab": "reference",
+      "operate-and-recover": "reference",
+      "reference-and-history": "reference",
+      "database-inventory": "reference",
+      "references": "reference"
+    },
+    "docs/databases/postgresql/internals/README.md": {
+      "postgresql-internals-learning-path": "postgresql-observation-guide"
     }
   }
 }

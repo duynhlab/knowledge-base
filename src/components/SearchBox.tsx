@@ -55,6 +55,15 @@ export function SearchBox({
   dialog: RefObject<HTMLDialogElement | null>
 }) {
   const [q, setQ] = useState('')
+  useEffect(() => {
+    const searchAll = (event: Event) => {
+      setFilter({})
+      setQ((event as CustomEvent<string>).detail)
+      dialog.current?.showModal()
+    }
+    document.addEventListener('search-library', searchAll)
+    return () => document.removeEventListener('search-library', searchAll)
+  }, [dialog])
   const [filter, setFilter] = useState<Filter>({})
   const [body, setBody] = useState<Record<string, Doc>>({})
   // Summaries and metric names come with the first search.

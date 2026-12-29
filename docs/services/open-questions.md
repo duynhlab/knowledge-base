@@ -10,14 +10,13 @@ These are doubts raised while the pages were restructured. Nobody has checked th
 
 ## API contracts
 
-Page: [services/README.md](README.md).
+Page: [services/contracts.md](contracts.md).
 
 | Statement on the page | Doubt |
 |---|---|
-| The contracts were checked against "12 API service repositories". | The Service contracts table lists 11 services plus Backoffice. The catalog says "eleven Go microservices", and the communication page says both ten repositories and eleven services. |
 | Contracts are described as `docs/services/{service}.md`. | They now sit in `docs/services/api/{service}.md`. The communication page has the same old form. |
 | Updating this area: the v2 template has "At a glance + Identity + 15-part outline". | The `service-api` type lists 14 sections, and none is named At a glance or Identity. The text may describe the template from before the page standard. |
-| Link texts use old file names: `api.md`, `microservices.md`, `workflows.md`, `observability.md`, `caching.md`, `_template-service.md`. | The pages were renamed. Should the link texts follow? |
+| A link text uses an old file name: `_template-service.md`. | The page was renamed. Should the link text follow? |
 | Related areas links the local-stack README in the platform repository. | The link sits outside a "Where it lives" table, which is where the standard puts links to files. |
 
 ## Microservices catalog

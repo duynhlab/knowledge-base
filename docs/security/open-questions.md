@@ -10,11 +10,11 @@ These are doubts raised while the pages were restructured. Nobody has checked th
 
 ## Security
 
-Page: [security/README.md](README.md).
+Page: [security/policy-map.md](policy-map.md).
 
 | Statement on the page | Doubt |
 |---|---|
-| Policies: 7 deployed. | The Kyverno page counts 16 deployed policies. Which inventory should the hub describe? |
+| Policies: 7 deployed. | The Kyverno page counts 16 deployed policies. Which inventory should the policy map describe? |
 | 15 committed NetworkPolicies (12 namespaces). | The count was not checked against the manifests. |
 
 ## Keycloak

@@ -25,7 +25,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main>
       <h1>Page not found</h1>
-      <a href="/docs/">Browse all guides</a>
+      <a href="/docs/">Browse modules</a>
     </main>
   ),
 })
@@ -71,7 +71,7 @@ function Root() {
               aria-current={current === '/docs/' ? 'page' : undefined}
               href="/docs/"
             >
-              Guides
+              Modules
             </a>
             <a
               className="optional"

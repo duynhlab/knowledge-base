@@ -1,22 +1,29 @@
 ---
 type: hub
-summary: "Temporal runs the platform's long-lived workflows; this topic covers the workflow model, the registry and how workers scale."
+summary: "Trace an order through Temporal and determine whether the right worker queue is scaling."
 verified: ""
 ---
 
-# Temporal and workflows
+# Temporal & KEDA
 
-Order fulfilment and other multi-step work run as Temporal workflows. A service
-starts a workflow, a worker in the same service executes its activities, and
-KEDA scales the workers on task-queue backlog.
+An order is waiting for fulfillment, yet the worker count has barely changed. Is the workflow waiting for an event, or is a task waiting for a worker? Learn to distinguish those states before changing capacity.
 
-| I want to | Start here |
-|-----------|------------|
-| Understand how the platform uses Temporal | [Temporal workflows](temporal.md) |
-| Find a workflow, its task queue and its owner | [Workflow registry](registry.md) |
-| See how workers scale on backlog | [Worker autoscaling](worker-autoscaling.md) |
-| Add, verify, tune or pause a worker scaler | [Operate worker autoscaling](worker-autoscaling-operations.md) |
-| Follow a workflow across services | [Workflow diagrams](diagrams/) |
-| Handle a Temporal alert | [Temporal runbooks](../runbooks/temporal/) |
-| Handle a scaling alert | [KEDA runbooks](../runbooks/keda/) |
-| See which statements are still in doubt | [Open questions](open-questions.md) |
+## Chapters
+
+1. [How Temporal works](temporal.md) — Distinguish workflow state from the activities a worker executes.
+2. [Workflows and their workers](registry.md) — Match the order workflow to its owner, queue and worker.
+3. [Backlog and autoscaling](worker-autoscaling.md) — Connect a queue measurement to the KEDA scaling decision.
+
+## What does a zero backlog mean?
+
+Compare the task queue polled by the worker with the queue watched by the scaler. A typo can leave the scaler watching an empty queue while real work accumulates elsewhere. When both names match, check the workflow history for a timer or pending event.
+
+## Reference
+
+- [Workflow diagrams](diagrams/README.md) — follow handoffs between services.
+- [Temporal](../runbooks/temporal/README.md) and [KEDA](../runbooks/keda/README.md) runbooks — investigate execution and scaling separately.
+- [Open questions](open-questions.md) — check unresolved assumptions.
+
+## Hands-on labs
+
+1. [Inspect worker autoscaling](worker-autoscaling-operations.md) — Match the trigger to its queue and verify the scaling response.

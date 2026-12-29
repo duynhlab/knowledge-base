@@ -31,13 +31,15 @@ For a project that should also keep lessons, let [setup](learning.md#enable-it-o
 
 - **History is hidden by default.** Archived, superseded, withdrawn, rejected and proposed pages and templates are left out unless `includeHistorical` is set or a `status` is asked for.
 - **Section ids are the site's anchors.** They come from the same outline the page is rendered with, and an old id recorded in [knowledge/redirects.json](../knowledge/redirects.json) still resolves.
-- **A status is the page's claim.** `revision` says which homelab commit the answer was read from. When the working tree you are in disagrees, the working tree wins.
+- **A status is the page's claim.** `revision` says which commit the answer was read from. When the working tree you are in disagrees, the working tree wins.
 
 Every read tool is marked read-only and closed-world; `finish_task` is marked idempotent. An `offset` past the end of a page is an error that names the length. The `type` filter lists the types the snapshot holds.
 
 The resource `kb://guides` is one line per area, with its hub page. The full list, one line per current page, is `llms.txt` on the site.
 
 ## Which docs it answers from
+
+When a project keeps only a pointer to the docs, put `docs/.kb-use-snapshot` in that project. Both `--here` and `--docs` then use the indexed knowledge base. Rebuild the index after pulling changes and restart the client. Remove the marker only when the project maintains its own documentation tree again.
 
 Every answer carries its source: the commit, the branch, and `tree`, which is `snapshot` or `working tree`.
 

@@ -1,25 +1,30 @@
 ---
 type: hub
-summary: "Reliability covers the service level objectives, the load tests and the end-to-end audit that gate a release."
+summary: "Turn a user journey into a measurable objective and interpret the error budget under load."
 verified: ""
 ---
 
-# Reliability and testing
+# Reliability & SLOs
 
-How the platform states what "working" means and how it checks it: objectives
-and error budgets for every service, k6 for load and assertions, and the Kind
-audit that qualifies a release.
+A load test passed, yet the service is burning through its error budget. How can both be true? Compare what the test measures with the requests and time window covered by the objective.
 
-| I want to | Start here |
-|-----------|------------|
-| Learn what an SLO is and how budgets burn | [SLO fundamentals](slo/fundamentals.md) |
-| Add an SLO to a service | [Getting started with SLOs](slo/getting-started.md) |
-| Know what happens when a budget is spent | [Error budget policy](slo/error-budget-policy.md) |
-| Run or read a load test | [k6](k6.md) |
-| Run the k6 checks and read a failure | [Run the k6 checks](k6-run.md) |
-| Qualify a release on Kind | [Kind E2E audit](kind-e2e-audit.md) |
-| Understand burn-rate alerts | [SLO burn-rate alerts](../observability/alerting/slo-burn-rate-alerts.md) |
-| Look up service targets and SLI queries | [Service SLO reference](slo/service-slos.md) |
-| Understand how the SLO rules are generated | [SLOs](slo/README.md) |
-| Read the design of an annotation-driven controller | [Annotation-driven SLO controller](slo/annotation-driven-slo-controller.md) |
-| See which statements are still in doubt | [Open questions](open-questions.md) |
+## Chapters
+
+1. [SLIs and SLOs](slo/fundamentals.md) — Define which requests count and what a good result means.
+2. [Error budgets](slo/error-budget-policy.md) — Relate failed requests to the remaining allowance.
+3. [Load testing](k6.md) — Read the assertions behind a k6 result.
+
+## How much failure can the service absorb?
+
+For a request-based target of 99.9% over 100,000 eligible requests, 100 can fail and still meet the target. If 80 have already failed, only 20 remain at that volume. A passing test over a short interval cannot tell you how many failures occurred earlier in the window.
+
+## Reference
+
+- [Service targets](slo/service-slos.md) and [burn-rate alerts](../observability/alerting/slo-burn-rate-alerts.md) — compare the query, threshold and window.
+- [Rule generation](slo/README.md) and [controller design](slo/annotation-driven-slo-controller.md) — distinguish deployed rules from a proposal.
+- [Release audit](kind-e2e-audit.md) and [open questions](open-questions.md) — inspect evidence and limitations.
+
+## Hands-on labs
+
+1. [Set up an SLO](slo/getting-started.md) — Choose the good and total events for one service.
+2. [Run the k6 checks](k6-run.md) — Read a failed assertion and compare it with the objective.

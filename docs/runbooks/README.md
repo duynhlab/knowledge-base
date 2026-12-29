@@ -24,18 +24,16 @@ runbook links it via its `runbook_url` annotation.
 | [Kyverno runbooks](kyverno/README.md) | Per-alert investigation for the admission webhook (4 files) | On-call, when a Kyverno alert fires |
 | [Temporal runbooks](temporal/README.md) | Per-alert investigation for the server, the versioned workers and the KEDA scaler that sizes them (9 files covering 10 rules) | On-call, when a Temporal alert fires |
 | [KEDA runbooks](keda/README.md) | Per-alert investigation for the autoscaler's own health — operator scrape, external-metrics adapter scrape, scaler and ScaledObject errors (4 files) | On-call, when a `Keda*` alert fires |
-| [Keycloak runbooks](keycloak/) | Per-alert investigation for the identity provider (5 files, no folder README yet) | On-call, when a Keycloak alert fires |
+| [Keycloak runbooks](keycloak/README.md) | Per-alert investigation for the identity provider | On-call, when a Keycloak alert fires |
 | [Logging troubleshooting](../observability/logging/vector.md#troubleshooting) | Missing/blank Kubernetes logs (Vector → VictoriaLogs → Grafana) | On-call, when logs are missing in Grafana |
-
-Not yet covered by per-alert runbooks (a recorded gap): cert-manager alerts —
-they carry no `runbook_url`; the [alert catalog](../observability/alerting/alert-catalog.md)
-documents their severity and impact. (`gitops/`, `observability/` and
-`victoriametrics/` folders exist but have no row here yet.)
+| [GitOps runbooks](gitops/README.md) | Flux and cert-manager | Delivery stalls or certificates fail to renew |
+| [Observability runbooks](observability/README.md) | Telemetry health checks | A collector or monitoring component stops reporting |
+| [VictoriaMetrics runbooks](victoriametrics/README.md) | Metrics ingestion, rules and storage | Metrics are delayed, dropped or cannot be queried |
+| [Secrets runbooks](secrets/README.md) | Secret delivery | A secret cannot be synced |
 
 ## Runbook placement
 
-Runbooks live **next to their domain hub** (`databases/runbooks/`, `secrets/runbooks/`,
-`observability/runbooks/`). There is no central `docs/runbooks/troubleshooting/` folder.
+Runbooks live under `docs/runbooks/<domain>/`. Start at the domain index or search by alert name. See the [alert catalog](../observability/alerting/alert-catalog.md) for rule details.
 
 ## Runbook Structure
 

@@ -1,41 +1,27 @@
 ---
 type: hub
-summary: "Application workflows check code, build and sign images, release them and pin versions in the cluster."
+summary: "Follow a pull request through checks, build and promotion to a release."
 verified: ""
 ---
 
 # CI/CD
 
-Application repositories use shared workflows in `duynhlab/gha-workflows` to check, build, sign and release code, and `homelab` pins each environment's image.
+A release tag points to the expected commit. How can you tell whether the image passed the same checks as the build on the integration branch? Follow its digest from the first successful build to promotion.
 
-## Pages
+## Chapters
 
-| Page | Read it when you need to |
-|---|---|
-| [CI/CD standard](standard.md) | Know what a repository must do: pinning, permissions, image security, required checks, adoption checklist |
-| [Pipeline](pipeline.md) | Understand what runs on a pull request, a push and a tag, and what each shared workflow does |
-| [Branching and release](branching-and-release.md) | Start a change on `dev`, run it on Kind, promote and tag a release, ship a hotfix or roll back |
-| [Testing and quality gates](testing-and-quality.md) | Write tests that pass CI, run integration tests, and meet the SonarQube Cloud gate |
-| [Rulesets](rulesets.md) | Change branch protection or the required checks across the org |
-| [Open questions](open-questions.md) | See which statements on these pages are still in doubt |
+1. [Delivery standards](standard.md) — Locate the permissions, pinned actions and required checks.
+2. [Pipeline stages](pipeline.md) — Compare the jobs triggered by a pull request, a push and a tag.
+3. [Quality gates](testing-and-quality.md) — Read test results and identify the gate that stopped a build.
+4. [From branch to release](branching-and-release.md) — Follow a change from the integration branch to a release tag.
 
-Reference workflows for a new repository:
-[`templates/check.yml`](templates/check.yml) and
-[`templates/build.yml`](templates/build.yml).
+## Which artifact shipped?
 
-| Quick facts | |
-|---|---|
-| **Repositories covered** | 13 application repos: 11 Go services, and two React SPAs (`frontend`, `admin-service`). Libraries and infrastructure repos are trunk-based and out of scope |
-| **Workflow files per repo** | `check.yml` (pull requests) and `build.yml` (pushes and `v*` tags) |
-| **Shared library** | `duynhlab/gha-workflows`, pinned by commit SHA and bumped by Dependabot. One `check.yml` (`language: go` or `node`), `security.yml` and `build.yml` serve every repository |
-| **Branches** | `dev` (default, integration) and `main` (releases) in all 13 repositories; feature branches squash-merge into `dev`, and a promotion pull request merges `dev` into `main` with a merge commit: [ADR-091](../decisions/adr/ADR-091-dev-and-main-branch-promotion/README.md). `uat` is optional and off |
-| **Images** | Built once per source tree on `dev`; `main` reuses the image and a `v*` tag promotes it: [ADR-092](../decisions/adr/ADR-092-promote-the-tested-image-on-release/README.md) |
-| **Environments** | Kind runs `dev` images through the `homelab` pins (`sha-<short>`); the mini-PC homelab that will run tags is [RFC-0011](../decisions/rfc/RFC-0011/) (provisional, not deployed) |
-| **Release artifact** | Image `ghcr.io/duynhlab/<repo>/<repo>:X.Y.Z`, the same digest the gates tested, Cosign-signed; Go services also publish a GoReleaser binary on GitHub Releases |
+The example pipeline builds an image on `dev` and promotes it on release. Compare the digest recorded by the build with the digest behind the release tag. A matching commit alone cannot tell you whether someone rebuilt the image.
 
-## Related
+## Reference
 
-- [Application delivery](../platform/application-delivery.md): how a pinned image tag
-  becomes a HelmRelease.
-- [Kind E2E audit](../reliability/kind-e2e-audit.md): the cluster gate a release must pass.
-- [Kyverno](../security/kyverno.md): the admission rules every pinned image must meet.
+- [Release reference](release-map.md) — workflow templates, versioning and image naming.
+- [Branch rules](rulesets.md) — checks a pull request must pass.
+- [Application delivery](../platform/application-delivery.md) — follow the promoted artifact into the cluster.
+- [Open questions](open-questions.md) — assumptions that still need evidence.

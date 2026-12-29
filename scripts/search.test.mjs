@@ -11,6 +11,7 @@ const body = load('fulltext')
 const browser = expandIndex(load('public/search'))
 
 const cases = [
+  ['KEDA not scaling', 'runbooks/keda/README'],
   ['kyverno exception', 'security/policy-exceptions'],
   ['policy exception', 'security/policy-exceptions'],
   ['kind e2e audit', 'reliability/kind-e2e-audit'],

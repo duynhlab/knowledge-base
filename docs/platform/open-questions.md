@@ -10,12 +10,7 @@ These are doubts raised while the pages were restructured. Nobody has checked th
 
 ## Platform delivery
 
-Page: [platform/README.md](README.md).
-
-| Statement on the page | Doubt |
-|---|---|
-| "[Quick start](setup.md) in 3 commands (5 minutes)" | The setup page says the Flux bootstrap alone takes 5-10 minutes. |
-| `make flux-sync` reconciles only a **subset** of Kustomizations. | The Flux waves page says it reconciles the three OCI sources and then every Kustomization that is not suspended. |
+The [module overview](README.md) delegates timing and reconciliation details to the setup and wave guides. Check those sources for current behavior.
 
 ## Platform setup
 
@@ -26,7 +21,7 @@ Page: [setup.md](setup.md).
 | Before you start: "One host-side prerequisite must be in place" | The earlier page then numbered two (the hosts entries, and Podman on macOS), with the ZFS item outside the list. How many are there? |
 | Service addresses: "17 hostnames, one per HTTPRoute" | `scripts/setup-hosts.sh` has 18 lines that mention `duynh.me`, and `kubernetes/infra/configs/envoy-gateway/routes/` holds 8 entries, so there is not one file per host. The count of 17 was not checked. |
 | Verify: the list of namespaces. | It may be behind `kubernetes/infra/controllers/namespaces.yaml`. For example, it names no analytics namespace and no ClickHouse namespace. |
-| Bootstrap the Flux Operator: an estimated duration of 5-10 minutes. | The platform hub says the quick start takes 5 minutes. |
+| Bootstrap the Flux Operator: an estimated duration of 5-10 minutes. | Measure on a fresh machine before promising a fixed duration. |
 
 ## Flux waves
 
@@ -38,15 +33,6 @@ Page: [flux-waves.md](flux-waves.md).
 | Waves: the Order labels. | They are not the dependency order. `keycloak-local` (3a) depends on `databases-local` (12) and `monitoring-local` (6). `databases-cnpg-dr-local` (13) is "the last wave" but is listed before 13b to 16. There is no 13a. |
 | controllers-local does not install the edge or Tempo/Pyroscope. | The `tracing-local` note says RFC-0027 retired Tempo. |
 | 5 domain ResourceSets, 10 services, 7 ResourceSet checks. | The platform repository also has `kubernetes/apps/domains/analytics-rs.yaml` and `kubernetes/apps/services/analytics.yaml`, which the page does not list. |
-
-## Seed data and demo accounts
-
-Page: [seed-data.md](seed-data.md).
-
-| Statement on the page | Doubt |
-|---|---|
-| How the seed runs: "Eight one-shot `seed` services" on local-stack. | The seeded data table lists rows for 7 services plus the realm import. Which service seeds without a row in the table? |
-| Login binds `username`, not `email`. | The demo users table gives names and e-mail addresses, never the usernames. The command uses `alice`. |
 
 ## Application delivery
 

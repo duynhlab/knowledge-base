@@ -5,7 +5,7 @@ summary: "Platform diagrams include previews and source files for the RFC-0011 r
 
 # Platform architecture diagrams
 
-Platform diagram sources and previews, with the RFC-0011 reference designs collected here for review.
+Start at the gateway and follow a request to the service that handles it. Identify the database it uses and the signals you can check at each step. The proposed hardware layouts are collected separately below.
 
 [Architecture index](../architecture/README.md)
 

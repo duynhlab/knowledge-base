@@ -57,6 +57,12 @@ export const address = (file) =>
     .replace(/\.md$/, '') +
   '/'
 
+// Reading order is editorial. Folders only supply the remaining references.
+const tracks = {
+  chapters: 'Chapters',
+  labs: 'Hands-on labs',
+  maintainers: 'Maintainers',
+}
 const numbered = (file) => /\/\d\d-[^/]+\.md$/.test(file)
 const number = (title) => +(title.match(/^(?:ADR|RFC)-(\d+)/)?.[1] ?? -1)
 const status = ['proposed', 'provisional', 'accepted', 'implemented']
@@ -80,43 +86,89 @@ export function navigation(catalog, strict = true) {
         label: r.name + ' runbooks',
         url: `/docs/runbooks/${key}/`,
       }))
-  // One folder of guides: its README, the pages it starts with, the rest, and
-  // a group per sub-folder.
+  // Keep one navigation entry per page, including pages outside a learning path.
   const section = (dir, t, pages) => {
     const overview = hub(dir)
     if (!overview) {
       if (strict) throw Error('A topic needs a README.md: docs/' + dir)
       return undefined
     }
-    const start = (t.start || [])
-      .map((name) => {
-        const page = pages.find((p) => p.file === `docs/${dir}/${name}.md`)
-        if (!page && strict)
-          throw Error(`Unknown start page in ${dir}: ${name}`)
-        return page
-      })
-      .filter(Boolean)
-    const root = pages
-      .filter((p) => !p.group && p !== overview && !start.includes(p))
-      .sort(byTitle)
+    const remaining = new Map(
+      pages.filter((p) => p !== overview).map((p) => [p.file, p]),
+    )
     const groups = []
-    if (start.length)
-      groups.push({
-        key: 'start',
-        name: 'Start here',
-        numbered: true,
-        items: start.map((p) => item(p)),
-      })
-    if (root.length)
-      groups.push({
-        key: 'more',
-        name: start.length ? 'More' : 'Guides',
-        items: root.map((p) => item(p)),
-      })
+    // Collect labs before grouping fallback pages, then append them once.
+    let labs
+    for (const [key, name] of Object.entries(tracks)) {
+      const items = []
+      for (const [path, label] of Object.entries(t[key] ?? {})) {
+        const file = 'docs/' + dir + '/' + path + '.md'
+        const page = remaining.get(file)
+        if (!page) {
+          if (strict) throw Error('Missing or repeated module entry: ' + file)
+          continue
+        }
+        remaining.delete(file)
+        const suffix = page.lifecycle === 'not deployed' ? ' · offline' : ''
+        items.push(item(page, label + suffix))
+      }
+      if (!items.length) continue
+      const group = {
+        key,
+        name,
+        numbered: key === 'chapters' || key === 'labs',
+        items,
+      }
+      if (key === 'labs') labs = group
+      else groups.push(group)
+    }
+    // Group references by task. Exact paths and directory prefixes are
+    // relative to the module. Chapters and labs have already been claimed.
+    const prefix = 'docs/' + dir + '/'
+    const pathOf = (p) => p.file.slice(prefix.length, -3)
+    const reference = (p) => {
+      const title = p.title.split(/ — | – /)[0]
+      const label = t.labels?.[pathOf(p)] ||
+        (p.group === 'api' ? title.replace(/ (service)? ?API$/i, '') : title)
+      return item(p, label + (p.lifecycle === 'not deployed' ? ' · offline' : ''))
+    }
+    for (const { name, paths } of t.referenceGroups ?? []) {
+      const items = []
+      for (const path of paths) {
+        const matches = [...remaining.values()].filter((p) =>
+          path.endsWith('/')
+            ? pathOf(p).startsWith(path) && !numbered(p.file)
+            : pathOf(p) === path,
+        )
+        if (!matches.length && strict)
+          throw Error(`Empty or repeated reference in ${dir}: ${path}`)
+        for (const p of matches.sort((a, b) =>
+          Number(b.file.endsWith('/README.md')) - Number(a.file.endsWith('/README.md')) ||
+          byTitle(a, b),
+        )) {
+          remaining.delete(p.file)
+          items.push(reference(p))
+        }
+      }
+      if (items.length) groups.push({ key: 'ref-' + name, name, items })
+    }
+    const extra = [...remaining.values()]
+    const root = extra.filter((p) => !p.group).sort(byTitle)
+    for (const [key, name, list] of [
+      [
+        'additional-resources',
+        'Other guides',
+        root.filter((p) => p.type !== 'audit'),
+      ],
+      ['review-notes', 'Review notes', root.filter((p) => p.type === 'audit')],
+    ]) {
+      if (list.length)
+        groups.push({ key, name, items: list.map((p) => item(p)) })
+    }
     for (const key of [
-      ...new Set(pages.map((p) => p.group).filter(Boolean)),
+      ...new Set(extra.map((p) => p.group).filter(Boolean)),
     ].sort()) {
-      const inside = pages.filter((p) => p.group === key)
+      const inside = extra.filter((p) => p.group === key)
       const lead = inside.find((p) => p.file === `docs/${dir}/${key}/README.md`)
       const chapters = inside.filter((p) => numbered(p.file))
       const others = inside
@@ -128,12 +180,12 @@ export function navigation(catalog, strict = true) {
           key,
           name,
           numbered: true,
-          lead: lead && item(lead, 'Learning path'),
+          lead: lead && reference(lead),
           items: chapters.map((p) => item(p)),
         })
         if (others.length)
           groups.push({
-            key: key + '-more',
+            key: key + '-resources',
             name: name + ' extras',
             items: others.map((p) => item(p)),
           })
@@ -141,21 +193,16 @@ export function navigation(catalog, strict = true) {
         groups.push({
           key,
           name,
-          lead: lead && item(lead, 'Overview'),
-          // A contract is found by its service, so the list reads as names.
-          items: others.map((p) =>
-            item(
-              p,
-              key === 'api' ? p.title.replace(/ (service )?API$/i, '') : '',
-            ),
-          ),
+          lead: lead && reference(lead),
+          items: others.map(reference),
         })
     }
+    if (labs) groups.push(labs)
     return {
       key: t.dir,
       name: t.name,
       count: pages.length,
-      overview: item(overview, 'Overview'),
+      overview: item(overview, t.overview || 'Overview'),
       groups,
     }
   }
@@ -268,7 +315,7 @@ export function navigation(catalog, strict = true) {
     },
   )
   // Guides beside the domains, not inside one: a file directly under docs/.
-  // They are listed above the domains. The index of the shelf is its link.
+  // They are listed below the domains. The index of the shelf is its link.
   const beside = catalog
     .filter(
       (p) => p.shelf === 'guides' && !p.topic && p.file !== 'docs/README.md',

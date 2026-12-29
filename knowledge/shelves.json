@@ -1,110 +1,417 @@
 {
   "guides": {
-    "name": "Guides",
+    "name": "Modules",
     "topics": [
       {
         "dir": "platform",
         "name": "Platform & GitOps",
-        "start": [
-          "setup",
-          "flux-waves",
-          "seed-data",
-          "application-delivery",
-          "add-a-service",
-          "roll-out-a-service-image"
-        ]
+        "chapters": {
+          "diagrams/README": "Request path",
+          "flux-waves": "How Flux orders changes",
+          "application-delivery": "Application delivery"
+        },
+        "labs": {
+          "setup": "Bootstrap a Kind cluster",
+          "add-a-service": "Add a service",
+          "roll-out-a-service-image": "Roll out an image"
+        },
+        "maintainers": {
+          "open-questions": "Open questions",
+          "work-tracking": "Work tracking"
+        },
+        "referenceGroups": [
+          {
+            "name": "Architecture",
+            "paths": [
+              "architecture/",
+              "delivery-map"
+            ]
+          },
+          {
+            "name": "MCP integrations",
+            "paths": [
+              "mcp-servers",
+              "mcp-servers-connect"
+            ]
+          }
+        ],
+        "labels": {
+          "architecture/README": "Architecture atlas",
+          "mcp-servers": "Cluster MCP design",
+          "mcp-servers-connect": "AI client setup"
+        }
       },
       {
         "dir": "ci-cd",
         "name": "CI/CD",
-        "start": [
-          "standard",
-          "pipeline",
-          "branching-and-release",
-          "rulesets",
-          "testing-and-quality"
+        "chapters": {
+          "standard": "Delivery standards",
+          "pipeline": "Pipeline stages",
+          "testing-and-quality": "Quality gates",
+          "branching-and-release": "From branch to release"
+        },
+        "referenceGroups": [
+          {
+            "name": "Delivery",
+            "paths": [
+              "rulesets",
+              "release-map"
+            ]
+          }
         ]
       },
       {
         "dir": "services",
-        "name": "Services & API",
-        "start": [
-          "communication",
-          "catalog",
-          "identity",
-          "graceful-shutdown",
-          "pkg",
-          "pkg-releases"
-        ]
+        "name": "Services & APIs",
+        "chapters": {
+          "communication": "Service communication",
+          "identity": "Service identity",
+          "graceful-shutdown": "Graceful shutdown",
+          "pkg": "Shared packages"
+        },
+        "referenceGroups": [
+          {
+            "name": "Service contracts",
+            "paths": [
+              "contracts",
+              "api/"
+            ]
+          },
+          {
+            "name": "Architecture",
+            "paths": [
+              "diagrams/",
+              "catalog",
+              "frontend/",
+              "pkg-releases"
+            ]
+          }
+        ],
+        "labels": {
+          "contracts": "Contract directory",
+          "catalog": "Service catalog",
+          "diagrams/README": "Request diagrams",
+          "pkg-releases": "Package releases"
+        }
       },
       {
         "dir": "workflows",
-        "name": "Temporal & workflows",
-        "start": [
-          "temporal",
-          "registry",
-          "worker-autoscaling",
-          "worker-autoscaling-operations"
-        ]
+        "name": "Temporal & KEDA",
+        "chapters": {
+          "temporal": "How Temporal works",
+          "registry": "Workflows and their workers",
+          "worker-autoscaling": "Backlog and autoscaling"
+        },
+        "labs": {
+          "worker-autoscaling-operations": "Inspect worker autoscaling"
+        },
+        "labels": {
+          "diagrams/README": "Workflow diagrams"
+        }
       },
       {
         "dir": "databases",
         "name": "Databases",
+        "overview": "Compare databases",
         "parts": [
           {
             "dir": "postgresql",
-            "name": "PostgreSQL"
+            "name": "PostgreSQL",
+            "referenceGroups": [
+              {
+                "name": "Study guide",
+                "paths": [
+                  "internals/README"
+                ]
+              },
+              {
+                "name": "Cluster design",
+                "paths": [
+                  "cluster-guide",
+                  "architecture",
+                  "cloudnativepg",
+                  "poolers",
+                  "storage-and-capacity",
+                  "extensions",
+                  "diagrams/"
+                ]
+              },
+              {
+                "name": "Access control",
+                "paths": [
+                  "authorization",
+                  "security-and-access",
+                  "declarative-role-management"
+                ]
+              },
+              {
+                "name": "Recovery",
+                "paths": [
+                  "backup-policy",
+                  "disaster-recovery",
+                  "reliability-targets",
+                  "cross-region-dr"
+                ]
+              },
+              {
+                "name": "Monitoring",
+                "paths": [
+                  "monitoring/",
+                  "observability-and-troubleshooting"
+                ]
+              },
+              {
+                "name": "Change data capture",
+                "paths": [
+                  "cdc/"
+                ]
+              },
+              {
+                "name": "Tools and history",
+                "paths": [
+                  "reference/"
+                ]
+              }
+            ],
+            "labels": {
+              "internals/README": "Observation guide",
+              "cluster-guide": "Cluster reference",
+              "diagrams/README": "Architecture diagrams",
+              "reference/README": "Tools and design history",
+              "monitoring/README": "Monitoring overview",
+              "cdc/README": "CDC overview",
+              "cdc/operations": "CDC operations",
+              "storage-and-capacity": "Storage and capacity",
+              "extensions": "Extensions",
+              "security-and-access": "Security and access",
+              "declarative-role-management": "Role management",
+              "backup-policy": "Backup policy",
+              "disaster-recovery": "Disaster recovery",
+              "reliability-targets": "RPO and RTO",
+              "cross-region-dr": "Cross-region DR plan",
+              "observability-and-troubleshooting": "Troubleshooting",
+              "reference/platform-review": "Platform review",
+              "reference/operator-comparison": "Operator comparison",
+              "reference/further-reading": "Official manuals",
+              "reference/backup-tooling-comparison": "Backup tools",
+              "monitoring/query-telemetry": "Query telemetry",
+              "monitoring/custom-metrics": "Custom metrics",
+              "poolers": "Connection poolers"
+            }
           },
           {
             "dir": "clickhouse",
-            "name": "ClickHouse"
+            "name": "ClickHouse",
+            "labs": {
+              "playground": "Explore MergeTree by hand"
+            },
+            "referenceGroups": [
+              {
+                "name": "Storage and queries",
+                "paths": [
+                  "internals/README",
+                  "fundamentals",
+                  "parts-merges-and-ttl",
+                  "materialized-views",
+                  "schema-and-queries"
+                ]
+              },
+              {
+                "name": "Operations",
+                "paths": [
+                  "grafana",
+                  "profiling",
+                  "profiling-flame-graphs",
+                  "operations"
+                ]
+              },
+              {
+                "name": "Analytics",
+                "paths": [
+                  "analytics/"
+                ]
+              }
+            ],
+            "labels": {
+              "internals/README": "Curriculum and glossary",
+              "parts-merges-and-ttl": "Parts, merges and TTL",
+              "operations": "Telemetry operations",
+              "analytics/README": "Analytics telemetry",
+              "analytics/audit": "Telemetry audit",
+              "profiling-flame-graphs": "Flame graphs"
+            }
           },
           {
             "dir": "valkey",
-            "name": "Valkey",
-            "start": [
-              "application-caching"
-            ]
+            "name": "Valkey"
           }
         ]
       },
       {
         "dir": "networking",
         "name": "Networking",
-        "start": [
-          "envoy-gateway",
-          "envoy-gateway-operations",
-          "network-policies",
-          "cert-manager",
-          "cert-manager-setup",
-          "tls-hops",
-          "gke-internal-dns"
-        ]
+        "chapters": {
+          "envoy-gateway": "Traffic at the edge",
+          "network-policies": "Network boundaries",
+          "tls-hops": "Where TLS terminates",
+          "cert-manager": "Certificate lifecycle"
+        },
+        "labs": {
+          "cert-manager-setup": "Set up cert-manager",
+          "envoy-gateway-operations": "Operate Envoy Gateway"
+        },
+        "referenceGroups": [
+          {
+            "name": "Network design",
+            "paths": [
+              "gke-internal-dns",
+              "diagrams/"
+            ]
+          }
+        ],
+        "labels": {
+          "diagrams/README": "Traffic diagrams",
+          "gke-internal-dns": "GKE internal DNS"
+        }
       },
       {
         "dir": "observability",
-        "name": "Observability"
+        "name": "Observability",
+        "chapters": {
+          "opentelemetry/fundamentals": "Signals and context",
+          "opentelemetry/collector": "Collector pipelines",
+          "metrics/README": "Metrics",
+          "logging/README": "Logs",
+          "tracing/README": "Traces",
+          "alerting/README": "Alerting"
+        },
+        "labs": {
+          "instrumentation/implement-in-go": "Instrument a Go service",
+          "profiling/investigate-profiles": "Read a profile"
+        },
+        "referenceGroups": [
+          {
+            "name": "Signal paths",
+            "paths": [
+              "diagrams/",
+              "opentelemetry/",
+              "profiling/",
+              "stack"
+            ]
+          },
+          {
+            "name": "Application telemetry",
+            "paths": [
+              "instrumentation/"
+            ]
+          },
+          {
+            "name": "Dashboards",
+            "paths": [
+              "grafana/"
+            ]
+          },
+          {
+            "name": "Metrics and PromQL",
+            "paths": [
+              "metrics/"
+            ]
+          },
+          {
+            "name": "Logs and LogsQL",
+            "paths": [
+              "logging/"
+            ]
+          },
+          {
+            "name": "Trace backends",
+            "paths": [
+              "tracing/"
+            ]
+          },
+          {
+            "name": "Alert rules",
+            "paths": [
+              "alerting/"
+            ]
+          }
+        ],
+        "labels": {
+          "diagrams/README": "Architecture diagrams",
+          "opentelemetry/README": "OpenTelemetry",
+          "profiling/README": "Pyroscope",
+          "stack": "Stack inventory",
+          "metrics/promql-guide": "PromQL guide",
+          "metrics/metrics-catalog": "Metric catalog",
+          "grafana/README": "Grafana overview",
+          "grafana/dashboard-reference": "Dashboard catalog",
+          "instrumentation/README": "Instrumentation contract",
+          "grafana/dashboards-v2": "Dashboard schemas",
+          "grafana/variables": "Dashboard variables",
+          "grafana/datasources": "Data sources",
+          "grafana/rbac-multi-team": "Team access",
+          "metrics/victoriametrics-checks": "Stack checks",
+          "metrics/victoriametrics": "VictoriaMetrics stack",
+          "tracing/architecture": "Tracing architecture",
+          "alerting/dashboard-comparison": "Dashboard comparison",
+          "alerting/alert-lifecycle-and-runbooks": "Lifecycle and runbooks"
+        }
       },
       {
         "dir": "reliability",
-        "name": "Reliability & testing",
-        "start": [
-          "k6",
-          "kind-e2e-audit"
-        ]
+        "name": "Reliability & SLOs",
+        "chapters": {
+          "slo/fundamentals": "SLIs and SLOs",
+          "slo/error-budget-policy": "Error budgets",
+          "k6": "Load testing"
+        },
+        "labs": {
+          "slo/getting-started": "Set up an SLO",
+          "k6-run": "Run the k6 checks"
+        },
+        "referenceGroups": [
+          {
+            "name": "SLO rules",
+            "paths": [
+              "slo/"
+            ]
+          }
+        ],
+        "labels": {
+          "slo/annotation-driven-slo-controller": "SLO controller design"
+        }
       },
       {
         "dir": "security",
         "name": "Security & identity",
-        "start": [
-          "policy-catalog",
-          "policy-exceptions",
-          "kyverno",
-          "keycloak",
-          "secrets",
-          "openbao",
-          "openbao-deployment"
-        ]
+        "chapters": {
+          "keycloak": "Authentication",
+          "kyverno": "Policy enforcement",
+          "secrets": "Secret delivery",
+          "openbao": "OpenBao architecture"
+        },
+        "referenceGroups": [
+          {
+            "name": "Policies",
+            "paths": [
+              "policy-map",
+              "policy-catalog",
+              "policy-exceptions"
+            ]
+          },
+          {
+            "name": "Credentials",
+            "paths": [
+              "diagrams/",
+              "openbao-deployment"
+            ]
+          }
+        ],
+        "labels": {
+          "policy-map": "Admission and networking",
+          "diagrams/README": "Secret delivery diagrams",
+          "openbao-deployment": "OpenBao settings"
+        }
       }
     ],
     "groups": {
@@ -112,7 +419,7 @@
       "cdc": "CDC",
       "slo": "SLOs",
       "opentelemetry": "OpenTelemetry",
-      "internals": "Internals"
+      "internals": "Chapters"
     }
   },
   "runbooks": {

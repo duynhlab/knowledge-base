@@ -1,72 +1,26 @@
 ---
 type: hub
-summary: "Admission policies and network segmentation."
+summary: "Distinguish user authentication, workload admission, network access and secret delivery."
 verified: ""
 ---
 
-# Security
+# Security & identity
 
-The platform's two runtime fences: **Kyverno** decides what may be admitted
-(policy-as-code at the API server), **NetworkPolicy** decides who may talk to
-whom once admitted (east-west micro-segmentation on kindnet, which enforces).
+A user can sign in, yet the service handling the request cannot open a database connection. Which identity is the database checking? Follow the user token and the workload credential along their separate paths.
 
-## What to read
+## Chapters
 
-| Need | Doc |
-|---|---|
-| Which Kyverno policies run, in which mode, and the manifest acceptance criteria | [policy-catalog.md](policy-catalog.md) |
-| Waive a policy for a workload (owner, expiry, registry contract) | [policy-exceptions.md](policy-exceptions.md) |
-| Who may call whom: caller matrix, allowed-ingress topology, GitOps wiring | [network-policies.md](../networking/network-policies.md) |
-| How Kyverno decides an admission request, and how to operate, verify and troubleshoot it | [kyverno.md](kyverno.md) |
-| The identity provider: its realms, NetworkPolicy, exposed login surface and credential handling | [keycloak.md](keycloak.md) |
-| How a secret travels from OpenBAO through External Secrets to a workload | [secrets.md](secrets.md) |
-| How OpenBAO stores, unseals, authenticates and issues credentials | [openbao.md](openbao.md) |
-| Compare OpenBAO deployment settings and look up secret paths and manifests | [OpenBAO deployment reference](openbao-deployment.md) |
-| Trace how a workload receives secrets, certificates and trust material | [Secrets architecture diagrams](diagrams/README.md) |
-| Which statements on these pages are still in doubt | [Open questions](open-questions.md) |
+1. [Authentication](keycloak.md) — Identify the issuer and the service that validates a user token.
+2. [Policy enforcement](kyverno.md) — Find the admission rule that applies to a workload.
+3. [Secret delivery](secrets.md) — Follow a credential from the secret store to its consumer.
+4. [OpenBao architecture](openbao.md) — Identify how the secret store authenticates its clients.
 
-## Quick facts
+## Which check failed?
 
-| | |
-|---|---|
-| Admission engine | Kyverno (chart `3.9.1`, engine v1.19.1, single-replica controllers on Kind) |
-| Policies | 7 deployed (Audit, except `disallow-default-namespace` which Enforces) + 1 disabled + 3 planned — [catalog](policy-catalog.md) |
-| PSS | baseline Audit cluster-wide (ten CEL ValidatingPolicies under `cluster-policies/pss-baseline/`, ADR-078); `pss-restricted-apps` **disabled 2026-08-17** — [known gaps](policy-catalog.md#limits) |
-| Exceptions | none active (the last two were removed as inert on 2026-09-30, ADR-078 step 3); owner + expiry mandatory, accepted only from ns `kyverno` — [registry](policy-exceptions.md) |
-| Segmentation | 15 committed NetworkPolicies (12 namespaces) + floci fence + Kyverno-generated `deny-all-ingress` per app namespace (its only owner) — [caller matrix](../networking/network-policies.md) |
-| Verification | `make validate` · `scripts/edge-isolation-sweep.sh` · `scripts/db-isolation-sweep.sh` |
+A rejected manifest points to [admission policy](policy-catalog.md). For a running Pod that times out, check the [network path](../networking/network-policies.md). If the database receives the connection and rejects the login, compare the workload’s credential source with the [database role](../databases/postgresql/authorization.md).
 
-## The two planes
+## Reference
 
-```mermaid
-flowchart LR
-    subgraph admission ["Admission plane (create/update time)"]
-        api["kube-apiserver"]:::platform
-        kyverno["Kyverno webhooks<br/>validate · generate · cleanup"]:::platform
-        exc["PolicyExceptions<br/>(ns kyverno only)"]:::data
-        api --> kyverno
-        exc -.->|"waives"| kyverno
-    end
-
-    subgraph network ["Network plane (runtime)"]
-        deny["deny-all-ingress<br/>(generated per app ns)"]:::platform
-        allow["allow-* policies<br/>(committed, per namespace)"]:::data
-        traffic["Pod-to-pod traffic"]:::service
-        deny --> traffic
-        allow --> traffic
-    end
-
-    kyverno -->|"generates deny-all"| deny
-
-    classDef service fill:#cffafe,color:#164e63,stroke:#0891b2;
-    classDef platform fill:#ede9fe,color:#4c1d95,stroke:#7c3aed;
-    classDef data fill:#dcfce7,color:#14532d,stroke:#16a34a;
-```
-
-## References
-
-- [AGENTS.md § Kyverno admission rules](repo:homelab/AGENTS.md) — the operative contract for every manifest
-- [docs/security/kyverno.md](kyverno.md) — controller deployment, rollout history
-- [docs/services/communication.md § edge exposure](../services/communication.md) — audience doctrine the fences implement
-- [docs/security/keycloak.md](keycloak.md) — the identity provider: its NetworkPolicy, exposed login surface, and credential handling
-- [docs/services/identity.md](../services/identity.md) — where a token is verified, and why the edge is not authoritative
+- [Policy map](policy-map.md#the-two-planes) and [policy exceptions](policy-exceptions.md) — compare admission rules and runtime controls.
+- [Secret delivery diagrams](diagrams/README.md) and [OpenBao deployment settings](openbao-deployment.md) — trace the configuration behind the workload.
+- [Service identity](../services/identity.md) and [open questions](open-questions.md) — verify the trust boundary and remaining assumptions.

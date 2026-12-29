@@ -1,80 +1,28 @@
 ---
 type: hub
-summary: "The database index connects PostgreSQL lessons with deployed cluster design and recovery procedures."
-verified: "2026-12-28 homelab@958176b6"
+summary: "Follow a row through storage, visibility, query execution, replication and recovery in fourteen chapters."
+verified: ""
 ---
 
 # PostgreSQL
 
-CloudNativePG manages PostgreSQL for the platform and commerce workloads.
+A payment commits, yet an open report still sees the previous value. What makes a change visible, and what makes it durable? Follow one row from memory to disk, then see how another session reads it and how a replica recovers it.
 
-## Choose a path
+## Chapters
 
-### Learn PostgreSQL
+Start with [Processes and memory](internals/01-processes-and-memory.md) or jump to the question you need. Each chapter includes a read-only exercise under **Observe it**.
 
-| Task | Start here |
-|---|---|
-| Study internals on deployed CNPG clusters | [14 chapters with a read-only lab each](./internals/README.md) |
+- **01–04 · Storage and durability** — follow a [data page](internals/02-storage-pages-and-tuples.md) through the [buffer manager](internals/03-buffer-manager-and-io.md) and see how [WAL](internals/04-wal-and-checkpoints.md) protects a commit.
+- **05–07 · Concurrency** — use [snapshots](internals/05-mvcc-and-snapshots.md) to explain two different reads, then distinguish [lock waits](internals/06-locking-and-wait-events.md) from [vacuum](internals/07-vacuum-and-freezing.md).
+- **08–11 · Query design** — read a [query plan](internals/08-query-processing.md), compare [indexes](internals/09-indexes-and-access-methods.md), [constraints](internals/10-schema-and-integrity.md) and [partition boundaries](internals/11-partitioning-and-retention.md).
+- **12–14 · Recovery and capacity** — trace [replication](internals/12-replication-and-slots.md), [point-in-time recovery](internals/13-backup-and-pitr.md) and [capacity signals](internals/14-monitoring-and-capacity.md).
 
-### Understand this homelab
+## Before you start
 
-Follow this order after the relevant fundamentals chapter. Configuration claims
-are checked against the manifests, not against a live cluster. Historical lab and
-drill records keep the versions they measured.
+Review the [glossary](internals/README.md#shared-glossary) and [observation safety](internals/README.md#observation-safety). Record the server version and observation time before comparing your results with the examples.
 
-| Order | Question | Canonical guide |
-|---|---|---|
-| 1 | What runs, and where do applications connect? | [Architecture](./architecture.md) |
-| 2 | How does CNPG bootstrap, reconcile and handle failure? | [CloudNativePG](./cloudnativepg.md) |
-| 3 | What limits concurrency, storage and recovery headroom? | [Storage and capacity](./storage-and-capacity.md) |
-| 4 | Which connections, identities and privileges are allowed? | [Security and access](./security-and-access.md), then [role management](./declarative-role-management.md) |
-| 5 | What changes when connections are pooled? | [Poolers](./poolers.md) |
-| 6 | What must survive to recover data? | [Backup policy](./backup-policy.md), [DR](./disaster-recovery.md), then [targets and evidence](./reliability-targets.md) |
-| 7 | How do we diagnose and change the platform? | [Troubleshooting](./observability-and-troubleshooting.md), then [maintenance](../../runbooks/postgresql/maintenance-and-upgrades.md) |
-| 8 | How does data leave for analytics? | [Commerce CDC (PeerDB)](./cdc/README.md) |
-| 9 | How do I check, recover or drill the CDC stream? | [Operate commerce CDC](./cdc/operations.md) |
-| 10 | Which extensions are installed or allowed? | [Extensions](./extensions.md) |
-| 11 | Which roles own, migrate and serve data on both clusters? | [Authorization](./authorization.md) (RFC-0029, ADR-088), then [evidence](./authorization-evidence.md) |
-| 12 | Which metrics and signals are collected, and which alerts read them? | [Metrics and monitoring](./monitoring/README.md) |
-| 13 | Where can I inspect per-execution events and server-side percentiles? | [pg_stat_ch and ClickHouse](monitoring/query-telemetry.md) |
+## Reference
 
-### Operate and recover
-
-| Need | Start here |
-|---|---|
-| Database is unavailable; cause unknown | [Emergency recovery](../../runbooks/postgresql/emergency-recovery.md) |
-| Restart, upgrade, scale, expand storage or maintain a node | [Maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md) |
-| Restore a backup or prove recovery | [Backup/restore](../../runbooks/postgresql/backup-restore.md), then [drills](../../runbooks/postgresql/restore-and-failover-drills.md) |
-| Login breaks after a credential change | [Pooler operations](../../runbooks/postgresql/pooler-operations.md), then the owning [rotation runbook](../../runbooks/postgresql/procedures.md) |
-| Assess remaining platform risks | [Review findings and follow-ups](./reference/platform-review.md) |
-| Add a service database or bootstrap a DR replica | [Database runbooks](../../runbooks/postgresql/procedures.md) |
-| Check measured RTO and data convergence | [GameDay drills](../../decisions/rfc/RFC-0021/gameday.md) |
-
-### Reference and history
-
-| Task | Reference |
-|---|---|
-| Compare operators and backup tools or study retired Zalando procedures | [Database reference](./reference/README.md) |
-| Review why owner, migrator and runtime roles are split and migrations connect directly | [RFC-0029](../../decisions/rfc/RFC-0029/) for the design and [architecture](./architecture.md) for current routing |
-| Assess independent failure domains | [Cross-region DR roadmap](./cross-region-dr.md) (**planned**, not deployed) |
-| See the connection, recovery and CDC paths as diagrams | [Database architecture diagrams](./diagrams/README.md) |
-| Find a design decision | [RFCs and ADRs](../../decisions/README.md) |
-
-## Database inventory
-
-| Item | Current state |
-|---|---|
-| **Operator** | CloudNativePG 1.30.2 |
-| **PostgreSQL** | 18.7 on `platform-db`; 18.6 on `product-db` and its replica |
-| **Operational clusters** | `platform-db`, `product-db` |
-| **DR cluster** | `product-db-replica`: one instance, co-located recovery copy |
-| **Poolers** | CNPG PgBouncer for `platform-db`; PgDog for `product-db`; a session-mode CNPG PgBouncer for CDC (`product-db-pooler-cdc`) |
-| **CDC** | PeerDB mirrors `order`, `checkout`, `payment` into ClickHouse ([Commerce CDC](./cdc/README.md)) |
-| **Backup** | Barman Cloud plugin to RustFS-compatible object storage |
-| **Historical operator** | Zalando Postgres Operator: reference only, not deployed |
-
-## References
-
-- [PostgreSQL documentation](https://www.postgresql.org/docs/current/)
-- [CloudNativePG 1.30 documentation](https://cloudnative-pg.io/docs/1.30/)
-- [PgDog documentation](https://docs.pgdog.dev/)
+- [Cluster design](cluster-guide.md#cluster-design) and [inventory](cluster-guide.md#database-inventory) — find the operator, pooler and data paths.
+- [Recovery procedures](cluster-guide.md#operate-and-recover) — select a runbook for the failure.
+- [Design history](cluster-guide.md#reference-and-history) and [upstream manuals](cluster-guide.md#references) — check the version and scope of an example.

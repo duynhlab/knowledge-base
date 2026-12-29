@@ -12,7 +12,12 @@ import {
 import catalog from '../../.generated/nav.json'
 export const Route = createFileRoute('/')({ component: Home })
 const sections = [
-  ['Platform', 'Flux, Envoy Gateway, KEDA and delivery', 'platform', Network],
+  [
+    'Platform & GitOps',
+    'Follow a change from Git to a running workload',
+    'platform',
+    Network,
+  ],
   [
     'Observability',
     'Metrics, logs, traces and incident response',
@@ -25,10 +30,15 @@ const sections = [
     'databases/postgresql',
     Database,
   ],
-  ['Services & API', 'HTTP and gRPC contracts of every service', 'services', Braces],
   [
-    'Security',
-    'Network policies and admission controls',
+    'Services & APIs',
+    'HTTP and gRPC contracts of every service',
+    'services',
+    Braces,
+  ],
+  [
+    'Security & identity',
+    'Authentication, secrets and admission policies',
     'security',
     ShieldCheck,
   ],
@@ -44,21 +54,20 @@ function Home() {
     <main className="home">
       <section className="intro">
         <div>
-          <label>PLATFORM ENGINEERING / HOMELAB</label>
+          <label>DUYNHLAB / KNOWLEDGE BASE</label>
           <h1>
-            Hi, I’m Duy<span>.</span>
+            Platform engineering<span>.</span>
           </h1>
           <p>
-            I build and operate a microservices lab on Kubernetes. These are my
-            notes on how it works, why I chose each component, and what to check
-            when it breaks.
+            Follow a learning path, investigate an alert or trace a design
+            decision. Each guide uses examples from a working Kubernetes lab.
           </p>
           <div className="buttons">
             <a className="primary" href="/docs/">
-              Explore guides <ArrowRight size={16} />
+              Explore modules <ArrowRight size={16} />
             </a>
             <a href="https://github.com/duynhlab/homelab">
-              GitHub <ArrowUpRight size={16} />
+              Lab repository <ArrowUpRight size={16} />
             </a>
           </div>
         </div>
@@ -122,15 +131,19 @@ function Home() {
         </svg>
       </section>
       <div className="sectiontitle">
-        <h2>Knowledge base</h2>
-        <a href="/docs/">Browse guides →</a>
+        <h2>Featured topics</h2>
+        <a href="/docs/">All modules →</a>
       </div>
       <div className="grid">
         {sections.map(([title, desc, slug, Icon]) => (
           <a key={slug} href={'/docs/' + slug + '/'}>
             <Icon size={22} />
             <small>
-              {catalog.filter((p) => p.section === slug).length} pages
+              {
+                catalog.filter((p) => p.url.startsWith('/docs/' + slug + '/'))
+                  .length
+              }{' '}
+              pages
             </small>
             <h3>{title}</h3>
             <p>{desc}</p>
