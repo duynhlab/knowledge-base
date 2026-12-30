@@ -4,7 +4,8 @@ severity: critical
 source: deep-signal
 clusters: "`platform-db`, `product-db`"
 custom_queries: "— (built-in `cnpg_pg_stat_archiver_*`)"
-grafana: CloudNativePG Cluster Overview
+grafana: "CloudNativePG (Write Ahead Log row)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CNPGWALArchiveFailing
@@ -22,14 +23,15 @@ grafana: CloudNativePG Cluster Overview
 For **5 minutes**, the archiver's most recent `archive_command` attempt
 (Barman/cloud plugin) has failed and nothing has been archived since. Postgres
 retries the same segment until it succeeds. A one-off failure is therefore
-followed within seconds by a success that moves `last_archived_time` past
+followed within about a minute by a success that moves `last_archived_time` past
 `last_failed_time`, and clears the alert long before the 5 minutes run out. A
 quiet cluster never pages: both timestamps read `-1` until the first archive or
 failure, and silence changes neither.
 
-**Expect a delay of about 5 minutes** (the debounce, plus a scrape) after
-archiving stops. `pg_wal` is already growing by then, so check free space early
-(Diagnosis step 3).
+**Expect a delay of 5 to 10 minutes** after archiving stops. PostgreSQL notices
+only when the next segment is complete (at most `archive_timeout`, 5 minutes, when
+there are writes), and the rule then waits 5 minutes. `pg_wal` is already growing
+by then, so check free space early.
 
 ### Verified at runtime (2026-08-07, previous rule)
 
@@ -56,9 +58,8 @@ those were Tempo and Pyroscope, neither of which restarted across 19 minutes,
 because they hold their buckets open and write periodically. A crash-looping
 writer means a *missing bucket*, not an unreachable store. Do not use a writer's
 health as a proxy for object-store health. Tempo has since been retired
-([RFC-0027](../../decisions/rfc/RFC-0027/README.md)), so **Pyroscope and Barman
-are the remaining writers** — the lesson is unchanged, there is just one fewer
-signal to misread.
+([RFC-0027](../../decisions/rfc/RFC-0027/README.md)). The writers are now Barman,
+Pyroscope, ClickHouse and PeerDB. The lesson is unchanged.
 
 ## Impact
 
@@ -75,7 +76,11 @@ fire around a switchover, confirm it is not that artefact before treating it as
 breakage.
 
 ```bash
-kubectl exec -n "$NAMESPACE" "${CLUSTER}-<primary>" -c postgres -- psql -U postgres -tAc \
+export NAMESPACE=platform CLUSTER=platform-db   # or product and product-db
+PRIMARY="$(kubectl get pod -n "$NAMESPACE" \
+  -l "cnpg.io/cluster=$CLUSTER,cnpg.io/instanceRole=primary" \
+  -o jsonpath='{.items[0].metadata.name}')"
+kubectl exec -n "$NAMESPACE" "$PRIMARY" -c postgres -- psql -U postgres -tAc \
   "select archived_count, failed_count, last_failed_wal, last_failed_time from pg_stat_archiver;"
 kubectl get cluster "$CLUSTER" -n "$NAMESPACE" \
   -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}'
@@ -102,15 +107,21 @@ Real archive breakage looks different — `failed_count` keeps climbing and
 ```promql
 cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time
 cnpg_pg_stat_archiver_seconds_since_last_archival
-cnpg_collector_pg_wal_archive_status{status="ready"}
+# Segments that wait for archiving
+cnpg_collector_pg_wal_archive_status{value="ready"}
 ```
 
 ### kubectl
 
 ```bash
 kubectl get cluster,backup,scheduledbackup -n "$NAMESPACE"
-kubectl logs -n "$NAMESPACE" "${CLUSTER}-1" -c postgres --tail=100 | grep -i archive
+# Only the primary archives. Its sidecar talks to the object store.
+kubectl logs -n "$NAMESPACE" "$PRIMARY" -c postgres --tail=500 | grep -i archive
+kubectl logs -n "$NAMESPACE" "$PRIMARY" -c plugin-barman-cloud --tail=100
 kubectl get objectstore -n "$NAMESPACE"
+# Space that the WAL uses, and space that is left
+kubectl exec -n "$NAMESPACE" "$PRIMARY" -c postgres -- du -sh /var/lib/postgresql/data/pgdata/pg_wal
+kubectl exec -n "$NAMESPACE" "$PRIMARY" -c postgres -- df -h /var/lib/postgresql/data
 ```
 
 See [backup-restore.md](backup-restore.md)
@@ -119,9 +130,15 @@ for Barman/RustFS connectivity checks.
 ## Mitigation
 
 1. Verify object store (RustFS) reachable from cluster namespace.
-2. Check Barman plugin / CNPG backup credentials (ESO secrets).
-3. Retry failed backup job; confirm `last_archived_wal` advances in logs.
-4. Monitor [PostgresWALSizeHigh.md](PostgresWALSizeHigh.md) while fixing archive.
+2. Check the Barman plugin (`deployment/barman-cloud` in `cloudnative-pg`) and the
+   Secret `pg-backup-rustfs-credentials` in the cluster's namespace.
+3. PostgreSQL retries by itself; no restart is necessary. Confirm that
+   `last_archived_wal` in `pg_stat_archiver` advances. Then take a new backup
+   ([backup-restore.md](backup-restore.md)).
+4. **Never delete files in `pg_wal` by hand**, and do not disable archiving to stop
+   the alert. Both break point-in-time recovery, and the first can destroy the
+   instance.
+5. Monitor [PostgresWALSizeHigh.md](PostgresWALSizeHigh.md) while fixing archive.
 
 ## Escalation
 

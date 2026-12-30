@@ -2,6 +2,7 @@
 type: runbook
 severity: critical
 manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # MicroserviceApdexCritical
@@ -16,7 +17,7 @@ See alert summary in [alert catalog](../../observability/alerting/alert-catalog.
 
 **Severity**: critical
 
-Apdex below 0.5 means the majority of users are experiencing "frustrating" response times (> 2 seconds). This is worse than a simple latency alert because it accounts for the full distribution, not just a percentile.
+Apdex is the share of requests under 0.5 seconds plus half the share between 0.5 and 2 seconds. Below 0.5, at least some requests take over 2 seconds, and most requests take over 0.5 seconds. It accounts for the full distribution, not just a percentile. It counts failed requests too, so a fast error reads as satisfied.
 
 **Investigation**:
 

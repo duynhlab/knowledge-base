@@ -5,6 +5,7 @@ category: availability
 source: "[`keycloak/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/keycloak/alerts.yaml)"
 metrics: "`up{job=\"keycloak\"}`"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 local_stack: "vendored in [`vmalert/rules/keycloak.yaml`](repo:homelab/local-stack/observability/vmalert/rules/keycloak.yaml) — same `job=\"keycloak\"`, no label rewrite"
 ---
 
@@ -43,8 +44,9 @@ histogram_quantile(0.99, sum by (le)(rate(http_server_requests_seconds_bucket{jo
 kubectl get pods -n identity -l app.kubernetes.io/name=keycloak
 kubectl describe pod -n identity -l app.kubernetes.io/name=keycloak | tail -30
 kubectl logs -n identity -l app.kubernetes.io/name=keycloak --tail=100
+kubectl logs -n identity deploy/keycloak --previous --tail=100   # after a crash
 # The usual killer is the DB dependency:
-kubectl get cluster -n databases platform-db
+kubectl get cluster -n platform platform-db
 ```
 
 ```bash
@@ -54,21 +56,24 @@ docker compose ps keycloak && docker compose logs --tail=100 keycloak
 
 ### VictoriaLogs
 
-Keycloak logs carry `level`, `loggerName`, and `mdc.traceId` fields. Filter
-`{app="keycloak"}` to `level:ERROR` around the drop — a failed DB connection
+Filter `{service="keycloak"} level:ERROR` around the drop. On the cluster only
+`level` is a field of its own; `loggerName` and `mdc` are inside the JSON message.
+A failed DB connection
 (`org.hibernate` / Agroal loggers) or an OOM kill preceding the restart is
 usually the whole story.
 
 ## Mitigation
 
 1. Pod pending/crash-looping → see [KeycloakRestartLoop](KeycloakRestartLoop.md);
-   the fix is almost always DB connectivity (`platform-db-rw:5432`), the realm
-   import, or memory limits.
+   the fix is almost always DB connectivity
+   (`platform-db-rw.platform.svc.cluster.local:5432`), the realm
+   import, or memory limits. A first start can take up to 5 minutes.
 2. Scrape-only failure (pod healthy, `up` absent) → check the ServiceMonitor
-   selector and the management port (`:9000`, `KC_METRICS_ENABLED`) — the
+   (`keycloak` in `monitoring`), the NetworkPolicy `allow-internal-callers` in
+   `identity`, and the management port (`:9000`, `KC_METRICS_ENABLED`) — the
    platform is fine, the alerting is blind.
-3. Do **not** restart Keycloak reflexively while the DB is down — it will crash
-   again and reset the JWKS cache clock for the edge.
+3. Do **not** restart Keycloak reflexively while the DB is down — it cannot start
+   without the database, and it no longer serves the JWKS keys to the edge.
 
 ## Escalation
 

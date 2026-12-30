@@ -5,6 +5,7 @@ category: availability
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/valkey/alerts.yaml`"
 metrics: "`redis_up` (redis_exporter)"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "Cache → Redis"
 local_stack: "not alerted locally — compose runs Valkey as `cache` with no redis_exporter and no valkey alert rules"
 ---
@@ -14,13 +15,16 @@ local_stack: "not alerted locally — compose runs Valkey as `cache` with no red
 ## Meaning
 
 Fires when `redis_up == 0` for **1 minute** — the redis_exporter cannot reach
-the Valkey instance. Either the pod is down/crashlooping or the exporter's
-connection to it is broken; both mean the platform cache is unreachable.
+the Valkey instance. The exporter is the `metrics` container in the same pod, so
+the usual meaning is that the `valkey` container is down or does not answer.
+
+If the whole pod is missing or Pending, there is no `redis_up` series and this
+alert is silent. Check the pod directly.
 
 ## Impact
 
 Cache-Aside falls through to PostgreSQL for all cached endpoints
-(product-service is the primary client). Reads are fail-open, so this shows up
+(product-service is the only client). Reads are fail-open, so this shows up
 as increased database load and latency on product paths, not hard availability
 loss — but a sustained outage risks `MicroserviceHighLatency*` and DB
 saturation alerts following.
@@ -31,6 +35,7 @@ saturation alerts following.
 
 ```promql
 redis_up == 0
+absent(redis_up)      # 1 = the pod or its scrape is gone; the alert cannot see this
 ```
 
 ### kubectl / logs
@@ -38,13 +43,15 @@ redis_up == 0
 ```bash
 kubectl get pods -n cache-system
 kubectl describe pod -n cache-system -l app.kubernetes.io/name=valkey
-kubectl logs -n cache-system -l app.kubernetes.io/name=valkey --tail=100
+kubectl logs -n cache-system deploy/valkey -c valkey --tail=100
+kubectl logs -n cache-system deploy/valkey -c valkey --previous --tail=100   # after a restart
 ```
 
 ## Mitigation
 
 1. Check pod events for OOM or scheduling issues (`kubectl describe` above).
-2. Verify the PVC is bound if persistence is enabled.
+2. Persistence is off, so there is no PVC to check and no data to save. The cache
+   starts empty after each restart and fills again from PostgreSQL.
 3. Check HelmRelease status: `kubectl get helmrelease -n cache-system`.
 
 ## Escalation

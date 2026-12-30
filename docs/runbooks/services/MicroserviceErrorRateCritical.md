@@ -5,7 +5,8 @@ category: errors
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml`"
 metrics: "`http_server_request_duration_seconds_count` (5xx share)"
 status: active
-dashboard: "Microservices → the service RED board"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Microservices (OTel)"
 ---
 
 # MicroserviceErrorRateCritical
@@ -48,7 +49,7 @@ sum by (http_response_status_code) (rate(http_server_request_duration_seconds_co
 
 ### Grafana
 
-- **Microservices → the service RED board** — does the error-rate step line up
+- **Microservices (OTel)** — does the error-rate step line up
   with a deploy annotation or a dependency's incident?
 
 ### kubectl / logs
@@ -56,13 +57,14 @@ sum by (http_response_status_code) (rate(http_server_request_duration_seconds_co
 ```bash
 APP="${APP:?set APP to the alert app label}"; NS="${NS:?set NS to the alert namespace label}"
 kubectl -n "$NS" get pods -l app.kubernetes.io/name="$APP"          # crash-looping? partial rollout?
-kubectl -n "$NS" rollout history deploy/"$APP"   # did a deploy just land?
+kubectl -n "$NS" get rs --sort-by=.metadata.creationTimestamp   # did a deploy just land?
 kubectl -n "$NS" logs deploy/"$APP" --since=10m | grep -iE "error|panic" | head -50
 ```
 
 ### VictoriaLogs / traces
 
-Pull the failing requests with `{app="$APP"}` filtered to 5xx/error lines,
+Pull the failing requests with
+`_stream:{"service.name"="$APP"} severity_text:ERROR _time:15m` in VictoriaLogs,
 take a `trace_id`, and open it in VictoriaTraces — the failing span names the culprit:
 its own handler (panic, nil deref), the database
 ([DBClientErrorRate](DBClientErrorRate.md) co-firing?), or a downstream
@@ -72,7 +74,8 @@ gRPC callee.
 
 1. If the error rate started with a deploy, roll back first, diagnose later:
    revert the image pin in `kubernetes/apps/services/<app>.yaml` and let Flux
-   reconcile. If not identified within 10 minutes, rolling back the most
+   reconcile. The storefront and the Admin Portal have their pins in
+   `kubernetes/apps/frontend-rs.yaml` and `backoffice-rs.yaml`. If not identified within 10 minutes, rolling back the most
    recent deployment is the default move.
 2. If one route is failing and the rest are healthy, and that route can be
    degraded (a non-critical feature), prefer degrading it over a full

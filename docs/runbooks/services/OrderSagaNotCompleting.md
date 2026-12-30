@@ -17,7 +17,7 @@ that is **Current with no worker serving it**. The failure mode survives
 [ADR-054](../../decisions/adr/ADR-054-temporal-worker-controller/) — what
 changed is that no human can cause it any more, and no human can fix it by hand
 (see Mitigation). Under ADR-030 it was a mis-run activation Job; now it is the
-controller or the `Connection` being unhealthy. Verified live: the workflows
+controller or its `ClusterConnection` (`temporal-mop`) being unhealthy. Verified live: the workflows
 hang with no error in any log, no failed activity, and no SDK metric — no worker
 ever receives the task, so nothing worker-side can report it. Only the
 start/outcome pair, measured end to end, can see it.
@@ -27,8 +27,10 @@ leaves `order_saga_outcome_total` with no increase at all — an **empty vector*
 which an equality comparison would silently drop.
 
 ## Impact
-Every new order sits `pending` — authorized payments not captured, stock not
-reserved, customers waiting. The outbox gauges stay green (rows are DISPATCHED;
+Every new order sits `pending` and the customer waits. Payment authorization is the
+first step of the saga, so an order whose workflow never got a worker has no payment
+hold and no stock. An order that stopped later can hold an authorized payment and
+reserved stock. The outbox gauges stay green (rows are DISPATCHED;
 the workflow *did* start), so nothing else fires.
 
 ## Diagnosis
@@ -47,13 +49,12 @@ kubectl -n order get po -L temporal.io/build-id
 Read it in this order, and stop at the first thing that is wrong:
 
 - **`CURRENT` empty** → the controller never set it. Suspect the controller or the
-  `Connection`, not the saga:
+  connection, not the saga: `kubectl get clusterconnection temporal-mop -o yaml`,
   `kubectl -n temporal get hr temporal-worker-controller-crds temporal-worker-controller`
   and `kubectl -n temporal logs deploy/temporal-worker-controller-manager --tail=50`.
 - **`CURRENT` set but no pod carries that build id** → the version is Current with
-  nothing serving it. This is the failure. It happens now by a version being scaled
-  down inside its `sunset.scaledownDelay` while still Current, or by the versioned
-  Deployment failing to schedule — `kubectl -n order describe deploy -l temporal.io/deployment-name=order-fulfillment`.
+  nothing serving it. This is the failure. It happens when the pods of the versioned
+  Deployment cannot be scheduled, pulled or admitted — `kubectl -n order describe deploy -l temporal.io/deployment-name=order-fulfillment`.
 - **`CURRENT` set and a Ready pod carries it** → the stall is elsewhere. Worker
   crash-looping, Temporal frontend down (`temporal-local` Kustomization), or a
   dependency the activities call hanging fleet-wide.
@@ -84,8 +85,10 @@ an empty poller list proves nothing either way. Liveness comes from
 `kubectl get wd` plus the pods.
 
 ### PromQL
+The rule counts refused starts as starts. If every increase below is `refused`, no saga
+ran: follow [FulfillmentStartOutboxFailed](FulfillmentStartOutboxFailed.md).
 ```promql
-sum(increase(order_fulfillment_start_participant_total[15m]))
+sum by (result) (increase(order_fulfillment_start_participant_total[15m]))
 sum by (outcome) (increase(order_saga_outcome_total[15m]))
 sum by (result) (rate(order_fulfillment_start_dispatch_total[15m]))
 ```
@@ -115,7 +118,8 @@ sum by (result) (rate(order_fulfillment_start_dispatch_total[15m]))
    admission); the queue drains on its own once a poller of the Current build
    exists.
 4. Do **not** cancel or reset the stuck workflows. They are healthy workflows
-   waiting for a poller, and every one carries an authorized payment.
+   waiting for a poller, and any that stopped after the first step holds an authorized
+   payment.
 
 ## Prevention
 Mostly structural now rather than checked. The build id is **derived** by the
@@ -126,10 +130,9 @@ equality are deleted; `validate_worker_versioning()` in `scripts/flux-validate.s
 now refuses the one reachable mistake: a pod template that **hand-sets** the
 version identity the controller injects.
 
-What is genuinely less covered than before, and worth knowing on call: nothing
-asserts the controller is Ready. `temporal-local` health-checks the Temporal
-HelmRelease and frontend Deployment, not the manager — `wait: true` is what covers
-it. So "the controller is down" is a real diagnosis to reach for, and it did not
+What is genuinely less covered than before, and worth knowing on call: `temporal-local`
+does not name the manager Deployment in a health check. Its `wait: true` waits for the
+HelmReleases it applies, and a HelmRelease stays Ready when the manager pod breaks later. So "the controller is down" is a real diagnosis to reach for, and it did not
 exist under ADR-030.
 
 ## References

@@ -5,8 +5,9 @@ category: storage
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/workload-alerts.yaml`"
 metrics: "`kubelet_volume_stats_available_bytes`, `kubelet_volume_stats_capacity_bytes` (kubelet)"
 status: inactive
-status_note: "on Kind: local-path CSI reports no kubelet VolumeStats"
-dashboard: "Observability → Kubernetes cluster overview"
+verified: "2026-12-30 homelab@d83c9651"
+status_note: "on Kind: local-path volumes are hostPath, so the kubelet reports no VolumeStats"
+dashboard: "Kubernetes → Kubernetes Cluster Overview (row \"Storage\", empty on Kind)"
 local_stack: "not present — no Kubernetes in the compose stack"
 ---
 
@@ -21,9 +22,14 @@ the volume to zero.
 
 ## Impact
 
-Immediate data-loss risk: the workload is minutes from ENOSPC, and databases
-can corrupt or fence on a full volume. Whatever fills the volume next —
+The workload is close to ENOSPC. A database stops on a full volume, and writes
+that it has not accepted are lost to the client. Whatever fills the volume next —
 a checkpoint, a WAL burst, a log rotation — hits the wall mid-write.
+
+This alert cannot fire on Kind, because the metrics do not exist there. A
+local-path volume also has no size limit of its own: it shares the host disk with
+every other volume. On Kind, watch [KubeNodeDiskPressure](KubeNodeDiskPressure.md)
+and the free space of the host.
 
 ## Diagnosis
 
@@ -34,10 +40,14 @@ Same investigation queries as
 
 ```bash
 # Check PVC usage
-kubectl exec -n $NAMESPACE $POD -- df -h /path/to/mount
+# (on a local-path volume, df shows the host disk and not the PVC)
+kubectl exec -n "$NAMESPACE" "$POD" -- df -h /path/to/mount
 
 # Check PVC capacity
-kubectl get pvc -n $NAMESPACE $PVC -o jsonpath='{.status.capacity.storage}'
+kubectl get pvc -n "$NAMESPACE" "$PVC" -o jsonpath='{.status.capacity.storage}{"\n"}'
+
+# Can this volume grow? Empty or false means no (local-path on Kind)
+kubectl get storageclass -o custom-columns=NAME:.metadata.name,EXPAND:.allowVolumeExpansion
 ```
 
 ### PromQL
@@ -53,8 +63,11 @@ and kubelet_volume_stats_capacity_bytes > 0
 ## Mitigation
 
 1. Act immediately — expand the PVC now (or free space) before the workload
-   hits ENOSPC; databases can corrupt or fence on a full volume.
-2. If expansion is impossible, scale the writer down while you free space.
+   hits ENOSPC. Change the size in git: Flux owns the claims. The local-path
+   StorageClass `standard` on Kind does not allow expansion.
+2. If expansion is impossible, stop the writer while you free space. Flux
+   restores the replica count at its next reconcile, so suspend the owning
+   HelmRelease or Kustomization first, and resume it after.
 
 ## Escalation
 

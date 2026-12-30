@@ -3,9 +3,10 @@ type: runbook
 severity: critical
 category: observability
 source: "`.../prometheusrules/victoriametrics/health-alerts.yaml`"
-metrics: "`process_open_fds` vs `process_max_fds`"
+metrics: "`process_max_fds - process_open_fds < 100`"
 status: active
-dashboard: "VictoriaMetrics → Health"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - single-node · VictoriaMetrics - vmagent · VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -13,8 +14,9 @@ local_stack: present
 
 ## Meaning
 
-A component is close to its file-descriptor limit. VictoriaMetrics uses
-descriptors for two very different things — **data part files** and **network
+A process has fewer than 100 free file descriptors for 5 minutes. The rule has no
+`job` filter, so it covers every scraped process that exports these metrics, not
+only VictoriaMetrics. Read the `job` label first. VictoriaMetrics uses descriptors for two very different things — **data part files** and **network
 connections** — and which one is growing decides the fix.
 
 ## Impact
@@ -26,15 +28,16 @@ memory pressure there is no gradual degradation to warn you.
 ## Diagnosis
 
 ```promql
-process_open_fds / process_max_fds
-process_open_fds{job=~"vm.*"}
-vm_parts{type!=""}                       # part files -- storage side
+bottomk(10, process_max_fds - process_open_fds)   # which process, and what is left
+process_open_fds{job=~"(vm|vl|vt).*"}
+vm_parts{type!~".*/inmemory"}            # part files -- storage side of vmsingle
 vm_tcplistener_conns                     # connections -- network side
 ```
 
 ```bash
-kubectl exec -n monitoring deploy/vmsingle-victoria-metrics -- sh -c 'ls /proc/1/fd | wc -l' 2>/dev/null
-kubectl exec -n monitoring deploy/vmsingle-victoria-metrics -- sh -c 'cat /proc/1/limits | grep -i "open files"' 2>/dev/null
+# For vmsingle. Use the workload from the job label for another process.
+kubectl exec -n monitoring deploy/vmsingle-victoria-metrics -- sh -c 'ls /proc/1/fd | wc -l'
+kubectl exec -n monitoring deploy/vmsingle-victoria-metrics -- grep -i 'open files' /proc/1/limits
 ```
 
 Many part files usually means merges are not keeping up. Many connections usually
@@ -46,7 +49,8 @@ means a client is not reusing them.
 2. **Connections growing** → find the client. A misbehaving scraper or a dashboard
    opening a connection per panel refresh will do it.
 3. Raising the `nofile` ulimit is legitimate for a genuinely large deployment and
-   a band-aid otherwise.
+   a band-aid otherwise. A pod spec has no field for it: the limit comes from the
+   container runtime on the node.
 
 ## Escalation
 

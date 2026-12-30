@@ -2,6 +2,7 @@
 type: runbook
 severity: critical
 manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # MicroserviceDown
@@ -42,6 +43,7 @@ kubectl describe pod -n $NAMESPACE $POD_NAME
 kubectl logs -n $NAMESPACE -l app.kubernetes.io/name=$APP --tail=100
 
 # Check if deployment rollout in progress
+# (order-worker, checkout-worker: kubectl get wd -n $NAMESPACE)
 kubectl rollout status deployment/$APP -n $NAMESPACE
 ```
 
@@ -51,11 +53,12 @@ count by (app, namespace, k8s_pod_name) (last_over_time(go_goroutine_count{app="
   unless count by (app, namespace, k8s_pod_name) (go_goroutine_count{app="$APP"})
 
 # Check restart history
-increase(kube_pod_container_status_restarts_total{namespace="$NAMESPACE", pod=~"$APP.*"}[1h])
+# (exported_*: the plain namespace and pod labels are kube-state-metrics' own)
+increase(kube_pod_container_status_restarts_total{exported_namespace="$NAMESPACE", exported_pod="$POD_NAME"}[1h])
 ```
 
 ## Mitigation
 1. If rollout in progress: wait for completion, monitor new pods
-2. If OOMKilled: check Pyroscope heap profiles, increase memory limits
+2. If OOMKilled: check Pyroscope heap profiles, then raise the memory limit in Git. Flux reverts a change made on the cluster
 3. If CrashLoopBackOff: check application logs for startup errors
-4. If network issue: check NetworkPolicy and Service endpoints
+4. If the pod is healthy: check that it can reach the collector, `otel-collector-opentelemetry-collector.monitoring:4318`

@@ -6,6 +6,7 @@ category_note: "(data)"
 manifest: "[`checkout-availability.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/checkout-availability.yaml)"
 metrics: "`checkout_availability_check_total{result=\"unknown_sku\"}`"
 applies_to: "checkout **0.9.0+** (0.6.0–0.8.0 answered a retryable 503 here) · inventory **0.4.0+** (pkg `v0.35.0` added `unknown_sku_ids`)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CheckoutAvailabilityUnknownSKU
@@ -74,10 +75,13 @@ instead.
 ## Mitigation
 Add the balance **at inventory**:
 
-1. dev/demo cluster → `kubectl -n inventory exec deploy/inventory -- /app/main seed`
-   (refuses anything but `ENV=development`, and only covers demo SKUs 1–13).
-2. real correction → an explicit `RECEIVE` movement through inventory's normal write
-   path, which keeps the append-only invariant `on_hand == SUM(on_hand_delta)` intact.
+1. local Kind cluster → `make seed ARGS=inventory` in homelab. It runs the seed as a Job
+   with `ENV=development`, because the service pods run with `ENV=production` and refuse to
+   seed. It covers demo SKUs 1–13 only and does not change a row that already exists.
+2. real correction → receive first stock in the Admin Portal, or
+   `POST /inventory/v1/protected/receipts` with a staff token. This writes the `RECEIVE`
+   movement and the balance in one transaction. Do not insert the balance row with SQL:
+   it has no movement, so the ledger no longer explains `on_hand`.
 
 **Never reconstruct balances from product-service.** Its numbers stopped moving at the
 RFC-0021 W7 write cutover and the column was dropped by migration `000006` in phase 4;

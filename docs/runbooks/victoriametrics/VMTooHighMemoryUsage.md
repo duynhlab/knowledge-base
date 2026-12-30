@@ -3,9 +3,10 @@ type: runbook
 severity: critical
 category: observability
 source: "`.../prometheusrules/victoriametrics/health-alerts.yaml`"
-metrics: "`process_resident_memory_bytes` vs the container limit"
+metrics: "`process_resident_memory_anon_bytes` / `vm_available_memory_bytes`"
 status: active
-dashboard: "VictoriaMetrics → Health"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - single-node · VictoriaMetrics - vmagent · VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -13,7 +14,9 @@ local_stack: present
 
 ## Meaning
 
-A VictoriaMetrics component is near its memory ceiling. For `vmsingle` this is
+The anonymous memory of a VictoriaMetrics component stays above 80% of its
+container limit. The VictoriaLogs and VictoriaTraces stores export the same
+metrics, so read the `job` label. For `vmsingle` this is
 the most consequential resource it has: cache sizes are derived from available
 memory, so squeezing memory does not merely risk an OOM — it shrinks the tsid
 cache and pushes inserts onto the slow path first.
@@ -32,7 +35,7 @@ performance problems rather than memory problems:
 ## Diagnosis
 
 ```promql
-process_resident_memory_bytes{job=~"vm.*|.*victoria.*"}
+process_resident_memory_anon_bytes / vm_available_memory_bytes
 vm_cache_size_bytes / vm_cache_size_max_bytes
 vm_cache_entries{type="storage/tsid"}
 sum(increase(vm_new_timeseries_created_total[1h]))
@@ -49,8 +52,9 @@ problem from one that tracks a cardinality increase.
 
 ## Mitigation
 
-1. **Series growth is real and wanted** → raise the limit. VictoriaMetrics uses
-   what it is given.
+1. **Series growth is real and wanted** → raise the limit in the resource in Git.
+   VictoriaMetrics uses what it is given. The operator replaces the pod. For
+   vmagent that loses the queued samples, so wait for an empty queue.
 2. **Series growth is churn** → fix that instead; see
    [VMSingleTooHighChurnRate](VMSingleTooHighChurnRate.md). Raising memory to hold
    junk series buys weeks, not a fix.
@@ -59,8 +63,8 @@ problem from one that tracks a cardinality increase.
 
 ## Escalation
 
-Critical. Escalate before the OOM rather than after: a restart costs the caches
-and makes the next hour worse.
+Critical. Escalate before the OOM rather than after: an OOM kill loses the
+caches, which a clean shutdown saves to disk.
 
 ## Related
 

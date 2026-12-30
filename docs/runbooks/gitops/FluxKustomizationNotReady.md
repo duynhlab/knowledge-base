@@ -5,7 +5,8 @@ category: gitops
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/gitops/flux-alerts.yaml`"
 metrics: "`gotk_resource_info{customresource_kind=\"Kustomization\", ready=\"False\"}` — exported by **kube-state-metrics**, not by the Flux controllers"
 status: active
-dashboard: "Flux web UI (`flux.duynh.me`) · Observability → GitOps"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Flux web UI (`ui.duynh.me`) · GitOps / Flux → Flux Cluster Stats"
 local_stack: "not present — no Flux in the compose stack"
 ---
 
@@ -13,15 +14,16 @@ local_stack: "not present — no Flux in the compose stack"
 
 ## Meaning
 
-A Flux `Kustomization` has reported `Ready=False` for 5 minutes. This cluster
-declares **29 of them** in `kubernetes/clusters/local/`, wired into a dependency
+A Flux `Kustomization` has reported `Ready=False` for 5 minutes. The cluster
+declares them in `kubernetes/clusters/local/`, wired into a dependency
 chain, so one failure is rarely one failure — it is a wave head.
 
 **Know what this alert does not see.** `gotk_resource_info` carries three `ready`
 values: `True`, `False` and **`Unknown`**. A Kustomization that is *progressing*
-sits at `Unknown`, and this alert ignores it. A wave that retries forever without
-ever settling to `False` will therefore never page. Confirm with the real object
-before trusting silence:
+sits at `Unknown`, and this alert ignores it. Each retry starts with `Unknown`
+again. A wave that waits for a health check until its timeout (often 10 minutes)
+and retries 2 minutes after the failure is `False` for only about 2 minutes, so
+it does not page. Confirm with the real object before trusting silence:
 
 ```bash
 kubectl get kustomization -A | grep -v ' True '
@@ -32,8 +34,8 @@ kubectl get kustomization -A | grep -v ' True '
 Whatever that Kustomization applies has stopped converging, and **everything
 downstream of it in the dependency chain stays where it is**. Because Flux gates
 on `dependsOn`, a failure high in the chain (`controllers-local`,
-`secrets-local`) silently freezes a dozen waves that are themselves perfectly
-healthy — they are simply never reached.
+`secrets-local`) freezes a dozen waves that are themselves perfectly
+healthy. They report `DependencyNotReady` and fire this alert too.
 
 Already-running workloads keep serving. What stops is change: no new manifests,
 no drift correction, no recovery.

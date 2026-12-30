@@ -2,8 +2,9 @@
 type: runbook
 severity: critical
 source: "[`role-membership-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/postgres/role-membership-alerts.yaml) ([ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/))"
-clusters: "`platform-db`"
-custom_query: "`pg_role_config` ([`monitoring-queries.yaml`](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml))"
+clusters: "`platform-db`, `product-db`"
+custom_query: "`pg_role_config` ([platform-db](repo:homelab/kubernetes/infra/configs/databases/clusters/platform-db/configmaps/monitoring-queries.yaml), [product-db](repo:homelab/kubernetes/infra/configs/databases/clusters/product-db/configmaps/monitoring-queries.yaml))"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CNPGRoleConfigDrift
@@ -13,10 +14,13 @@ custom_query: "`pg_role_config` ([`monitoring-queries.yaml`](repo:homelab/kubern
 Fires when `cnpg_pg_role_config_drift` is 1 for **15 minutes**: a guarded
 migrator is missing, or its session defaults (`pg_roles.rolconfig`) are not
 exactly `role=<svc>_owner`. The role catalog CronJob restores the value every
-10 minutes, so a drift that outlives two runs means the CronJob is failing or
+10 minutes, so a drift that lasts 15 minutes outlived at least one run. Then the CronJob is failing, or
 something rewrites the value faster than it.
 
-Guarded roles: `review_migrator` = `{role=review_owner}`.
+Guarded roles, each `<svc>_migrator` = `{role=<svc>_owner}`:
+
+- `platform-db`: `review`, `user`, `shipping`, `notification`
+- `product-db`: `product`, `inventory`, `cart`, `order`, `checkout`, `payment`
 
 ## Impact
 
@@ -28,15 +32,17 @@ owner's default privileges never reach.
 ## Diagnosis
 
 ```bash
-PRIMARY="$(kubectl get pod -n platform \
-  -l cnpg.io/cluster=platform-db,role=primary \
+# Cluster from the alert label cnpg_cluster
+export NAMESPACE=platform CLUSTER=platform-db   # or product and product-db
+PRIMARY="$(kubectl get pod -n "$NAMESPACE" \
+  -l "cnpg.io/cluster=$CLUSTER,cnpg.io/instanceRole=primary" \
   -o jsonpath='{.items[0].metadata.name}')"
 ```
 
 ```bash
-kubectl exec -n platform "$PRIMARY" -c postgres -- psql -U postgres -d postgres -c \
+kubectl exec -n "$NAMESPACE" "$PRIMARY" -c postgres -- psql -U postgres -d postgres -c \
   "SELECT rolname, rolinherit, rolconfig FROM pg_roles WHERE rolname LIKE '%\_migrator';"
-kubectl -n platform get cronjob,jobs -l app.kubernetes.io/name=platform-db-authz
+kubectl -n "$NAMESPACE" get cronjob,jobs -l "app.kubernetes.io/name=${CLUSTER}-authz"
 ```
 
 A failed catalog Job (`KubeJobFailed`) is the usual cause; its log names the
@@ -47,11 +53,12 @@ statement. An `ALTER ROLE … RESET` in the PostgreSQL log points at a person.
 Re-run the catalog; it restores `role=`:
 
 ```bash
-kubectl -n platform create job --from=cronjob/platform-db-authz authz-manual-$(date +%s)
-kubectl -n platform logs -f -l job-name=authz-manual-<suffix>
+JOB="authz-manual-$(date +%s)"
+kubectl -n "$NAMESPACE" create job --from="cronjob/${CLUSTER}-authz" "$JOB"
+kubectl -n "$NAMESPACE" logs -f "job/$JOB"
 ```
 
-The alert resolves on the next scrape after the 15-minute window clears. If the
+The alert resolves within about a minute after the value is right. If the
 run fails, fix what its log names (see
 [`authorization.md`](../../databases/postgresql/authorization.md#the-role-catalog-job)).
 

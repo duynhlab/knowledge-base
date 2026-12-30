@@ -5,6 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
 metrics: "`up{job=~\".*keda-operator.*\"}` (the chart's ServiceMonitor), `keda_build_info`"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "Kubernetes → KEDA — Worker Autoscaling (row \"KEDA health\")"
 local_stack: "not present — compose runs no KEDA"
 ---
@@ -29,8 +30,8 @@ the workers simply stop following the backlog
 Under steady load nothing changes. Under a burst the order and checkout queues
 grow while replicas do not — the shape `TemporalTaskQueueBacklogGrowing` and
 `TemporalScheduleToStartLatencyHigh` will page on a few minutes later, without
-naming the cause. During a rollover a new build id gets no `ScaledObject` at all
-until KEDA is back (the controller still renders the copy; KEDA just never reads it).
+naming the cause. During a rollover a new build id gets its `ScaledObject` from the
+Worker Controller but no HPA until KEDA is back, so it stays at one replica.
 
 ## Diagnosis
 
@@ -42,7 +43,7 @@ up{job=~".*keda-operator.*", job!~".*metrics-apiserver.*"} == 0
 or absent(keda_build_info)
 
 # Which job labels the KEDA scrape actually produces on this cluster
-label_values(up, job)   # Grafana Explore; or: count by (job) (up{job=~".*keda.*"})
+count by (job) (up{job=~".*keda.*"})
 
 # Is the metrics adapter (the external.metrics.k8s.io side) also gone
 up{job=~".*keda.*metrics-apiserver.*"}
@@ -52,7 +53,8 @@ up{job=~".*keda.*metrics-apiserver.*"}
 
 - **Kubernetes → KEDA — Worker Autoscaling** — the "Operator up" and
   "Metrics adapter up" stats, and whether "ScaledObjects registered" dropped to
-  no data at the same moment.
+  no data at the same moment. "Operator up" also matches the adapter's job, so
+  confirm it with the queries above.
 
 ### kubectl / logs
 
@@ -85,11 +87,12 @@ Three shapes:
    again, raise `resources.operator.limits.memory` in the HelmRelease by PR.
 2. Shape 2/3 → fix the values in `controllers/keda/helmrelease.yaml`; Flux
    reconciles `keda-local`. Do not hand-edit the ServiceMonitor — the chart owns it.
-3. While KEDA is down and a burst is live: the versioned Deployments can be
-   scaled by hand **only** through the `WorkerDeployment` (`kubectl -n order
-   patch wd order-fulfillment --type=merge -p '{"spec":{"replicas":2}}'`), never
-   `kubectl scale` on the Deployment. Revert when KEDA is back; the HPA resumes
-   ownership on its next reconcile.
+3. While KEDA is down and a burst is live, scale the versioned Deployment by hand:
+   `kubectl -n order get deploy`, then `kubectl -n order scale deploy
+   <versioned-deployment> --replicas=2`. Stay at 3 or below. The HPA has no metric
+   now, so it keeps your value, and it takes over again when KEDA is back. Do not
+   set `spec.replicas` on the `WorkerDeployment`: the Worker Controller would then
+   fight the HPA until somebody removes the field.
 
 ## Escalation
 

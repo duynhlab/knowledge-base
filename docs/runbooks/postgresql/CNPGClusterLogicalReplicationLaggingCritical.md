@@ -4,17 +4,22 @@ severity: critical
 source: chart
 status: inactive
 status_note: on homelab
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CNPGClusterLogicalReplicationLaggingCritical
 
 ## Meaning
 
-Lag **>300s** or buffered **>4 GB**.
+Receipt or apply lag **>300s**, or **>4 GiB** buffered, for **2 minutes**.
+
+No cluster has a PostgreSQL subscription, and no monitoring query exports
+`cnpg_pg_stat_subscription_*`, so this rule has no data.
 
 ## Impact
 
-Disk exhaustion on subscriber; long recovery to catch up.
+The publisher keeps the WAL that the subscription slot still needs, so the
+**publisher's** disk can fill. Catch-up takes long.
 
 ## Diagnosis
 
@@ -22,7 +27,8 @@ See [CNPGClusterLogicalReplicationLagging.md](CNPGClusterLogicalReplicationLaggi
 
 ## Mitigation
 
-Pause non-critical publishers if needed; scale subscriber; consider resync.
+Reduce the write load on the publisher if needed. Give the subscriber more
+resources. Resync only if it cannot catch up.
 
 ## Escalation
 

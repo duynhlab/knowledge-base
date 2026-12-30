@@ -5,7 +5,8 @@ category: resources
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/pod-resources-alerts.yaml`"
 metrics: "`kube_pod_container_status_waiting_reason` (kube-state-metrics)"
 status: active
-dashboard: "Observability → Kubernetes cluster overview"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Kubernetes → Kubernetes Cluster Overview"
 local_stack: "not present — no Kubernetes in the compose stack"
 ---
 
@@ -34,14 +35,17 @@ suggests.
 
 ```bash
 # Check pod events
-kubectl describe pod -n $NAMESPACE $POD
+kubectl describe pod -n "$NAMESPACE" "$POD"
 
-# Check previous container logs
-kubectl logs -n $NAMESPACE $POD --previous --tail=200
+# Check previous container logs (CONTAINER is the alert's `container` label)
+kubectl logs -n "$NAMESPACE" "$POD" -c "$CONTAINER" --previous --tail=200
+
+# A service runs its schema migration in the `migrate` init container
+kubectl logs -n "$NAMESPACE" "$POD" -c migrate --tail=100
 
 # Check if dependencies are ready
-kubectl get pods -n $NAMESPACE
-kubectl get externalsecrets -n $NAMESPACE
+kubectl get pods -n "$NAMESPACE"
+kubectl get externalsecrets -n "$NAMESPACE"
 ```
 
 ### PromQL
@@ -58,7 +62,9 @@ label_replace(label_replace(label_replace(
 ## Mitigation
 
 1. Fix the root cause from container logs.
-2. Check if database migrations completed (`kubectl get jobs -n $NAMESPACE`).
+2. Check if the database migration completed. It is the `migrate` init container
+   of the service pod, not a Job. The alert does not cover init containers, so a
+   failing migration shows as `Init:CrashLoopBackOff` in `kubectl get pods`.
 3. Verify ExternalSecret sync status if secrets are missing.
 
 ## Escalation

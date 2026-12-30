@@ -5,6 +5,7 @@ category: observability
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/observability/clickhouse-alerts.yaml`"
 metrics: "`chi_clickhouse_metric_fetch_errors` — the **Altinity metrics-exporter's** view, 3 hostnames × 7 `fetch_type` = 21 series"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "ClickHouse → Server engine · ClickHouse → Overview"
 local_stack: "present under the same name — compose has one node, so `up{job=\"clickhouse\"} == 0` is both \"all replicas\" and \"the server\"; no operator, no exporter"
 ---
@@ -27,15 +28,16 @@ replicas one host is a degraded member ([ClickHouseReplicaUnreachable](ClickHous
 and only all-three is an outage.
 
 **Read "unreachable" precisely.** The metric is the exporter's failure to query
-`system.*` on a host — `fetch_type` takes `system_replicas`, `system_parts`,
+`system.*` on a host — `fetch_type` takes `system_replicas`, `table_sizes`, `system_parts`,
 `system_disks`, `system_metrics`, `system_mutations`, `system_detached_parts`.
 A replica can be accepting inserts while the exporter cannot query it, and the
 reverse. Confirm against the pods before declaring an outage.
 
-**Known blind spot.** If replicas *vanish* — pods deleted, StatefulSet scaled to
-zero — the series go absent rather than exceeding zero, and this alert does
-**not** fire. Absence is not covered by any rule in this group. A silent
-ClickHouse surface during an incident deserves:
+**Missing pods do fire this alert.** The exporter queries every host that the CHI
+resource declares, so a deleted pod gives a fetch error. The alert is silent when
+the exporter itself is down ([ClickHouseOperatorDown](ClickHouseOperatorDown.md))
+or when the CHI resource is deleted. `ClickHouseServerNotScraped` watches the
+servers' own scrape and covers their absence. To see the pods:
 
 ```bash
 kubectl get pods -n monitoring -l clickhouse.altinity.com/chi=clickhouse
@@ -45,7 +47,7 @@ kubectl get pods -n monitoring -l clickhouse.altinity.com/chi=clickhouse
 
 The OLAP store is unavailable for both reads and writes:
 
-- Grafana's ClickHouse datasource fails — the 5 provisioned dashboards and any
+- Grafana's ClickHouse datasource fails — the ClickHouse dashboards and any
   `trace_id` JOIN go blank.
 - The OTel Collector's clickhouse exporter backpressures; its `sending_queue` and
   `retry_on_failure` absorb the outage for a while, then drop.
@@ -69,14 +71,15 @@ kubectl get chi -n monitoring clickhouse
 CH_USER="$(kubectl -n monitoring get secret clickhouse-credentials \
   -o jsonpath='{.data.username}' | base64 -d)"
 for i in 0 1 2; do
-  kubectl exec -it -n monitoring chi-clickhouse-otel-0-$i-0 -- \
+  kubectl exec -it -n monitoring chi-clickhouse-otel-0-$i-0 -c clickhouse -- \
     clickhouse-client --user="$CH_USER" --ask-password --query "SELECT 1" \
     && echo "  0-$i OK"
 done
 ```
 
 If `SELECT 1` succeeds on all three, the servers are fine and the **exporter** is
-the problem — check the operator pod, and treat this as a monitoring failure
+the problem — check the `metrics-exporter` container in the operator pod
+(`kubectl logs -n monitoring deploy/clickhouse-operator-altinity-clickhouse-operator -c metrics-exporter --tail=100`), and treat this as a monitoring failure
 rather than a store outage.
 
 ### PromQL
@@ -91,17 +94,19 @@ max by (hostname, fetch_type) (chi_clickhouse_metric_fetch_errors) > 0
 
 ## Mitigation
 
-1. **Pods missing** → the CHI should recreate them; check
-   [ClickHouseOperatorDown](ClickHouseOperatorDown.md) first, because a dead
-   operator cannot heal anything.
-2. **Pods up, `SELECT 1` fails** → read the server logs; the usual cause on this
-   platform is Keeper. See [ClickHouseKeeperNoLeader](ClickHouseKeeperNoLeader.md)
+1. **Pods missing** → each StatefulSet recreates its own pod. Read the pod events
+   with `kubectl describe` if one stays Pending. If a StatefulSet is missing, only
+   the operator recreates it: check
+   [ClickHouseOperatorDown](ClickHouseOperatorDown.md).
+2. **Pods up, `SELECT 1` fails** → read the server logs. Keeper alone does not
+   make `SELECT 1` fail, but it stops writes. See [ClickHouseKeeperNoLeader](ClickHouseKeeperNoLeader.md)
    — a replica that loses its Keeper session refuses writes.
 3. **Pods up, `SELECT 1` works** → the exporter is the fault, not the store.
-   Restarting the operator restores the metrics view without touching data.
+   A restart of the operator pod restarts the exporter. The operator then also
+   reconciles the CHI, so do it when the servers are healthy.
 4. Do **not** drop and recreate the `otel` database as a reflex. Schema is owned
-   by the `clickhouse-schema` Job and must be dropped per replica if it is ever
-   necessary — see the hub's recovery note before doing it.
+   by the `clickhouse-schema` Job. A drop deletes the data, and the edge access log
+   has no other copy.
 
 ## Escalation
 
@@ -114,7 +119,7 @@ different urgency. Say which one you found.
 - [ClickHouseReplicaUnreachable](ClickHouseReplicaUnreachable.md) — the
   warning-level one-of-three case this escalates from.
 - [ClickHouseOperatorDown](ClickHouseOperatorDown.md) — the exporter lives with
-  the operator; if it is down, this alert can fire with a healthy store.
+  the operator; if it is down, this alert is silent.
 - [ClickHouseKeeperNoLeader](ClickHouseKeeperNoLeader.md),
   [ClickHouseReadonlyReplica](ClickHouseReadonlyReplica.md) — the Keeper-side
   causes.

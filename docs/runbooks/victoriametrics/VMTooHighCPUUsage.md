@@ -3,9 +3,10 @@ type: runbook
 severity: critical
 category: observability
 source: "`.../prometheusrules/victoriametrics/health-alerts.yaml`"
-metrics: "`process_cpu_seconds_total` rate vs available cores"
+metrics: "`rate(process_cpu_seconds_total[5m]) / process_cpu_cores_available > 0.9`"
 status: active
-dashboard: "VictoriaMetrics → Health"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - single-node · VictoriaMetrics - vmagent · VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -13,7 +14,10 @@ local_stack: present
 
 ## Meaning
 
-A VictoriaMetrics component is saturating its CPU allowance. Unlike memory, this
+A VictoriaMetrics component uses more than 90% of its CPU for 5 minutes. Its CPU is
+the container limit, or all node cores when there is no limit (vmagent). The
+VictoriaLogs and VictoriaTraces stores export the same metrics, so read the `job`
+label. Unlike memory, this
 rarely kills the process — it makes it slow, which is harder to notice and
 degrades everything reading from it.
 
@@ -30,15 +34,15 @@ evaluated late, or not at all.
 Separate ingestion cost from query cost — they have different fixes:
 
 ```promql
-rate(process_cpu_seconds_total{job=~"vm.*"}[5m])
+rate(process_cpu_seconds_total[5m]) / process_cpu_cores_available
 
 # Query side
 sum(rate(vm_http_requests_total{path=~"/api/v1/query.*"}[5m]))
-histogram_quantile(0.99, sum by (le) (rate(vm_request_duration_seconds_bucket[5m])))
+vm_request_duration_seconds{quantile="0.99", path=~"/api/v1/query.*"}   # a summary, not a histogram
 
 # Ingest side
 sum(rate(vm_rows_inserted_total[5m]))
-rate(vm_slow_row_inserts_total[5m]) / rate(vm_rows_inserted_total[5m])
+sum(rate(vm_slow_row_inserts_total[5m])) / sum(rate(vm_rows_inserted_total[5m]))
 ```
 
 A heavy dashboard is a common cause and an easy one to confirm: check whether the
@@ -47,11 +51,12 @@ spike aligns with someone opening a board with a wide time range.
 ## Mitigation
 
 1. **Query-driven** → the expensive query is the fix, not more CPU. Look for
-   unbounded time ranges and high-cardinality `group by`.
+   unbounded time ranges and high-cardinality `sum by`.
 2. **Ingest-driven with high slow-insert ratio** → this is really a churn or
    memory problem; see [VMTooHighMemoryUsage](VMTooHighMemoryUsage.md).
-3. **Genuinely undersized** → raise the CPU allowance. Note the Kind node's cores
-   are shared.
+3. **Genuinely undersized** → raise the CPU limit in the resource in Git. The
+   operator replaces the pod. For vmagent that loses the queued samples, so wait
+   for an empty queue. The Kind node's cores are shared.
 
 ## Escalation
 

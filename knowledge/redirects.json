@@ -975,7 +975,8 @@
     },
     "docs/runbooks/services/PaymentReconciliationDiscrepancy.md": {
       "recovery": "mitigation",
-      "rule-out-the-window-first--missing_internal-is-usually-not-drift": "rule-out-the-window-first-missing_internal-is-usually-not-drift"
+      "rule-out-the-window-first--missing_internal-is-usually-not-drift": "check-missing_internal-before-you-call-it-drift",
+      "rule-out-the-window-first-missing_internal-is-usually-not-drift": "check-missing_internal-before-you-call-it-drift"
     },
     "docs/runbooks/services/PaymentReconciliationStale.md": {
       "recovery": "mitigation"
