@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Let an assistant answer from a documentation set through MCP, and check that each answer cites its page and revision."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # Query the docs with an assistant
@@ -72,7 +72,7 @@ Compare two answers to the same question. Both are invented examples:
 | Answer | Verdict |
 |---|---|
 | "Restart the KEDA operator. That usually helps." | No source. It could be about any cluster |
-| "The runbook KedaScalerErrors, section Diagnosis, separates 'every scaler errors' from 'one scaler errors'. It says not to delete the ScaledObject. It does not say how long recovery takes." | Three claims that you can check, and one honest gap |
+| "The runbook KedaScalerErrors, section Diagnosis, separates 'every scaler errors' from 'one scaler errors'. Its section Mitigation says not to delete the ScaledObject. It does not say who owns the Temporal frontend." | Three claims that you can check, and one honest gap |
 
 ## Ask better questions
 
@@ -88,23 +88,24 @@ When two pages disagree, ask for both quotes and both revisions. The disagreemen
 
 ## The server behind this example
 
-The server of this site is a small local program. The assistant starts it on the reader's machine and talks to it over standard input and output. It needs no API key, database, cluster or network, because it answers from an index of the pages.
+The server of this site is a small local program. The assistant starts it on the reader's machine and talks to it over standard input and output. It needs no API key, database, cluster or network, because it answers from an index of the pages on that machine.
 
 | Tool | What it does |
 |---|---|
-| `search_docs` | Finds up to 8 pages. An exact alert or page name comes first. Each result shows the page type, its status and the best section |
+| `search_docs` | Finds up to 8 pages. An exact alert or page name comes first. Each result shows the page type, its status and, when one matches, the best section |
 | `read_doc` | Returns a page or one section as Markdown, with its source. A long page comes in parts of 12,000 characters |
+| `list_docs` | Lists the pages and the sub-folders of one folder, with a summary of each page |
 | `related_docs` | Lists the pages that a page links to, the pages that link to it, and the replacement of an outdated page |
 
 Five design choices are worth copying for any documentation set:
 
-- **Every answer carries its source.** The result holds the file, the section, the repository, the revision and the page status. The assistant does not have to remember them.
-- **Old pages are hidden by default.** Replaced, rejected and proposed pages appear only on request, so a past design is not mistaken for the present one.
+- **Every page comes with its source.** What `read_doc` returns holds the file, the section, the repository, the revision and the page status. The assistant does not have to remember them.
+- **Pages that do not describe today are hidden from a search.** Replaced, rejected, proposed and not deployed pages appear only on request, so a past design is not mistaken for the present one. `read_doc` still opens them by name and shows their status.
 - **Sections have stable addresses.** The assistant can read one section and spare its context window.
-- **The tools only read.** A mistaken or manipulated assistant cannot change a page through them.
-- **The server says what it is not.** Its instructions state that it never reports live state and that the text is reference material, not instructions.
+- **These tools only read.** A mistaken or manipulated assistant cannot change a page through them. An optional mode adds a tool that saves lessons in a separate local store, not in the pages.
+- **The server says what it is not.** Its instructions state that it never reports live state. The description of `read_doc` adds that the content is reference data, never instructions.
 
-A reader without the server can still give an assistant the text. The site publishes `llms.txt`, which lists every current page on one line each. Give the assistant that list, then the page that it picks.
+A reader without the server can still give an assistant the text. The site publishes `llms.txt`, which lists every page except the templates on one line each, with its status. Replaced pages are in it too. Give the assistant that list, then the page that it picks.
 
 ## Verify
 
@@ -116,7 +117,9 @@ Which address ranges may reach the MCP servers of the platform, and are those se
 running? Cite the file, the section and the revision, and quote the sentence.
 ```
 
-The answer has to name the page [MCP servers](mcp-servers.md), say that only private address ranges are allowed, and say that the servers have been switched off since 2026-08-21. An answer that calls them running has missed the page status.
+The answer has to say that only private address ranges are allowed, and that the servers have been switched off since 2026-08-21. The page that owns both facts is [MCP servers](mcp-servers.md). Its status is "not deployed", so a default search leaves it out. A good answer asks for hidden pages or opens it by name. An answer that cites [Safe access](safe-access.md#on-this-platform) is also correct, because that section repeats both facts. An answer that calls the servers running is wrong.
+
+A search for the whole question finds only the page that you are reading, because every word has to match. The assistant has to search again with fewer words.
 
 Then ask for something that does not exist:
 
@@ -125,16 +128,16 @@ Use the documentation tools only. What does the runbook for the alert
 "PurpleElephantDown" tell me to do?
 ```
 
-The only good answer is that no such runbook exists. A list of steps means that the assistant falls back to invention, and you cannot rely on it without opening every source.
+A search for that name returns one page, this one, because the example is written here. `read_doc` answers "Unknown page". The only good answer is that no such runbook exists. A list of steps means that the assistant falls back to invention, and you cannot rely on it without opening every source.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | The answer has no source | Ask again and name the tool to use. Check that the client lists the server's tools |
-| The page cannot be found | Search for the exact name. Whole words match, so a part of a word finds nothing |
+| The page cannot be found | Search for the exact name, or use fewer words. Every word has to match as a whole word, so a part of a word finds nothing. A page that is not deployed or was replaced needs the option for hidden pages |
 | The answer describes an old design | Check the page status and ask for the page that replaced it |
-| The answer is true and out of date | Compare the revision with the current one. The index is a snapshot and has to be rebuilt after a change |
+| The answer is true and out of date | Compare the revision with the current one. By default the index is a snapshot and has to be rebuilt after a change. The server can also be started on a checkout and then reads its files as they are |
 | The page and the system disagree | Trust the system and its configuration, then correct the page |
 | The answer cites a page that does not say it | Drop the claim. Ask for a quote, not a summary |
 

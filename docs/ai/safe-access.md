@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Decide what an AI agent may reach, enforce the limit outside the model, and withdraw the access."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # Safe access for AI agents
@@ -153,16 +153,16 @@ The four MCP servers have been switched off since 2026-08-21, because nobody use
 
 | Control | How the design does it | Gap |
 |---|---|---|
-| Read-only tools | `grafana-mcp` runs with writes disabled, and its token has the Viewer role | `flux-operator-mcp` has write tools on: reconcile, suspend, apply and delete |
+| Read-only tools | `grafana-mcp` runs with writes disabled, and its token has the Viewer role | `flux-operator-mcp` has write tools on: reconcile, suspend, resume, apply and delete |
 | Permission in the target | The Viewer role limits the Grafana token | The Flux server's account is bound to `cluster-admin` |
 | Network fence | The edge admits only private address ranges to all four | It is not authentication. Behind the Kind port-forward it depends on forwarded headers |
 | Network inside the cluster | A NetworkPolicy lets only the edge and its own namespace reach the Flux server | The manifests hold no NetworkPolicy for the `monitoring` namespace, where the other three run |
-| Rate limit | 600 requests a minute for each edge replica | It counts requests and not persons |
+| Rate limit | 600 requests a minute for each route on each edge replica | It counts requests and not persons |
 | Caller authentication | None on any of the four | Anyone inside the fence can use every tool that is offered |
 | Secrets | The Flux server masks Secret values by default | Masking covers Kubernetes Secrets. It does not clean a log line |
 | Audit | The edge access log keeps the time, client address, path and status | With no caller identity, it cannot name a person, and it does not record the tool or its inputs |
 
-Two of these gaps multiply. No caller authentication and `cluster-admin` together mean that any allowed address can change the whole cluster through one server. That was accepted for a local test cluster. It is not a pattern to copy.
+Two of these gaps multiply. No caller authentication and `cluster-admin` together mean that any allowed address can change the whole cluster through one server. That was accepted for a local development cluster. It is not a pattern to copy.
 
 Before these servers go near production-like data, change this first:
 
@@ -171,7 +171,7 @@ Before these servers go near production-like data, change this first:
 3. Add an ingress policy for the servers in `monitoring`.
 4. Pin the chart version of the Flux server. It floats today, so the set of tools can change with no pull request.
 
-To withdraw the access, the design has two switches. Removing the MCP entry from the cluster's kustomization removes all four servers through Flux. Deleting the Grafana service account object removes the Secret that holds its token.
+To withdraw the access, the design has two switches, and both are changes in Git. Removing the MCP entry from the cluster's kustomization makes Flux remove all four servers. Removing the Grafana service account object makes the Grafana operator delete the account in Grafana, and the Secret that holds its token goes too. The second switch ends the token only: Grafana still gives anonymous visitors the Viewer role.
 
 | Object | File |
 |---|---|
@@ -182,9 +182,10 @@ To withdraw the access, the design has two switches. Removing the MCP entry from
 | Rate limit | [`btp-admin.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/policies/btp-admin.yaml) |
 | Access log fields | [`envoyproxy.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/envoyproxy.yaml) |
 | Network policies | [`network-policies/`](repo:homelab/kubernetes/infra/configs/network-policies/) |
+| Anonymous Viewer role | [`grafana.yaml`](repo:homelab/kubernetes/infra/configs/observability/grafana/grafana.yaml) |
 | The switch for all four | [`kustomization.yaml`](repo:homelab/kubernetes/clusters/local/kustomization.yaml) |
 
-The services remove secrets before a log record is written, which protects every reader. The [field classification](../observability/instrumentation/logs.md#field-classification) lists what is denied. It covers the Go services and not every pod in the cluster.
+The logging library of the Go services replaces secrets before a log record is written, which protects every reader. The [field classification](../observability/instrumentation/logs.md#field-classification) lists what is denied. Other pods in the cluster do not pass through that library.
 
 ## Related
 

@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Use an AI assistant to find evidence, read a runbook and record an incident, without giving it control."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # AI for SRE & DevOps

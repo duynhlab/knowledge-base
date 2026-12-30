@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explain what a TLS connection proves, follow a certificate to its trust anchor and find why a handshake fails."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # TLS and certificates
@@ -96,6 +96,7 @@ Database clients make the difference visible, because PostgreSQL names each leve
 | `sslmode` | Encrypted | Chain checked | Host name checked |
 |---|---|---|---|
 | `disable` | No | No | No |
+| `allow` | Only if the server insists | No | No |
 | `prefer`, the `libpq` default | If the server offers it | No | No |
 | `require` | Yes | No | No |
 | `verify-ca` | Yes | Yes | No |
@@ -127,7 +128,7 @@ Routing by path, checking a JWT and limiting requests all need termination, beca
 
 ## Expiry, renewal and reload
 
-A certificate has an end date, and the failure at that date is total: every verifying client refuses at the same moment. Automation has three steps, and each can fail alone:
+A certificate has an end date, and the failure at that date is total: from that moment every verifying client refuses a new connection. Automation has three steps, and each can fail alone:
 
 ```mermaid
 flowchart LR
@@ -150,13 +151,15 @@ These commands only read. Replace the names with your own. `ca.crt` is the CA ce
 
 | Symptom | Likely cause | Command |
 |---|---|---|
-| `certificate verify failed`, or `curl` exit code 60 | The client does not have the CA, or the server sent an incomplete chain | `openssl s_client -connect HOST:443 -servername HOST -showcerts </dev/null` |
+| `unable to get local issuer certificate` | The client does not have the CA, or the server sent an incomplete chain. Look for the intermediate in the output | `openssl s_client -connect HOST:443 -servername HOST -showcerts </dev/null` |
 | Works with one CA file and not with another | A wrong or old trust anchor | `curl -v --cacert ca.crt https://HOST/` |
-| Host name mismatch | The dialled name is not in the SAN | `openssl s_client -connect HOST:443 -servername HOST </dev/null \| openssl x509 -noout -ext subjectAltName` |
+| `hostname mismatch`, or `no alternative certificate subject name matches` in `curl` | The dialled name is not in the SAN | `openssl s_client -connect HOST:443 -servername HOST </dev/null \| openssl x509 -noout -ext subjectAltName` |
 | `certificate has expired` | Renewal, delivery or reload failed | `openssl s_client -connect HOST:443 -servername HOST </dev/null \| openssl x509 -noout -issuer -dates` |
 | The wrong certificate comes back | The host name was missing or did not match a listener | Repeat the command with another `-servername` and compare |
 | One replica of several fails | One address still serves an old certificate | `curl -v --resolve HOST:443:ADDRESS https://HOST/` |
-| A database refuses or fails the check | PostgreSQL switches to TLS inside its own protocol | `openssl s_client -starttls postgres -connect HOST:5432 </dev/null` |
+| `openssl s_client` gets no certificate from PostgreSQL | PostgreSQL normally switches to TLS inside its own protocol, so the client has to ask for it | `openssl s_client -starttls postgres -connect HOST:5432 </dev/null` |
+
+`certificate verify failed` and `curl` exit code 60 do not name the cause. An unknown CA, a wrong host name and an expired certificate all give them, so read the rest of the message.
 
 By default `openssl s_client` continues after a failed verification. Add options that make it act like a strict client:
 
@@ -166,6 +169,8 @@ openssl s_client -connect "$HOST:443" -servername "$HOST" \
 ```
 
 The certificate list from `-showcerts` is what the server sent. It is not a verified chain.
+
+**Note:** macOS ships different tools under the same names. Its `/usr/bin/openssl` is LibreSSL, and version 3.3.6 has no `-verify_hostname`, no `-ext` and no `-starttls postgres`. Install OpenSSL 3 for these commands. The `curl` of macOS can accept a certificate that the system trusts even when `--cacert` names another CA, so a success there does not prove that your CA file is right.
 
 ## On this platform
 
@@ -181,16 +186,16 @@ Behind the edge the picture is mixed:
 | Keycloak, the OpenBAO database engine and pgroles to PostgreSQL | TLS without verification |
 | Temporal to PostgreSQL | Plain |
 
-The database path shows both halves of the lesson. The [connection poolers](../databases/postgresql/poolers.md#tls) end the client's TLS session and open a second verified one to the primary, which is re-encryption. The three clients in the fourth row are encrypted, and they would not notice a false server. There is no mTLS between services. It is part of the target in [RFC-0020](../decisions/rfc/RFC-0020/README.md).
+The database path shows both halves of the lesson. The [connection poolers](../databases/postgresql/poolers.md#tls) end the client's TLS session and open a second verified one to PostgreSQL, which is re-encryption. Keycloak, the OpenBAO database engine and pgroles are encrypted, and they would not notice a false server. There is no mTLS between services. It is part of the target in [RFC-0020](../decisions/rfc/RFC-0020/README.md).
 
-Reload has two answers here. PgDog gets a signal from a sidecar when its certificate file changes. The edge receives the new certificate from its controller. Because that push can stall, one alert reads the end date of the certificate that Envoy is serving, and others read the `Certificate` objects.
+Reload has a different answer for each server. PgDog gets a signal from a sidecar when its certificate file changes. CloudNativePG reloads the certificate of the PostgreSQL servers without a restart. The edge receives the new certificate from its controller. Because that push can stall, two alerts read the days left on the certificate that Envoy is serving, and others read the `Certificate` objects.
 
 | Object | File |
 |---|---|
 | Edge certificate, 90 days, renewed 15 days ahead | [`certificate.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/certificate.yaml) |
 | Edge listeners and the redirect | [`gateway.yaml`](repo:homelab/kubernetes/infra/configs/envoy-gateway/gateway.yaml) |
 | Issuers, with the private CA | [`clusterissuers.yaml`](repo:homelab/kubernetes/infra/configs/cert-manager/clusterissuers.yaml) |
-| Check that each database hop verifies its server | [`db-tls-check.sh`](repo:homelab/scripts/db-tls-check.sh) |
+| Check that the pooled and direct service hops verify the database server | [`db-tls-check.sh`](repo:homelab/scripts/db-tls-check.sh) |
 | Alerts on the served certificate | [`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml) |
 | Alerts on the `Certificate` objects | [`cert-manager-alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/gitops/cert-manager-alerts.yaml) |
 
@@ -210,8 +215,9 @@ Reload has two answers here. PgDog gets a signal from a sidecar when its certifi
 - [RFC 5280](https://www.rfc-editor.org/rfc/rfc5280): certificates and path validation.
 - [RFC 9525](https://www.rfc-editor.org/rfc/rfc9525): service identity in TLS.
 - [PostgreSQL SSL support](https://www.postgresql.org/docs/current/libpq-ssl.html): the `sslmode` levels.
-- [Gateway API TLS](https://gateway-api.sigs.k8s.io/guides/tls/): listener modes and `BackendTLSPolicy`.
+- [Gateway API TLS](https://gateway-api.sigs.k8s.io/guides/user-guides/tls/): listener modes and `BackendTLSPolicy`.
 - [cert-manager Certificate](https://cert-manager.io/docs/usage/certificate/): renewal.
-- [Kubernetes Secrets](https://kubernetes.io/docs/concepts/configuration/secret/): how a mounted Secret is updated.
+- [Kubernetes Secrets](https://kubernetes.io/docs/concepts/configuration/secret/): how a mounted Secret is updated, and the `subPath` exception.
+- [Kubernetes Secret credentials](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/): why an environment variable needs a restart.
 - [openssl s_client](https://docs.openssl.org/master/man1/openssl-s_client/) and [openssl x509](https://docs.openssl.org/master/man1/openssl-x509/).
 - [curl manual](https://curl.se/docs/manpage.html): `--cacert`, `--resolve` and exit codes.

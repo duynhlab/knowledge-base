@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Explain what a model, an agent, a tool call and MCP are, and judge what an assistant can know about a live system."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # AI assistant fundamentals
@@ -26,7 +26,7 @@ Most disappointments with assistants, and most of the danger, come from mixing u
 | **Tool call** | A request from the model to run one tool with given inputs | The completed form |
 | **Agent** | A loop around a model: ask, run the tools it asks for, give back the results, repeat | The colleague together with somebody who runs the forms |
 
-The model itself runs nothing. It produces a structured request, and an ordinary program decides whether to run it. Every safety control sits in that program or behind it, because that is where the action happens.
+The model itself runs nothing. It produces a structured request, and an ordinary program decides whether to run it. A control that has to hold sits in that program or behind it, because that is where the action happens.
 
 ### The loop
 
@@ -59,11 +59,11 @@ The result of the query and the sentence about it are two different things. The 
 | A retrieved document | A runbook | What somebody wrote, at one revision. It is not a measurement |
 | A tool result | A metric query that ran now | An observation, for that query and that time range |
 
-Only the last row says anything about the present state of a system.
+Only a tool result, or a fresh result that you paste, says anything about the present state of a system.
 
 ## The context window is a limit
 
-The context window has a fixed size, and everything competes for it. Ten thousand log lines push out the question. A long conversation has the same effect. More text is also not automatically better: accuracy and recall can drop as the window fills.
+The context window has a fixed size, and everything competes for it. Ten thousand log lines can crowd out the question. A long conversation has the same effect. More text is also not automatically better: accuracy and recall can drop as the window fills.
 
 Three habits follow:
 
@@ -109,7 +109,7 @@ A server can offer three things. **Tools** are functions that the model can call
 
 The messages are the same JSON-RPC messages on both.
 
-The revision of the specification dated 2026-07-28 made the protocol stateless. Each request carries its own protocol version and capabilities, and the opening handshake of earlier revisions is gone. When a client and a server do not understand each other, compare the revisions that they support first.
+The revision of the specification dated 2026-07-28 made the protocol stateless. Each request carries its own protocol version and the client's capabilities, and the opening handshake of earlier revisions is gone. When a client and a server do not understand each other, compare the revisions that they support first.
 
 ### What the protocol does not do
 
@@ -156,7 +156,7 @@ Two kinds of MCP server show the difference between reading documents and observ
 | `grafana-mcp` | Dashboards, data sources and alert rules | Switched off since 2026-08-21 |
 | `flux-operator-mcp` | Flux and Kubernetes state, with tools that also change it | Switched off since 2026-08-21 |
 
-While the last four are off, no assistant can observe the cluster through MCP. It sees only what a person pastes. [MCP servers](mcp-servers.md) explains why they are off and how to switch them on.
+While the last four are off, no assistant can observe the cluster through them. Without another tool, such as a shell with cluster access, it sees only what a person pastes. [MCP servers](mcp-servers.md) explains why they are off and how to switch them on.
 
 | Object | File |
 |---|---|

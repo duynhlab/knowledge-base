@@ -162,6 +162,25 @@ test('Navigation gives every shelf its topics and every page one place', () => {
     .filter((file) => !hubs.includes(file))
   assert.deepEqual(unlisted, [])
 })
+// Follow an old address through the rules, the way Cloudflare applies them.
+const rules = () =>
+  new Map(
+    fs
+      .readFileSync('dist/client/_redirects', 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => line.split(' ').slice(0, 2)),
+  )
+function land(hops, url) {
+  for (let step = 0; step < 4; step++) {
+    const to =
+      hops.get(url) ??
+      (url.startsWith('/guides/') ? url.replace('/guides/', '/docs/') : undefined)
+    if (!to) return url
+    url = to
+  }
+  throw Error('Redirect loop at ' + url)
+}
 test('A page outside every topic stops the build, and an old address moves on', () => {
   assert.throws(() => place('docs/nowhere/page.md'), /No topic/)
   assert.deepEqual(place('docs/runbooks/keda/KedaScaledObjectErrors.md'), {
@@ -186,14 +205,18 @@ test('A page outside every topic stops the build, and an old address moves on', 
     '/docs/postgresql/poolers/',
     '/guides/databases/poolers/',
   ])
-    assert.ok(
-      hops.includes(from + ' /docs/databases/postgresql/poolers/ 301\n'),
-    )
+    assert.equal(land(rules(), from), '/docs/databases/postgresql/poolers/')
   assert.ok(!/^\/docs\/databases\/ /m.test(hops))
-  assert.ok(
-    hops.includes(
-      '/guides/observability/runbooks/keda/KedaScaledObjectErrors/ /docs/runbooks/keda/KedaScaledObjectErrors/ 301\n',
+  assert.equal(
+    land(
+      rules(),
+      '/guides/observability/runbooks/keda/KedaScaledObjectErrors/',
     ),
+    '/docs/runbooks/keda/KedaScaledObjectErrors/',
+  )
+  assert.equal(
+    land(rules(), '/guides/databases/'),
+    '/docs/databases/postgresql/',
   )
   assert.ok(hops.includes('/guides/* /docs/:splat 301\n'))
   for (const line of hops.trim().split('\n')) {
@@ -806,20 +829,14 @@ test('Learning paths stay separate from lab fixtures and operations', () => {
     assert.ok(!fs.readFileSync('.generated/' + f, 'utf8').includes(removed), f)
   assert.ok(!fs.existsSync('dist/client/raw/' + removed))
   assert.ok(!fs.existsSync('dist/client/docs/platform/seed-data/index.html'))
-  const hops = fs.readFileSync('dist/client/_redirects', 'utf8')
   for (const from of [
     '/docs/platform/seed-data/',
     '/guides/platform/seed-data/',
     '/raw/' + removed,
   ])
     assert.ok(
-      hops
-        .split('\n')
-        .some(
-          (line) =>
-            line.startsWith(from + ' ') &&
-            line.endsWith('/local-stack/docs/e2e-seed-data.md 301'),
-        ),
+      land(rules(), from).endsWith('/local-stack/docs/e2e-seed-data.md'),
+      from,
     )
 })
 
@@ -928,26 +945,24 @@ test('A module links a page that another module owns, after its chapters', () =>
 test('Reliability is part of Observability and its old addresses move on', () => {
   const topics = json('.generated/navigation.json')[0].topics
   assert.ok(!topics.some((t) => t.key === 'reliability'))
-  const hops = fs.readFileSync('dist/client/_redirects', 'utf8').split('\n')
   for (const [from, to] of [
     ['/docs/reliability/', '/docs/observability/'],
     ['/docs/reliability/slo/', '/docs/observability/slo/'],
     ['/guides/reliability/slo/', '/docs/observability/slo/'],
     ['/docs/reliability/k6/', '/docs/ci-cd/k6/'],
   ])
-    assert.ok(hops.includes(from + ' ' + to + ' 301'), from)
+    assert.equal(land(rules(), from), to)
 })
 
 test('A page that left the site sends its old addresses to homelab', () => {
-  const hops = fs.readFileSync('dist/client/_redirects', 'utf8').split('\n')
   const to =
-    'https://github.com/duynhlab/homelab/blob/main/docs/operations/kind-e2e-audit.md 301'
+    'https://github.com/duynhlab/homelab/blob/main/docs/operations/kind-e2e-audit.md'
   for (const from of [
     '/docs/reliability/kind-e2e-audit/',
     '/guides/reliability/kind-e2e-audit/',
     '/docs/platform/kind-e2e-audit/',
   ])
-    assert.ok(hops.includes(from + ' ' + to), from)
+    assert.equal(land(rules(), from), to)
 })
 
 test('Module overviews open with a question and follow the menu order', () => {
