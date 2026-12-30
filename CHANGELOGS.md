@@ -4,6 +4,8 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- Old `/guides/` addresses reach their page through the general rule, so `_redirects` holds a third fewer rules. The build stops when the file passes the 2,000 static rules that Cloudflare reads.
+- The seven new Security and AI pages are checked against the platform and their sources.
 - The site holds the techniques only. Audits, the Kind gate, the k6 commands, the telemetry checklist, work tracking and the open questions moved to homelab (`docs/operations/`, `docs/audits/`). Their old addresses redirect there, and the page type `audit` is gone.
 - The menu has no "For contributors" block. The writing conventions and the templates are linked from the start page of the docs.
 - The Security module has two new chapters, OAuth 2.0 and OIDC, and TLS and certificates. Its chapters are named after the technology.

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Trace a sign-in from the authorization server to the checks that decide whether an API accepts the token."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # OAuth 2.0 and OpenID Connect
@@ -90,7 +90,7 @@ When such a job is denied, look at the permissions of the client. The roles of t
 
 OAuth does not define the format of an access token. Many servers use a **JSON Web Token** (JWT): a header, a set of claims and a signature. The signature proves that nobody changed the claims. It does not hide them. Anyone who holds a signed JWT can decode and read it, so treat a pasted token as a leaked credential.
 
-A refresh token normally lives longer than an access token, so its theft costs more. For public clients RFC 9700 requires one of two protections. The server can bind the token to its sender, or it can rotate the token on every use. With rotation, a second use of an old refresh token shows that somebody copied it.
+A refresh token normally lives longer than an access token, so its theft costs more. For public clients RFC 9700 requires one of two protections. The server can bind the token to its sender, or it can rotate the token on every use. With rotation, a second use of an old refresh token is a sign that somebody copied it.
 
 ## How an API validates a JWT
 
@@ -138,7 +138,7 @@ An issuer replaces its signing key from time to time. OpenID Connect describes h
 
 Keycloak uses the same idea. One key pair is active and signs. Older key pairs can stay **passive**: they verify and no longer sign.
 
-Two mistakes break this. Removing the old key too early rejects tokens that are still valid. Pinning one key in the configuration of a verifier makes every rotation an outage. If the private key has leaked, remove it at once and accept that users sign in again.
+Two mistakes break this. Removing the old key too early rejects tokens that are still valid. Pinning one key in the configuration of a verifier makes every rotation an outage. If the private key has leaked, create a new pair and remove the leaked one at once. Every token that the old key signed then stops working, and clients have to get new ones.
 
 ## Common mistakes
 
@@ -152,7 +152,7 @@ Two mistakes break this. Removing the old key too early rejects tokens that are 
 
 ## On this platform
 
-Keycloak is the only issuer. It holds two realms, and each realm is a separate issuer with its own keys. `duynhlab` is for customers and `duynhlab-staff` is for staff. A customer token on a staff route therefore fails the issuer check before any role is read.
+Keycloak is the only issuer. Two realms serve the platform, and each realm is a separate issuer with its own keys. The built-in `master` realm is only for Keycloak administration. `duynhlab` is for customers and `duynhlab-staff` is for staff. The edge therefore refuses a customer token on a staff route because of its issuer, before any role is read.
 
 | Kind of client | Clients | Flow |
 |---|---|---|
@@ -161,12 +161,12 @@ Keycloak is the only issuer. It holds two realms, and each realm is a separate i
 
 The implicit flow and the password grant are off for these clients. Service accounts are also off, so no job uses client credentials today. Calls between services carry no OAuth token and rely on network policy.
 
-A token is checked twice:
+On a route that needs a sign-in, a token is checked twice. Public routes have no check at the edge.
 
 | Layer | Checks | Leaves out |
 |---|---|---|
 | Envoy Gateway at the edge | Signature, issuer and expiry, with the JWKS of the realm | The audience, on purpose |
-| The service itself | Signature, issuer, expiry and the audience `duynhlab-platform`, then the role | Nothing on this list |
+| The service itself | Signature, issuer, expiry and the audience `duynhlab-platform`, then the role on staff routes | Nothing on this list |
 
 The edge is a coarse filter and the service decides. A request that passes the edge can still get a `401` from the service. The audience is stamped into the access token and not into the ID token, so an ID token passes the edge and fails in the service.
 
@@ -183,7 +183,7 @@ Each service needs two addresses for one realm. The issuer is the public address
 | Item | Limit |
 |---|---|
 | Access token lifetime | 15 minutes on both realms |
-| Withdrawal of one access token | Not possible per request. A stolen token works until it expires |
+| Withdrawal of one access token | Not possible. The edge and the services check tokens locally and do not ask Keycloak, so a stolen token works until it expires |
 | Refresh token reuse | None. Each refresh token works once |
 | Audience check at the edge | None |
 
@@ -200,10 +200,11 @@ Each service needs two addresses for one realm. The issuer is the public address
 
 - [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749): roles, client types and grants of OAuth 2.0.
 - [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636): PKCE.
+- [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750): bearer tokens, and when to answer `401` or `403`.
 - [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519): JSON Web Token.
 - [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068): validation of JWT access tokens.
 - [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700): current security practice for OAuth 2.0.
 - [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html): the ID token and signing key rotation.
-- [Keycloak server administration](https://www.keycloak.org/docs/latest/server_admin/): active and passive realm keys.
+- [Keycloak server administration](https://www.keycloak.org/docs/latest/server_admin/): active, passive and compromised realm keys.
 - [Envoy Gateway JWT authentication](https://gateway.envoyproxy.io/docs/tasks/security/jwt-authentication/).
 - [OWASP HTML5 security cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html): browser storage.

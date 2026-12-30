@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Use an assistant during an incident to gather and check evidence, while a person keeps the commands and the decisions."
-verified: ""
+verified: "2026-12-30 homelab@875ee8b0"
 ---
 
 # Investigate an incident with an assistant
@@ -13,7 +13,7 @@ This page shows how an on-call engineer uses an assistant from the first alert t
 - You have the alert: its name, its labels and its start time.
 - You can open Grafana and read the cluster yourself. The assistant does not replace that access.
 - You know which data you may send to the assistant. If you are not sure, paste no logs.
-- You know what the assistant can reach. The four MCP servers of the platform have been switched off since 2026-08-21, so today it sees the cluster only through what you paste.
+- You know what the assistant can reach. The four MCP servers of the platform have been switched off since 2026-08-21, so today they show it nothing. Unless it has another tool, such as a shell with cluster access, it sees only what you paste.
 - One person leads the incident. If several people work on it, one of them runs the changes and the others do not.
 
 ## Steps
@@ -94,7 +94,7 @@ simpler query that proves the metric or the stream has data. Do not use a name t
 is not in my list. Ask me for it instead.
 ```
 
-The list of names is the important part. Most wrong queries fail on a metric or a label that does not exist. On this platform there is a second trap: application records carry `severity_text` in capitals, and other pods carry `level`. The [LogsQL guide](../observability/logging/logsql-guide.md#know-your-streams) explains the two paths. VictoriaLogs uses LogsQL, and Loki uses LogQL. Name the store, because the two are easy to mix up.
+The list of names is the important part. Most wrong queries fail on a metric or a label that does not exist. On this platform there is a second trap: application records carry `severity_text` in capitals, and other pods carry `level`, if their log line is JSON with that field. The [LogsQL guide](../observability/logging/logsql-guide.md#know-your-streams) explains the two paths. VictoriaLogs uses LogsQL, and Loki uses LogQL. Name the store, because the two are easy to mix up.
 
 ### Draft a postmortem
 
@@ -119,13 +119,13 @@ The draft saves typing. The thinking stays with the people who were there: they 
 
 ## Worked example with a scaler alert
 
-An on-call engineer receives `KedaScalerErrors` for a worker in the `order` namespace. The alert, the queries and the causes below come from the platform's [runbook](../runbooks/keda/KedaScalerErrors.md). The dialogue is invented, to show the method. It is not a record of an incident.
+An on-call engineer receives `KedaScalerErrors` for a worker in the `order` namespace. The alert, its query and the causes below come from the platform's [runbook](../runbooks/keda/KedaScalerErrors.md). The backlog query comes from the runbook for [TemporalTaskQueueBacklogGrowing](../runbooks/temporal/TemporalTaskQueueBacklogGrowing.md). The dialogue is invented, to show the method. It is not a record of an incident.
 
 ### Know what the alert says
 
-KEDA sizes the Temporal workers from the backlog of a task queue. The alert fires when KEDA has failed to read that backlog for five minutes. The worker then keeps its last number of replicas.
+KEDA sizes the Temporal workers from the backlog of a task queue. The alert fires when reads of that backlog have kept failing for five minutes. It does not mean that every read failed. While the reads fail, that worker version keeps its last number of replicas.
 
-A careless summary would be "the order queue is growing". The alert does not say that. It says that KEDA cannot see the queue. Growth is a separate question with a separate metric.
+A careless summary would be "the order queue is growing". The alert does not say that. It says that KEDA has trouble reading the queue. Growth is a separate question with a separate metric.
 
 ### Ask for tests
 
@@ -135,7 +135,7 @@ The engineer sends the triage prompt with the labels and the runbook. A useful a
 |---|---|---|
 | The Temporal frontend cannot be reached | Does every scaler fail, or only one? | Only one scaler fails |
 | One worker version is unknown to the server | Read the condition text on that `ScaledObject` | The text names another error |
-| The trigger metadata is wrong | Read the metadata of the trigger | Name, build id and namespace are all filled in |
+| The trigger metadata is wrong | Read the metadata of the trigger | Name, build id and namespace are all filled in, and the build id belongs to that version |
 | The frontend refuses calls because of a rate limit | Look for "resource exhausted" in the operator log | The text is absent |
 
 The first check separates one group from the rest, so it goes first.
@@ -154,10 +154,10 @@ A second query answers the question about growth. It reads the server's own coun
 sum by (taskqueue, task_type, worker_version) (approximate_backlog_count{job=~".*temporal.*"})
 ```
 
-A third one reads the operator's log in VictoriaLogs:
+A third one reads the newest matching lines of the operator's log in VictoriaLogs. `i()` ignores upper and lower case:
 
 ```logsql
-_stream:{namespace="keda"} _time:30m (temporal OR error) | limit 50
+_stream:{namespace="keda"} _time:30m (i(temporal*) OR i(error)) | first 50 by (_time desc)
 ```
 
 The last check reads the object that failed. Set `SO` to the `scaledObject` label of the alert. The command changes nothing:
@@ -235,6 +235,7 @@ For the example, this command runs the alert expression without its threshold. I
 
 ```bash
 kubectl -n monitoring port-forward svc/vmsingle-victoria-metrics 8428:8428 &
+sleep 2
 curl -s http://localhost:8428/api/v1/query \
   --data-urlencode 'query=sum by (scaledObject) (rate(keda_scaler_detail_errors_total[5m]))'
 ```

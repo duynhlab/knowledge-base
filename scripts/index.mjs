@@ -480,31 +480,34 @@ fs.writeFileSync(
 const fixtures = 'main/local-stack/docs/e2e-seed-data.md'
 const fixturePage = 'https://github.com/duynhlab/homelab/blob/' + fixtures
 const hops = [
-  '/guides/platform/seed-data/ ' + fixturePage + ' 301',
   '/docs/platform/seed-data/ ' + fixturePage + ' 301',
   '/raw/docs/platform/seed-data.md https://raw.githubusercontent.com/duynhlab/homelab/' + fixtures + ' 301',
 ]
 for (const [from, to] of Object.entries(moved.pages)) {
   // A page that left the site sends its old addresses to the file that has it.
   if (/^https:/.test(to)) {
-    const was = route(from)
-    hops.push(was.replace('/docs/', '/guides/') + ' ' + to + ' 301')
-    hops.push(was + ' ' + to + ' 301')
-    hops.push('/raw/' + from + ' ' + to + ' 301')
+    const raw = to
+      .replace('https://github.com/', 'https://raw.githubusercontent.com/')
+      .replace('/blob/', '/')
+    hops.push(route(from) + ' ' + to + ' 301')
+    hops.push('/raw/' + from + ' ' + raw + ' 301')
     continue
   }
   if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
-  // An old path was an address under /guides/, and some under /docs/ too.
-  // A path that names a page again (docs/databases/README.md) keeps only
-  // its /guides/ address.
+  // An old /guides/ address reaches the rule of its /docs/ twin through the
+  // last rule. A path that names a page again (docs/databases/README.md) has
+  // no such twin, so it needs its own rule.
   const was = route(from)
-  hops.push(was.replace('/docs/', '/guides/') + ' ' + routes.get(to) + ' 301')
-  if (!routes.has(from)) {
+  if (routes.has(from))
+    hops.push(was.replace('/docs/', '/guides/') + ' ' + routes.get(to) + ' 301')
+  else {
     hops.push(was + ' ' + routes.get(to) + ' 301')
     hops.push('/raw/' + from + ' /raw/' + to + ' 301')
   }
 }
-// Every other page kept its path when the prefix changed.
+// Cloudflare ignores static rules after the first 2,000.
+if (hops.length > 2000)
+  throw Error('Too many redirects for Cloudflare: ' + hops.length)
 hops.push('/guides/* /docs/:splat 301')
 if (hops.length)
   fs.writeFileSync(data + '/public/_redirects', hops.join('\n') + '\n')
