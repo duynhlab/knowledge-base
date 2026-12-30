@@ -3,9 +3,10 @@ type: runbook
 severity: critical
 category: observability
 source: "`.../prometheusrules/victoriametrics/health-alerts.yaml`"
-metrics: "`vm_missing_tsids_for_metric_id_total`"
+metrics: "`increase(vm_missing_tsids_for_metric_id_total[5m]) > 0`"
 status: active
-dashboard: "VictoriaMetrics → Health"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - single-node · VictoriaMetrics - vmagent · VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -19,8 +20,10 @@ a cache miss — that is
 means the index and the data disagree: the data references a series the index
 cannot describe.
 
-Upstream treats this as an index-integrity signal, which is why it is critical
-despite being rare.
+After an unclean shutdown (a crash, an OOM kill, a power loss) this is expected and
+stops without action. VictoriaMetrics deletes the broken metric ID and registers
+the series again at its next sample. Misses that continue without such an event
+point to a damaged index.
 
 ## Impact
 
@@ -32,8 +35,8 @@ looks wrong: a dashboard renders a line with a gap and no one is told.
 
 ```promql
 sum(rate(vm_missing_tsids_for_metric_id_total[5m]))
-sum(vm_rows{type="indexdb"})
-vm_cache_entries{type="storage/tsid"}
+sum(vm_rows{type=~"indexdb.*"})
+changes(process_start_time_seconds{job="vmsingle-victoria-metrics"}[1d])   # recent restarts
 ```
 
 ```bash
@@ -47,14 +50,15 @@ event are the usual precursors. Check whether
 
 ## Mitigation
 
-1. Read the logs first — VictoriaMetrics usually names the affected part.
-2. A restart lets it rebuild in-memory index structures and clears transient
-   cases.
+1. Read the logs first.
+2. If an unclean shutdown came before the alert, wait and confirm that the counter
+   stops. A restart does not repair the index on disk.
 3. Persistent misses point at on-disk index damage. That is a data-integrity
    conversation, not a restart: capture the logs before doing anything
    destructive.
 4. On this platform the store is **not replicated** (single `vmsingle`), so there
-   is no healthy copy to fail over to. Treat the data as precious.
+   is no healthy copy to fail over to. Do not delete the `VMSingle` resource:
+   `removePvcAfterDelete: true` deletes its volume.
 
 ## Escalation
 

@@ -4,7 +4,8 @@ severity: critical
 category: correctness
 manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_reconciler_repairs_total{action=\"breach\"}`"
-applies_to: "order **1.13.0+** (RFC-0021 P4 removed the product stock branch). On 1.12.x and earlier the resolver fell back to the process's `ORDER_STOCK_PARTICIPANT` and started the saga anyway — the pre-P4 notes below still apply there"
+applies_to: "order **1.13.0+** (RFC-0021 P4 removed the product stock branch)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # OrderReconcilerInvariantBreach
@@ -32,7 +33,7 @@ reason code:
 | `STOCK_RETURNED` | A **confirmed** order's stock went back (RELEASED/EXPIRED). The order stands with no stock behind it. Do **not** assume the customer was charged: in the stale-status variant a compensation refunded them and only `failOrder` failed to land. |
 | `RESERVATION_MISSING` | A **confirmed** inventory-path order has no reservation at all — the Reserve write was lost or the row was restored away. |
 | `FOREIGN_RESERVATION` | The reservation with this order's id is owned by a different order. Refuses to act; suspect an id-scheme violation. |
-| `UNKNOWN_RES_STATUS` | inventory-service returned a reservation status this order build does not know. The two services have drifted. |
+| `UNKNOWN_RES_STATUS` | inventory-service returned an unspecified reservation status, or one this order build does not know. The two services have drifted. |
 | `NON_TERMINAL_ORDER` | The candidate query and the repair logic disagree — a code bug, not a data problem. |
 
 ## Diagnosis
@@ -44,6 +45,7 @@ max(order_reconciler_backlog)
 
 ### SQL: the authoritative list
 ```sql
+-- database order, cluster product-db (namespace product)
 SELECT f.order_id, o.status, f.participant, f.reconcile_breach_code, o.updated_at, o.total
 FROM fulfillment_start_requests f JOIN orders o ON o.id = f.order_id
 WHERE f.reconcile_breach_code IS NOT NULL AND f.reconciled_at IS NULL
@@ -52,9 +54,11 @@ ORDER BY o.updated_at;
 The table, not the logs, is the durable record — the reason survives log retention.
 
 ### Cross-check each order
-```bash
-grpcurl -plaintext -d '{"reservation_id":"<order_id>"}' \
-  inventory.inventory.svc.cluster.local:9090 inventory.v1.InventoryService/GetReservation
+Read the reservation in database `inventory` on the same cluster. The services run with
+gRPC reflection off, so `grpcurl` cannot describe them.
+```sql
+SELECT id, external_reference, status, created_at, updated_at
+FROM inventory_reservations WHERE id = '<order_id>';
 ```
 Also open `order-fulfillment-<order_id>` in the Temporal UI: the reconciler only
 judges an order whose workflow is **closed**, so its history shows what the saga
@@ -63,11 +67,17 @@ actually did.
 ## Mitigation
 There is no automatic repair — that is what "breach" means. Per order, decide:
 1. `STOCK_CONSUMED` ⇒ the order did not happen, so the units should come back.
-   Correct with an inventory adjustment (movement ledger), not by editing balances.
+   Correct with `POST /inventory/v1/protected/adjustments` (staff token, positive
+   `delta`, a `reason`), once per order line. It writes the movement and the balance
+   together. Do not edit balances.
 2. `STOCK_RETURNED` ⇒ establish from payment whether the customer was charged
-   (`GetPayment`), then either refund or re-reserve and commit.
-3. `RESERVATION_MISSING` ⇒ the confirmed order has no stock behind it; reserve and
-   commit for it, or fail-and-refund the order.
+   (`SELECT id, status, amount_minor FROM payments WHERE order_id = <order_id>;` in
+   database `payment`). Then decide as in 3.
+3. `RESERVATION_MISSING` ⇒ the confirmed order has no stock behind it. To keep the
+   order, take the units out with a negative `delta` on the adjustments endpoint. To
+   drop it, the customer cancels the order, and the cancellation workflow voids or
+   refunds the payment. There is no staff command that reserves stock for an order or
+   fails a confirmed one.
 4. `FOREIGN_RESERVATION` / `UNKNOWN_RES_STATUS` / `NON_TERMINAL_ORDER` ⇒ code or
    contract bug. Do not hand-patch data; open an incident and fix forward.
 

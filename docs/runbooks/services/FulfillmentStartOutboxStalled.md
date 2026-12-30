@@ -4,6 +4,7 @@ severity: critical
 category: availability / correctness
 manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_fulfillment_start_outbox_oldest_age_seconds`"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # FulfillmentStartOutboxStalled
@@ -32,10 +33,12 @@ fail the order rather than start a saga against a stale token.
 ```promql
 max(order_fulfillment_start_outbox_oldest_age_seconds)
 max(order_fulfillment_start_outbox_pending)
-sum by (result) (rate(order_fulfillment_start_dispatch_total[5m]))
+# 30m, because the retry backoff grows to 10 minutes between attempts
+sum by (result) (increase(order_fulfillment_start_dispatch_total[30m]))
 ```
-`dispatch_total` with no series at all ⇒ the dispatcher is not running (worker down);
-`result="failed"` ⇒ it is running and failing.
+`dispatch_total` with no increase while a row is pending ⇒ the dispatcher is not running
+(worker down). `result="retry"` ⇒ it is running and its attempts fail.
+`result="failed"` ⇒ it gave up on a row, which is now FAILED and no longer counts here.
 
 ### SQL
 ```sql
@@ -49,7 +52,7 @@ a message — group by it.
 
 ### kubectl / logs
 ```bash
-kubectl logs -n order -l app.kubernetes.io/name=order-worker --tail=300 | grep -iE "outbox sweep|recovered a fulfillment start"
+kubectl logs -n order -l app.kubernetes.io/name=order-worker --tail=300 | grep -iE "dispatcher sweep failed|recovered a fulfillment start"
 kubectl -n temporal get pods
 ```
 
@@ -59,8 +62,11 @@ kubectl -n temporal get pods
    confirm it is not crash-looping.
 2. `attempts` climbing toward 20 ⇒ the row is heading for FAILED; see
    [FulfillmentStartOutboxFailed](FulfillmentStartOutboxFailed.md).
-3. `42703`-style SQL errors in `outbox sweep failed` ⇒ app ahead of its schema; run
-   the order migration Job (the `participant` column arrives in **000009**).
+3. `42703`-style SQL errors in `fulfillment start dispatcher sweep failed` ⇒ the worker is
+   ahead of its schema (the `participant` column arrives in **000009**). Migrations run in
+   the `migrate` init container of the order API, not in the worker. Bring
+   `kubernetes/apps/services/order.yaml` to the worker's version through Git, then read
+   `kubectl -n order logs deploy/order -c migrate`.
 4. Never mark rows DISPATCHED by hand to clear the alert — that row is the only
    durable record that the order still needs a saga.
 

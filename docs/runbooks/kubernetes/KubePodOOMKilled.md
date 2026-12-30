@@ -5,7 +5,8 @@ category: resources
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/kubernetes/pod-resources-alerts.yaml`"
 metrics: "`kube_pod_container_status_last_terminated_reason` (kube-state-metrics)"
 status: active
-dashboard: "Observability → Kubernetes cluster overview"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Kubernetes → Kubernetes Cluster Overview"
 local_stack: "not present — no Kubernetes in the compose stack"
 ---
 
@@ -17,10 +18,14 @@ The alert fires immediately (`for: 0m`) when the 15-minute `increase()` of
 the container’s OOMKilled last-termination series exceeds zero. Check whether
 the kernel killed the container at its memory limit and interrupted in-flight work.
 
+The series keeps the value 1 after the first kill. A second OOMKill of the same
+container does not increase it, so the alert can clear while the container still
+dies. Read the restart count before you close the incident.
+
 ## Impact
 
-A crash with possible data corruption: requests in flight were dropped, and
-anything the process had buffered but not flushed is gone. Repeated OOMKills
+A crash: requests in flight were dropped, and anything the process had buffered
+but not flushed is gone. Repeated OOMKills
 turn into [KubePodCrashLooping](KubePodCrashLooping.md) and take the service
 out entirely.
 
@@ -34,10 +39,14 @@ out entirely.
 
 ```bash
 # Check terminated container status
-kubectl describe pod -n $NAMESPACE $POD | grep -A5 "Last State"
+kubectl describe pod -n "$NAMESPACE" "$POD" | grep -A5 "Last State"
+
+# Did it die again? Restart count of each container
+kubectl get pod -n "$NAMESPACE" "$POD" \
+  -o jsonpath='{range .status.containerStatuses[*]}{.name}{" restarts="}{.restartCount}{" last="}{.lastState.terminated.reason}{"\n"}{end}'
 
 # Check previous container logs
-kubectl logs -n $NAMESPACE $POD -c $CONTAINER --previous --tail=200
+kubectl logs -n "$NAMESPACE" "$POD" -c "$CONTAINER" --previous --tail=200
 ```
 
 ### PromQL
@@ -56,15 +65,15 @@ container_memory_working_set_bytes{namespace="$NAMESPACE", pod=~"$POD.*"}
 
 ## Mitigation
 
-1. Increase memory limits.
+1. Increase the memory limit in git. Flux reverts a manual change.
 2. For Go services: set `GOMEMLIMIT` to ~90% of the memory limit to trigger GC
-   before OOM.
+   before OOM. No manifest sets it today.
 3. Investigate heap profiles in Pyroscope for memory leak detection.
 
 ## Escalation
 
-Page — this is the crash-plus-possible-data-corruption class, and a single
-OOMKill on a stateful workload (database, Temporal worker) warrants immediate
+Page — a single
+OOMKill on a stateful workload (database, Temporal history) warrants immediate
 eyes even if the pod restarted cleanly. A one-off kill on a stateless replica
 that recovered can be downgraded to a ticket after checking the trajectory.
 Do not just bump the limit and close: without a heap profile you are feeding a

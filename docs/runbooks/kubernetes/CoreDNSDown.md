@@ -5,7 +5,8 @@ category: availability
 source: "`.../prometheusrules/kubernetes/controlplane-alerts.yaml`"
 metrics: "`absent(up{job=\"kube-dns\"} == 1)` — 2 targets on this cluster"
 status: active
-dashboard: "Observability → Kubernetes cluster overview"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Kubernetes → Kubernetes Cluster Overview (no CoreDNS panel)"
 local_stack: "not present — no Kubernetes in the compose stack"
 ---
 
@@ -23,7 +24,7 @@ concluding DNS is down.
 Cluster DNS is the substrate everything else assumes. Without it, every
 service-to-service call by name fails: the Go services cannot reach each
 other, Flux cannot resolve the registry, the OTel Collector cannot reach its
-backends, and CNPG cannot resolve its own pooler.
+backends, and the services cannot resolve the database poolers.
 
 Already-established connections survive; anything that needs a fresh lookup does
 not. So the failure spreads gradually, which makes the wave of downstream alerts
@@ -34,9 +35,11 @@ arrive minutes after the cause.
 ```bash
 kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide
 kubectl logs -n kube-system -l k8s-app=kube-dns --tail=50
+kubectl get servicemonitor -n monitoring kube-dns
 
-# Does resolution actually work, independent of the scrape
-kubectl run dnstest-$RANDOM --rm -i --restart=Never --image=busybox:1.36 -- \
+# Does resolution actually work, independent of the scrape.
+# Creates a temporary Pod. Keep the namespace: Kyverno denies Pods in `default`.
+kubectl run "dnstest-$RANDOM" -n kube-system --rm -i --restart=Never --image=busybox:1.36 -- \
   nslookup kubernetes.default.svc.cluster.local
 ```
 
@@ -47,7 +50,7 @@ down". They need very different responses and this alert cannot tell them apart.
 
 ```promql
 absent(up{job="kube-dns"} == 1)
-count(up{job="kube-dns"})          # 2 when healthy
+count(up{job="kube-dns"} == 1)     # 2 when healthy
 sum(rate(coredns_dns_requests_total[5m]))
 ```
 
@@ -58,8 +61,12 @@ sum(rate(coredns_dns_requests_total[5m]))
 2. **Pods up, resolution works** → this is a monitoring failure. Fix the scrape,
    do not touch CoreDNS.
 3. **Pods up, resolution fails** → read the logs; a bad Corefile or an upstream
-   resolver failure will show there.
-4. On Kind, CoreDNS runs on the control-plane node — pressure there affects it.
+   resolver failure will show there. Flux owns the Corefile
+   (`kubernetes/infra/configs/envoy-gateway/coredns.yaml`, Kustomization
+   `envoy-gateway-config-local`). Fix it in git: Flux reverts a manual edit.
+4. On Kind, both replicas often run on the control-plane node, where kubeadm
+   first scheduled them. Read the `NODE` column. Pressure on that node affects
+   both.
 
 ## Escalation
 

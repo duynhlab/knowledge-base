@@ -5,7 +5,8 @@ category: availability
 source: "[`kyverno/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/kyverno/alerts.yaml)"
 metrics: "`up{job=~\"kyverno-.*-metrics|kyverno-svc-metrics\"}`, `kyverno_info` — from the chart's per-controller ServiceMonitors ([`kyverno/helmrelease.yaml`](repo:homelab/kubernetes/infra/controllers/kyverno/helmrelease.yaml))"
 status: active
-dashboard: "GitOps → Kyverno"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "GitOps → Kyverno Metrics"
 local_stack: "not present — no Kubernetes admission layer in the compose stack"
 ---
 
@@ -34,10 +35,14 @@ Depends on the controller:
 - **Admission** (`kyverno-svc-metrics`) is the serious one.
   `disallow-default-namespace` runs `validationActions: [Deny]` with
   `failurePolicy: Fail`, so a dead admission webhook does not merely stop
-  policing — the API server can **refuse** admission for covered resources.
-  `config.resourceFilters` and `excludeKyvernoNamespace` keep `kube-system`,
-  `flux-system`, `cert-manager` and `external-secrets-system` out of the
-  webhook, which is what stops this from wedging the platform outright.
+  policing — the API server **refuses** to create Pods.
+  Only `kube-system` and `kyverno` are outside the webhook, so Kyverno and the
+  control plane can restart. Every other namespace is affected, and that includes
+  `flux-system`, `cert-manager` and `external-secrets-system`. The
+  `config.resourceFilters` list does not help here: Kyverno applies it itself after
+  it receives the request, so it does nothing when Kyverno is dead. Running Pods
+  are not touched, but a Pod that is evicted or restarted by a rollout does not
+  come back.
 - **Background** — generating policies stop reconciling, so
   `default-deny-networkpolicy` will not seed NetworkPolicies into new
   namespaces. Silent until someone creates a namespace.
@@ -64,14 +69,12 @@ pods.
 
 ### Grafana
 
-- **GitOps → Kyverno** — the chart-provisioned board; the admission panels go
+- **GitOps → Kyverno Metrics** — the chart-provisioned board; the admission panels go
   flat rather than red when the controller is gone.
 
 ### kubectl / logs
 
 ```bash
-JOB="${JOB:?set JOB to the alert job label or the affected Kyverno scrape job if absent}"
-
 kubectl -n kyverno get pods
 kubectl -n kyverno get svc | grep metrics          # four -metrics Services, :8000
 kubectl -n kyverno get servicemonitor              # four, one per controller
@@ -80,9 +83,17 @@ kubectl get vmservicescrape -n kyverno             # the converted form VMAgent 
 # If the Services and ServiceMonitors exist but no series arrive, the scrape is
 # failing rather than missing:
 kubectl -n monitoring port-forward svc/vmagent-victoria-metrics 18429:8429 &
+sleep 2
 curl -s localhost:18429/api/v1/targets | jq '.data.activeTargets[]
   | select(.labels.job | test("kyverno")) | {job: .labels.job, health, lastError}'
+kill %1
 
+# Which webhooks refuse requests, and for which namespaces
+kubectl get validatingwebhookconfiguration -o json | jq '.items[]
+  | select(.metadata.name | test("kyverno")) | .webhooks[]
+  | {name, failurePolicy, namespaceSelector}'
+
+# For another controller use background-controller, cleanup-controller or reports-controller
 kubectl -n kyverno logs -l app.kubernetes.io/component=admission-controller --tail=100
 kubectl -n kyverno describe pod -l app.kubernetes.io/component=admission-controller | tail -30
 ```
@@ -90,7 +101,7 @@ kubectl -n kyverno describe pod -l app.kubernetes.io/component=admission-control
 ### VictoriaLogs / traces
 
 ```logsql
-_time:30m namespace:"kyverno" level:~"error|ERROR" | limit 50
+_time:30m {namespace="kyverno"} _msg:~"ERR|error" | limit 50
 ```
 
 ## Mitigation
@@ -102,11 +113,16 @@ _time:30m namespace:"kyverno" level:~"error|ERROR" | limit 50
    # Passes through the webhook, creates nothing
    kubectl run kyverno-probe --image=nginx:1.29-alpine -n product --dry-run=server
    ```
+   An error with `failed calling webhook` means that admission is refused.
 2. If a controller is `CrashLoopBackOff`, read why. During the 2026-08-21 disk
    incident the webhook was **healthy** and merely slow — the symptom was
    `context deadline exceeded` on the API server side, not a dead pod. Check
    node disk and `DiskPressure` before blaming Kyverno.
-3. Let Flux restore it: `flux reconcile kustomization controllers-local`.
+3. If a Deployment or Service of the chart was deleted, let
+   Flux install the release again:
+   `flux reconcile helmrelease kyverno -n kyverno --force`. This runs a Helm
+   upgrade. Reconciling only the Kustomization `controllers-local` does not do it,
+   because the HelmRelease object itself did not change.
 4. If the scrape is missing rather than the pod, check the values nesting —
    `serviceMonitor` belongs under each of the four controllers, never at the top
    level. This must not print `null`:
@@ -118,8 +134,8 @@ _time:30m namespace:"kyverno" level:~"error|ERROR" | limit 50
 **Do not** delete the `MutatingWebhookConfiguration` or
 `ValidatingWebhookConfiguration` to "unblock" an apply. The other runbooks say
 the same thing ([`KubeAPIServerHighLatency`](../kubernetes/KubeAPIServerHighLatency.md)):
-it removes the guardrail cluster-wide, Flux recreates it minutes later, and
-whatever landed in the gap is unpoliced.
+it removes the guardrail cluster-wide, Kyverno (not Flux) creates it again when it
+is back, and whatever landed in the gap is unpoliced.
 
 ## Escalation
 

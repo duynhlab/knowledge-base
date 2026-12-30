@@ -5,7 +5,8 @@ category: availability
 source: "`.../prometheusrules/kubernetes/controlplane-alerts.yaml`"
 metrics: "`absent(up{job=\"kubelet\"} == 1)` — 8 targets on this 4-node cluster"
 status: active
-dashboard: "Observability → Kubernetes cluster overview"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Kubernetes → Kubernetes Cluster Overview"
 local_stack: not present
 ---
 
@@ -19,15 +20,17 @@ this just as a dead kubelet would.
 Note the shape: this fires only when **all** kubelets are unscraped. A single
 node's kubelet dying does not trigger it — that surfaces as
 [KubeNodeNotReady](KubeNodeNotReady.md) instead. So this alert means something
-cluster-wide, most often the scrape configuration rather than eight
-simultaneously dead kubelets.
+cluster-wide, most often the scrape configuration rather than four
+simultaneously dead kubelets. Each kubelet has two targets: `/metrics` and
+`/metrics/cadvisor`.
 
 ## Impact
 
 If the kubelets are genuinely down, nothing on those nodes is being managed:
 no pod lifecycle, no probes, no restarts. If only the scrape is down, the cluster
-is fine and the **monitoring** is blind — including every node and pod metric,
-which silences a large fraction of the alert catalog.
+is fine and the **monitoring** is blind to `container_*` metrics (CPU, memory,
+network), so the throttling and memory alerts go silent. The `kube_*` metrics come
+from kube-state-metrics and still work.
 
 Distinguishing those two is the entire job here.
 
@@ -35,7 +38,7 @@ Distinguishing those two is the entire job here.
 
 ```bash
 kubectl get nodes -o wide
-kubectl get pods -A --field-selector spec.nodeName=<node> | head
+kubectl get pods -A --field-selector spec.nodeName=homelab-worker | head
 
 # If the nodes are Ready, the kubelets are alive and this is a scrape failure
 kubectl get vmnodescrape,servicemonitor -A | grep -i kubelet
@@ -49,13 +52,14 @@ scrape, not the kubelet.
 
 ```promql
 absent(up{job="kubelet"} == 1)
-count(up{job="kubelet"})            # 8 when healthy
+count(up{job="kubelet"} == 1)       # 8 when healthy
 ```
 
 ## Mitigation
 
 1. **Nodes Ready** → fix the scrape; vmagent runs `selectAllByDefault`, so check
-   the VMNodeScrape object and
+   the two VMNodeScrape objects in `monitoring` (`kubelet-cadvisor`,
+   `kubelet-volume-stats`) and
    [VMAgentScrapePoolHasNoTargets](../victoriametrics/VMAgentScrapePoolHasNoTargets.md).
 2. **Nodes NotReady** → this is a node or control-plane incident;
    [KubeNodeNotReady](KubeNodeNotReady.md) and

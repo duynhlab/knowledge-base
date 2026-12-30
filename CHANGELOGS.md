@@ -4,6 +4,7 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The 78 runbooks of critical alerts are checked against homelab `d83c9651`, the service sources and the upstream versions that the platform pins: 75 carry that `verified` value. The largest corrections: `DROP TABLE` in `otel` deletes the table on every replica, `VACUUM FREEZE` is wrong near transaction ID wraparound, a fenced instance is down and not only read-only, cancelling a stuck order again does nothing, and the vmagent queue is lost with its pod. No step was rehearsed on a cluster.
 - Old `/guides/` addresses reach their page through the general rule, so `_redirects` holds a third fewer rules. The build stops when the file passes the 2,000 static rules that Cloudflare reads.
 - The seven new Security and AI pages are checked against the platform and their sources.
 - The site holds the techniques only. Audits, the Kind gate, the k6 commands, the telemetry checklist, work tracking and the open questions moved to homelab (`docs/operations/`, `docs/audits/`). Their old addresses redirect there, and the page type `audit` is gone.

@@ -5,7 +5,8 @@ category: databases
 metric: "`cnpg_collector_up`"
 threshold: zero collector targets for 5 minutes
 source: "`prometheusrules/postgres/dr-cluster-offline.yaml`"
-dashboard: "Databases → PostgreSQL / CloudNativePG"
+dashboard: "Databases → CloudNativePG"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CNPGDRClusterOffline
@@ -21,7 +22,12 @@ the failure removes every series it would otherwise inspect.
 
 This differs from `CNPGClusterStandbyNotStreaming`. That alert sees a running
 standby whose WAL receiver stopped; this alert sees a DR cluster with no
-observable instances at all.
+observable instances at all. Neither alert reports a DR instance that runs but has
+stopped replaying: `CNPGClusterStandbyNotStreaming` excludes the designated
+primary, and that is the only instance of this cluster.
+
+A pod whose scrape fails gives the same result. Look at the pod before you treat
+the cluster as lost.
 
 Cluster: `product/product-db-replica`.
 
@@ -89,7 +95,7 @@ flux get kustomization databases-cnpg-dr-local -n flux-system
 - The designated primary remains in recovery from `product-db-primary`.
 - `cnpg_collector_up{cnpg_io_cluster="product-db-replica"}` has one series.
 - `databases-cnpg-dr-local` is `Ready=True`.
-- The alert is inactive after the five-minute window clears.
+- The alert is inactive. It clears at the next evaluation after the series returns.
 
 ## Escalation
 

@@ -4,6 +4,7 @@ severity: critical
 category: observability
 manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
 metrics: "`kube_pod_info` (absent)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # KubeStateMetricsAbsent
@@ -25,7 +26,7 @@ kubectl -n kube-system get pods -l app.kubernetes.io/name=kube-state-metrics
 kubectl -n kube-system logs deploy/kube-state-metrics --tail=20
 ```
 Then the scrape side: is vmagent still scraping the target
-(`VMAgentScrapePoolHasNoTargets`), and does the query
+(`VMAgentScrapePoolHasNoTargets`, which waits 30 minutes before it fires), and does the query
 `count(kube_pod_info)` return anything in VictoriaMetrics?
 
 ## Mitigation

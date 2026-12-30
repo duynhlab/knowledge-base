@@ -5,7 +5,8 @@ category: observability
 source: "`.../prometheusrules/victoriametrics/vmalert-alerts.yaml`"
 metrics: "`vmalert_remotewrite_dropped_rows_total`"
 status: active
-dashboard: "VictoriaMetrics → VMAlert"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -14,12 +15,13 @@ local_stack: present
 ## Meaning
 
 vmalert is **discarding the results of its own rules**. It writes recording-rule
-output and `ALERTS` series back to VictoriaMetrics; when that write fails past
-its buffer, the rows are dropped.
+output and `ALERTS` series back to VictoriaMetrics. The buffer is in memory only.
+Rows are dropped when a write still fails after 30 seconds of retries, or when the
+buffer is full.
 
-This cluster evaluates **525 recording rules**. Their output is what many alerts
-and dashboards read — dropping it does not merely lose a metric, it removes the
-input other rules depend on.
+The output of the recording rules is what many alerts and dashboards read.
+Dropping it does not merely lose a metric, it removes the input other rules
+depend on.
 
 ## Impact
 
@@ -37,7 +39,7 @@ Two losses, and the second is the dangerous one:
 ```promql
 sum(rate(vmalert_remotewrite_dropped_rows_total[5m]))
 sum(rate(vmalert_remotewrite_errors_total[5m]))
-vmalert_remotewrite_send_duration_seconds_count
+rate(vmalert_remotewrite_send_duration_seconds_total[5m])
 
 up{job=~".*vmsingle.*"}                     # the destination
 ```
@@ -55,9 +57,10 @@ the store.
 1. Restore the destination —
    [VMServiceDown](VMServiceDown.md),
    [VMSingleDiskRunsOutOfSpace](VMSingleDiskRunsOutOfSpace.md).
-2. Do not restart vmalert to clear it; the in-flight buffer goes with it.
+2. Do not restart vmalert to clear it. While the destination is down, the
+   in-memory buffer is lost with the process.
 3. After recovery, treat recorded series as suspect for the outage window. A
-   recording rule does not backfill.
+   recording rule does not backfill on its own.
 
 ## Escalation
 

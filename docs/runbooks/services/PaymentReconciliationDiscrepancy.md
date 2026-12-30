@@ -4,6 +4,7 @@ severity: critical
 category: "correctness / money — ledger vs provider drift"
 manifest: "[`rfc0021-phase6.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-phase6.yaml)"
 metrics: "`payment_reconciliation_discrepancies_total{class}`"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # PaymentReconciliationDiscrepancy
@@ -13,10 +14,14 @@ A reconciliation pass found at least one payment whose internal state
 disagrees with the provider's ledger. Until RFC-0021 phase 6 this counter had
 no alert at all — reconciliation found drift and told nobody.
 
-Payments parked in `processing` are **excluded** from the report by design:
+Payments parked in `processing` are left out of the internal side by design:
 their disagreement is not drift, it is a question the attempt log owns and the
-doubt sweep is working on. So anything counted here is real drift between what
-we believe and what the provider holds.
+doubt sweep is working on. The provider side still contains their charge, so a
+parked payment with a provider reference is counted as `missing_internal`.
+
+The counter rises when a pass finds a discrepancy, also when the same pass heals
+it. The same discrepancy is counted again on every pass while it stays in the
+window.
 
 Classes (`class` — the label matches the DB column since payment 1.5.2; it was `kind` before):
 
@@ -25,7 +30,7 @@ Classes (`class` — the label matches the DB column since payment 1.5.2; it was
 | `status_mismatch` | both sides know the charge, they disagree about its state |
 | `amount_mismatch` | the amounts differ (amount wins over status when both do) |
 | `missing_provider` | we have a `provider_payment_id` the provider does not know |
-| `missing_internal` | the provider has a charge we have no row for |
+| `missing_internal` | the provider has a charge that is not in our set for the window |
 
 ## Impact
 Money is either collected and not booked, or booked and not collected. One
@@ -36,6 +41,7 @@ class waits for a human.
 
 ## Diagnosis
 ```sql
+-- database payment, cluster product-db (namespace product)
 -- the most recent run and what it found
 SELECT id, started_at, finished_at, status, transactions_scanned, discrepancies_found
 FROM reconciliation_runs ORDER BY id DESC LIMIT 5;
@@ -43,7 +49,7 @@ FROM reconciliation_runs ORDER BY id DESC LIMIT 5;
 SELECT provider_payment_id, class, internal_status, provider_status,
        internal_amount_minor, provider_amount_minor, resolution
 FROM reconciliation_discrepancies
-WHERE run_id = $RUN_ID ORDER BY class;
+WHERE run_id = <run_id> ORDER BY class;
 ```
 `resolution` tells you what the heal pass did: `healed`, `skipped` (not a
 healable class, or a concurrent write won the CAS), `failed` (the heal errored
@@ -53,50 +59,52 @@ Cross-check `missing_internal` against `payment_attempts`: a charge the
 provider has and we do not is the classic lost-authorize-response, and it may
 already be represented as a parked payment with no reference.
 
-### Rule out the window first: `missing_internal` is usually not drift
+### Check `missing_internal` before you call it drift
 
-A pass compares a **window-bounded** internal set against whatever the provider
+A pass compares a **window-bounded** internal set against what the provider
 returns for the same bounds ([ADR-035](../../decisions/adr/ADR-035-windowed-reconciliation/)).
-The request is symmetric; nothing verifies that the **reply** was. A provider that
-ignores, truncates, or paginates past the window answers with older charges, and
-every one of them reads as `missing_internal` — a discrepancy that is an artefact
-of the question, not a fact about the money.
-
-Two cheap checks, in this order:
+Two cases read as `missing_internal` although the row exists. Look for it first:
 
 ```sql
--- Does the internal row actually exist? If yes, this is NOT missing_internal.
 SELECT id, status, amount_minor, created_at
 FROM payments WHERE provider_payment_id = '<provider_payment_id>';
 ```
 
+- **Status `processing`.** The internal set leaves parked payments out, but the
+  provider still returns the charge. This is a doubt, not drift. Work it from
+  [PaymentDoubtStale](PaymentDoubtStale.md).
+- **`created_at` at the edge of the window.** The payment row is written just
+  before the charge exists, so the two can fall on different sides of the bound.
+  The next pass does not report it again.
+
+If neither is true, re-ask with a window that covers the charge's creation time:
+
 ```bash
-# Re-ask with a window that covers the charge's creation time. Explicit bounds
-# only: a param-less run ADVANCES the watermark to now-5m and moves the ground
-# you are testing. A backfill with an old `through` is a safe no-op.
 kubectl exec -n payment deploy/payment -c payment -- wget -qO- --post-data='' \
   'http://localhost:8080/payment/v1/internal/payments/reconciliation/runs?from=<before>&through=<after>'
 ```
 
-If the covering window returns **0** discrepancies while the automatic pass keeps
-reporting the same charge, the books match and the window is the bug. The tell is
-`transactions_scanned`: it should **shrink** as the window narrows. A count that
-stays flat while the internal set narrows means the provider is not honouring the
-bounds. Found this way by
-[GameDay drill G5](../../decisions/rfc/RFC-0021/gameday.md#g5-the-discrepancy-that-was-already-firing),
-where a mockpay image pinned five minor versions behind payment discarded `from`
-and `to` and manufactured a permanent critical alert.
+Give both times in UTC with a `Z`, for example `2026-01-31T10:00:00Z`. The call is
+not read-only: the service runs the normal automatic pass first and then your
+window, and each pass writes a run, can heal and can move the watermark forward.
+The answer describes your window.
 
-A charge falls out of the automatic window's 1 h lookback about **65 minutes**
-after creation, so this false positive has a signature: clean for an hour, then
-dirty on every pass forever.
+A provider that ignores the bounds no longer causes this alert. The pass leaves
+rows outside the window out of the comparison, holds the watermark, and raises
+[PaymentReconciliationWindowViolation](PaymentReconciliationWindowViolation.md).
+[GameDay drill G5](../../decisions/rfc/RFC-0021/gameday.md#g5-the-discrepancy-that-was-already-firing)
+is the incident behind that check.
 
 ## Mitigation
 1. Confirm the provider's view directly for each discrepancy — the report is a
    snapshot and the provider may have moved since.
 2. Drive corrections **through the service**: a capture retry, a void, or a
    refund posts the ledger legs and the outbox event together. Direct SQL
-   changes the row and leaves the ledger asserting the opposite.
+   changes the row and leaves the ledger asserting the opposite. A retry does not
+   call the provider when our row is already in the target state. If we hold
+   `captured` and the provider holds `authorized`, a capture retry answers success
+   and changes nothing. Capture at the provider under the key
+   `capture:payment:<payment id>` instead.
 
 ## Escalation
 

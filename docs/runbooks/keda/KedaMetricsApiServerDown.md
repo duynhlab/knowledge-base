@@ -5,6 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/observability/metrics/prometheusrules/keda/alerts.yaml`"
 metrics: "`up{job=~\".*keda.*metrics-apiserver.*\"}` **or `absent()` of it** (the chart's ServiceMonitor for `keda-operator-metrics-apiserver`)"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "Kubernetes → KEDA — Worker Autoscaling (row \"KEDA health\", stat \"Metrics adapter up\")"
 local_stack: "not present — compose runs no KEDA"
 ---
@@ -38,9 +39,10 @@ automated symptom is `TemporalTaskQueueBacklogGrowing` or
 rather than at the adapter
 ([ADR-055](../../decisions/adr/ADR-055-keda-worker-autoscaling/)).
 
-A broken APIService is also visible cluster-wide: `kubectl top`-style external
-metric reads and any `kubectl get --raw /apis/external.metrics.k8s.io/v1beta1`
-fail, and an unavailable APIService can slow API discovery for other clients.
+A broken APIService is also visible cluster-wide: any
+`kubectl get --raw /apis/external.metrics.k8s.io/v1beta1`
+fails, and an unavailable APIService can slow API discovery for other clients.
+`kubectl top` reads another API and still works.
 
 ## Diagnosis
 
@@ -59,7 +61,7 @@ up{job=~".*keda.*metrics-apiserver.*"}
 absent(up{job=~".*keda.*metrics-apiserver.*"})
 
 # The contrast that identifies this failure: operator healthy, adapter not
-up{job=~".*keda-operator.*"}
+up{job=~".*keda-operator.*", job!~".*metrics-apiserver.*"}
 
 # The operator is still publishing, which is why nothing else fires
 keda_build_info
@@ -69,8 +71,9 @@ sum by (exported_namespace, scaledObject, scaler) (rate(keda_scaler_detail_error
 ### Grafana
 
 - **Kubernetes → KEDA — Worker Autoscaling**, row "KEDA health" — the
-  "Metrics adapter up" stat against "Operator up". One down and one up is this
-  alert; both down is `KedaOperatorDown`.
+  "Metrics adapter up" stat. The "Operator up" stat also matches the adapter's job,
+  so it can read 0 when only the adapter fails its scrape. Use the queries above to
+  tell the two apart.
 - Row "Scale target — what the HPA did" — `kube_horizontalpodautoscaler_status_current_replicas` going
   flat while the backlog panel keeps climbing is the visible signature.
 
@@ -96,7 +99,7 @@ kubectl -n checkout describe hpa   # look for FailedGetExternalMetric / ScalingA
 |---|---|---|
 | Pod OOMKilled or crash-looping | `kubectl -n keda get pods`, restart count | Raise `resources.metricServer.limits.memory` in the HelmRelease (currently 384Mi) |
 | Cannot reach the operator's gRPC metrics service | Adapter logs: dial errors to `keda-operator:9666` | Check the operator pod and the `keda-operator` Service's `metricsservice` port |
-| APIService certificate expired or not yet issued | `kubectl get apiservice v1beta1.external.metrics.k8s.io` shows `FailedDiscoveryCheck` | The chart self-generates its serving cert; delete the pod to re-issue, then re-check |
+| APIService certificate expired or not yet issued | `kubectl get apiservice v1beta1.external.metrics.k8s.io` shows `FailedDiscoveryCheck`; x509 errors in the adapter log | The **operator** issues the certificate into the Secret `kedaorg-certs`. Read the operator log, then `kubectl -n keda rollout restart deploy/keda-operator` and re-check. A restart of the adapter issues nothing |
 | Scheduling failure after a node reclaim | Pod `Pending` | Kind has been CPU-starved before — check node allocatable |
 
 ## Mitigation
@@ -106,17 +109,17 @@ kubectl -n checkout describe hpa   # look for FailedGetExternalMetric / ScalingA
 2. Fix the pod (usually a restart or a memory bump), then verify the APIService
    returns `True` and an HPA leaves `ScalingActive=False`.
 3. Do **not** delete the `ScaledObject`s to "unstick" scaling. Deleting one
-   removes the HPA and drops the version to its Deployment replica count — and
+   removes the HPA and leaves the version at its current replica count — and
    because ADR-055 hands replica ownership to the autoscaler (`spec.replicas` is
-   absent from the `WorkerDeployment`), nothing writes it back. The
-   `WorkerResourceTemplate` will re-render the `ScaledObject` on the next
-   reconcile anyway.
+   absent from the `WorkerDeployment`), nothing adjusts it until the Worker
+   Controller renders the `ScaledObject` again.
 
 ## Escalation
 
 If the adapter is genuinely unrecoverable and a burst is in progress, the
 manual bridge is `kubectl -n <ns> scale deploy <versioned-deployment>
---replicas=N`. The HPA will take the value back the moment the adapter
+--replicas=N`, with N at most 3 (`maxReplicaCount`; the HPA cuts a higher value).
+The HPA will take the value back when the adapter
 returns; record it in the incident notes so the change is not mistaken for
 drift.
 

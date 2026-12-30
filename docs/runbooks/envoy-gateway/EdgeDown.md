@@ -4,6 +4,7 @@ severity: critical
 category: availability
 source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`up{job=\"envoy-gateway\"}` (data plane, scraped by [`podmonitors/envoy-gateway-proxy.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/podmonitors/envoy-gateway-proxy.yaml))"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # EdgeDown
@@ -17,6 +18,9 @@ knows about, so a PodMonitor that selects nothing — label drift on
 `gateway.envoyproxy.io/owning-gateway-*`, a deleted Gateway, a renamed
 namespace — would otherwise be **silent**. Either half means the same thing
 operationally: nobody is confirming the edge is alive.
+
+The fleet has two proxies. When only one is down, the alert carries its
+`instance` and the other proxy still serves.
 
 ## Impact
 
@@ -37,8 +41,15 @@ up{job="envoy-gateway"} == 0
 # Nothing exists at all (scrape/selector problem)
 absent(up{job="envoy-gateway"})
 
-# Is the edge still serving? Traffic is the ground truth, not `up`
-sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix="http-8000"}[1m]))
+# Does another proxy still serve? Empty when no proxy is scraped,
+# so an empty result does not prove an outage
+sum by (instance) (rate(envoy_http_downstream_rq_total{job="envoy-gateway"}[1m]))
+```
+
+A request from outside is the ground truth. From the Kind host:
+
+```bash
+curl -sk -o /dev/null -w '%{http_code}\n' --resolve local.duynh.me:443:127.0.0.1 https://local.duynh.me/
 ```
 
 ### kubectl
@@ -48,7 +59,7 @@ sum(rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix="http-800
 kubectl get pods -n envoy-gateway \
   -l gateway.envoyproxy.io/owning-gateway-name=platform
 kubectl describe pod -n envoy-gateway -l gateway.envoyproxy.io/owning-gateway-name=platform
-kubectl logs -n envoy-gateway -l gateway.envoyproxy.io/owning-gateway-name=platform --tail=200
+kubectl logs -n envoy-gateway -l gateway.envoyproxy.io/owning-gateway-name=platform -c envoy --tail=200
 
 # If the pods are gone, the control plane is what creates them
 kubectl get gateway,gatewayclass -A
@@ -64,22 +75,27 @@ kubectl get podmonitor -n monitoring envoy-gateway-proxy -o yaml | grep -A6 sele
 
 ### Grafana
 
-**Envoy Global** — the `envoy_server_live` / uptime panels distinguish "no
+**API Gateway → Envoy Global** — the "Live servers" and "Avg uptime per node"
+panels distinguish "no
 instances" from "instances restarting". A sawtooth uptime means crashlooping,
 which points at config rather than infrastructure.
 
 ## Mitigation
 
+- **Pods `Pending`:** on Kind both proxies must run on the node with the label
+  `ingress-ready=true`, which is `homelab-control-plane`. If that node is down,
+  the edge cannot start anywhere else.
 - **Fleet down:** the Gateway is reconciled by Flux, so do not hand-edit it.
   Check `make flux-status` for a failed `envoy-gateway-config-local`
   Kustomization; a rejected HTTPRoute or SecurityPolicy can leave the fleet
   without a valid listener. Fix the manifest, not the running pod.
 - **Scrape broken:** correct the PodMonitor selector (or the labels EG now
-  emits) and confirm the target returns in
-  `/targets` before closing the alert. Do not silence this one — a silenced
+  emits) and confirm that `up{job="envoy-gateway"}` returns `1` before closing the
+  alert. Do not silence this one — a silenced
   `absent()` is indistinguishable from a healthy edge.
-- Expect `EdgeNoTraffic` and, once clients time out, `Edge5xxRatioCritical`
-  alongside a genuine outage.
+- Do not wait for `EdgeNoTraffic` or `Edge5xxRatioCritical` to confirm an outage.
+  Both read the metrics of the proxies, so they stay silent when no proxy is
+  scraped.
 
 ## Escalation
 

@@ -3,52 +3,61 @@ type: runbook
 severity: critical
 category: gitops
 source: "`.../prometheusrules/gitops/cert-manager-alerts.yaml`"
-metrics: "`certmanager_certificate_expiration_timestamp_seconds` — 24 certificates on this cluster"
+metrics: "`certmanager_certificate_expiration_timestamp_seconds`"
 status: active
-dashboard: "GitOps → cert-manager"
-local_stack: "not present — the compose stack uses its own certs"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "Platform → cert-manager"
+local_stack: "not present — the compose stack runs no cert-manager"
 ---
 
 # CertManagerCertExpiryCritical
 
 ## Meaning
 
-A certificate expires within **24 hours** and has not renewed. cert-manager
-normally renews at two-thirds of lifetime, so reaching 24 hours means renewal has
-been failing for a long time — this is the end of a slow failure, not a sudden
+A certificate expires within **24 hours** and has not renewed. Almost every
+certificate here lives 90 days and sets `renewBefore: 360h`, so renewal starts 15
+days before expiry. Reaching 24 hours means renewal has
+been failing for two weeks — this is the end of a slow failure, not a sudden
 one. [CertManagerCertExpiringSoon](CertManagerCertExpiringSoon.md) should have
 fired six days earlier.
+
+The scrape renames the certificate's own namespace to `exported_namespace`. The
+`namespace` label, and the namespace in the alert text, say `cert-manager` for
+every certificate. Read `name` and `exported_namespace`.
 
 ## Impact
 
 Depends on which certificate, and on this platform they are not equivalent:
 
-- **Edge certificates** (`gateway.duynh.me`, `id.duynh.me`, `local.duynh.me`,
-  `grafana.duynh.me`, …) — HTTPS fails for anything behind Envoy Gateway. The SPA
-  and every API call from a browser stop.
-- **Internal certificates** — whatever mTLS or webhook depends on them breaks.
-  A failed **admission webhook** certificate is the sharp case: Kyverno's webhook
-  sits on the write path of every apply, so an expired cert can block deploys
-  cluster-wide.
+- **Edge certificate** (`platform-edge-tls` in `envoy-gateway`) — one certificate
+  covers `duynh.me` and `*.duynh.me`. HTTPS fails for everything behind Envoy
+  Gateway: the SPA, the API, Keycloak and Grafana.
+- **Database certificates** (`product-db-server-tls`, `pgdog-product-tls`,
+  `platform-db-server-tls`, `platform-db-pooler-tls`, …) — the services connect
+  with `verify-full`, so new database connections fail.
+- **Webhook certificate** (`temporal-worker-controller-serving-cert` in
+  `temporal`) — changes to a `WorkerResourceTemplate` are refused.
+
+Kyverno, KEDA and the Envoy Gateway control plane make their own certificates.
+This alert does not cover them.
 
 ## Diagnosis
 
 ```bash
-kubectl get certificate -A
-kubectl get certificate -A -o json | python3 -c "
-import sys,json,datetime
-d=json.load(sys.stdin)
-for c in d['items']:
-    na=c.get('status',{}).get('notAfter')
-    print(f\"{c['metadata']['namespace']}/{c['metadata']['name']:38} notAfter={na}\")"
+# Soonest expiry first
+kubectl get certificate -A --sort-by=.status.notAfter \
+  -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,NOTAFTER:.status.notAfter,RENEWAL:.status.renewalTime,FAILED:.status.failedIssuanceAttempts'
 
 kubectl describe certificate -n <ns> <name> | tail -30
-kubectl get certificaterequest,order,challenge -A 2>/dev/null | grep -v ' True '
-kubectl logs -n cert-manager deploy/cert-manager --tail=100 | grep -i error
+kubectl get certificaterequest -n <ns>
+kubectl describe clusterissuer homelab-ca
+kubectl logs -n cert-manager deploy/cert-manager --tail=200 | grep -i error
 ```
 
-The `CertificateRequest` → `Order` → `Challenge` chain is where renewal actually
-fails; the `Certificate` object only reports the outcome.
+The `CertificateRequest` is where renewal actually
+fails; the `Certificate` object only reports the outcome. A certificate from an
+ACME issuer also has an `Order` and a `Challenge`. The local cluster uses no ACME
+issuer.
 
 ### PromQL
 
@@ -64,12 +73,14 @@ certmanager_certificate_ready_status{condition="False"} == 1
    solved, or a misconfigured issuer.
 2. Force a renewal once the cause is fixed:
    ```bash
-   kubectl cert-manager renew -n <ns> <name>     # if the plugin is available
-   # otherwise, delete the CertificateRequest and let cert-manager recreate it
+   cmctl renew -n <ns> <name>     # the cert-manager CLI; changes the certificate
    ```
+   After a failure cert-manager waits before it tries again: 1 hour first, then
+   longer after each failure. `cmctl renew` skips that wait. Deleting a
+   `CertificateRequest` does not start a renewal.
 3. Do not hand-craft a Secret to buy time. cert-manager owns it and will
    overwrite, and you will have hidden the failure.
-4. This platform issues from `homelab-ca`, so an expiring cert is usually a
+4. This platform issues from the ClusterIssuer `homelab-ca`, so an expiring cert is usually a
    cert-manager or issuer problem rather than an external ACME failure.
 
 ## Escalation

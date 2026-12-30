@@ -5,6 +5,7 @@ category: correctness
 manifest: "[`rfc0021-write-migration.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/rfc0021-write-migration.yaml)"
 metrics: "`order_fulfillment_start_outbox_failed`"
 applies_to: "All builds. `PARTICIPANT_UNSERVABLE` exists from order **1.13.0** (RFC-0021 P4)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # FulfillmentStartOutboxFailed
@@ -19,8 +20,8 @@ different handling. Do not assume the row spent two hours retrying.
 
 | Family | Codes | What the dispatcher decided |
 |---|---|---|
-| **Refused on the first claim** | `TOKEN_CLEARED`, `TOO_OLD`, `ABANDONED_RUN`, `PARTICIPANT_UNSERVABLE` | The row can never be started as it stands, so retrying would only delay the same verdict |
-| **Attempt cap exhausted** | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `INTERNAL`, `RESOURCE_EXHAUSTED`, `NAMESPACE_NOT_FOUND`, `INVALID_ARGUMENT`, `DESCRIBE_FAILED`, `ORDER_LOAD_FAILED`, `UNKNOWN` | ~20 claims, roughly two hours of backoff, all failing transiently. The code names the last cause |
+| **Refused on the first claim** | `TOKEN_CLEARED`, `TOO_OLD`, `ABANDONED_RUN`, `PARTICIPANT_UNSERVABLE`, `ORDER_NOT_FOUND` | The row can never be started as it stands, so retrying would only delay the same verdict |
+| **Attempt cap exhausted** | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `CANCELED`, `INTERNAL`, `RESOURCE_EXHAUSTED`, `NAMESPACE_NOT_FOUND`, `INVALID_ARGUMENT`, `DESCRIBE_FAILED`, `ORDER_LOAD_FAILED`, `UNKNOWN` | ~20 claims, roughly two hours of backoff, all failing transiently. The code names the last cause |
 
 Per code:
 
@@ -30,7 +31,9 @@ Per code:
 | `TOO_OLD` | Past the workflow-id dedup window, so a start could no longer be proven not to duplicate a saga that already ran | **Unknown** — a saga may have run and closed |
 | `ABANDONED_RUN` | A run exists but stopped without finishing (terminated, timed out, failed, cancelled) | **Possibly** — inspect that run |
 | `PARTICIPANT_UNSERVABLE` | The row's stock participant is a branch this build no longer has (RFC-0021 P4 removed the product-service branch), and Temporal confirmed **no execution exists** | No |
-| transient codes | Temporal or Postgres was unreachable for the whole cap | No |
+| `ORDER_NOT_FOUND` | The outbox row has no order | No |
+| `DESCRIBE_FAILED` | Temporal refused the start as a duplicate, so a run **exists**, but its state could not be read | **Possibly**: inspect that run |
+| other cap codes | Temporal or Postgres did not answer for the whole cap. A start whose answer was lost can still have been accepted | **Unknown** until Temporal shows no run |
 
 ## Impact
 The **order** is untouched by any of this: it stays `pending`, no automation will
@@ -65,7 +68,10 @@ different codes is per-order data.
 
 ### Always check Temporal before writing anything
 ```bash
-temporal workflow describe -w order-fulfillment-<order-id> -n mop
+kubectl -n temporal exec deploy/temporal-admintools -- \
+  temporal workflow describe --namespace mop \
+    --address temporal-frontend.temporal.svc.cluster.local:7233 \
+    -w order-fulfillment-<order-id>
 ```
 A live or closed execution changes the answer for every code. Never fail an order
 whose saga is still running — it will go on to capture.
@@ -75,22 +81,23 @@ Per row, choose one — do not blanket-requeue.
 
 ### `PARTICIPANT_UNSERVABLE`
 No execution exists (the dispatcher verified that before failing the row), so
-nothing was authorized and no stock is held. Two options:
-
-- **Fail the order** (below) if the customer can re-checkout. This is normally
-  right: the order predates the participant cutover and is stale by definition.
-- **Serve it instead** by keeping a worker build that still has the removed branch
-  polling the task queue until such orders drain (order 1.12.x is the last build
-  that can). Then requeue the row. Choose this only if the order must complete.
+nothing was authorized and no stock is held. **Fail the order** (below) and let the
+customer check out again. The order predates the participant cutover and is stale by
+definition. An older worker build cannot serve it: the product-service stock calls that
+the removed branch used no longer exist.
 
 ### Requeue: only for a transient code, recent, and `payment_method_cleared = false`
 ```sql
 UPDATE fulfillment_start_requests
-SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL
+SET status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error_code = NULL,
+    updated_at = now()
 WHERE order_id = <id> AND status = 'FAILED' AND payment_method_cleared = false;
 ```
-With `payment_method_cleared = true` the dispatcher refuses the row again; that
-guard is intentional, so do not clear the flag to work around it.
+Expect `UPDATE 0` for most orders. When a row goes to FAILED, the service clears its
+payment token and sets `payment_method_cleared = true`, so only an order that never had
+a token can be requeued. The dispatcher refuses a cleared row again. That guard is
+intentional: a start would authorize against the demo fallback token. Do not clear the
+flag to work around it. Fail the order instead.
 
 ### Fail the order
 There is no operator API for this — `CancelOrder` rejects a `pending` order — so it
@@ -102,21 +109,31 @@ leaves an order nobody can explain. Write the whole transition:
 BEGIN;
 UPDATE orders
 SET status = 'failed', failure_code = 'WORKFLOW_START_FAILED',
-    version = version + 1, updated_at = now()
+    manual_review_reason = NULL, version = version + 1, updated_at = now()
 WHERE id = <id> AND status = 'pending' AND version = <version read above>;
 -- Expect UPDATE 1. Anything else means the order moved while you were looking:
 -- ROLLBACK and re-read.
 INSERT INTO order_status_history (order_id, command_id, from_status, to_status,
                                   reason_code, actor_type, actor_id, note)
-VALUES (<id>, 'fail:<id>:WORKFLOW_START_FAILED', 'pending', 'failed',
+VALUES (<id>, 'fail:<id>', 'pending', 'failed',
         'WORKFLOW_START_FAILED', 'OPERATOR', '<your-operator-id>',
-        'outbox row FAILED with <last_error_code>; incident <id>');
+        'outbox row FAILED with <last_error_code>; incident <incident>');
+UPDATE fulfillment_start_requests
+SET status = 'DISPATCHED', updated_at = now()
+WHERE order_id = <id> AND status = 'FAILED';
 COMMIT;
 ```
 
+Keep `command_id` exactly as `fail:<order id>`. The service uses the same key, so a late
+workflow command for this order replays and does not write a second transition.
+
+The last statement clears the alert. The gauge counts every FAILED row and does not look
+at the order. Use it only here, after the order itself is `failed`; `last_error_code`
+stays on the row as evidence.
+
 Preconditions, all of them: Temporal shows no live execution for the order, the
-row's code says no money moved (table above), and the CAS matched. If the code is
-`TOO_OLD` or `ABANDONED_RUN`, inspect the run and settle payment first — a refund
+row's code or an inspected run says no money moved, and the CAS matched. If the code is
+`TOO_OLD`, `ABANDONED_RUN` or `DESCRIBE_FAILED`, inspect the run and settle payment first — a refund
 or void is a payment-service action, not something this UPDATE performs.
 
 ## Escalation

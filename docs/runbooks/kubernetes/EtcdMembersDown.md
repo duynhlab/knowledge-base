@@ -5,8 +5,9 @@ category: availability
 source: "`.../prometheusrules/kubernetes/controlplane-alerts.yaml`"
 metrics: "`up{job=~\".*etcd.*\"}`"
 status: inert
+verified: "2026-12-30 homelab@d83c9651"
 status_note: "on Kind: no etcd scrape exists"
-dashboard: "Observability → Kubernetes cluster overview"
+dashboard: "Kubernetes → Kubernetes Cluster Overview (no etcd panel)"
 local_stack: not present
 ---
 
@@ -38,23 +39,30 @@ With no metrics, go to the container:
 
 ```bash
 docker ps | grep control-plane
-docker exec homelab-control-plane crictl ps 2>/dev/null | grep etcd
+docker exec homelab-control-plane crictl ps -a --name etcd
 kubectl logs -n kube-system etcd-homelab-control-plane --tail=80
 
-# The API server's own view of storage health
-kubectl get --raw /readyz?verbose 2>/dev/null | grep -i etcd
+# The same log when the API server does not answer
+docker exec homelab-control-plane sh -c 'crictl logs --tail 80 "$(crictl ps -a -q --name etcd | head -1)"'
+
+# The API server's own view of storage health.
+# A failed check comes back as an error on stderr, so keep 2>&1.
+kubectl get --raw '/readyz?verbose' 2>&1 | grep -i etcd
 ```
 
 `/readyz?verbose` is the most useful of these — it reports an `etcd` check
-without needing a scrape.
+without needing a scrape. No etcd line at all means that the API server did not
+answer.
 
 ## Mitigation
 
-1. On Kind, etcd shares the control-plane container's fate. Restarting that
-   container restarts etcd, and the platform survives it.
-2. Disk pressure on the node is the usual cause of etcd trouble; the node's
-   filesystem is the same one every local-path PV writes to, which is a real
-   coupling on this platform.
+1. On Kind, etcd shares the control-plane container's fate.
+   `docker restart homelab-control-plane` restarts etcd and keeps its data. It
+   also stops the API server and the Envoy edge proxies, which run on that node,
+   until the container is back.
+2. A slow or full disk is a common cause of etcd trouble. All Kind nodes are
+   containers on one host disk, and every local-path PV writes to that same
+   disk. Check the free space of the host.
 3. To make this alert live, add an etcd scrape — that is a deliberate change, not
    an incident action.
 

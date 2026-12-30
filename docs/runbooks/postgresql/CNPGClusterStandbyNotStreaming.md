@@ -3,8 +3,9 @@ type: runbook
 severity: critical
 source: "`prometheusrules/postgres/replication-health.yaml` (homelab-authored)"
 metrics: "`cnpg_pg_replication_in_recovery`, `cnpg_pg_replication_is_wal_receiver_up`"
-clusters: "`platform-db`, `product-db`, `product-db-replica` (DR) — every instance whose role is `replica`. The **designated primary** of the DR cluster is excluded: it is in recovery for the life of the cluster and replays from the object-store WAL archive, so it has no WAL receiver by design."
-grafana: CloudNativePG Cluster Overview
+clusters: "`platform-db`, `product-db` — every instance whose role is `replica`. `product-db-replica` (DR) has one instance, its **designated primary**, which is excluded: it is in recovery for the life of the cluster and replays from the object-store WAL archive, so it has no WAL receiver by design."
+grafana: CloudNativePG
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # CNPGClusterStandbyNotStreaming
@@ -27,38 +28,45 @@ time-based lag metric is unreliable anyway
 
 Redundancy is gone for that instance, and it degrades from there:
 
-- **The cluster is one failure closer to data loss.** A three-instance cluster
-  with one dead standby is really a two-instance cluster.
-- **The primary retains WAL for the dead slot.** Measured during the 2026-09-06
-  incident: 1024 MB retained for a single inactive slot, and it only grows. On
-  local-path volumes there is no PVC quota to stop it — it will consume the node
-  filesystem.
-- **On a DR cluster this means there is no disaster recovery**, silently. CNPG
-  reports every instance `healthy` in cluster status while this is true.
+- **The cluster is one failure closer to a write outage.** A three-instance
+  cluster with one dead standby is really a two-instance cluster. When the second
+  standby is lost too, every `COMMIT` waits (`dataDurability: required`).
+- **The primary retains WAL for the dead slot.** On `platform-db` it only grows.
+  Local-path volumes have no quota, so it can consume the node filesystem. On
+  `product-db`, `max_slot_wal_keep_size` stops it at about 1 GB, and PostgreSQL
+  then invalidates the slot (`wal_status = lost`).
+- **CNPG can report every instance `healthy`** in cluster status while this is true.
+- **This alert does not watch the DR cluster.** No replication alert reports that
+  `product-db-replica` stopped replaying. Check it by hand
+  ([DR replica quick checks](cnpg-dr-replica-bootstrap.md#quick-checks)).
 
 ## Diagnosis
 
 ```bash
-NS=product; POD=product-db-3
+NS=product; CLUSTER=product-db; POD=product-db-3   # POD = the pod in the alert
+PRIMARY=$(kubectl -n $NS get pod -l cnpg.io/cluster=$CLUSTER,cnpg.io/instanceRole=primary \
+  -o jsonpath='{.items[0].metadata.name}')
+echo "$PRIMARY"
 
 # 1. Confirm: in recovery, no receiver
 kubectl -n $NS exec $POD -c postgres -- psql -U postgres -tAc \
   "SELECT pg_is_in_recovery(), (SELECT count(*) FROM pg_stat_wal_receiver);"
 
-# 2. How far behind, and on which timeline
+# 2. Which timeline: first the standby, then the primary. A healthy standby can
+#    show the old one until its next restartpoint, so confirm with step 4.
 kubectl -n $NS exec $POD -c postgres -- psql -U postgres -tAc \
   "SELECT timeline_id FROM pg_control_checkpoint();"
-kubectl -n $NS exec ${NS}-db-1 -c postgres -- psql -U postgres -tAc \
+kubectl -n $NS exec $PRIMARY -c postgres -- psql -U postgres -tAc \
   "SELECT timeline_id FROM pg_control_checkpoint();"
 
 # 3. What the primary is holding for it
-kubectl -n $NS exec ${NS}-db-1 -c postgres -- psql -U postgres -tAc \
+kubectl -n $NS exec $PRIMARY -c postgres -- psql -U postgres -tAc \
   "SELECT slot_name, active, wal_status,
           pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn))
    FROM pg_replication_slots;"
 
 # 4. The reason, usually one line in the pod log
-kubectl -n $NS logs $POD -c postgres --tail=200 | grep -i timeline
+kubectl -n $NS logs $POD -c postgres --tail=500 | grep -iE 'timeline|replication slot|streaming'
 ```
 
 ## Common causes
@@ -69,29 +77,47 @@ alert covered that failure then.
 
 | Cause | Signal | Action |
 |---|---|---|
-| **Timeline divergence after a failover** | pod log: `Refusing to restore future timeline history file`; standby `timeline_id` lower than the primary's | The standby cannot follow the new timeline on its own. Rejoin it — `pg_rewind`, or let CNPG re-bootstrap by deleting the instance's PVC and pod |
+| **Timeline divergence after a failover** | pod log: `Refusing to restore future timeline history file`; standby `timeline_id` lower than the primary's | The standby cannot follow the new timeline on its own. Re-create the instance (Mitigation, step 3) |
+| **Slot invalidated** (`product-db`, more than 1 GB behind) | `wal_status` is `lost`; the log shows `can no longer access replication slot` | Drop the slot (Mitigation, step 2) |
 | Network partition to the primary | receiver absent, no timeline mismatch | Check NetworkPolicy and the `-rw` Service endpoints |
 | Primary refused the connection | primary log shows auth or `max_wal_senders` errors | Check `pg_hba` entries and `max_wal_senders` |
-| Slot dropped while the standby was down | `pg_replication_slots` has no row for it | Re-bootstrap the instance |
+| Slot dropped while the standby was down | `pg_replication_slots` has no row for it | CNPG creates the slot again. The standby gets missing WAL from the archive. Re-create the instance only if it still does not stream |
 
 ## Mitigation
 
-1. Identify which of the causes above applies — the timeline check in step 2 of
-   the diagnosis settles the common one immediately.
-2. Rejoin the standby. Deleting its PVC and pod is the blunt, reliable route on
-   this platform: CNPG re-bootstraps the instance from the primary, and the
-   inactive slot is reclaimed with it. **This is destructive for that instance's
-   local data only** — the primary is untouched — but confirm the cluster has at
-   least one healthy standby before starting, or you are down to a single copy
-   while it rebuilds.
-3. Verify the slot goes `active = t` and its retained WAL falls back to near
+1. Identify which of the causes above applies: the timelines in step 2 of the
+   diagnosis, the slot in step 3, the log in step 4.
+2. Slot invalidated: its WAL is already gone, so nothing is lost with the slot.
+   Drop it on the primary. CNPG creates a new one, and the standby reads the
+   missing WAL from the archive. Use the slot name from step 3 of the diagnosis;
+   the example is for `product-db-3`.
+
+   ```bash
+   kubectl -n $NS exec $PRIMARY -c postgres -- psql -U postgres -c \
+     "SELECT pg_drop_replication_slot('_cnpg_product_db_3');"
+   ```
+
+3. Diverged, or still not streaming: re-create the instance. CNPG clones it again
+   from the primary under the same name. **This deletes all local data of that
+   instance.** First confirm that `$POD` is not `$PRIMARY`. Also confirm that
+   another standby is streaming; without one, writes wait and the primary is the
+   only copy.
+
+   ```bash
+   # One command for both: a PVC stays Terminating until its pod is gone
+   kubectl -n $NS delete pvc/$POD pod/$POD
+   ```
+
+4. Verify the slot goes `active = t` and its retained WAL falls back to near
    zero, and that this alert clears.
 
 ## Escalation
 
-> Do **not** drop the inactive slot to reclaim WAL without also fixing or removing
-> the standby. Dropping the slot lets the primary discard WAL the standby still
-> needs, which turns a rejoinable replica into one that must be rebuilt.
+**P1**. **P0** if no standby is streaming, because writes then wait.
+
+> Do **not** drop an inactive slot that is still valid (`wal_status` is not
+> `lost`) only to reclaim WAL. The primary can then discard WAL the standby still
+> needs. If the archive does not have it, the standby must be rebuilt.
 
 ## Related
 

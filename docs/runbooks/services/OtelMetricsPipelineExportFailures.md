@@ -6,9 +6,10 @@ category: availability
 source: "[Microservice rules](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
 metrics: "`otelcol_exporter_send_failed_metric_points`"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 status_note: "in repository configuration"
 validation: "Static rule/runbook comparison, 2026-10-23; no new firing test"
-dashboard: "Grafana → Collector self-telemetry; confirm the actual provisioned board title"
+dashboard: "OTel Collector Health"
 ---
 
 # OtelMetricsPipelineExportFailures
@@ -22,9 +23,8 @@ sum by (exporter) (increase(otelcol_exporter_send_failed_metric_points[15m])) > 
 ```
 
 It has `for: 0m`: a positive increase in the 15-minute window can fire at the
-next evaluation. The manifest's description still says “5 minutes” and
-“points/s”; those words do not match the expression. Use the expression above
-and track that annotation correction separately from this docs-only change.
+next evaluation. The alert's description says “5 minutes” and “points/s”, but its
+value is the number of failed points in the last 15 minutes.
 
 An export failure needs investigation. Determine whether the running exporter
 reports retry attempts or terminal failures, and correlate its logs and queues

@@ -5,6 +5,7 @@ category: platform
 source: "`kubernetes/infra/configs/temporal/prometheusrule.yaml`"
 metrics: "`temporal_workflow_task_schedule_to_start_latency_seconds_bucket` and `temporal_activity_schedule_to_start_latency_seconds_bucket` — **Go SDK** histograms via OTLP, selected by the `task_kind` label on the alert"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "Observability → Temporal — Workflows & Activities (panel \"Workflow task schedule-to-start latency\")"
 local_stack: "present (SDK metric arrives through the same OTLP path); the KEDA half is not — compose has no autoscaler"
 ---
@@ -46,10 +47,10 @@ longer "how do I add a pod" but "why did the scaler not".
 ## Impact
 
 End-to-end saga latency rises by the queue wait on every step. Nothing is lost —
-tasks wait — but `StartToClose` timeouts on activities start to trip if it
-persists, and those retries make the queue longer. The shopper sees orders that
-stay `confirming` longer than the budget in
-[`OrderSagaNotCompleting`](../services/README.md).
+tasks wait. The wait does not count against an activity's `StartToClose` timeout,
+which begins when a worker picks the task up. The shopper sees orders that take
+longer to confirm, and in the end
+[OrderSagaNotCompleting](../services/OrderSagaNotCompleting.md) fires.
 
 ## Diagnosis
 
@@ -73,11 +74,12 @@ histogram_quantile(0.99, sum by (le, task_queue) (rate(temporal_activity_schedul
 sum by (taskqueue, task_type, worker_version) (approximate_backlog_count{job=~".*temporal.*"})
 
 # Did the scaler react — replicas per versioned Deployment
-kube_deployment_status_replicas{namespace=~"order|checkout", deployment=~"order-fulfillment.*|checkout-abandon.*"}
+# (the object's namespace is in exported_namespace)
+kube_deployment_status_replicas{exported_namespace=~"order|checkout", deployment=~"order-fulfillment.*|checkout-abandon.*"}
 
 # Is KEDA reading the queue at all
 keda_scaler_metrics_value{scaler="temporalScaler"}
-keda_scaler_detail_errors_total{scaler="temporalScaler"}
+rate(keda_scaler_detail_errors_total{scaler="temporalScaler"}[5m])
 ```
 
 ### Grafana
@@ -110,8 +112,7 @@ kubectl -n "$NS" get wrt -o wide
 kubectl -n keda logs deploy/keda-operator --since=15m | grep -i -E 'temporal|error' | tail -20
 
 # The server's own view of the queue (pollers present?)
-POD=$(kubectl get pods -n temporal -o name | grep admintools | head -1)
-kubectl exec -n temporal ${POD#pod/} -- temporal task-queue describe \
+kubectl exec -n temporal deploy/temporal-admintools -- temporal task-queue describe \
   --task-queue "$Q" --namespace mop
 ```
 
@@ -125,8 +126,9 @@ Three shapes:
    `Active=False` with a real backlog means the injected `workerDeploymentBuildId`
    does not match the version that has the backlog.
 3. **No backlog, high latency** — pollers are the problem, not capacity: the
-   worker is up but not polling (crash loop, wrong namespace, `Connection`
-   unreachable). `TemporalWorkerRequestErrorRateHigh` usually co-fires.
+   worker is up but not polling (crash loop, wrong namespace, or the
+   `ClusterConnection` `temporal-mop` unreachable).
+   `TemporalWorkerRequestErrorRateHigh` usually co-fires.
 
 ## Mitigation
 
@@ -146,8 +148,8 @@ Three shapes:
 Warning is a ticket: capacity tuning. Critical is a page when it coincides with
 `TemporalTaskQueueBacklogGrowing` or `OrderSagaNotCompleting` — that combination
 means orders are stuck, not just slow. What not to do: `kubectl scale` a
-versioned Deployment (the controller and the HPA both revert it within seconds)
-or raise worker concurrency to hide queueing behind a slow dependency.
+versioned Deployment while KEDA works (the HPA takes the value back at its next
+sync) or raise worker concurrency to hide queueing behind a slow dependency.
 
 ## Related
 

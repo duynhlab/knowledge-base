@@ -19,7 +19,8 @@ started and the cancellation outbox could not start it either.
 The customer was told their cancellation is in progress. Money may be
 mid-unwind: the shipment may already be cancelled while the refund has not
 happened. Nothing else in the platform moves an order out of `cancelling` —
-only the workflow (→ `cancelled` / `manual_review`) or an operator.
+only the workflow (→ `cancelled` / `manual_review`). No customer or staff command
+does.
 
 ## Diagnosis
 ### PromQL
@@ -35,11 +36,13 @@ Outbox clear ⇒ the workflow exists and is stuck: find it in the Temporal UI.
 
 ### SQL
 ```sql
+-- database order, cluster product-db (namespace product)
 SELECT id, status, version, cancellation_reason, updated_at
 FROM orders WHERE status = 'cancelling'
 ORDER BY updated_at;
 
-SELECT * FROM cancellation_requests WHERE status <> 'DISPATCHED';
+SELECT order_id, epoch, status, attempts, last_error_code, next_attempt_at
+FROM cancellation_requests WHERE status <> 'DISPATCHED';
 ```
 
 ### Temporal
@@ -52,9 +55,33 @@ land (database trouble).
 ## Mitigation
 1. Fix the dependency the stuck activity names; the workflow converges on
    its own (all steps retry with compensation-grade budgets).
-2. If the workflow is FAILED: the order is still `cancelling`. Re-cancelling
-   from the UI/API is safe — a new epoch opens a fresh episode and re-arms
-   the outbox row — once the underlying fault is fixed.
+2. If the workflow never started and the outbox row is FAILED: fix the fault, check in
+   Temporal that `order-cancellation-<id>-v<epoch>` does not exist, then re-arm the row.
+   The dispatcher starts the workflow on its next sweep.
+   ```sql
+   UPDATE cancellation_requests
+   SET status = 'PENDING', attempts = 0, next_attempt_at = now(),
+       last_error_code = NULL, updated_at = now()
+   WHERE order_id = <id> AND epoch = <epoch> AND status = 'FAILED';
+   ```
+3. If the workflow is FAILED: the order is still `cancelling`. Fix the fault, then reset
+   that workflow to its first task. The reset runs the cancellation again from the start
+   under the same workflow id. Its activities are idempotent, so a refund that already
+   happened is not repeated.
+   ```bash
+   kubectl -n temporal exec deploy/temporal-admintools -- \
+     temporal workflow reset --namespace mop \
+       --address temporal-frontend.temporal.svc.cluster.local:7233 \
+       --workflow-id order-cancellation-<id>-v<epoch> \
+       --type FirstWorkflowTask --reason "<incident>"
+   ```
+   Confirm that the new run makes progress. If its first task waits for a worker,
+   escalate: the run can be pinned to a worker build that no longer runs. Re-arming the outbox row does not help here:
+   Temporal refuses a second start under the same workflow id, and the dispatcher then
+   marks the row DISPATCHED.
+
+**Cancelling the order again does nothing.** The API answers success for an order that is
+already `cancelling` and starts no workflow.
 
 ## Escalation
 

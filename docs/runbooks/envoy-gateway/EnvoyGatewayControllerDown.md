@@ -4,6 +4,7 @@ severity: critical
 category: availability / control plane
 source: "[`envoy-gateway/alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/envoy-gateway/alerts.yaml)"
 metrics: "`up{job=\"envoy-gateway-controller\"}` ([`servicemonitors/envoy-gateway-controller.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/servicemonitors/envoy-gateway-controller.yaml))"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # EnvoyGatewayControllerDown
@@ -47,16 +48,17 @@ make flux-status
 
 ### Grafana
 
-**Envoy Gateway Global** — watchable queue depth and xDS snapshot counters flat
-at zero while the proxy dashboards keep moving is the picture of this alert.
+**API Gateway → Envoy Gateway Global** — the watching and xDS panels stop or show
+no data while the proxy dashboards keep moving. That is the picture of this alert.
 
 ## Mitigation
 
 - Crashlooping on config: read the log for the rejected resource; the fix is a
   manifest change, not a restart.
-- OOM or resource pressure: `Resources Monitor` dashboard, then adjust the
-  HelmRelease values under review — this is a Kyverno-guarded workload, so
-  requests/limits must stay set.
+- OOM or resource pressure: `Resources Monitor` dashboard, then adjust
+  `deployment.envoyGateway.resources` in
+  `kubernetes/infra/controllers/envoy-gateway/helmrelease.yaml` under review. The
+  memory limit is 768Mi. Keep requests and limits set.
 - **Do not restart proxies while the controller is down.** A restarted proxy has
   no config to fetch, so the safe order is: controller healthy first, proxies
   after.

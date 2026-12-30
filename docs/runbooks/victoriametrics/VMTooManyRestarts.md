@@ -3,9 +3,10 @@ type: runbook
 severity: critical
 category: observability
 source: "`.../prometheusrules/victoriametrics/health-alerts.yaml`"
-metrics: "`changes(process_start_time_seconds{...}[15m])`"
+metrics: "`changes(process_start_time_seconds{...}[15m]) > 2`"
 status: active
-dashboard: "VictoriaMetrics → Health"
+verified: "2026-12-30 homelab@d83c9651"
+dashboard: "VictoriaMetrics → VictoriaMetrics - single-node · VictoriaMetrics - vmagent · VictoriaMetrics - vmalert"
 local_stack: present
 ---
 
@@ -13,26 +14,31 @@ local_stack: present
 
 ## Meaning
 
-A VictoriaMetrics component has restarted repeatedly in a short window. It uses
-`process_start_time_seconds` rather than the Kubernetes restart count, so it sees
-the process restarting **for any reason** — including an in-place crash the pod
-status may smooth over.
+A VictoriaMetrics component has restarted more than twice in 15 minutes. The rule
+uses `process_start_time_seconds` rather than the Kubernetes restart count, so it
+sees every container restart inside one pod. A replaced pod has a new `instance`
+label and starts a new series, so the rule does not count pod replacements.
+
+The rule matches the jobs of vmsingle, vmagent, vmalert and vmalertmanager. The
+VictoriaLogs and VictoriaTraces stores are not covered.
 
 There is no `for:` on this rule: the `changes()` window is the dampening.
 
 ## Impact
 
-Each restart loses in-flight state. For `vmagent` that is unflushed buffers; for
-`vmsingle` it is the caches, so the first minutes after a restart are slow
+A crash loses in-flight state. For `vmagent` that is unflushed buffers. Its disk
+queue survives a container restart. For `vmsingle` it is the newest samples in
+memory and the caches, so the first minutes after a crash are slow
 ([VMSingleTooHighSlowInsertsRate](VMSingleTooHighSlowInsertsRate.md)). A
 crashlooping component is effectively down while appearing to run.
 
 ## Diagnosis
 
 ```bash
-kubectl get pods -n monitoring | grep -E 'vmsingle|vmagent|vmalert'
+kubectl get pods -n monitoring | grep -E 'vmsingle|vmagent|vmalert'   # vmalert also matches vmalertmanager
 kubectl describe pod -n monitoring <pod> | grep -A8 'Last State'
 kubectl logs -n monitoring <pod> --previous --tail=80
+kubectl logs -n monitoring <pod> -c config-reloader --tail=80   # not in the vmsingle pod
 ```
 
 The exit reason separates the three cases that matter:
@@ -47,7 +53,8 @@ The exit reason separates the three cases that matter:
 
 Fix the reason, not the restart. Raising the memory limit is right for
 `OOMKilled` and wrong for everything else. Config errors are fixed in the CR in
-git — the operator regenerates the config, so editing the ConfigMap is reverted.
+git — the operator regenerates the config, so an edit to its
+Secret or ConfigMap is reverted.
 
 ## Escalation
 

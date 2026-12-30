@@ -2,6 +2,7 @@
 type: runbook
 severity: critical
 manifest: "[`alerts.yaml`](repo:homelab/kubernetes/infra/configs/observability/metrics/prometheusrules/microservices/alerts.yaml)"
+verified: "2026-12-30 homelab@d83c9651"
 ---
 
 # MicroserviceNoSuccessfulRequests
@@ -32,7 +33,9 @@ treat this page as a consequence.
 First question, then: **what status codes is it returning?**
 
 ```bash
-# What the service itself reports, by code
+# What the service itself reports, by code.
+# VM is the VictoriaMetrics URL, for example http://localhost:8428 after:
+#   kubectl -n monitoring port-forward svc/vmsingle-victoria-metrics 8428
 curl -s "$VM/api/v1/query" --data-urlencode \
   'query=sum by (http_response_status_code) (rate(http_server_request_duration_seconds_count{app="'"$APP"'"}[10m]))'
 ```
@@ -44,7 +47,7 @@ broken — see the note beside the expression in `alerts.yaml`.
 
 ### Possible causes
 - Complete application failure (all requests returning 5xx)
-- Misconfigured routing (Ingress/Service pointing to wrong port)
+- Misconfigured routing (an HTTPRoute that sends requests to the wrong service or path)
 - Database connection pool exhausted
 - Panic recovery returning 500 for every request
 
@@ -68,5 +71,5 @@ The guard is now `rate(total[10m]) > 0` — traffic **now** — so the alert fir
 only for the "real and paging" case. Idleness stays
 with `MicroserviceNoTraffic` (warning, non-paging); a service receiving nothing
 at all is covered at critical by `MicroserviceDown`,
-`MicroserviceAllInstancesDown` and the edge's `EdgeUpstreamUnhealthy` /
-`Edge5xxRatioCritical`.
+`MicroserviceAllInstancesDown` and the edge's `Edge5xxRatioCritical`. The edge's
+`EdgeUpstreamUnhealthy` (warning) can fire too.

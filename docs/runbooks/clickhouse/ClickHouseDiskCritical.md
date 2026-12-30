@@ -5,6 +5,7 @@ category: observability
 source: "`.../prometheusrules/observability/clickhouse-alerts.yaml`"
 metrics: "`chi_clickhouse_metric_DiskFreeBytes{disk=\"default\"} / chi_clickhouse_metric_DiskTotalBytes{disk=\"default\"} < 0.05` — the hot disk only; on Kind the cold tier (RustFS) lives on the same node filesystem, so moving parts cold frees nothing here"
 status: active
+verified: "2026-12-30 homelab@d83c9651"
 dashboard: "ClickHouse → Data analysis · ClickHouse → Server engine"
 local_stack: "present — same ratio `< 0.05` from the server's `ClickHouseAsyncMetrics_Disk*_default` on the named docker volume; there growing the volume is a real option"
 ---
@@ -25,10 +26,8 @@ That also means **growing the PVC is not a mitigation**: `allowVolumeExpansion`
 is unset and there is no quota to grow. The alert summary says "node filesystem"
 for this reason.
 
-Both ratio alerts were broken until 2026-08-31 — they divided `DiskFreeBytes`
-(label `disk="default"`) by a sum containing `DiskDataBytes` (no `disk` label),
-so PromQL matched nothing on every evaluation since the day they were written.
-The denominator is now `DiskTotalBytes`.
+The rule reads only `disk="default"`. The S3 disks report a placeholder size, so a
+query without that label is not useful.
 
 ## Impact
 
@@ -43,45 +42,54 @@ CH_USER="$(kubectl -n monitoring get secret clickhouse-credentials \
   -o jsonpath='{.data.username}' | base64 -d)"
 
 # Which table is the eater -- includes system.* tables, which is often the answer
-kubectl exec -it -n monitoring chi-clickhouse-otel-0-0-0 -- \
+kubectl exec -it -n monitoring chi-clickhouse-otel-0-0-0 -c clickhouse -- \
   clickhouse-client --user="$CH_USER" --ask-password --query "
-  SELECT database, table, formatReadableSize(sum(bytes_on_disk)) AS disk, sum(rows) AS rows
-  FROM system.parts WHERE active GROUP BY database, table ORDER BY sum(bytes_on_disk) DESC LIMIT 15"
+  SELECT database, table, formatReadableSize(sum(bytes_on_disk)) AS size, sum(rows) AS rows
+  FROM system.parts WHERE active AND disk_name = 'default' GROUP BY database, table ORDER BY sum(bytes_on_disk) DESC LIMIT 15"
 
 # Node-level truth
 kubectl get pods -n monitoring -o wide | grep chi-clickhouse
-docker exec <kind-node> df -h /var/lib/docker 2>/dev/null || kubectl describe node <node> | grep -A5 Conditions
+kubectl exec -n monitoring chi-clickhouse-otel-0-<n>-0 -c clickhouse -- df -h /var/lib/clickhouse
+kubectl describe node <node> | grep -A8 Conditions
 ```
 
 **Check `system.*` before assuming it is `otel.*`.** The engine's own log tables
-have their own retention story: six carry a 30-day TTL, five carry a 7-day TTL
-set by this repo, and `metric_log` is disproportionately large for its row count
-(~1,900 columns). See the hub's
+have their own retention story: six carry a 30-day TTL and eight carry a 7-day
+TTL. See the hub's
 [engine's own log tables](../../databases/clickhouse/README.md#the-engines-own-log-tables).
 
 ### PromQL
 
 ```promql
-chi_clickhouse_metric_DiskFreeBytes / chi_clickhouse_metric_DiskTotalBytes < 0.05
-min(chi_clickhouse_metric_DiskFreeBytes / chi_clickhouse_metric_DiskTotalBytes)
+chi_clickhouse_metric_DiskFreeBytes{disk="default"} / chi_clickhouse_metric_DiskTotalBytes{disk="default"} < 0.05
+min by (hostname) (chi_clickhouse_metric_DiskFreeBytes{disk="default"} / chi_clickhouse_metric_DiskTotalBytes{disk="default"})
 ```
 
 ## Mitigation
 
-1. Find the eater with the `system.parts` query above.
-2. If it is `otel.*`, drop the oldest partitions — they are daily
-   (`PARTITION BY toDate(Timestamp)`), so this is cheap and precise:
+1. Free space on the node first. This is a node problem as much as a ClickHouse
+   one, and it loses no telemetry.
+2. Find the eater with the `system.parts` query above.
+3. If it is `system.*`, check for `<name>_0` leftovers. Changing a system
+   table's engine or TTL renames the old table. The copy gets no new rows, so it is
+   safe to drop when nobody needs its history. Do it on each replica.
+4. If it is `otel.*`, dropping a daily partition is the last resort. It
+   **permanently deletes that day on every replica**, and the edge access log has no
+   other copy. Parts older than 7 days are on the cold tier, so first list the
+   partitions that are still on the local disk:
    ```sql
-   ALTER TABLE otel.otel_logs DROP PARTITION '2026-06-01';
+   SELECT partition, formatReadableSize(sum(bytes_on_disk)) AS size
+   FROM system.parts
+   WHERE active AND disk_name = 'default' AND database = 'otel' AND table = 'otel_logs'
+   GROUP BY partition ORDER BY partition;
+
+   ALTER TABLE otel.otel_logs DROP PARTITION '<oldest day in that list>';
    ```
-3. If it is `system.*`, check for `<name>_0` leftovers — changing a system
-   table's engine renames the old one and the copy inherits **no** TTL, so it
-   grows forever until dropped. Per replica.
-4. Free space on the node — this is a node problem as much as a ClickHouse one.
+   ClickHouse removes the files some minutes later, not at once.
 5. **Do not** try to grow the PVC. See above.
 
-The 90-day TTL cannot rescue a same-day spike; it drops whole day-partitions on
-schedule, not on pressure.
+The 90-day TTL cannot rescue a same-day spike; it deletes by age,
+not on pressure.
 
 ## Escalation
 
