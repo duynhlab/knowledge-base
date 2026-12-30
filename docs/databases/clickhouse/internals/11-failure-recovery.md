@@ -129,7 +129,7 @@ flowchart TD
 The engine's promise during degradation is specific. Every row below is an
 upstream invariant of the mechanisms explained in chapters 4–10, applied to
 this topology as an inference; **none of these failures has been induced on the
-shared cluster** — the [2026-09-10 audit](../audits/2026-09-10-kind.md)
+shared cluster** — the [2026-09-10 audit](repo:homelab/docs/audits/2026-09-10-clickhouse-kind.md)
 deliberately observed only naturally occurring behavior.
 
 | Failure | Still guaranteed | Temporarily unavailable | Lost forever |
@@ -365,7 +365,7 @@ Before continuing, explain these without rereading the chapter:
   the recovery checklist this chapter deliberately does not copy
 - [Alert runbooks index](../../../runbooks/clickhouse/README.md) — one runbook per
   alert, with validation levels and investigation workflows
-- [ClickHouse runtime audits](../audits/README.md) — dated, timestamped proof
+- [ClickHouse runtime audits](repo:homelab/docs/audits/README.md) — dated, timestamped proof
   of past healthy baselines
 - [Ingestion pipeline](08-ingestion-pipeline.md) — the loss clock upstream of
   every ClickHouse symptom

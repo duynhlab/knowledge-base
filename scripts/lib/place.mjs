@@ -61,7 +61,6 @@ export const address = (file) =>
 const tracks = {
   chapters: 'Chapters',
   labs: 'Hands-on labs',
-  maintainers: 'Maintainers',
 }
 const numbered = (file) => /\/\d\d-[^/]+\.md$/.test(file)
 const number = (title) => +(title.match(/^(?:ADR|RFC)-(\d+)/)?.[1] ?? -1)
@@ -154,17 +153,12 @@ export function navigation(catalog, strict = true) {
     }
     const extra = [...remaining.values()]
     const root = extra.filter((p) => !p.group).sort(byTitle)
-    for (const [key, name, list] of [
-      [
-        'additional-resources',
-        'Other guides',
-        root.filter((p) => p.type !== 'audit'),
-      ],
-      ['review-notes', 'Review notes', root.filter((p) => p.type === 'audit')],
-    ]) {
-      if (list.length)
-        groups.push({ key, name, items: list.map((p) => item(p)) })
-    }
+    if (root.length)
+      groups.push({
+        key: 'additional-resources',
+        name: 'Other guides',
+        items: root.map((p) => item(p)),
+      })
     for (const key of [
       ...new Set(extra.map((p) => p.group).filter(Boolean)),
     ].sort()) {
@@ -198,12 +192,21 @@ export function navigation(catalog, strict = true) {
         })
     }
     if (labs) groups.push(labs)
+    // A page another module owns, shown after the chapters. It is listed as
+    // read and counted only where it lives.
+    const links = []
+    for (const [path, label] of Object.entries(t.links ?? {})) {
+      const page = catalog.find((p) => p.file === `docs/${path}.md`)
+      if (page) links.push(item(page, label))
+      else if (strict) throw Error('Missing module link: ' + path)
+    }
     return {
       key: t.dir,
       name: t.name,
       count: pages.length,
       overview: item(overview, t.overview || 'Overview'),
       groups,
+      links,
     }
   }
   const guideTopics = shelves.guides.topics.map((t) => {

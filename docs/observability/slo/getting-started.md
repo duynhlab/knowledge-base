@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "The slo Helm chart generates service objectives for monitoring and alerting."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Getting started with SLOs
@@ -14,7 +14,7 @@ This page shows how to enable SLOs for a service and check the result. SLOs are 
 2. **VictoriaMetrics** stack running with VMAgent (OTLP ingest) + VMSingle, and the otel-collector receiving app OTLP push
 3. **Service** emitting `http_server_request_duration_seconds` over OTLP (the services deployed with the `duynh` chart do)
 
-**Note:** The Sloth controller (`kubernetes-controller`) and the Sloth Web UI (`server`) are deployed separately. See [`README.md`](./README.md#sloth-web-ui-v0160).
+**Note:** The Sloth controller (`kubernetes-controller`) and the Sloth Web UI (`server`) are deployed separately. See [`README.md`](README.md#sloth-web-ui-v0160).
 
 ## Steps
 
@@ -166,7 +166,7 @@ http_server_request_duration_seconds_count{app="<service>"}
 
 ## Related
 
-- [SLO System Overview](./README.md): Architecture and SLI definitions
-- [Burn-Rate Alerts](../../observability/alerting/slo-burn-rate-alerts.md): Alert configuration and runbooks
-- [SLO Fundamentals](./fundamentals.md): SLA/SLO/SLI/Error Budget primer
-- [Error Budget Policy](./error-budget-policy.md): Budget management guidelines
+- [SLO System Overview](README.md): Architecture and SLI definitions
+- [Burn-Rate Alerts](../alerting/slo-burn-rate-alerts.md): Alert configuration and runbooks
+- [SLO Fundamentals](fundamentals.md): SLA/SLO/SLI/Error Budget primer
+- [Error Budget Policy](error-budget-policy.md): Budget management guidelines

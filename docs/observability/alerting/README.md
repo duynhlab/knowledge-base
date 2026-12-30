@@ -1,10 +1,10 @@
 ---
 type: explanation
 summary: "How the platform's two alerting layers work, and how a metric becomes an alert, a route and a notification."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
-# Alerting strategy
+# Alerting
 
 Alerting on the platform is a two-layer approach combining immediate threshold detection with SLO-based burn-rate alerts. This page is for anyone who needs to know how a metric becomes a notification; the individual rules are in the [alert catalog](alert-catalog.md). Start with [Alert lifecycle and runbook engineering](alert-lifecycle-and-runbooks.md) for signal contracts, validation levels, safe on-call decisions, and the rule-to-runbook audit method.
 
@@ -198,7 +198,7 @@ Multi-window multi-burn-rate methodology from Google SRE Workbook. **Sloth Opera
 
 SLO targets and SLI definitions are owned by the SLO docs (rendered from the `slo`
 Helm chart defaults). Both chart SLIs are **ratio-based** (no `up{job=...}` probe).
-See [SLO Targets](../../reliability/slo/service-slos.md#slo-targets) for the canonical table. In
+See [SLO Targets](../slo/service-slos.md#slo-targets) for the canonical table. In
 summary: Availability 99.5% (non-5xx ratio) and Latency 95.0% (requests < 500ms
 ratio).
 
@@ -272,7 +272,7 @@ See [Grafana Alerting and datasource types](../grafana/datasources.md#grafana-al
 ResourceSets emit. The inventory and Keycloak ones are hand-written in
 `configs/observability/sloth/`. Sloth then generates the SLI recording rules from
 those CRDs; the burn-rate alerts come from the chart's `<service>-slo-burn`
-`PrometheusRule` and from `slo-alerts.yaml`. See [SLO System](../../reliability/slo/README.md).
+`PrometheusRule` and from `slo-alerts.yaml`. See [SLO System](../slo/README.md).
 
 **Note:** **Collection configs** (what is collected, as opposed to *what fires*) live
 with the metrics docs: apps **push OTLP** (no ServiceMonitor); infra exporters
@@ -334,9 +334,9 @@ For a detailed comparison of Karma against other alert dashboard tools (Alerta, 
 - [Infrastructure metrics (USE)](../metrics/metrics-infra.md): the USE coverage these Kubernetes/Valkey alerts back
 - [Alert Dashboard Comparison](dashboard-comparison.md): deep-dive tool comparison (Karma, Alerta, UAR, Siren, Grafana)
 - [Microservices runbooks](../../runbooks/services/README.md): per-alert investigation + investigation workflows, threshold tuning, retired-alert context
-- [SLO System](../../reliability/slo/README.md): Sloth Operator, SLO targets, error budgets
+- [SLO System](../slo/README.md): Sloth Operator, SLO targets, error budgets
 - [SLO Burn-Rate Alerts](./slo-burn-rate-alerts.md): burn-rate methodology details
-- [SLO Fundamentals](../../reliability/slo/fundamentals.md): SLA/SLO/SLI/Error Budget primer
+- [SLO Fundamentals](../slo/fundamentals.md): SLA/SLO/SLI/Error Budget primer
 - [Grafana Datasources](../grafana/datasources.md): how read-only rules display works
 
 ### External references

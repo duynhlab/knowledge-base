@@ -1,11 +1,9 @@
 ---
 type: hub
-summary: "The operations index links alert investigations by component and includes a Linux Kind telemetry checklist."
+summary: "Find the runbook of a firing alert by component or by alert name."
 ---
 
 # Operational runbooks
-
-For a planned Linux verification session, use the [telemetry Kind checklist](observability/telemetry-kind-verification.md). Incident runbooks below serve a different task: diagnosing and recovering an alert.
 
 Runbooks for investigating, troubleshooting, and resolving incidents in the observability stack.
 One folder per alert domain, one file per alert name; every alert that has a
@@ -55,6 +53,6 @@ Domain-specific rows and diagnosis dialects live in each folder README's
 - [homelab-troubleshooting skill](repo:homelab/.agents/skills/homelab-troubleshooting/SKILL.md) — how agents route an alert to these runbooks and diagnose read-only first
 - [Alert lifecycle and runbook engineering](../observability/alerting/alert-lifecycle-and-runbooks.md) — signal and runbook validation contract
 - [Alerting Strategy](../observability/alerting/README.md) -- 2-layer alerting architecture
-- [SLO System](../reliability/slo/README.md) -- SLO definitions and burn-rate alerts
+- [SLO System](../observability/slo/README.md) -- SLO definitions and burn-rate alerts
 - [Grafana Datasources](../observability/grafana/datasources.md) -- how to view rules in Grafana UI
 - [PostgreSQL metrics hub](../databases/postgresql/monitoring/README.md) — custom queries, workflows, learning path

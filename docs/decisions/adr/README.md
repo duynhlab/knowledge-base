@@ -30,7 +30,7 @@ Each document type answers one question. Do not merge responsibilities.
 | [`research.md`](../rfc/RFC-0000/research.md) | How does this mechanism, product, or pattern work? |
 | [RFC](../rfc/) | What change do we **propose** for the system? |
 | **ADR** (this directory) | What did we **decide**, and which trade-offs did we accept? |
-| [Issues and Project](../../platform/work-tracking.md) | What remains, what is ready, and what evidence closes the work? |
+| [Issues and Project](repo:homelab/docs/operations/work-tracking.md) | What remains, what is ready, and what evidence closes the work? |
 | [`docs/services/{service}.md`](../../services/README.md) | How does the system **run today** (as-built)? |
 | Runbook | When something fails or drifts, how do we **operate** it? |
 
@@ -113,7 +113,7 @@ flowchart LR
    share an initiative. Map obligations to independently verifiable sub-issues;
    use a dedicated `adr` tracker when the decision has its own delivery boundary.
    Retain deferred commitments with an issue and revisit trigger. Follow
-   [work tracking](../../platform/work-tracking.md#group-work-by-outcome).
+   [work tracking](repo:homelab/docs/operations/work-tracking.md#group-work-by-outcome).
 6. Implement code and tests. Each PR names its sub-issue (`Part of #N`, or
    `Closes #N` when it finishes it), and a tradeoff the ADR did not settle is
    logged as a comment on the tracking issue (see [Working log](#working-log)).
@@ -127,7 +127,7 @@ flowchart LR
    modes (observability, databases, or other area — not a single root path).
 
 For tracker and sub-issue titles, follow the repository
-[issue naming convention](../../platform/work-tracking.md#name-issues).
+[issue naming convention](repo:homelab/docs/operations/work-tracking.md#name-issues).
 
 ### Working log
 

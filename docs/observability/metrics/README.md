@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "The metrics index connects application and infrastructure time series to monitoring and diagnosis."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Metrics
@@ -36,7 +36,7 @@ umbrella that both roll up into.
 requests < 500ms", "99.9% availability") are defined per service. The **Sloth**
 operator compiles them into recording rules, and multi-window burn-rate alerts
 read those rules in VMAlert, so an alert fires on *error-budget burn*, not on a raw
-threshold. See [SLO docs](../../reliability/slo/README.md).
+threshold. See [SLO docs](../slo/README.md).
 
 ```mermaid
 flowchart LR
@@ -241,7 +241,7 @@ Full architecture, the dual-CRD model, and component deep-dive:
 | Check the VM Operator stack, open its UIs and fix known errors | [Check the VictoriaMetrics operator stack](victoriametrics-checks.md) |
 | Plan in-flight aggregation with two tiers of vmagent | [Streaming aggregation](streaming-aggregation.md) (RFC-0013): cardinality math + at-scale playbook |
 | Follow a symptom to a trace or profile | [Observability](../README.md) |
-| Read SLI mappings and the Sloth integration | [SLO Documentation](../../reliability/slo/README.md) |
+| Read SLI mappings and the Sloth integration | [SLO Documentation](../slo/README.md) |
 | Read about the dashboards and the datasources | [Grafana Dashboard Guide](../grafana/dashboard-reference.md) and [Datasource Strategy](../grafana/datasources.md) |
 
 ### External references

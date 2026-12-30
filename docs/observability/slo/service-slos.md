@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "The service SLO reference lists the objectives, the SLI queries and the Sloth recording series of each service."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Service SLO reference
 
-Use these tables to find the objectives for HTTP services, inventory and Keycloak. The [SLO overview](./README.md) explains how the platform generates and evaluates their rules.
+Use these tables to find the objectives for HTTP services, inventory and Keycloak. The [SLO overview](README.md) explains how the platform generates and evaluates their rules.
 
 ## SLO definitions
 
@@ -167,5 +167,5 @@ slo:current_burn_rate:ratio{sloth_service="user", sloth_slo="availability"}
 
 ## Related
 
-- [SLO overview](./README.md): how the platform generates and evaluates the rules
-- [SLO fundamentals](./fundamentals.md): the terms these tables use
+- [SLO overview](README.md): how the platform generates and evaluates the rules
+- [SLO fundamentals](fundamentals.md): the terms these tables use

@@ -46,7 +46,7 @@ and its resulting ADRs are accepted.
 | Is the logging migration settled? | Yes — `pkg/logger/slogx`, owner decision 2026-09-17; the audit's opposing view stays recorded under [Open disagreement: keep Zap](#open-disagreement-keep-zap) |
 | How will the fleet migrate and roll back? | [Rollout and rollback](#rollout--rollback) and the [delivery plan](./delivery-plan.md) |
 | What evidence must pass before promotion? | [Verification gates](#verification-gates) |
-| Where is the current-state evidence? | [Research](./research.md) and the [audit report](../../../observability/audits/2026-09-16-telemetry-standards.md) |
+| Where is the current-state evidence? | [Research](./research.md) and the [audit report](repo:homelab/docs/audits/2026-09-16-telemetry-standards.md) |
 
 ## Motivation
 
@@ -1305,7 +1305,7 @@ synced again at closure).
 | 2026-09-25 | Task 4.5: the Weaver registry (pkg #111/#112), row C22 in the compose gate (homelab #1095), train #2 (`exception.message`, UCUM units, typed fields off spans; homelab #1097), ADR-072 enforcement (fleet lint policy blocking on all ten services with the version floor, `gha-workflows` #126, `httpmw v0.3.0`), Kind gate on the final pins — **Implemented** |
 
 Every task of the [delivery plan](./delivery-plan.md) is done and the final release gate
-passed on both environments — compose gate 2026-09-25 (homelab #1095, evidence comment: A/B/C + C22 exit 0), Kind gate 2026-09-25 ([`docs/reliability/kind-e2e-audit.md`](../../../reliability/kind-e2e-audit.md) § Previous runs). What the RFC left open by design is recorded in
+passed on both environments — compose gate 2026-09-25 (homelab #1095, evidence comment: A/B/C + C22 exit 0), Kind gate 2026-09-25 ([`docs/reliability/kind-e2e-audit.md`](repo:homelab/docs/operations/kind-e2e-audit.md) § Previous runs). What the RFC left open by design is recorded in
 the ADRs' revisit triggers, not here.
 
 ## Related
@@ -1313,7 +1313,7 @@ the ADRs' revisit triggers, not here.
 - [Research and remediation matrix](./research.md) — source research, audit evidence and full-fleet scope
 - [Normative target contract](#normative-target-contract) — proposed cross-signal rules in this RFC
 - [delivery-plan.md](./delivery-plan.md) — implementation plan after acceptance
-- [Telemetry standards audit](../../../observability/audits/2026-09-16-telemetry-standards.md) — current-state evidence
+- [Telemetry standards audit](repo:homelab/docs/audits/2026-09-16-telemetry-standards.md) — current-state evidence
 - [API logging contract](../../../observability/instrumentation/logs.md) — current deployed contract
 - [API observability contract](../../../observability/instrumentation/README.md) — current deployed contract
 - [API metrics contract](../../../observability/instrumentation/metrics.md) — current deployed contract

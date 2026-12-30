@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the tracing contract for Go services and workers: sampling, request filtering, propagation, baggage, span naming and span helpers."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Application tracing
@@ -288,7 +288,7 @@ Layer responsibilities: [Application observability § Observability responsibili
 
 The shared helper currently truncates error text but does not redact arbitrary
 exception messages or status descriptions. Sanitize/classify at the boundary
-before recording, and test the exported value. See [audit F02](../audits/2026-10-23-telemetry-implementation.md#f02--p1-exception-values-bypass-the-log-redaction-boundary).
+before recording, and test the exported value. See [audit F02](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md#f02--p1-exception-values-bypass-the-log-redaction-boundary).
 
 - Record unexpected failures on the span where they become meaningful.
 - Set Error status for failed operations (`obsx.RecordError`), not for an

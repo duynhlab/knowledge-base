@@ -1,12 +1,12 @@
 ---
 type: explanation
 summary: "Sloth turns service objectives into recording rules and burn-rate alerts for the platform."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
-# SLOs
+# SLO rules with Sloth
 
-The SLO (Service Level Objective) system gives every service recorded objectives and burn-rate alerts. Sloth **v0.16.0** records the indicators, and the alerts follow the multi-window multi-burn-rate pattern of Google SRE. This page explains how the rules are generated and evaluated. The targets and queries of each service are in the [Service SLO reference](./service-slos.md).
+The SLO (Service Level Objective) system gives every service recorded objectives and burn-rate alerts. Sloth **v0.16.0** records the indicators, and the alerts follow the multi-window multi-burn-rate pattern of Google SRE. This page explains how the rules are generated and evaluated. The targets and queries of each service are in the [Service SLO reference](service-slos.md).
 
 ## How it works
 
@@ -30,7 +30,7 @@ read them from the cluster: `kubectl get psl -A`.
 
 ### Architecture
 
-Full metrics and alerting topology (converter, VMAgent, VMSingle, VMAlert): see **[VictoriaMetrics Operator stack](../../observability/metrics/victoriametrics.md)**.
+Full metrics and alerting topology (converter, VMAgent, VMSingle, VMAlert): see **[VictoriaMetrics Operator stack](../metrics/victoriametrics.md)**.
 
 ```mermaid
 flowchart TD
@@ -145,18 +145,18 @@ The two hand-written objectives are the only `PrometheusServiceLevel` objects in
 | Window | VMSingle keeps 7 days of data and the objective window is 30 days. The error ratio over the period and the remaining budget cover at most the last 7 days. The alert windows, up to 3 days, are not affected. |
 | Notifications | The Slack webhook is a placeholder, so no message leaves the cluster. A firing alert is visible in VMAlert, VMAlertmanager and Grafana. |
 | Low traffic | An alert arm stays silent until its long window holds at least 10 events. |
-| Inventory `Reserve` latency | The objective has no data. The [service reference](./service-slos.md#limits) says why. |
+| Inventory `Reserve` latency | The objective has no data. The [service reference](service-slos.md#limits) says why. |
 
 ## Related
 
 ### On this site
 
-- **[Service SLO reference](./service-slos.md)**: Targets, SLI queries and the service list
-- **[Fundamentals](./fundamentals.md)**: SLA / SLO / SLI / Error Budget / Burn Rate primer (read this first)
-- **[Getting Started](./getting-started.md)**: Enable SLOs for a service
-- **[Burn-Rate Alerts](../../observability/alerting/slo-burn-rate-alerts.md)**: Multi-window multi-burn-rate alert configuration (lives under `alerting/`)
-- **[Error Budget Policy](./error-budget-policy.md)**: Budget management guidelines
-- **[Annotation-Driven Controller](./annotation-driven-slo-controller.md)**: Future approach for large-scale SLO automation
+- **[Service SLO reference](service-slos.md)**: Targets, SLI queries and the service list
+- **[Fundamentals](fundamentals.md)**: SLA / SLO / SLI / Error Budget / Burn Rate primer (read this first)
+- **[Getting Started](getting-started.md)**: Enable SLOs for a service
+- **[Burn-Rate Alerts](../alerting/slo-burn-rate-alerts.md)**: Multi-window multi-burn-rate alert configuration (lives under `alerting/`)
+- **[Error Budget Policy](error-budget-policy.md)**: Budget management guidelines
+- **[Annotation-Driven Controller](annotation-driven-slo-controller.md)**: Future approach for large-scale SLO automation
 
 ### External references
 

@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Configure certificate issuance, deploy the wildcard certificate and distribute the CA bundle."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Configure platform certificates
@@ -294,7 +294,7 @@ spec:
 
 **Kind status:** steps 3–6 are owned by the `envoy-gateway-config-local`
 Kustomization, which passed the end-to-end Kind gate on 2026-09-29 (see
-[Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)).
+[Kind audit history](repo:homelab/docs/operations/kind-e2e-audit.md#kind-audit-history)).
 On Kind `make up` reconciles every wave, so these steps are for a change or a
 repair.
 

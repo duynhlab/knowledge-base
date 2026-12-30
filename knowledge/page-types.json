@@ -282,14 +282,6 @@
       "keys": [],
       "sections": null
     },
-    "audit": {
-      "question": "Did the gate pass, and on what evidence?",
-      "shelves": [
-        "guides"
-      ],
-      "keys": [],
-      "sections": null
-    },
     "runbook": {
       "question": "This alert fired. What now?",
       "template": "runbook.md",

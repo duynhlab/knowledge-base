@@ -143,9 +143,12 @@ test('Navigation gives every shelf its topics and every page one place', () => {
     'utf8',
   )
   assert.match(html, /class="crumb"[^>]*>.*?Modules<\/a> \/ Docs conventions</s)
+  // The writing rules are for authors: the start page links them, not the menu.
+  const menu = html.split('<aside')[1].split('</aside>')[0]
+  assert.ok(!menu.includes('href="/docs/conventions/"'))
   assert.match(
-    html,
-    /<a href="\/docs\/conventions\/" class="selected"[^>]*aria-current="page"/,
+    fs.readFileSync('dist/client/docs/index.html', 'utf8'),
+    /href="\/docs\/conventions\/"/,
   )
   // A page the sidebar does not list has no way in but search. The index of
   // a shelf is the link at the top of its sidebar.
@@ -510,11 +513,11 @@ test('MCP reads one section and cites file, anchor, status and revision', async 
     })
     assert.match(view.markdown, /^### The .?trace_id.? materialized view/)
     // An anchor from before a heading was renamed still answers.
-    const audit = await call('read_doc', {
-      file: 'docs/reliability/kind-e2e-audit.md',
-      section: 'previous-runs',
+    const renamed = await call('read_doc', {
+      file: 'docs/ai/mcp-servers-connect.md',
+      section: 'crush',
     })
-    assert.equal(audit.section, 'kind-audit-history')
+    assert.equal(renamed.section, 'vs-code-or-cursor')
   })
 })
 
@@ -883,7 +886,7 @@ test('Homepage cards count every document in their own URL subtree', () => {
   }
 })
 
-test('Learning menus keep reference material and contributor notes accessible', () => {
+test('Module menus hold every page once and no contributor notes', () => {
   const topics = json('.generated/navigation.json')[0].topics
   for (const topic of topics) {
     for (const section of [topic, ...(topic.parts ?? [])]) {
@@ -892,25 +895,59 @@ test('Learning menus keep reference material and contributor notes accessible', 
         'utf8',
       )
       const sidebar = html.split('<aside')[1].split('</aside>')[0]
-      const [module, notes] = sidebar.split('class="sub contributor-links"')
-      assert.ok(notes?.includes('For contributors'), section.key)
-      for (const group of section.groups) {
-        const destination = ['review-notes', 'audits', 'maintainers'].includes(
-          group.key,
-        )
-          ? notes
-          : module
-        for (const item of [group.lead, ...group.items].filter(Boolean)) {
-          assert.ok(destination.includes('href="' + item.url + '"'), item.file)
+      assert.ok(!sidebar.includes('For contributors'), section.key)
+      for (const group of section.groups)
+        for (const item of [group.lead, ...group.items].filter(Boolean))
           assert.equal(
             sidebar.split('href="' + item.url + '"').length,
             2,
             item.file,
           )
-        }
-      }
     }
   }
+})
+
+test('A module links a page that another module owns, after its chapters', () => {
+  const topics = json('.generated/navigation.json')[0].topics
+  const obs = topics.find((t) => t.key === 'observability')
+  assert.deepEqual(
+    obs.links.map((x) => [x.label, x.url]),
+    [['Investigate with an assistant', '/docs/ai/investigate-an-incident/']],
+  )
+  const files = obs.groups.flatMap((g) => g.items.map((x) => x.file))
+  assert.ok(!files.includes(obs.links[0].file))
+  const sidebar = fs
+    .readFileSync('dist/client/docs/observability/index.html', 'utf8')
+    .split('<aside')[1]
+    .split('</aside>')[0]
+  const at = (url) => sidebar.indexOf('href="' + url + '"')
+  assert.ok(at('/docs/observability/alerting/') < at(obs.links[0].url))
+  assert.ok(at(obs.links[0].url) > 0)
+})
+
+test('Reliability is part of Observability and its old addresses move on', () => {
+  const topics = json('.generated/navigation.json')[0].topics
+  assert.ok(!topics.some((t) => t.key === 'reliability'))
+  const hops = fs.readFileSync('dist/client/_redirects', 'utf8').split('\n')
+  for (const [from, to] of [
+    ['/docs/reliability/', '/docs/observability/'],
+    ['/docs/reliability/slo/', '/docs/observability/slo/'],
+    ['/guides/reliability/slo/', '/docs/observability/slo/'],
+    ['/docs/reliability/k6/', '/docs/ci-cd/k6/'],
+  ])
+    assert.ok(hops.includes(from + ' ' + to + ' 301'), from)
+})
+
+test('A page that left the site sends its old addresses to homelab', () => {
+  const hops = fs.readFileSync('dist/client/_redirects', 'utf8').split('\n')
+  const to =
+    'https://github.com/duynhlab/homelab/blob/main/docs/operations/kind-e2e-audit.md 301'
+  for (const from of [
+    '/docs/reliability/kind-e2e-audit/',
+    '/guides/reliability/kind-e2e-audit/',
+    '/docs/platform/kind-e2e-audit/',
+  ])
+    assert.ok(hops.includes(from + ' ' + to), from)
 })
 
 test('Module overviews open with a question and follow the menu order', () => {
@@ -947,10 +984,10 @@ test('The PostgreSQL overview owns the reading path and the reader has a compact
   assert.equal((map.match(/<text /g) || []).length, 2)
 })
 
-test('Reference groups preserve the stack inventory and keep audit notes separate', () => {
+test('Reference groups preserve the stack inventory and hold no audit', () => {
   const obs = json('.generated/navigation.json')[0].topics.find((t) => t.key === 'observability')
   const groups = obs.groups.filter((g) => g.key.startsWith('ref-'))
-  assert.equal(groups.length, 7)
+  assert.equal(groups.length, 8)
   const refs = groups.flatMap((g) => g.items)
   assert.ok(refs.some((x) => x.file === 'docs/observability/stack.md'))
   assert.ok(refs.some((x) => x.label === 'PromQL guide'))

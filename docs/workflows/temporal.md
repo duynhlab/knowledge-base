@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Temporal coordinates cross-service transactions with retries and compensating actions."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Temporal workflows
@@ -970,7 +970,7 @@ The frontend Service keeps the name **`temporal-frontend`**, so `TEMPORAL_HOSTPO
 
 **`platform-db`.** The consolidated CloudNativePG cluster (RFC-0018) hosts `temporal` + `temporal_visibility` alongside the `keycloak`, `user`, `review`, `notification` and `shipping` databases and the PeerDB catalog. It has 3 instances for HA. Barman backups at `s3://pg-backups-cnpg/platform-db/`.
 
-**Edge and alerts.** The edge `HTTPRoute temporal-ui` has hostname `temporal.duynh.me`. The Kind gate's k6 saga suite reads the UI's JSON API through it ([k6](../reliability/k6.md)). `TemporalServerDown` and the service/persistence error-rate `PrometheusRule`s are applied by `temporal-config-local`, after the chart.
+**Edge and alerts.** The edge `HTTPRoute temporal-ui` has hostname `temporal.duynh.me`. The Kind gate's k6 saga suite reads the UI's JSON API through it ([k6](../ci-cd/k6.md)). `TemporalServerDown` and the service/persistence error-rate `PrometheusRule`s are applied by `temporal-config-local`, after the chart.
 
 **Flux order.**
 

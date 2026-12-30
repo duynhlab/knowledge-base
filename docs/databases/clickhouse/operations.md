@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Isolate the failing ClickHouse component when a telemetry signal is missing or degraded, and confirm the recovery."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Operating ClickHouse for OpenTelemetry data
@@ -233,7 +233,7 @@ Every ClickHouse alert is validated at one of four levels:
 | `predicate-exercised` | A safe drill makes the full expression true | `for` duration and routing completed |
 | `alert-observed` | VMAlert state and Alertmanager route were observed | Production paging destination delivered |
 
-The dated [Kind audit](audits/2026-09-10-kind.md) records the level per rule. A
+The dated [Kind audit](repo:homelab/docs/audits/2026-09-10-clickhouse-kind.md) records the level per rule. A
 `VERIFY-AT-KIND` marker remains until its stated contract is met.
 
 ## Escalation evidence
@@ -269,4 +269,4 @@ contain credentials.
 - [Parts, merges, partitions, and TTL](parts-merges-and-ttl.md)
 - [ClickHouse runbooks](../../runbooks/clickhouse/README.md)
 - [Alert catalog](../../observability/alerting/alert-catalog.md#clickhouse-otel-olap-engine)
-- [Kind end-to-end audit](../../reliability/kind-e2e-audit.md)
+- [Kind end-to-end audit](repo:homelab/docs/operations/kind-e2e-audit.md)

@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up signal paths, storage, component versions, ports, dashboards and verification procedures."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Telemetry stack reference
@@ -14,7 +14,7 @@ Use this reference to check how the example platform collects, stores and correl
 |---|---|
 | Handle a firing alert | [Runbooks](../runbooks/README.md) for diagnosis and [alert catalog](alerting/alert-catalog.md) for thresholds and gaps |
 | Check how an alert reaches on-call | [Alerting](alerting/README.md) for threshold and SLO burn-rate rules |
-| Set service targets and error budgets | [SLOs](../reliability/slo/README.md) for Sloth and PrometheusServiceLevel CRDs |
+| Set service targets and error budgets | [SLOs](slo/README.md) for Sloth and PrometheusServiceLevel CRDs |
 | Find dashboards, variables and data sources | [Grafana](grafana/README.md) and the [dashboard reference](grafana/dashboard-reference.md) |
 | Query logs and traces beyond seven days | [ClickHouse](../databases/clickhouse/README.md) for 90-day SQL and trace ID joins ([RFC-0019](../decisions/rfc/RFC-0019/), [ADR-023](../decisions/adr/ADR-023-clickhouse-observability-olap/)) |
 | Investigate commerce analytics | [Analytics telemetry](../databases/clickhouse/analytics/README.md) for RFC-0030 sampler gauges, DB histogram, client spans, alerts and where each proof is checked. The dashboard is imported by hand |
@@ -45,12 +45,8 @@ Use this reference to check how the example platform collects, stores and correl
 
 | Task | Evidence |
 |---|---|
-| Verify Linux delivery | [Kind telemetry checklist](../runbooks/observability/telemetry-kind-verification.md) and [K0–K6 gate](../reliability/kind-e2e-audit.md) |
+| Verify Linux delivery | [Kind telemetry checklist](repo:homelab/docs/operations/telemetry-kind-verification.md) and [K0–K6 gate](repo:homelab/docs/operations/kind-e2e-audit.md) |
 | Check the VictoriaMetrics operator, CRDs, scrape targets and alerting rules | [VictoriaMetrics operator stack checks](metrics/victoriametrics-checks.md) |
-| Review cross-signal conformance | [2026-09-16 standards audit](audits/2026-09-16-telemetry-standards.md) including ClickHouse consumers |
-| Check Go paths, reproductions, pins and pipeline gaps | [2026-10-23 implementation audit](audits/2026-10-23-telemetry-implementation.md) |
-| Find documentation gaps | [2026-10-23 documentation review](audits/2026-10-23-telemetry-documentation.md) |
-| See which statements are still in doubt | [Open questions](open-questions.md) |
 
 ## Component inventory
 

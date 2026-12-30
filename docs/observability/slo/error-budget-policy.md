@@ -1,12 +1,12 @@
 ---
 type: reference
 summary: "A service's reliability target determines how much failure its error budget allows."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Error budget policy
 
-The **error budget** is the acceptable amount of failure for a service: the difference between 100% and the SLO target. This page gives the calculation, the deployment gates that follow from the remaining budget, and the queries that track it. The concepts are explained in [SLO fundamentals](./fundamentals.md).
+The **error budget** is the acceptable amount of failure for a service: the difference between 100% and the SLO target. This page gives the calculation, the deployment gates that follow from the remaining budget, and the queries that track it. The concepts are explained in [SLO fundamentals](fundamentals.md).
 
 ## Error budget calculation
 
@@ -140,7 +140,7 @@ Use error budget to balance:
 
 ### On this site
 
-- [SLO fundamentals](./fundamentals.md)
+- [SLO fundamentals](fundamentals.md)
 
 ### External references
 

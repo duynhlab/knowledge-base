@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Run a new service image on Kind through a pin pull request, and release the versioned order worker with a one-line change."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Roll out a service image
@@ -35,7 +35,7 @@ Kind is the dev environment. It runs the `sha-<short>` images that the `dev` bra
 
 5. Confirm the rollout as [Verify](#verify) describes.
 
-6. Run the local-stack E2E audit (its runbook is in [Where it lives](#where-it-lives)) and the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned commits. Every row must pass before those commits are promoted and tagged.
+6. Run the local-stack E2E audit (its runbook is in [Where it lives](#where-it-lives)) and the [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md) on the pinned commits. Every row must pass before those commits are promoted and tagged.
 
 A release tag adds `X.Y.Z` to the same digest, so Kind does not need a new pin after the release. Pinning `X.Y.Z` instead of the `sha-<short>` changes the name, not the image.
 
@@ -112,7 +112,7 @@ kubectl -n order get po -L temporal.io/build-id
 
 Confirm that the affected Kustomization and HelmRelease are Ready, that the rollout is healthy, and that the pod runs the exact tag that you pinned. A local-stack pass does not waive a Kind failure: admission, NetworkPolicy, TLS, CNPG, secrets and Flux behavior exist only in the cluster gate.
 
-For the order worker, verify an actual saga. The audit row is [K4.10 of the Kind E2E audit](../reliability/kind-e2e-audit.md#k4-the-real-edge-and-identity), which drives a checkout to confirm and asserts `Status COMPLETED` with a `BuildId` equal to the `CURRENT` that the watch command prints.
+For the order worker, verify an actual saga. The audit row is [K4.10 of the Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md#k4-the-real-edge-and-identity), which drives a checkout to confirm and asserts `Status COMPLETED` with a `BuildId` equal to the `CURRENT` that the watch command prints.
 
 ## Roll back
 
@@ -126,6 +126,6 @@ Either way the build that you abandon drains on its own, and workflows already p
 
 - [Application delivery](application-delivery.md): how a pin reaches a HelmRelease.
 - [Branching and release](../ci-cd/branching-and-release.md): the `dev` to `main` flow that produces the images.
-- [Kind E2E audit](../reliability/kind-e2e-audit.md): the gate that every pinned commit must pass.
+- [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md): the gate that every pinned commit must pass.
 - [ADR-054](../decisions/adr/ADR-054-temporal-worker-controller/): the controller that versions the order worker.
 - [RFC-0021 cutover and rollback](../decisions/rfc/RFC-0021/cutover-rollback.md): the historical procedure.

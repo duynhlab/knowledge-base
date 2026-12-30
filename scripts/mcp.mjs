@@ -43,7 +43,12 @@ const source = {
 const site = JSON.parse(read('../knowledge/site.json')).url
 const types = [...new Set(index.map((p) => p.type).filter(Boolean))].sort()
 const areas = [...new Set(index.map((p) => p.section))].sort()
-const moved = JSON.parse(read('../knowledge/redirects.json')).pages
+// A page that left the site has no file here to answer with.
+const moved = Object.fromEntries(
+  Object.entries(JSON.parse(read('../knowledge/redirects.json')).pages).filter(
+    ([, to]) => !to.startsWith('https:'),
+  ),
+)
 // A page answers to its file, its address on the site, the path it had
 // before it moved, an alert name or a record number such as ADR-089.
 const byName = new Map()

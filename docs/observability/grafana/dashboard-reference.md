@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The Microservices (OTel) dashboard connects service symptoms to panel queries and related signals."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Microservices dashboard reference
@@ -106,8 +106,8 @@ success and error RPS, success and error rate, and total requests.
 
 ## Verify the rendered dashboard
 
-Follow [Kind K5](../../reliability/kind-e2e-audit.md#k5-the-four-signals) and the
-[Linux telemetry checklist](../../runbooks/observability/telemetry-kind-verification.md).
+Follow [Kind K5](repo:homelab/docs/operations/kind-e2e-audit.md#k5-the-four-signals) and the
+[Linux telemetry checklist](repo:homelab/docs/operations/telemetry-kind-verification.md).
 Verify GrafanaManifest synchronization **and** execute panel queries against
 known traffic. A synchronized object proves delivery, not query correctness.
 When the OCI pin changes, compare row layout, element keys, variables and query

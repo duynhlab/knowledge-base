@@ -1,12 +1,12 @@
 ---
 type: explanation
 summary: "Burn-rate alerts fire when a service consumes its error budget too quickly."
-verified: "2026-12-29 homelab@195d426b"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # SLO burn-rate alerts
 
-SLO burn-rate alerts are **Layer 2** of the [two-layer alerting strategy](./README.md). Sloth generates their recording rules from `PrometheusServiceLevel` CRDs, the `slo` chart and `slo-alerts.yaml` emit the alerts, and VMAlert evaluates both against VMSingle. For the *concept* (why burn rate, what an error budget is) read [SLO fundamentals](../../reliability/slo/fundamentals.md) first.
+SLO burn-rate alerts are **Layer 2** of the [two-layer alerting strategy](./README.md). Sloth generates their recording rules from `PrometheusServiceLevel` CRDs, the `slo` chart and `slo-alerts.yaml` emit the alerts, and VMAlert evaluates both against VMSingle. For the *concept* (why burn rate, what an error budget is) read [SLO fundamentals](../slo/fundamentals.md) first.
 
 ## How it works
 
@@ -125,7 +125,7 @@ Every burn-rate alert carries:
 
 ## Per-service overrides
 
-SLOs are wired through the `slo` Helm chart, one `<service>-slo` HelmRelease per service. See [`getting-started.md`](../../reliability/slo/getting-started.md) for the full flow. Alert behaviour is controlled by these values:
+SLOs are wired through the `slo` Helm chart, one `<service>-slo` HelmRelease per service. See [`getting-started.md`](../slo/getting-started.md) for the full flow. Alert behaviour is controlled by these values:
 
 ```yaml
 labels:                       # labels on the PrometheusServiceLevel, not on the alerts
@@ -180,7 +180,7 @@ When a burn-rate alert fires, work the problem in this order:
 
 1. Confirm the burn is real (Sloth UI → SLI chart). Transient bumps that didn't hit page severity can resolve on their own.
 2. If the trend continues, file a ticket and treat it as planned reliability work.
-3. Check [`error-budget-policy.md`](../../reliability/slo/error-budget-policy.md): if the budget is below 20%, follow the policy gates on deploys.
+3. Check [`error-budget-policy.md`](../slo/error-budget-policy.md): if the budget is below 20%, follow the policy gates on deploys.
 
 ### Per-SLI starter checks
 
@@ -258,9 +258,9 @@ open https://karma.duynh.me
 
 ### On this site
 
-- [SLO fundamentals](../../reliability/slo/fundamentals.md): concepts (read first if unfamiliar)
-- [SLO system overview](../../reliability/slo/README.md): architecture and SLI queries
-- [Error Budget Policy](../../reliability/slo/error-budget-policy.md): deploy gates
+- [SLO fundamentals](../slo/fundamentals.md): concepts (read first if unfamiliar)
+- [SLO system overview](../slo/README.md): architecture and SLI queries
+- [Error Budget Policy](../slo/error-budget-policy.md): deploy gates
 - [Alerting overview](./README.md): Layer 1 + Layer 2 pipeline
 - [Microservices runbooks](../../runbooks/services/README.md): Layer-1 per-alert investigation
 

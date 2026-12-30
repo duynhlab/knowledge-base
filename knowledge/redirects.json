@@ -40,11 +40,12 @@
     "docs/architecture/workflows/README.md": "docs/workflows/diagrams/README.md",
     "docs/caching/README.md": "docs/databases/valkey/README.md",
     "docs/caching/application-caching.md": "docs/databases/valkey/application-caching.md",
+    "docs/ci-cd/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
     "docs/clickhouse/README.md": "docs/databases/clickhouse/README.md",
     "docs/clickhouse/analytics/README.md": "docs/databases/clickhouse/analytics/README.md",
-    "docs/clickhouse/analytics/audit.md": "docs/databases/clickhouse/analytics/audit.md",
-    "docs/clickhouse/audits/2026-09-10-kind.md": "docs/databases/clickhouse/audits/2026-09-10-kind.md",
-    "docs/clickhouse/audits/README.md": "docs/databases/clickhouse/audits/README.md",
+    "docs/clickhouse/analytics/audit.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-10-23-analytics-telemetry.md",
+    "docs/clickhouse/audits/2026-09-10-kind.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-09-10-clickhouse-kind.md",
+    "docs/clickhouse/audits/README.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/README.md",
     "docs/clickhouse/fundamentals.md": "docs/databases/clickhouse/fundamentals.md",
     "docs/clickhouse/internals/01-architecture.md": "docs/databases/clickhouse/internals/01-architecture.md",
     "docs/clickhouse/internals/02-query-pipeline.md": "docs/databases/clickhouse/internals/02-query-pipeline.md",
@@ -69,6 +70,9 @@
     "docs/databases/authorization.md": "docs/databases/postgresql/authorization.md",
     "docs/databases/backup-policy.md": "docs/databases/postgresql/backup-policy.md",
     "docs/databases/cdc/README.md": "docs/databases/postgresql/cdc/README.md",
+    "docs/databases/clickhouse/analytics/audit.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-10-23-analytics-telemetry.md",
+    "docs/databases/clickhouse/audits/2026-09-10-kind.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-09-10-clickhouse-kind.md",
+    "docs/databases/clickhouse/audits/README.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/README.md",
     "docs/databases/cloudnativepg.md": "docs/databases/postgresql/cloudnativepg.md",
     "docs/databases/cross-region-dr.md": "docs/databases/postgresql/cross-region-dr.md",
     "docs/databases/declarative-role-management.md": "docs/databases/postgresql/declarative-role-management.md",
@@ -91,12 +95,15 @@
     "docs/databases/fundamentals/README.md": "docs/databases/postgresql/internals/README.md",
     "docs/databases/fundamentals/_template.md": "docs/_templates/postgresql-chapter.md",
     "docs/databases/observability-and-troubleshooting.md": "docs/databases/postgresql/observability-and-troubleshooting.md",
+    "docs/databases/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
     "docs/databases/poolers.md": "docs/databases/postgresql/poolers.md",
+    "docs/databases/postgresql/authorization-evidence.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/database-authorization-evidence.md",
+    "docs/databases/postgresql/reference/platform-review.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/database-platform-review.md",
     "docs/databases/reference/README.md": "docs/databases/postgresql/reference/README.md",
     "docs/databases/reference/backup-tooling-comparison.md": "docs/databases/postgresql/reference/backup-tooling-comparison.md",
     "docs/databases/reference/further-reading.md": "docs/databases/postgresql/reference/further-reading.md",
     "docs/databases/reference/operator-comparison.md": "docs/databases/postgresql/reference/operator-comparison.md",
-    "docs/databases/reference/platform-review.md": "docs/databases/postgresql/reference/platform-review.md",
+    "docs/databases/reference/platform-review.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/database-platform-review.md",
     "docs/databases/reference/zalando/README.md": "docs/databases/postgresql/cloudnativepg.md",
     "docs/databases/reference/zalando/endpoints-to-configmaps.md": "docs/databases/postgresql/cloudnativepg.md",
     "docs/databases/reference/zalando/ha-scaling.md": "docs/databases/postgresql/cloudnativepg.md",
@@ -117,11 +124,15 @@
     "docs/databases/storage-and-capacity.md": "docs/databases/postgresql/storage-and-capacity.md",
     "docs/frontend/README.md": "docs/services/frontend/README.md",
     "docs/frontend/admin-portal/README.md": "docs/services/frontend/admin-portal/README.md",
+    "docs/networking/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
     "docs/observability/analytics/README.md": "docs/databases/clickhouse/analytics/README.md",
-    "docs/observability/analytics/audit.md": "docs/databases/clickhouse/analytics/audit.md",
+    "docs/observability/analytics/audit.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-10-23-analytics-telemetry.md",
+    "docs/observability/audits/2026-09-16-telemetry-standards.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-09-16-telemetry-standards.md",
+    "docs/observability/audits/2026-10-23-telemetry-documentation.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-10-23-telemetry-documentation.md",
+    "docs/observability/audits/2026-10-23-telemetry-implementation.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-10-23-telemetry-implementation.md",
     "docs/observability/clickhouse/README.md": "docs/databases/clickhouse/README.md",
-    "docs/observability/clickhouse/audits/2026-09-10-kind.md": "docs/databases/clickhouse/audits/2026-09-10-kind.md",
-    "docs/observability/clickhouse/audits/README.md": "docs/databases/clickhouse/audits/README.md",
+    "docs/observability/clickhouse/audits/2026-09-10-kind.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/2026-09-10-clickhouse-kind.md",
+    "docs/observability/clickhouse/audits/README.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/README.md",
     "docs/observability/clickhouse/fundamentals.md": "docs/databases/clickhouse/fundamentals.md",
     "docs/observability/clickhouse/internals/01-architecture.md": "docs/databases/clickhouse/internals/01-architecture.md",
     "docs/observability/clickhouse/internals/02-query-pipeline.md": "docs/databases/clickhouse/internals/02-query-pipeline.md",
@@ -149,6 +160,7 @@
     "docs/observability/metrics/postgresql/query-telemetry.md": "docs/databases/postgresql/monitoring/query-telemetry.md",
     "docs/observability/metrics/postgresql/signals/capacity-planning.md": "docs/databases/postgresql/monitoring/signals/capacity-planning.md",
     "docs/observability/metrics/postgresql/signals/index-hygiene.md": "docs/databases/postgresql/monitoring/signals/index-hygiene.md",
+    "docs/observability/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
     "docs/observability/runbooks/README.md": "docs/runbooks/README.md",
     "docs/observability/runbooks/_TEMPLATE.md": "docs/_templates/runbook.md",
     "docs/observability/runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md": "docs/runbooks/clickhouse/ClickHouseAllReplicasUnreachable.md",
@@ -350,7 +362,7 @@
     "docs/observability/runbooks/postgresql/PostgresWALSizeHigh.md": "docs/runbooks/postgresql/PostgresWALSizeHigh.md",
     "docs/observability/runbooks/postgresql/README.md": "docs/runbooks/postgresql/README.md",
     "docs/observability/runbooks/postgresql/plan-regression-investigation.md": "docs/runbooks/postgresql/plan-regression-investigation.md",
-    "docs/observability/runbooks/telemetry-kind-verification.md": "docs/runbooks/observability/telemetry-kind-verification.md",
+    "docs/observability/runbooks/telemetry-kind-verification.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/telemetry-kind-verification.md",
     "docs/observability/runbooks/temporal/README.md": "docs/runbooks/temporal/README.md",
     "docs/observability/runbooks/temporal/TemporalActivityFailureRateHigh.md": "docs/runbooks/temporal/TemporalActivityFailureRateHigh.md",
     "docs/observability/runbooks/temporal/TemporalPersistenceErrorRateHigh.md": "docs/runbooks/temporal/TemporalPersistenceErrorRateHigh.md",
@@ -400,11 +412,11 @@
     "docs/observability/runbooks/victoriametrics/VMTooManyLogs.md": "docs/runbooks/victoriametrics/VMTooManyLogs.md",
     "docs/observability/runbooks/victoriametrics/VMTooManyRestarts.md": "docs/runbooks/victoriametrics/VMTooManyRestarts.md",
     "docs/observability/runbooks/victoriametrics/VMTooManyTSIDMisses.md": "docs/runbooks/victoriametrics/VMTooManyTSIDMisses.md",
-    "docs/observability/slo/README.md": "docs/reliability/slo/README.md",
-    "docs/observability/slo/annotation-driven-slo-controller.md": "docs/reliability/slo/annotation-driven-slo-controller.md",
-    "docs/observability/slo/error_budget_policy.md": "docs/reliability/slo/error-budget-policy.md",
-    "docs/observability/slo/fundamentals.md": "docs/reliability/slo/fundamentals.md",
-    "docs/observability/slo/getting_started.md": "docs/reliability/slo/getting-started.md",
+    "docs/observability/slo/README.md": "docs/observability/slo/README.md",
+    "docs/observability/slo/annotation-driven-slo-controller.md": "docs/observability/slo/annotation-driven-slo-controller.md",
+    "docs/observability/slo/error_budget_policy.md": "docs/observability/slo/error-budget-policy.md",
+    "docs/observability/slo/fundamentals.md": "docs/observability/slo/fundamentals.md",
+    "docs/observability/slo/getting_started.md": "docs/observability/slo/getting-started.md",
     "docs/observability/tracing/jaeger.md": "docs/observability/tracing/victoriatraces.md",
     "docs/observability/tracing/tempo.md": "docs/observability/tracing/victoriatraces.md",
     "docs/platform/ci-cd/README.md": "docs/ci-cd/README.md",
@@ -416,9 +428,13 @@
     "docs/platform/envoy-gateway.md": "docs/networking/envoy-gateway.md",
     "docs/platform/gke-internal-dns.md": "docs/networking/gke-internal-dns.md",
     "docs/platform/keycloak.md": "docs/security/keycloak.md",
-    "docs/platform/kind-e2e-audit.md": "docs/reliability/kind-e2e-audit.md",
+    "docs/platform/kind-e2e-audit.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/kind-e2e-audit.md",
     "docs/platform/kong-gateway.md": "docs/networking/envoy-gateway.md",
     "docs/platform/kyverno.md": "docs/security/kyverno.md",
+    "docs/platform/mcp-servers-connect.md": "docs/ai/mcp-servers-connect.md",
+    "docs/platform/mcp-servers.md": "docs/ai/mcp-servers.md",
+    "docs/platform/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
+    "docs/platform/work-tracking.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/work-tracking.md",
     "docs/platform/worker-autoscaling.md": "docs/workflows/worker-autoscaling.md",
     "docs/postgresql/README.md": "docs/databases/postgresql/README.md",
     "docs/postgresql/architecture.md": "docs/databases/postgresql/architecture.md",
@@ -458,7 +474,7 @@
     "docs/postgresql/reference/backup-tooling-comparison.md": "docs/databases/postgresql/reference/backup-tooling-comparison.md",
     "docs/postgresql/reference/further-reading.md": "docs/databases/postgresql/reference/further-reading.md",
     "docs/postgresql/reference/operator-comparison.md": "docs/databases/postgresql/reference/operator-comparison.md",
-    "docs/postgresql/reference/platform-review.md": "docs/databases/postgresql/reference/platform-review.md",
+    "docs/postgresql/reference/platform-review.md": "https://github.com/duynhlab/homelab/blob/main/docs/audits/database-platform-review.md",
     "docs/postgresql/reliability-targets.md": "docs/databases/postgresql/reliability-targets.md",
     "docs/postgresql/security-and-access.md": "docs/databases/postgresql/security-and-access.md",
     "docs/postgresql/storage-and-capacity.md": "docs/databases/postgresql/storage-and-capacity.md",
@@ -614,6 +630,18 @@
     "docs/proposals/rfc/RFC-0033/README.md": "docs/decisions/rfc/RFC-0033/README.md",
     "docs/proposals/rfc/RFC-0033/research.md": "docs/decisions/rfc/RFC-0033/research.md",
     "docs/proposals/rfc/RFC-0034/research.md": "docs/decisions/rfc/RFC-0034/research.md",
+    "docs/reliability/README.md": "docs/observability/README.md",
+    "docs/reliability/k6-run.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/k6-run.md",
+    "docs/reliability/k6.md": "docs/ci-cd/k6.md",
+    "docs/reliability/kind-e2e-audit.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/kind-e2e-audit.md",
+    "docs/reliability/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
+    "docs/reliability/slo/README.md": "docs/observability/slo/README.md",
+    "docs/reliability/slo/annotation-driven-slo-controller.md": "docs/observability/slo/annotation-driven-slo-controller.md",
+    "docs/reliability/slo/error-budget-policy.md": "docs/observability/slo/error-budget-policy.md",
+    "docs/reliability/slo/fundamentals.md": "docs/observability/slo/fundamentals.md",
+    "docs/reliability/slo/getting-started.md": "docs/observability/slo/getting-started.md",
+    "docs/reliability/slo/service-slos.md": "docs/observability/slo/service-slos.md",
+    "docs/runbooks/observability/telemetry-kind-verification.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/telemetry-kind-verification.md",
     "docs/secrets/README.md": "docs/security/secrets.md",
     "docs/secrets/cert-manager.md": "docs/networking/cert-manager.md",
     "docs/secrets/openbao.md": "docs/security/openbao.md",
@@ -634,7 +662,10 @@
     "docs/security/diagrams/README.md": "docs/networking/diagrams/README.md",
     "docs/security/diagrams/secrets/README.md": "docs/security/diagrams/README.md",
     "docs/security/network-policies.md": "docs/networking/network-policies.md",
-    "docs/testing/k6.md": "docs/reliability/k6.md"
+    "docs/security/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
+    "docs/services/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md",
+    "docs/testing/k6.md": "docs/ci-cd/k6.md",
+    "docs/workflows/open-questions.md": "https://github.com/duynhlab/homelab/blob/main/docs/operations/open-questions.md"
   },
   "anchors": {
     "docs/services/README.md": {
@@ -758,14 +789,17 @@
       "references": "related"
     },
     "docs/observability/README.md": {
-      "related-documentation": "dashboards-and-alerts",
+      "related-documentation": "slos-and-alerts",
       "choose-a-reading-path": "chapters",
-      "the-four-pillars": "architecture",
-      "verify-telemetry": "deployment",
-      "component-inventory": "architecture",
-      "correlation-connecting-the-pillars": "architecture",
-      "quick-start-accessing-the-stack": "deployment",
-      "index-counts-and-scope": "dashboards-and-alerts"
+      "the-four-pillars": "stack",
+      "verify-telemetry": "stack",
+      "component-inventory": "stack",
+      "correlation-connecting-the-pillars": "stack",
+      "quick-start-accessing-the-stack": "stack",
+      "index-counts-and-scope": "slos-and-alerts",
+      "dashboards-and-alerts": "slos-and-alerts",
+      "architecture": "stack",
+      "deployment": "stack"
     },
     "docs/observability/alerting/alert-lifecycle-and-runbooks.md": {
       "overview": "from-rule-evaluation-to-incident-response",
@@ -962,37 +996,6 @@
     "docs/runbooks/postgresql/CNPGInactiveSlotRetainingWAL.md": {
       "resolution": "mitigation"
     },
-    "docs/reliability/slo/README.md": {
-      "overview": "slos",
-      "automated-service-level-monitoring": "slos",
-      "slo-definitions": "on-this-site",
-      "sli-queries-promql": "on-this-site",
-      "query-labels": "on-this-site",
-      "slo-targets": "on-this-site",
-      "services": "on-this-site",
-      "slo-metrics-promql-on-victoriametrics": "on-this-site",
-      "documentation": "related"
-    },
-    "docs/reliability/slo/error-budget-policy.md": {
-      "overview": "error-budget-calculation",
-      "how-to-calculate-an-error-budget": "error-budget-calculation",
-      "budget--50": "deployment-gates",
-      "budget-20-50": "deployment-gates",
-      "budget--20": "deployment-gates",
-      "budget--10": "deployment-gates",
-      "references": "related"
-    },
-    "docs/reliability/slo/getting-started.md": {
-      "overview": "getting-started-with-slos",
-      "how-the-helm-chart-generates-slos": "getting-started-with-slos",
-      "prerequisites": "before-you-start",
-      "enable-slo-for-a-service": "steps",
-      "step-1-add-the-service-slo-helmrelease": "steps",
-      "step-2-deploy": "steps",
-      "step-3-verify": "check-the-generated-rules",
-      "how-metric-discovery-works-otlp-push": "metric-discovery-with-otlp-push",
-      "next-steps": "related"
-    },
     "docs/observability/tracing/architecture.md": {
       "overview": "how-it-works",
       "trace-fan-out-to-victoriatraces-and-clickhouse": "how-it-works",
@@ -1004,10 +1007,6 @@
     },
     "docs/README.md": {
       "documentation": "platform-engineering-modules"
-    },
-    "docs/platform/open-questions.md": {
-      "seed-data-and-demo-accounts": "open-questions-about-the-platform-guides",
-      "platform-setup": "open-questions-about-the-platform-guides"
     },
     "docs/platform/README.md": {
       "platform-delivery": "platform--gitops",
@@ -1028,57 +1027,6 @@
     "docs/ci-cd/standard.md": {
       "overview": "pull-request-and-build-workflows",
       "limits-and-gaps": "limits",
-      "references": "related"
-    },
-    "docs/reliability/kind-e2e-audit.md": {
-      "previous-runs": "kind-audit-history",
-      "k0--the-machine": "k0-the-machine",
-      "k1--bring-up": "k1-bring-up",
-      "k2--gitops-delivered-what-the-manifests-promise": "k2-gitops-delivered-what-the-manifests-promise",
-      "k3--admission-secrets-isolation": "k3-admission-secrets-isolation",
-      "k4--the-real-edge-and-identity": "k4-the-real-edge-and-identity",
-      "k5--the-four-signals": "k5-the-four-signals",
-      "k6--evidence-and-teardown": "k6-evidence-and-teardown",
-      "2026-10-2324--the-cdc-half-on-a-cold-bring-up-rfc-0030-phases-17": "2026-10-2324-the-cdc-half-on-a-cold-bring-up-rfc-0030-phases-1-7",
-      "2026-10-23--analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-89": "2026-10-23-analytics-dark-launch-edge-route-and-admin-page-rfc-0030-phases-8-9",
-      "2026-10-16--rfc-0029-fleet-gate-every-service-on-the-three-role-split": "2026-10-16-rfc-0029-fleet-gate-every-service-on-the-three-role-split",
-      "2026-10-15--user-shipping-and-notification-move-to-the-platform-adr-088-rfc-0029-d2": "2026-10-15-user-shipping-and-notification-move-to-the-platform-adr-088-rfc-0029-d2",
-      "2026-10-15--reviews-authorization-moves-to-the-platform-adr-088-rfc-0029-d1": "2026-10-15-reviews-authorization-moves-to-the-platform-adr-088-rfc-0029-d1",
-      "2026-09-29--the-kubernetes-1358-baseline-rfc-0032-phase-1": "2026-09-29-the-kubernetes-1358-baseline-rfc-0032-phase-1",
-      "2026-09-25--train-2-and-the-rfc-0031-final-gate": "2026-09-25-train-2-and-the-rfc-0031-final-gate",
-      "2026-09-24--the-slogx-fleet-release-rfc-0031-phase-3": "2026-09-24-the-slogx-fleet-release-rfc-0031-phase-3",
-      "2026-09-24--checkout-0104-confirm-lock": "2026-09-24-checkout-0104-confirm-lock",
-      "2026-09-23--the-obsx-v0440-fleet-release": "2026-09-23-the-obsx-v0440-fleet-release",
-      "2026-08-17--the-first-run": "2026-08-17-the-first-run",
-      "2026-08-25--the-first-complete-pass": "2026-08-25-the-first-complete-pass",
-      "2026-08-20--the-arm64-bring-up": "2026-08-20-the-arm64-bring-up"
-    },
-    "docs/platform/mcp-servers-connect.md": {
-      "crush": "vs-code-or-cursor",
-      "crush-shows-disconnected": "the-client-shows-a-server-as-disconnected"
-    },
-    "docs/platform/mcp-servers.md": {
-      "overview": "why-it-exists",
-      "observability-and-gitops-through-mcp": "why-it-exists",
-      "primary-gateway-hostnames": "access-model",
-      "fallback-port-forward": "access-model",
-      "ai-assistant-configuration": "on-this-site",
-      "crush-cli-agent--primary": "on-this-site",
-      "vs-code--cursor": "on-this-site",
-      "claude-desktop": "on-this-site",
-      "1-victoriametrics-mcp-server": "victoriametrics-mcp-server",
-      "2-victorialogs-mcp-server": "victorialogs-mcp-server",
-      "3-flux-operator-mcp-server": "flux-operator-mcp-server",
-      "4-grafana-mcp": "grafana-mcp-server",
-      "verification": "on-this-site",
-      "gateway-path-smoke-test": "on-this-site",
-      "prompt-level-checks": "on-this-site",
-      "troubleshooting": "on-this-site",
-      "mcp-server-not-connecting": "on-this-site",
-      "crush-shows-disconnected": "on-this-site",
-      "vm-mcp-cant-query-metrics": "on-this-site",
-      "grafana-mcp-403s-or-the-pod-will-not-start": "on-this-site",
-      "flux-mcp-permission-or-network-errors": "on-this-site",
       "references": "related"
     },
     "docs/platform/setup.md": {
@@ -1219,13 +1167,6 @@
     },
     "docs/runbooks/envoy-gateway/Edge5xxRatio.md": {
       "logs--the-field-that-decides-it": "logs-the-field-that-decides-it"
-    },
-    "docs/runbooks/observability/telemetry-kind-verification.md": {
-      "1-establish-the-candidate-and-machine": "establish-the-candidate-and-machine",
-      "2-bring-up-and-prove-delivery": "bring-up-and-prove-delivery",
-      "3-run-the-baseline-and-inspect-all-signals": "run-the-baseline-and-inspect-all-signals",
-      "4-verify-audit-findings-separately": "verify-audit-findings-separately",
-      "5-restore-and-return-evidence": "restore-and-return-evidence"
     },
     "docs/runbooks/postgresql/PgStatChDroppingEvents.md": {
       "1-clickhouse-is-not-draining-secondary-symptom": "clickhouse-is-not-draining-secondary-symptom",
@@ -1388,26 +1329,6 @@
       "82-debug-checklist-kustomization-failure": "kustomization-failure",
       "83-operability-metrics": "operability-targets"
     },
-    "docs/platform/work-tracking.md": {
-      "if-something-goes-wrong": "troubleshooting",
-      "references": "related"
-    },
-    "docs/reliability/slo/fundamentals.md": {
-      "tldr": "how-it-works",
-      "1-why-slos-at-all": "why-it-exists",
-      "2-sla-vs-slo-vs-sli--the-three-letter-zoo": "agreements-objectives-and-indicators",
-      "3-sli--pick-a-good-one": "choosing-an-sli",
-      "what-we-use": "platform-slis",
-      "4-slo--the-line-you-draw": "setting-an-slo",
-      "5-error-budget--the-because": "error-budgets",
-      "6-burn-rate--the-how-fast": "burn-rate",
-      "worked-example-this-repo": "worked-availability-example",
-      "why-not-just-alert-on-raw-5xx-": "why-use-burn-rate-for-5xx-alerts",
-      "7-multi-window-multi-burn-rate-alerts-google-sre-method": "multi-window-burn-rate-alerts",
-      "8-slo--regular-alerts-how-they-coexist": "on-this-platform",
-      "9-common-pitfalls-and-how-this-repo-avoids-them": "common-pitfalls",
-      "10-where-to-go-next": "related"
-    },
     "docs/security/keycloak.md": {
       "what-it-does-here": "why-it-exists",
       "verify-both-realms-not-just-one": "verify-both-realms",
@@ -1511,7 +1432,8 @@
       "references": "related"
     },
     "docs/observability/alerting/README.md": {
-      "related-documentation": "related"
+      "related-documentation": "related",
+      "alerting-strategy": "alerting"
     },
     "docs/observability/alerting/alert-catalog.md": {
       "how-to-read-this-page": "conventions",
@@ -1722,9 +1644,6 @@
     "docs/workflows/README.md": {
       "temporal-and-workflows": "temporal--keda"
     },
-    "docs/reliability/README.md": {
-      "reliability-and-testing": "reliability--slos"
-    },
     "docs/security/README.md": {
       "security": "security--identity",
       "what-to-read": "chapters",
@@ -1746,6 +1665,86 @@
     },
     "docs/networking/gke-internal-dns.md": {
       "forwarding-a-private-suffix-with-coredns": "forwarding-a-private-suffix-with-kube-dns"
+    },
+    "docs/ai/mcp-servers.md": {
+      "overview": "why-it-exists",
+      "observability-and-gitops-through-mcp": "why-it-exists",
+      "primary-gateway-hostnames": "access-model",
+      "fallback-port-forward": "access-model",
+      "ai-assistant-configuration": "on-this-site",
+      "crush-cli-agent--primary": "on-this-site",
+      "vs-code--cursor": "on-this-site",
+      "claude-desktop": "on-this-site",
+      "1-victoriametrics-mcp-server": "victoriametrics-mcp-server",
+      "2-victorialogs-mcp-server": "victorialogs-mcp-server",
+      "3-flux-operator-mcp-server": "flux-operator-mcp-server",
+      "4-grafana-mcp": "grafana-mcp-server",
+      "verification": "on-this-site",
+      "gateway-path-smoke-test": "on-this-site",
+      "prompt-level-checks": "on-this-site",
+      "troubleshooting": "on-this-site",
+      "mcp-server-not-connecting": "on-this-site",
+      "crush-shows-disconnected": "on-this-site",
+      "vm-mcp-cant-query-metrics": "on-this-site",
+      "grafana-mcp-403s-or-the-pod-will-not-start": "on-this-site",
+      "flux-mcp-permission-or-network-errors": "on-this-site",
+      "references": "related"
+    },
+    "docs/ai/mcp-servers-connect.md": {
+      "crush": "vs-code-or-cursor",
+      "crush-shows-disconnected": "the-client-shows-a-server-as-disconnected"
+    },
+    "docs/observability/slo/README.md": {
+      "overview": "slo-rules-with-sloth",
+      "automated-service-level-monitoring": "slo-rules-with-sloth",
+      "slo-definitions": "on-this-site",
+      "sli-queries-promql": "on-this-site",
+      "query-labels": "on-this-site",
+      "slo-targets": "on-this-site",
+      "services": "on-this-site",
+      "slo-metrics-promql-on-victoriametrics": "on-this-site",
+      "documentation": "related",
+      "slos": "slo-rules-with-sloth"
+    },
+    "docs/observability/slo/error-budget-policy.md": {
+      "overview": "error-budget-calculation",
+      "how-to-calculate-an-error-budget": "error-budget-calculation",
+      "budget--50": "deployment-gates",
+      "budget-20-50": "deployment-gates",
+      "budget--20": "deployment-gates",
+      "budget--10": "deployment-gates",
+      "references": "related"
+    },
+    "docs/observability/slo/fundamentals.md": {
+      "tldr": "how-it-works",
+      "1-why-slos-at-all": "why-it-exists",
+      "2-sla-vs-slo-vs-sli--the-three-letter-zoo": "agreements-objectives-and-indicators",
+      "3-sli--pick-a-good-one": "choosing-an-sli",
+      "what-we-use": "platform-slis",
+      "4-slo--the-line-you-draw": "setting-an-slo",
+      "5-error-budget--the-because": "error-budgets",
+      "6-burn-rate--the-how-fast": "burn-rate",
+      "worked-example-this-repo": "worked-availability-example",
+      "why-not-just-alert-on-raw-5xx-": "why-use-burn-rate-for-5xx-alerts",
+      "7-multi-window-multi-burn-rate-alerts-google-sre-method": "multi-window-burn-rate-alerts",
+      "8-slo--regular-alerts-how-they-coexist": "on-this-platform",
+      "9-common-pitfalls-and-how-this-repo-avoids-them": "common-pitfalls",
+      "10-where-to-go-next": "related",
+      "slo-fundamentals": "slos-and-error-budgets"
+    },
+    "docs/observability/slo/getting-started.md": {
+      "overview": "getting-started-with-slos",
+      "how-the-helm-chart-generates-slos": "getting-started-with-slos",
+      "prerequisites": "before-you-start",
+      "enable-slo-for-a-service": "steps",
+      "step-1-add-the-service-slo-helmrelease": "steps",
+      "step-2-deploy": "steps",
+      "step-3-verify": "check-the-generated-rules",
+      "how-metric-discovery-works-otlp-push": "metric-discovery-with-otlp-push",
+      "next-steps": "related"
+    },
+    "docs/ci-cd/k6.md": {
+      "k6-assertion-layer": "end-to-end-tests-with-k6"
     }
   }
 }

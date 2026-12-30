@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Move a change in an application repository from a branch to a tagged release, ship a hotfix or roll back."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Branching and release
@@ -40,13 +40,13 @@ Kind is the dev environment and runs `dev` images.
 
 1. Merge into `dev`. Read the `sha-<short>` tag from the `build` job summary.
 2. In `homelab`, open a pin pull request that sets `image_tag: "sha-<short>"` in `kubernetes/apps/services/<name>.yaml`. The SPAs pin `tag` in `kubernetes/apps/frontend-rs.yaml` (`frontend`) and `kubernetes/apps/backoffice-rs.yaml` (`admin-service`). Move the coupled pins with it, which sit in `kubernetes/apps/` (checkout → `checkout-worker.yaml`, order → `order-worker.yaml`, payment → `mockpay.yaml`). [Roll out a service image](../platform/roll-out-a-service-image.md#which-files-pin-an-image) lists them.
-3. Run the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the pinned set.
+3. Run the [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md) on the pinned set.
 
 **Result:** the cluster runs the candidate commits, and the audit evidence names them. On 2026-12-17 Kind ran all 13 `dev` images this way (homelab #1699).
 
 ### Cut a release
 
-1. With the candidates running on Kind, run both release gates on the `dev` commits you will promote: the local-stack E2E audit (`local-stack/docs/e2e-audit.md`) and the [Kind E2E audit](../reliability/kind-e2e-audit.md). Both must be `ELIGIBLE`. The rule is in the "Build, test, deploy" section of `AGENTS.md`. [Where it lives](#where-it-lives) links both files.
+1. With the candidates running on Kind, run both release gates on the `dev` commits you will promote: the local-stack E2E audit (`local-stack/docs/e2e-audit.md`) and the [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md). Both must be `ELIGIBLE`. The rule is in the "Build, test, deploy" section of `AGENTS.md`. [Where it lives](#where-it-lives) links both files.
 2. Open a pull request from `dev` into `main`. Name the `dev` SHA and its `sha-<short>` image, and link the gate evidence in the body.
 3. Merge it with a **merge commit**, and only if its head is still the commit the gates tested. The next command merges the promotion pull request into `main` of the application repository:
 

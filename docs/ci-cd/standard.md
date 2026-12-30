@@ -2,7 +2,7 @@
 type: reference
 normative: true
 summary: "Look up the requirements that the GitHub Actions pipeline of an application repository meets to produce a release image."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # CI/CD standard
@@ -119,7 +119,7 @@ The full procedure is in [Branching and release](branching-and-release.md).
 - Feature pull requests **MUST** target `dev`. `main` **MUST** take only a promotion from `dev` (or `uat`) or a `hotfix/*` pull request; `pr-checks.yml` fails any other head. A promotion **MUST** be merged with a merge commit; `gh-main-branch-ruleset` allows no other method.
 - A `vX.Y.Z` tag **MUST** follow semantic versioning and **MUST NOT** be moved or deleted once pushed (enforced by `gh-release-tag-ruleset`).
 - In the dev/main model, `dev` **MUST** require pull requests to be up to date (strict); `main` **MUST NOT**, and a promotion **MUST** fail while `main` holds a hotfix not merged back into `dev` ([Rulesets](rulesets.md#why-main-is-loose-in-the-devmain-model)).
-- A release **MUST** pass the local-stack E2E audit (`local-stack/docs/e2e-audit.md`, linked in [Where it lives](#where-it-lives)) and the [Kind E2E audit](../reliability/kind-e2e-audit.md) on the `dev` commits it promotes, and the promotion pull request **MUST** link the evidence.
+- A release **MUST** pass the local-stack E2E audit (`local-stack/docs/e2e-audit.md`, linked in [Where it lives](#where-it-lives)) and the [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md) on the `dev` commits it promotes, and the promotion pull request **MUST** link the evidence.
 
 ## Supply-chain automation
 

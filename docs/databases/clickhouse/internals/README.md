@@ -103,7 +103,7 @@ owned elsewhere. The canonical platform guide is the
 | Deployed trace-ID materialized view | [Materialized views](../materialized-views.md) |
 | Symptom-first day-2 procedures | [ClickHouse operations](../operations.md) and [alert runbooks](../../../runbooks/clickhouse/README.md) |
 | The sampling profiler, `system.trace_log`, and flame graphs | [Profiling ClickHouse](../profiling.md) |
-| Timestamped runtime proof | [ClickHouse runtime audits](../audits/README.md) |
+| Timestamped runtime proof | [ClickHouse runtime audits](repo:homelab/docs/audits/README.md) |
 
 Chapter 11 explains failure propagation and diagnosis order. It does not copy
 the recovery procedures from operations or per-alert runbooks. Chapter 8 owns

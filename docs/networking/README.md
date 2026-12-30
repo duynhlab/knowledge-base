@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Trace a connection across the gateway, network policies and TLS boundaries."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Networking
@@ -23,7 +23,7 @@ If the browser rejects the certificate before sending HTTP, inspect the hostname
 
 - [Network diagrams](diagrams/README.md) — follow a connection across namespaces.
 - [In-cluster hostnames](../services/communication.md#hostnames) and [GKE DNS](gke-internal-dns.md) — distinguish the Kind example from the GKE reference.
-- [Gateway runbooks](../runbooks/envoy-gateway/README.md) and [open questions](open-questions.md) — check known failures and remaining assumptions.
+- [Gateway runbooks](../runbooks/envoy-gateway/README.md) — check known failures and how to recover.
 
 ## Hands-on labs
 

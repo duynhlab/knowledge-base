@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Flux configures issuers for the internal CA and the planned public wildcard certificate."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # cert-manager with Let's Encrypt and Flux
@@ -153,7 +153,7 @@ rotate underneath us.
 **Cluster status:** the `envoy-gateway-config-local` Kustomization that owns
 this Certificate reconciles on Kind and passed the end-to-end Kind gate
 on 2026-09-29 (see
-[Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history)). The same cluster runs the ClusterIssuers, the
+[Kind audit history](repo:homelab/docs/operations/kind-e2e-audit.md#kind-audit-history)). The same cluster runs the ClusterIssuers, the
 `homelab-ca` Certificate and the trust-manager Bundle described on this page.
 [Platform edge Certificate](#platform-edge-certificate) and steps 3 to 6 of the [deployment procedure](cert-manager-setup.md#deployment-step-by-step) describe the edge Certificate's behavior.
 

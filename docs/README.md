@@ -15,9 +15,9 @@ Choose a topic to learn how a system works. Each module links the concepts to a 
 4. [Temporal & KEDA](./workflows/README.md) — Connect workflow execution to worker scaling.
 5. [Databases](./databases/README.md) — Choose between PostgreSQL, ClickHouse and Valkey.
 6. [Networking](./networking/README.md) — Trace routing, network policy and TLS.
-7. [Observability](./observability/README.md) — Follow a signal from instrumentation to an alert.
-8. [Reliability & SLOs](./reliability/README.md) — Test a service against a reliability target.
-9. [Security & identity](./security/README.md) — Trace authentication, policies and secret delivery.
+7. [Observability](./observability/README.md) — Follow a signal from instrumentation to an objective and an alert.
+8. [Security & identity](./security/README.md) — Learn OAuth, OIDC, TLS, secrets management and admission policy.
+9. [AI for SRE & DevOps](./ai/README.md) — Use an assistant and MCP to investigate, within limits you enforce.
 
 ## Look up a specific answer
 
@@ -28,11 +28,11 @@ Choose a topic to learn how a system works. Each module links the concepts to a 
 
 ## Using an AI assistant
 
-Ask for the relevant section, its source file and the revision. Check the deployment separately before treating a documented example as live state.
+Ask for the relevant section, its source file and the revision. Check the deployment separately before treating a documented example as live state. The [AI module](./ai/README.md) shows how.
 
 ## Contributing
 
-Read the [writing conventions](./conventions.md) and choose a [page template](./_templates/README.md).
+Read the [writing conventions](./conventions.md) and choose a [page template](./_templates/README.md). This site holds the techniques. The examples come from homelab, which keeps its own [operating records](repo:homelab/docs/operations/README.md) and [audits](repo:homelab/docs/audits/README.md).
 
 ## Repositories
 

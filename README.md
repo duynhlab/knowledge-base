@@ -76,7 +76,7 @@ npm run dev
 Open the URL Vite prints. Run the site on your own machine only.
 
 - **Search:** press Cmd/Ctrl + K. Move with Up and Down, open with Enter, and narrow by type, area, severity or status. Tick History to include archived and superseded pages. Opening search loads about 4 MiB: the words of each section of each page.
-- **Shelves:** Guides, Runbooks and Decisions each have their own sidebar, built from the folders under `docs/`. A guide that sits directly under `docs/`, such as the conventions page, is listed above the domains. [knowledge/shelves.json](knowledge/shelves.json) names the topics and their order. Mark a chapter as read to track progress in this browser.
+- **Shelves:** Guides, Runbooks and Decisions each have their own sidebar, built from the folders under `docs/`. A guide that sits directly under `docs/`, such as the conventions page, is not in the menu; the start page links it. [knowledge/shelves.json](knowledge/shelves.json) names the topics and their order. Mark a chapter as read to track progress in this browser.
 - **Graph:** each page shows its neighbours; `/graph/` shows the whole map in 2D or 3D, one or two hops from a page, with the most linked hubs skipped on request. Only resolved Markdown links make edges.
 - **Knowledge and Timeline** appear on the dev server only. They show private notes once [project learning](guide/learning.md) is enabled.
 

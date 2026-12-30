@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Envoy Gateway translates Gateway API routes and policies into proxy configuration."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Envoy Gateway
@@ -344,7 +344,7 @@ The deployed edge, in summary:
 
 **Verified:** local edge end-to-end on 2026-08-12: root span, trace continuity, access log field set, edge JWT 401/200.
 
-**Cluster status:** the edge reconciles on Kind and passed the end-to-end Kind gate on 2026-09-29, with every HTTPRoute and policy Accepted and the Gateway Programmed. Later runs are in the [Kind audit history](../reliability/kind-e2e-audit.md#kind-audit-history).
+**Cluster status:** the edge reconciles on Kind and passed the end-to-end Kind gate on 2026-09-29, with every HTTPRoute and policy Accepted and the Gateway Programmed. Later runs are in the [Kind audit history](repo:homelab/docs/operations/kind-e2e-audit.md#kind-audit-history).
 
 ### Resource inventory
 
@@ -511,7 +511,7 @@ serving first. Full graph: [Flux waves](../platform/flux-waves.md#waves).
 - [`docs/services/identity.md`](../services/identity.md), the token contract the edge pre-checks and the services enforce
 - [Keycloak (platform)](../security/keycloak.md), the JWKS endpoint every JWT policy depends on
 - [cert-manager](cert-manager.md), how `platform-edge-tls` is issued and trusted
-- [kind-e2e-audit.md](../reliability/kind-e2e-audit.md), the cluster twin of the compose gate
+- [kind-e2e-audit.md](repo:homelab/docs/operations/kind-e2e-audit.md), the cluster twin of the compose gate
 - [Alert catalog § Envoy Gateway edge](../observability/alerting/alert-catalog.md#envoy-gateway-edge) · [edge runbooks](../runbooks/envoy-gateway/README.md)
 - Design records: [RFC-0024](../decisions/rfc/RFC-0024/) · [ADR-044](../decisions/adr/ADR-044-envoy-gateway-platform-edge/) (the edge) · [ADR-045](../decisions/adr/ADR-045-local-first-edge-rate-limiting/) (rate limiting) · [ADR-046](../decisions/adr/ADR-046-e2e-gate-kind-fallback/) (the gate) · [ADR-050](../decisions/adr/ADR-050-separate-staff-identity-realm/) (staff realm) · [ADR-060](../decisions/adr/ADR-060-envoy-access-log-transport/) (access-log transport)
 

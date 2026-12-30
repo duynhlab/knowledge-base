@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up the shared instrumentation contract that every Go service and worker follows: wiring, middleware order, layer responsibilities, environment variables and correlation fields."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 normative: true
 ---
 
@@ -107,7 +107,7 @@ These rules apply to every service PR. Rationale: [RFC-0014](../../decisions/rfc
    process-stop record before telemetry shutdown, and supply a fresh bounded
    context after application drain. Do not reuse an exhausted HTTP shutdown
    budget. The 2026-10-23 audit found release tags without this rule
-   ([F06](../audits/2026-10-23-telemetry-implementation.md#f06--p2-configured-releases-lack-the-main-branch-shutdown-fix));
+   ([F06](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md#f06--p2-configured-releases-lack-the-main-branch-shutdown-fix));
    the images pinned now give telemetry its own five-second context in every
    service and worker.
    Deadline handling by each dependency must be verified; a timeout argument
@@ -137,7 +137,7 @@ These rules apply to every service PR. Rationale: [RFC-0014](../../decisions/rfc
 **Note:** Contract status: RFC-0031 is implemented as a design record. That status
 does not certify every service path. Import policy, registry checks, behavioral
 tests and runtime delivery prove different properties; see the
-[implementation audit](../audits/2026-10-23-telemetry-implementation.md)
+[implementation audit](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md)
 for known gaps and [verification coverage](#verification-coverage) below.
 Historical rollout evidence remains in the owning RFC/ADRs.
 
@@ -156,7 +156,7 @@ followed by a version bump, never an edit in a service. The table extends the RF
 | Transport | `pkg/httpmw`, `pkg/grpcx` | `contrib/instrumentation/*` directly | `httpmw`, `grpcx` |
 
 Tests are exempt from the production import boundary. Current source imports
-were inspected in the [2026-10-23 audit](../audits/2026-10-23-telemetry-implementation.md).
+were inspected in the [2026-10-23 audit](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md).
 Historical 2026-09-24 release verification recorded all ten binaries without
 zap/otelzap/zerolog/clog; that is past binary evidence, not an attestation of a
 new build. Removed logger module tags remain historical references in [pkg.md](../../services/pkg-releases.md#which-logger-each-tag-line-belongs-to).
@@ -806,7 +806,7 @@ A checked box needs evidence for the candidate, not only a package import.
 
 Review-only requirements remain requirements. Use the
 [implementation guide's verification recipe](implement-in-go.md#prove-behavior-then-delivery)
-and [Linux Kind checklist](../../runbooks/observability/telemetry-kind-verification.md)
+and [Linux Kind checklist](repo:homelab/docs/operations/telemetry-kind-verification.md)
 to collect evidence.
 
 ## Pillar deep-dives
@@ -827,7 +827,7 @@ to collect evidence.
 
 ## Limits
 
-Each row restates a gap that a section above records. The `F` numbers are findings of the [implementation audit](../audits/2026-10-23-telemetry-implementation.md).
+Each row restates a gap that a section above records. The `F` numbers are findings of the [implementation audit](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md).
 
 | Item | Limit |
 |------|-------|

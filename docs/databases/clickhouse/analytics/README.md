@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How the analytics sampler reports commerce data freshness without portal traffic, what its signals and alerts mean, and how to investigate them."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Analytics telemetry and operations
@@ -28,7 +28,7 @@ authorize an API response.
 | Collection | In-memory only; lag ages with the clock between samples |
 | Shutdown | Join sampler and unregister callbacks before database and telemetry cleanup |
 | API | [Analytics contract](../../../services/api/analytics.md); response freshness stays per-request |
-| Audit | [Source review and Linux qualification](audit.md) |
+| Audit | [Source review and Linux qualification](repo:homelab/docs/audits/2026-10-23-analytics-telemetry.md) |
 
 ### Signals and their meaning
 

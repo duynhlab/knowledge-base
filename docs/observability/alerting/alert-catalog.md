@@ -867,7 +867,7 @@ Almost never hand-written: the `slo` chart renders a `PrometheusServiceLevel` CR
 (which is why `grep PrometheusServiceLevel` in the platform repository finds only inventory's and keycloak's), and the
 **Sloth operator** expands each into recording rules; the **2 burn-rate alerts per SLO** come
 from the chart and `sloth/slo-alerts.yaml` (see the guard below). Detail:
-[slo-burn-rate-alerts.md](./slo-burn-rate-alerts.md), [SLO hub](../../reliability/slo/README.md).
+[slo-burn-rate-alerts.md](./slo-burn-rate-alerts.md), [SLO hub](../slo/README.md).
 
 - **24 SLOs → 48 alerts** = 10 HTTP services × 2 (chart-rendered; inventory opts out) + inventory × 2
   (hand-written, gRPC) + keycloak × 2 (hand-written, identity). Chart SLOs:
@@ -880,7 +880,7 @@ from the chart and `sloth/slo-alerts.yaml` (see the guard below). Detail:
   (`Reserve` p95 < 250 ms, RFC-0021 targets) on `rpc_server_call_duration_seconds`:
   `InventoryGrpcHighErrorRate`, `InventoryReserveHighLatency`. The second one cannot fire
   today: its query reads a histogram bucket that does not exist
-  ([service SLOs](../../reliability/slo/service-slos.md#limits)).
+  ([service SLOs](../slo/service-slos.md#limits)).
 - **keycloak joined 2026-08-20**: not a chart-rendered service (deployed from
   `kubernetes/infra/controllers/keycloak`), so its SLOs are hand-written too
   (`sloth/keycloak-login-slo.yaml`): `login-availability` (99.9%, login events with a
@@ -1102,5 +1102,5 @@ These were unresolved at that audit, not a statement of current status.
 
 - [Alerting strategy](README.md): the alerting strategy and the end-to-end pipeline.
 - [SLO burn-rate alerts](slo-burn-rate-alerts.md): the SLO burn-rate layer and the minimum-events guard.
-- [SLO hub](../../reliability/slo/README.md): the SLO targets and the `slo` chart.
+- [SLO hub](../slo/README.md): the SLO targets and the `slo` chart.
 - [Disaster recovery](../../databases/postgresql/disaster-recovery.md#known-gaps-and-next-improvements): the database gaps the DR review tracks.

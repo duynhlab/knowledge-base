@@ -160,7 +160,7 @@ telemetry ingestion stops (the collector's retry/queue behavior —
 [chapter 08](08-ingestion-pipeline.md) — decides what is lost), while Grafana
 keeps reading existing data. (Inference — from the invariants above and the
 deployed topology; not failure-injected on this cluster, per the
-[audit's scope](../audits/2026-09-10-kind.md#scope-and-safety).)
+[audit's scope](repo:homelab/docs/audits/2026-09-10-clickhouse-kind.md#scope-and-safety).)
 
 ## On this platform
 

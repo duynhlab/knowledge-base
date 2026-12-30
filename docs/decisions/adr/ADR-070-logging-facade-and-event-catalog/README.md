@@ -213,7 +213,7 @@ A changed decision requires a new ADR that supersedes this one.
 - [RFC-0031](../../rfc/RFC-0031/) — § Proposal, § Record model, § Service-facing facade, § Open disagreement: keep Zap
 - [RFC-0031 research](../../rfc/RFC-0031/research.md)
 - [RFC-0031 delivery plan](../../rfc/RFC-0031/delivery-plan.md)
-- [Telemetry standards audit, 2026-09-16](../../../observability/audits/2026-09-16-telemetry-standards.md)
+- [Telemetry standards audit, 2026-09-16](repo:homelab/docs/audits/2026-09-16-telemetry-standards.md)
 - [ADR-071 — Canonical event, access and privacy data contract](../ADR-071-telemetry-event-data-contract/)
 - [ADR-072 — Fleet cutover with no migration mechanism](../ADR-072-telemetry-clean-cutover/)
 - [Logging contract (as-built)](../../../observability/instrumentation/logs.md)

@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Cluster metrics expose resource utilization, saturation and errors across Kubernetes infrastructure."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Infrastructure metrics (USE)
@@ -130,5 +130,5 @@ See the [Alert Catalog](../alerting/alert-catalog.md).
 - [Database metrics](../../databases/postgresql/monitoring/README.md)
 - [VictoriaMetrics Operator Stack](victoriametrics.md)
 - [PromQL guide](promql-guide.md)
-- [SLO Documentation](../../reliability/slo/README.md)
+- [SLO Documentation](../slo/README.md)
 - [Grafana Dashboard Guide](../grafana/dashboard-reference.md)

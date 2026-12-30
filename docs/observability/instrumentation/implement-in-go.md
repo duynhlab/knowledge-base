@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Wire the shared telemetry into a Go service, instrument a business operation and verify the resulting signals."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Implement telemetry in a Go service
@@ -17,14 +17,14 @@ if providers, resources or propagation are new to you.
 | Bootstrap and stop | One provider lifecycle per API or worker process | [Shared contract](README.md), [shutdown](../../services/graceful-shutdown.md) |
 | Instrument boundaries | HTTP/gRPC/DB children retain the caller context | [Tracing](tracing.md) |
 | Explain business behavior | Safe errors, one decision log, meaningful counters | [Logs](logs.md), [metrics](metrics.md), [tracing](tracing.md) |
-| Verify delivery | Versioned evidence from tests and the actual environment | Release gate (see [Where it lives](#where-it-lives)), [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md) |
+| Verify delivery | Versioned evidence from tests and the actual environment | Release gate (see [Where it lives](#where-it-lives)), [Kind checklist](repo:homelab/docs/operations/telemetry-kind-verification.md) |
 
 ## Before you start
 
 Read the service's canonical API contract and its repository instructions. Check
 its `go.mod`, the consumed shared-module tags, and the intended image pin. A fix
 on `main` is not evidence that a configured image contains it. The
-[implementation audit](../audits/2026-10-23-telemetry-implementation.md)
+[implementation audit](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md)
 records current gaps; using a shared helper alone does not establish compliance.
 
 The excerpts below use the API surface inspected in `obsx v0.48.0`,
@@ -183,5 +183,5 @@ explicitly untested, never as an empty successful query.
 - [Application observability](README.md): the contract that owns the requirements.
 - [OTel fundamentals](../opentelemetry/fundamentals.md): providers, resources and propagation.
 - [Graceful shutdown](../../services/graceful-shutdown.md): the ordered shutdown contract.
-- [Implementation audit](../audits/2026-10-23-telemetry-implementation.md): the findings the `F` numbers name.
-- [Kind checklist](../../runbooks/observability/telemetry-kind-verification.md): the checklist for the pinned images on Kind.
+- [Implementation audit](repo:homelab/docs/audits/2026-10-23-telemetry-implementation.md): the findings the `F` numbers name.
+- [Kind checklist](repo:homelab/docs/operations/telemetry-kind-verification.md): the checklist for the pinned images on Kind.

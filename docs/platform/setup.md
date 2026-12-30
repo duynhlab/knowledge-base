@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Bring the platform up on a local Kind cluster with the Flux Operator, and confirm that every wave delivered."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Platform setup
@@ -323,13 +323,13 @@ kubectl -n order get wd order-fulfillment
 #   order-fulfillment  <build id>  <build id>   (empty once settled)
 ```
 
-`CURRENT` populated with no human step is the whole point, and it is what audit row [K1.7](../reliability/kind-e2e-audit.md#k1-bring-up) now proves. If it is empty, suspect the controller or the `ClusterConnection` before the saga: see [`OrderSagaNotCompleting`](../runbooks/services/OrderSagaNotCompleting.md).
+`CURRENT` populated with no human step is the whole point, and it is what audit row [K1.7](repo:homelab/docs/operations/kind-e2e-audit.md#k1-bring-up) now proves. If it is empty, suspect the controller or the `ClusterConnection` before the saga: see [`OrderSagaNotCompleting`](../runbooks/services/OrderSagaNotCompleting.md).
 
 ## Related
 
 - [Flux waves](flux-waves.md): the dependency order of every wave, and the repository layout.
 - [Application delivery](application-delivery.md): how the services reach the cluster once the waves are up.
-- [Kind E2E audit](../reliability/kind-e2e-audit.md): the gate that proves the bring-up.
+- [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md): the gate that proves the bring-up.
 - [Service communication](../services/communication.md): the API specifications.
 - [PostgreSQL architecture](../databases/postgresql/architecture.md): the persistence layer.
 - [Envoy Gateway](../networking/envoy-gateway.md): the edge that serves every host.
