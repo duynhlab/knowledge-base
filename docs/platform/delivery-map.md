@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Find reconciliation targets, image pins, source paths and integrations for the example platform."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Delivery reference
@@ -19,7 +19,7 @@ Use this map to trace a deployment issue back to the definition that controls it
 
 ## Related guides
 
-Browse the [architecture atlas](architecture/README.md), [CI/CD guide](../ci-cd/README.md) or [release decision](../decisions/adr/ADR-092-promote-the-tested-image-on-release/README.md). The [Kind release audit](../reliability/kind-e2e-audit.md) records the checks for a release.
+Browse the [architecture atlas](architecture/README.md), [CI/CD guide](../ci-cd/README.md) or [release decision](../decisions/adr/ADR-092-promote-the-tested-image-on-release/README.md).
 
 ## Delivery facts
 
@@ -34,9 +34,9 @@ The example uses Kind, Flux Operator, OCI artifacts, Kustomize and Helm. Infrast
 
 ## Maintainer notes
 
-The cluster [MCP design](mcp-servers.md) and [client setup](mcp-servers-connect.md) describe integrations marked **not deployed**. These are separate from the knowledge base’s local documentation server.
+The cluster [MCP design](../ai/mcp-servers.md) and [client setup](../ai/mcp-servers-connect.md) describe integrations marked **not deployed**. These are separate from the knowledge base’s local documentation server.
 
-Review [open questions](open-questions.md) before updating a claim. Use [work tracking](work-tracking.md) for the change and [workflow templates](../ci-cd/templates/check.yml) for CI.
+Use the [workflow templates](../ci-cd/templates/check.yml) for CI.
 
 ## Source files
 

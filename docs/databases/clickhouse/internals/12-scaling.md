@@ -240,7 +240,7 @@ Observation context:
 
 | Field or relationship | Interpretation | What it cannot prove |
 |---|---|---|
-| `on_disk` per table/disk | Today's byte footprint per tier; the hot sum against 10Gi is the headroom that matters | Growth rate — one snapshot has no slope; compare against the [audit baselines](../audits/README.md) for that |
+| `on_disk` per table/disk | Today's byte footprint per tier; the hot sum against 10Gi is the headroom that matters | Growth rate — one snapshot has no slope; compare against the [audit baselines](repo:homelab/docs/audits/README.md) for that |
 | `MaxPartCountForPartition` vs 300 / 1000 / 3000 | Distance to the alert, the delay, and the refusal thresholds, in that order | Which partition or table it is — this metric is a server-wide maximum; the parts query localizes it |
 | `CGroupMemoryTotal` | The cgroup limit the 0.9 budget multiplies | The budget's *use*: `MemoryTracking` shows demand against it |
 | `MemoryTracking` vs 0.9 × `CGroupMemoryTotal` | Headroom before the server refuses allocations | Peak demand — merges and heavy queries spike far above a quiet snapshot; the manifest's incident history shows exactly this gap |
@@ -332,7 +332,7 @@ Before continuing, explain these without rereading the chapter:
   sharding trigger table and scouted integration path
 - [ADR-065 — replicated topology](../../../decisions/adr/ADR-065-clickhouse-replicated-topology/README.md) —
   the accepted decision and its revisit triggers
-- [ClickHouse runtime audits](../audits/README.md) — dated capacity baselines
+- [ClickHouse runtime audits](repo:homelab/docs/audits/README.md) — dated capacity baselines
   to compare your sweep against
 - [Learning path hub](README.md) — you have reached the end of the path
 

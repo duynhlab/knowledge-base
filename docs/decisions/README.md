@@ -20,7 +20,7 @@ Agents author these records with the
 picks the next legal step; the research phase runs in the
 [proposals-researcher](https://github.com/duynhlab/skills/blob/main/plugins/duynhlab/agents/proposals-researcher.md) sub-agent.
 
-Operational progress lives in [Platform work](../platform/work-tracking.md).
+Operational progress lives in [Platform work](repo:homelab/docs/operations/work-tracking.md).
 
 ## How they fit together
 

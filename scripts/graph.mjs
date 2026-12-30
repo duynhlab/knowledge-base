@@ -24,7 +24,7 @@ function area(p) {
   if (p.topic === 'security') return 'Security'
   if (p.topic === 'databases') return 'Data'
   if (['services', 'workflows'].includes(p.topic)) return 'API'
-  if (['observability', 'reliability'].includes(p.topic)) return 'Observability'
+  if (p.topic === 'observability') return 'Observability'
   return 'Platform'
 }
 export function graph(catalog, incoming) {

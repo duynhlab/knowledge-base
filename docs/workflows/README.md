@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Trace an order through Temporal and determine whether the right worker queue is scaling."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Temporal & KEDA
@@ -22,7 +22,6 @@ Compare the task queue polled by the worker with the queue watched by the scaler
 
 - [Workflow diagrams](diagrams/README.md) — follow handoffs between services.
 - [Temporal](../runbooks/temporal/README.md) and [KEDA](../runbooks/keda/README.md) runbooks — investigate execution and scaling separately.
-- [Open questions](open-questions.md) — check unresolved assumptions.
 
 ## Hands-on labs
 

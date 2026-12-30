@@ -743,5 +743,5 @@ by ADR-089; dependent RFC-0030 tasks reuse its access/rotation evidence.
 The [ADR-069 telemetry decision](../../adr/ADR-069-serve-commerce-analytics-through-read-only-service/)
 and [operations guide](../../../databases/clickhouse/analytics/) define the deployed
 idle sampler, standard DB instrumentation, bounded diagnostics and C22/G8/G10
-checks. Source review is recorded in the [telemetry audit](../../../databases/clickhouse/analytics/audit.md).
+checks. Source review is recorded in the [telemetry audit](repo:homelab/docs/audits/2026-10-23-analytics-telemetry.md).
 Implementation evidence does not complete Adoption or the Linux runtime gates.

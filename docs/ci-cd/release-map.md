@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up workflow triggers, branch promotion, release artifacts and the example application templates."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Release reference
@@ -27,7 +27,7 @@ Use this reference to check the release conventions of an application repository
 
 - [Application delivery](../platform/application-delivery.md): how a pinned image tag
   becomes a HelmRelease.
-- [Kind E2E audit](../reliability/kind-e2e-audit.md): the cluster gate a release must pass.
+- [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md): the cluster gate a release must pass.
 - [Kyverno](../security/kyverno.md): the admission rules every pinned image must meet.
 
 ## Related

@@ -27,6 +27,8 @@ type Section = {
   count: number
   overview?: Item
   groups: Group[]
+  // Pages of another module that belong in this reading path.
+  links?: Item[]
   related: { label: string; url: string }[]
 }
 // A guide domain may hold one section per technology.
@@ -41,22 +43,16 @@ type Shelf = {
   topics: Topic[]
 }
 const all = shelves as Shelf[]
-const supporting = new Set(['review-notes', 'audits', 'maintainers'])
 const itemsOf = (group: Group) =>
   group.lead ? [group.lead, ...group.items] : group.items
 
 // Search the same names the reader sees. The catalog keeps canonical titles.
 const labels = new Map<string, string>()
-const contributors: { name: string; items: Item[] }[] = []
 for (const topic of all.find((s) => s.key === 'guides')!.topics) {
   for (const section of [topic, ...(topic.parts ?? [])]) {
     if (section.overview) labels.set(section.overview.file, section.name)
-    const notes = []
-    for (const group of section.groups) {
+    for (const group of section.groups)
       for (const item of itemsOf(group)) labels.set(item.file, item.label)
-      if (supporting.has(group.key)) notes.push(...itemsOf(group))
-    }
-    if (notes.length) contributors.push({ name: section.name, items: notes })
   }
 }
 
@@ -92,7 +88,7 @@ export function locate(p: Page) {
   return { shelf, index, topic, part, home, group, pos, beside }
 }
 export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
-  const { shelf, index, part, beside, group: activeGroup } = locate(page)
+  const { shelf, index, part, group: activeGroup } = locate(page)
   const [opened, setOpened] = useState(index)
   const [openPart, setOpenPart] = useState(part?.key ?? '')
   const [filter, setFilter] = useState('')
@@ -192,7 +188,7 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
     )
   }
 
-  function groups({ groups }: Section) {
+  function groups({ groups, links }: Section) {
     if (shelf.key !== 'guides')
       return groups.map((g) => (
         <div key={g.key} className="navgroup">
@@ -202,13 +198,12 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
           {itemsOf(g).map((x) => entry(x))}
         </div>
       ))
-    const resources = groups.filter(
-      (g) => !g.numbered && !supporting.has(g.key),
-    )
+    const resources = groups.filter((g) => !g.numbered)
     const labs = groups.find((g) => g.key === 'labs')
     return (
       <>
         {groups.filter((g) => g.numbered && g !== labs).map(lessons)}
+        {links?.map((x) => entry(x))}
         {references(resources)}
         {labs && lessons(labs)}
       </>
@@ -321,23 +316,6 @@ export function ShelfSidebar({ page, read }: { page: Page; read: string[] }) {
             )}
           </section>
         ))
-      )}
-      {!query && !verified && shelf.key === 'guides' && (
-        <div className="sub contributor-links">
-          <details
-            className="resources"
-            open={!!beside || supporting.has(activeGroup?.key ?? '')}
-          >
-            <summary>For contributors</summary>
-            {shelf.pages?.map((x) => entry(x))}
-            {contributors.map(({ name, items }) => (
-              <div key={name}>
-                <label>{name}</label>
-                {items.map((x) => entry(x))}
-              </div>
-            ))}
-          </details>
-        </div>
       )}
     </>
   )

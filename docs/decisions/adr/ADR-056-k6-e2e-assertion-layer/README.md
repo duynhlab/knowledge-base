@@ -24,7 +24,7 @@ adoption_note: "Kind rows converted and proven; compose rows verified on a live 
 
 The platform has two release gates, and both are prose:
 [`local-stack/docs/e2e-audit.md`](repo:homelab/local-stack/docs/e2e-audit.md) (52
-rows) and [`kind-e2e-audit.md`](../../../reliability/kind-e2e-audit.md) (52 rows).
+rows) and [`kind-e2e-audit.md`](repo:homelab/docs/operations/kind-e2e-audit.md) (52 rows).
 A row is a `curl` to paste and a status code to read. There is no `make` target
 for e2e, so nothing — no CI job, no tag script, no human in a hurry — can depend
 on a gate's verdict.
@@ -222,7 +222,7 @@ how far careful bash gets: far enough to be valuable, not far enough to fail.
 | A skipped row cannot read as a pass | A row with no executed check reports **DID NOT RUN** |
 | No gate traffic bypasses the edge | Every base URL in `lib/config.js` is an edge hostname |
 | The ceiling in code matches the manifest | `ratelimit.js` fails if `btp-api.yaml` and `config.js` disagree |
-| Documentation | [`docs/reliability/k6.md`](../../../reliability/k6.md) links this ADR; both runbooks link the suite |
+| Documentation | [`docs/reliability/k6.md`](../../../ci-cd/k6.md) links this ADR; both runbooks link the suite |
 
 ## Revisit triggers
 
@@ -243,7 +243,7 @@ Re-open this decision when one or more of the following become true:
 
 ## References
 
-- [`docs/reliability/k6.md`](../../../reliability/k6.md) — how the suite is used
+- [`docs/reliability/k6.md`](../../../ci-cd/k6.md) — how the suite is used
 - [ADR-045](../ADR-045-local-first-edge-rate-limiting/) — edge rate limiting and its sizing
 - [ADR-046](../ADR-046-e2e-gate-kind-fallback/) — where the gate runs; the edge-policy boundary
 - [ADR-054](../ADR-054-temporal-worker-controller/) — the worker versioning this suite asserts

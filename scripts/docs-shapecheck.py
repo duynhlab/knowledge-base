@@ -49,7 +49,7 @@ COMMON = set(SPEC.get("keys", []))
 DECLARED = COMMON.union(*(t["keys"] for t in TYPES.values() if isinstance(t.get("keys"), list)))
 SHELVES = ("runbooks", "decisions", "_templates")
 # These types keep the headings of their own house shape.
-FREE_HEADINGS = {"adr", "rfc", "research", "audit", "template"}
+FREE_HEADINGS = {"adr", "rfc", "research", "template"}
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")

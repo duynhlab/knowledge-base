@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Request rate, error and duration metrics describe the behavior of deployed Go services."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Application metrics (RED)
@@ -193,7 +193,7 @@ live with the [OpenTelemetry](../opentelemetry/README.md) setup. There is no app
   and [Alerting Strategy](../alerting/README.md#layer-1-threshold-alerts-immediate-detection).
 - **SLOs**: rendered per service by the `slo` chart (a `<service>-slo`
   HelmRelease, not a repo path) and expanded by Sloth into recording rules; the
-  chart's own `PrometheusRule` carries the burn-rate alerts. See [SLO docs](../../reliability/slo/README.md).
+  chart's own `PrometheusRule` carries the burn-rate alerts. See [SLO docs](../slo/README.md).
 
 Runbooks: [service runbooks](../../runbooks/services/README.md) (per alert, plus workflows & tuning).
 
@@ -207,6 +207,6 @@ Runbooks: [service runbooks](../../runbooks/services/README.md) (per alert, plus
 - [API → gRPC runtime model](../../services/communication.md#grpc-runtime-model)
 - [API reference](../../services/communication.md)
 - [PromQL guide](promql-guide.md)
-- [SLO Documentation](../../reliability/slo/README.md)
+- [SLO Documentation](../slo/README.md)
 - [Grafana Dashboard Guide](../grafana/dashboard-reference.md)
 - [Variables & Regex Guide](../grafana/variables.md)

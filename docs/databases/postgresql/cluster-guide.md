@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up cluster topology, connections, recovery procedures and the documented database inventory."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # PostgreSQL cluster reference
@@ -22,7 +22,7 @@ Use this directory to connect a PostgreSQL behavior to its CloudNativePG configu
 | 8 | How does data leave for analytics? | [Commerce CDC (PeerDB)](./cdc/README.md) |
 | 9 | How do I check, recover or drill the CDC stream? | [Operate commerce CDC](./cdc/operations.md) |
 | 10 | Which extensions are installed or allowed? | [Extensions](./extensions.md) |
-| 11 | Which roles own, migrate and serve data on both clusters? | [Authorization](./authorization.md) (RFC-0029, ADR-088), then [evidence](./authorization-evidence.md) |
+| 11 | Which roles own, migrate and serve data on both clusters? | [Authorization](./authorization.md) (RFC-0029, ADR-088), then [evidence](repo:homelab/docs/audits/database-authorization-evidence.md) |
 | 12 | Which metrics and signals are collected, and which alerts read them? | [Metrics and monitoring](./monitoring/README.md) |
 | 13 | Where can I inspect per-execution events and server-side percentiles? | [pg_stat_ch and ClickHouse](monitoring/query-telemetry.md) |
 
@@ -34,7 +34,6 @@ Use this directory to connect a PostgreSQL behavior to its CloudNativePG configu
 | Restart, upgrade, scale, expand storage or maintain a node | [Maintenance and upgrades](../../runbooks/postgresql/maintenance-and-upgrades.md) |
 | Restore a backup or prove recovery | [Backup/restore](../../runbooks/postgresql/backup-restore.md), then [drills](../../runbooks/postgresql/restore-and-failover-drills.md) |
 | Login breaks after a credential change | [Pooler operations](../../runbooks/postgresql/pooler-operations.md), then the owning [rotation runbook](../../runbooks/postgresql/procedures.md) |
-| Assess remaining platform risks | [Review findings and follow-ups](./reference/platform-review.md) |
 | Add a service database or bootstrap a DR replica | [Database runbooks](../../runbooks/postgresql/procedures.md) |
 | Check measured RTO and data convergence | [GameDay drills](../../decisions/rfc/RFC-0021/gameday.md) |
 

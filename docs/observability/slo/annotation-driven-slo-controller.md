@@ -1,12 +1,12 @@
 ---
 type: explanation
 summary: "The design explores whether a controller could generate service objectives from Kubernetes annotations."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Annotation-driven SLO controller
 
-This page is a research and design document for a proposed controller that would generate SLOs from annotations on Deployments. It is not implemented, and nothing in it is deployed on the platform. It is documented for future use when the platform scales beyond ~50 services or requires multi-team SLO ownership. How SLOs are generated today is in the [SLO system overview](./README.md).
+This page is a research and design document for a proposed controller that would generate SLOs from annotations on Deployments. It is not implemented, and nothing in it is deployed on the platform. It is documented for future use when the platform scales beyond ~50 services or requires multi-team SLO ownership. How SLOs are generated today is in the [SLO system overview](README.md).
 
 ## Why it exists
 
@@ -290,7 +290,7 @@ The migration is safe because:
 
 ### On this site
 
-- [SLO system overview](./README.md)
+- [SLO system overview](README.md)
 
 ### External references
 

@@ -485,6 +485,14 @@ const hops = [
   '/raw/docs/platform/seed-data.md https://raw.githubusercontent.com/duynhlab/homelab/' + fixtures + ' 301',
 ]
 for (const [from, to] of Object.entries(moved.pages)) {
+  // A page that left the site sends its old addresses to the file that has it.
+  if (/^https:/.test(to)) {
+    const was = route(from)
+    hops.push(was.replace('/docs/', '/guides/') + ' ' + to + ' 301')
+    hops.push(was + ' ' + to + ' 301')
+    hops.push('/raw/' + from + ' ' + to + ' 301')
+    continue
+  }
   if (!routes.has(to)) throw Error('Redirect to a missing page: ' + to)
   // An old path was an address under /guides/, and some under /docs/ too.
   // A path that names a page again (docs/databases/README.md) keeps only

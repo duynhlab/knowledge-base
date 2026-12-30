@@ -15,10 +15,6 @@
           "add-a-service": "Add a service",
           "roll-out-a-service-image": "Roll out an image"
         },
-        "maintainers": {
-          "open-questions": "Open questions",
-          "work-tracking": "Work tracking"
-        },
         "referenceGroups": [
           {
             "name": "Architecture",
@@ -26,19 +22,10 @@
               "architecture/",
               "delivery-map"
             ]
-          },
-          {
-            "name": "MCP integrations",
-            "paths": [
-              "mcp-servers",
-              "mcp-servers-connect"
-            ]
           }
         ],
         "labels": {
-          "architecture/README": "Architecture atlas",
-          "mcp-servers": "Cluster MCP design",
-          "mcp-servers-connect": "AI client setup"
+          "architecture/README": "Architecture atlas"
         }
       },
       {
@@ -48,6 +35,7 @@
           "standard": "Delivery standards",
           "pipeline": "Pipeline stages",
           "testing-and-quality": "Quality gates",
+          "k6": "End-to-end tests with k6",
           "branching-and-release": "From branch to release"
         },
         "referenceGroups": [
@@ -190,7 +178,6 @@
               "reliability-targets": "RPO and RTO",
               "cross-region-dr": "Cross-region DR plan",
               "observability-and-troubleshooting": "Troubleshooting",
-              "reference/platform-review": "Platform review",
               "reference/operator-comparison": "Operator comparison",
               "reference/further-reading": "Official manuals",
               "reference/backup-tooling-comparison": "Backup tools",
@@ -237,7 +224,6 @@
               "parts-merges-and-ttl": "Parts, merges and TTL",
               "operations": "Telemetry operations",
               "analytics/README": "Analytics telemetry",
-              "analytics/audit": "Telemetry audit",
               "profiling-flame-graphs": "Flame graphs"
             }
           },
@@ -278,117 +264,121 @@
         "dir": "observability",
         "name": "Observability",
         "chapters": {
-          "opentelemetry/fundamentals": "Signals and context",
-          "opentelemetry/collector": "Collector pipelines",
+          "opentelemetry/fundamentals": "OpenTelemetry fundamentals",
+          "opentelemetry/collector": "Telemetry pipeline",
           "metrics/README": "Metrics",
           "logging/README": "Logs",
           "tracing/README": "Traces",
+          "profiling/README": "Profiles",
+          "slo/fundamentals": "SLOs and error budgets",
+          "slo/README": "SLO rules with Sloth",
           "alerting/README": "Alerting"
+        },
+        "links": {
+          "ai/investigate-an-incident": "Investigate with an assistant"
         },
         "labs": {
           "instrumentation/implement-in-go": "Instrument a Go service",
-          "profiling/investigate-profiles": "Read a profile"
+          "profiling/investigate-profiles": "Read a profile",
+          "slo/getting-started": "Set up an SLO"
         },
         "referenceGroups": [
           {
-            "name": "Signal paths",
+            "name": "Stack",
             "paths": [
+              "stack",
               "diagrams/",
-              "opentelemetry/",
-              "profiling/",
-              "stack"
+              "opentelemetry/"
             ]
           },
           {
-            "name": "Application telemetry",
+            "name": "Instrumentation rules",
             "paths": [
               "instrumentation/"
             ]
           },
           {
-            "name": "Dashboards",
-            "paths": [
-              "grafana/"
-            ]
-          },
-          {
-            "name": "Metrics and PromQL",
+            "name": "Metrics",
             "paths": [
               "metrics/"
             ]
           },
           {
-            "name": "Logs and LogsQL",
+            "name": "Logs",
             "paths": [
               "logging/"
             ]
           },
           {
-            "name": "Trace backends",
+            "name": "Traces",
             "paths": [
               "tracing/"
             ]
           },
           {
-            "name": "Alert rules",
-            "paths": [
-              "alerting/"
-            ]
-          }
-        ],
-        "labels": {
-          "diagrams/README": "Architecture diagrams",
-          "opentelemetry/README": "OpenTelemetry",
-          "profiling/README": "Pyroscope",
-          "stack": "Stack inventory",
-          "metrics/promql-guide": "PromQL guide",
-          "metrics/metrics-catalog": "Metric catalog",
-          "grafana/README": "Grafana overview",
-          "grafana/dashboard-reference": "Dashboard catalog",
-          "instrumentation/README": "Instrumentation contract",
-          "grafana/dashboards-v2": "Dashboard schemas",
-          "grafana/variables": "Dashboard variables",
-          "grafana/datasources": "Data sources",
-          "grafana/rbac-multi-team": "Team access",
-          "metrics/victoriametrics-checks": "Stack checks",
-          "metrics/victoriametrics": "VictoriaMetrics stack",
-          "tracing/architecture": "Tracing architecture",
-          "alerting/dashboard-comparison": "Dashboard comparison",
-          "alerting/alert-lifecycle-and-runbooks": "Lifecycle and runbooks"
-        }
-      },
-      {
-        "dir": "reliability",
-        "name": "Reliability & SLOs",
-        "chapters": {
-          "slo/fundamentals": "SLIs and SLOs",
-          "slo/error-budget-policy": "Error budgets",
-          "k6": "Load testing"
-        },
-        "labs": {
-          "slo/getting-started": "Set up an SLO",
-          "k6-run": "Run the k6 checks"
-        },
-        "referenceGroups": [
-          {
-            "name": "SLO rules",
+            "name": "SLOs",
             "paths": [
               "slo/"
             ]
+          },
+          {
+            "name": "Alerts",
+            "paths": [
+              "alerting/"
+            ]
+          },
+          {
+            "name": "Grafana",
+            "paths": [
+              "grafana/"
+            ]
           }
         ],
         "labels": {
-          "slo/annotation-driven-slo-controller": "SLO controller design"
+          "stack": "Components and versions",
+          "diagrams/README": "Architecture diagrams",
+          "opentelemetry/README": "OpenTelemetry on the platform",
+          "instrumentation/README": "Shared contract",
+          "instrumentation/logs": "Log rules",
+          "instrumentation/metrics": "Metric rules",
+          "instrumentation/tracing": "Trace rules",
+          "instrumentation/profiling": "Profile rules",
+          "instrumentation/logging-pipeline": "Log path from a service",
+          "instrumentation/metrics-pipeline": "Metric path from a service",
+          "instrumentation/event-catalog.generated": "Event catalog",
+          "metrics/metrics-catalog": "Metric catalog",
+          "metrics/metrics-apps": "Service metrics (RED)",
+          "metrics/metrics-infra": "Cluster metrics (USE)",
+          "metrics/promql-guide": "PromQL guide",
+          "metrics/histograms": "Histograms",
+          "metrics/victoriametrics": "VictoriaMetrics",
+          "metrics/victoriametrics-checks": "Check VictoriaMetrics",
+          "tracing/architecture": "Trace pipeline",
+          "tracing/backends-comparison": "Trace backends compared",
+          "slo/service-slos": "Service targets",
+          "slo/error-budget-policy": "Error budget policy",
+          "slo/annotation-driven-slo-controller": "SLO controller proposal",
+          "alerting/slo-burn-rate-alerts": "Burn-rate alerts",
+          "alerting/alert-lifecycle-and-runbooks": "Alert lifecycle and runbooks",
+          "alerting/dashboard-comparison": "Alert tools compared",
+          "grafana/README": "Grafana",
+          "grafana/dashboard-reference": "Service dashboard",
+          "grafana/dashboards-v2": "Dashboard schemas",
+          "grafana/variables": "Dashboard variables",
+          "grafana/datasources": "Data sources",
+          "grafana/rbac-multi-team": "Team access"
         }
       },
       {
         "dir": "security",
         "name": "Security & identity",
         "chapters": {
-          "keycloak": "Authentication",
-          "kyverno": "Policy enforcement",
-          "secrets": "Secret delivery",
-          "openbao": "OpenBao architecture"
+          "oauth-oidc": "OAuth 2.0 and OIDC",
+          "keycloak": "Keycloak",
+          "tls": "TLS and certificates",
+          "secrets": "Secrets management",
+          "openbao": "OpenBao",
+          "kyverno": "Kyverno policies"
         },
         "referenceGroups": [
           {
@@ -411,6 +401,30 @@
           "policy-map": "Admission and networking",
           "diagrams/README": "Secret delivery diagrams",
           "openbao-deployment": "OpenBao settings"
+        }
+      },
+      {
+        "dir": "ai",
+        "name": "AI for SRE & DevOps",
+        "chapters": {
+          "fundamentals": "Fundamentals",
+          "safe-access": "Safe access",
+          "investigate-an-incident": "Investigate an incident",
+          "query-the-docs": "Query the docs"
+        },
+        "labs": {
+          "mcp-servers-connect": "Connect an AI client"
+        },
+        "referenceGroups": [
+          {
+            "name": "MCP",
+            "paths": [
+              "mcp-servers"
+            ]
+          }
+        ],
+        "labels": {
+          "mcp-servers": "Cluster MCP design"
         }
       }
     ],

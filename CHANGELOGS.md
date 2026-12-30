@@ -4,6 +4,12 @@ Releases appear newest first. See the [README](README.md) to run locally and the
 
 ## Unreleased
 
+- The site holds the techniques only. Audits, the Kind gate, the k6 commands, the telemetry checklist, work tracking and the open questions moved to homelab (`docs/operations/`, `docs/audits/`). Their old addresses redirect there, and the page type `audit` is gone.
+- The menu has no "For contributors" block. The writing conventions and the templates are linked from the start page of the docs.
+- The Security module has two new chapters, OAuth 2.0 and OIDC, and TLS and certificates. Its chapters are named after the technology.
+- A new module, AI for SRE & DevOps, covers assistant fundamentals, safe access, incident investigation and asking the docs. The two MCP pages moved into it from `docs/platform/`.
+- Reliability is part of the Observability module. The SLO pages are in `docs/observability/slo/`, with chapters before Alerting, and Profiles is a chapter. The menu labels name the task or the technology. The k6 page explains the release gates, so it moved to CI/CD. Old addresses redirect.
+- A module can link a page that another module owns with `links` in `knowledge/shelves.json`.
 - The MCP pages drop Crush, which the platform no longer uses. VS Code, Cursor and Claude Desktop stay.
 - Nine module overviews now teach through a concrete question and link to chapters, references and available labs. The PostgreSQL overview incorporates the reading path. Detailed inventories, release notes for operators and service contracts have dedicated reference pages. Earlier heading links still resolve through the module overview.
 - The reader groups reference pages by task, separates chapter and lab progress, shows key neighbors on the local graph and keeps chapter metadata on one line where space permits. Seed fixtures belong in the homelab E2E documentation.

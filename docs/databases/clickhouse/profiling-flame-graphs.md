@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Turn the samples in `system.trace_log` into a CPU or memory flame graph with SQL and `flamegraph.pl`."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Draw a ClickHouse flame graph
@@ -132,7 +132,7 @@ focused manifest change.
 ## Verify
 
 Read-only checks, in the order a fresh reader would want them. Record the
-output in [audits](audits/README.md) with the date and ClickHouse version, the
+output in [audits](repo:homelab/docs/audits/README.md) with the date and ClickHouse version, the
 way the internals chapters do.
 
 ```sql

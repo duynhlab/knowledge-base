@@ -1,12 +1,12 @@
 ---
 type: explanation
 summary: "The primer connects service indicators, objectives and agreements to error budgets and burn rates."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
-# SLO fundamentals
+# SLOs and error budgets
 
-This page is a plain-English primer on SLA, SLO, SLI, error budget and burn rate, written against the platform's stack: Sloth v0.16.0, VictoriaMetrics and the Go services. Read it before the [setup guide](./getting-started.md) and the [SLO system overview](./README.md). It leaves the alerting math to [SLO burn-rate alerts](../../observability/alerting/slo-burn-rate-alerts.md) and the policy to the [error budget policy](./error-budget-policy.md).
+This page is a plain-English primer on SLA, SLO, SLI, error budget and burn rate, written against the platform's stack: Sloth v0.16.0, VictoriaMetrics and the Go services. Read it before the [setup guide](getting-started.md) and the [SLO system overview](README.md). It leaves the alerting math to [SLO burn-rate alerts](../alerting/slo-burn-rate-alerts.md) and the policy to the [error budget policy](error-budget-policy.md).
 
 ## Why it exists
 
@@ -66,7 +66,7 @@ A good SLI is a **ratio of good events to total events**, evaluated over a windo
 
 ### Platform SLIs
 
-The ten HTTP services share the OTel semantic convention metric `http_server_request_duration_seconds`, which `otelgin` emits (see [Tracing architecture](../../observability/tracing/architecture.md)). From it come **2 SLIs per service**:
+The ten HTTP services share the OTel semantic convention metric `http_server_request_duration_seconds`, which `otelgin` emits (see [Tracing architecture](../tracing/architecture.md)). From it come **2 SLIs per service**:
 
 | SLI | Good = | Bad = | PromQL skeleton |
 |---|---|---|---|
@@ -75,7 +75,7 @@ The ten HTTP services share the OTel semantic convention metric `http_server_req
 
 inventory has two gRPC SLIs instead, and Keycloak has two of its own.
 
-(Full PromQL forms are in the [service SLO reference](./service-slos.md#sli-queries-promql).)
+(Full PromQL forms are in the [service SLO reference](service-slos.md#sli-queries-promql).)
 
 ### Why a *ratio* over a window, not "current p95"?
 
@@ -122,7 +122,7 @@ For latency SLIs the *event* view is the only honest one: it doesn't matter when
 
 ### What the budget unlocks
 
-The budget is a **policy lever**, not a vanity stat. The platform policy lives in [error budget policy](./error-budget-policy.md). Summary:
+The budget is a **policy lever**, not a vanity stat. The platform policy lives in [error budget policy](error-budget-policy.md). Summary:
 
 | Budget remaining | What changes |
 |---|---|
@@ -191,7 +191,7 @@ A single threshold can't satisfy both: low threshold = noisy, high threshold = m
 Both windows of a row must agree the budget is burning before the alert fires, and either row of a severity is enough. That is what kills false positives without sacrificing speed.
 
 Sloth generates the recording rules behind these alerts. The alerts themselves come from the `slo` Helm chart, and from one hand-written rule file for inventory and Keycloak, because each row also needs a minimum number of events. Numbers and on-call procedure are in
-[SLO burn-rate alerts](../../observability/alerting/slo-burn-rate-alerts.md).
+[SLO burn-rate alerts](../alerting/slo-burn-rate-alerts.md).
 
 ## On this platform
 
@@ -210,17 +210,17 @@ flowchart LR
 
 **They're not redundant.** Threshold alerts answer *"is something broken right now?"*. SLO alerts answer *"are we on track to break our promise to users this month?"*. You need both.
 
-Full layering and pipeline diagrams: [Alerting overview](../../observability/alerting/README.md).
+Full layering and pipeline diagrams: [Alerting overview](../alerting/README.md).
 
 ### Common pitfalls
 
 | Pitfall | Why it bites | Our defence |
 |---|---|---|
-| Picking an SLO no human ever picked. *"99.99% sounds good."* | Burns engineering effort with nothing to show. | Defaults are 99.5% availability and 95% latency: concrete numbers in the [service SLO reference](./service-slos.md#slo-targets). Bump only after sustained over-performance. |
+| Picking an SLO no human ever picked. *"99.99% sounds good."* | Burns engineering effort with nothing to show. | Defaults are 99.5% availability and 95% latency: concrete numbers in the [service SLO reference](service-slos.md#slo-targets). Bump only after sustained over-performance. |
 | Mixing SLA and SLO numbers | Causes panic when the SLO trips even though the SLA is fine. | We only have SLOs. SLA = N/A. |
 | Alerting on raw error % | Same threshold can't serve a 99% and a 99.99% service. | We alert on **burn rate**, not error %. |
 | Single-window alerts | Either flap on transient blips or miss slow burns. | Every alert row needs **two windows** to agree. |
-| Ignoring the policy when budget burns | Alerts fire forever; team learns to mute. | [Error budget policy](./error-budget-policy.md): explicit gates on deploys. |
+| Ignoring the policy when budget burns | Alerts fire forever; team learns to mute. | [Error budget policy](error-budget-policy.md): explicit gates on deploys. |
 | "We can't measure it" | True for some custom flows; engineering punts on SLOs. | Standard `http_server_request_duration_seconds` middleware in every service: every HTTP microservice automatically gets 2 SLOs (availability and latency). |
 
 ## Limits
@@ -236,10 +236,10 @@ Full layering and pipeline diagrams: [Alerting overview](../../observability/ale
 
 | You want to… | Read |
 |---|---|
-| Enable / customise SLOs for a service | [Getting started with SLOs](./getting-started.md) |
-| Understand the full architecture (CRDs, Sloth, VMAlert) | [SLO system overview](./README.md) |
-| Understand the burn-rate alert maths and on-call flow | [SLO burn-rate alerts](../../observability/alerting/slo-burn-rate-alerts.md) |
-| Decide whether to deploy when budget is low | [Error budget policy](./error-budget-policy.md) |
+| Enable / customise SLOs for a service | [Getting started with SLOs](getting-started.md) |
+| Understand the full architecture (CRDs, Sloth, VMAlert) | [SLO system overview](README.md) |
+| Understand the burn-rate alert maths and on-call flow | [SLO burn-rate alerts](../alerting/slo-burn-rate-alerts.md) |
+| Decide whether to deploy when budget is low | [Error budget policy](error-budget-policy.md) |
 | See the SLOs / SLIs in a UI | [https://slo.duynh.me](https://slo.duynh.me) (Sloth UI) or Grafana SLO dashboards |
 
 ### External references

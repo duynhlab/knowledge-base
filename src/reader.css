@@ -360,16 +360,6 @@
   transform: rotate(45deg);
 }
 
-.sub.contributor-links {
-  margin: 12px 0 0;
-  padding: 9px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
-.sub.contributor-links > .resources > summary {
-  color: var(--muted);
-  font-size: 12px;
-}
 .side input[type='search'] {
   width: 100%;
 }

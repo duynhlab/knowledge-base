@@ -1,7 +1,7 @@
 ---
 type: hub
 summary: "Choose a store by asking who owns a value, how it is queried and how fresh it must be."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Databases
@@ -22,4 +22,3 @@ A transaction can commit in PostgreSQL before [change data capture](postgresql/c
 
 - [PostgreSQL internals](postgresql/internals/README.md) — glossary, prerequisites and observation safety.
 - [PostgreSQL](../runbooks/postgresql/README.md), [ClickHouse](../runbooks/clickhouse/README.md) and [Valkey](../runbooks/valkey/README.md) runbooks — investigate a specific store.
-- [Open questions](open-questions.md) — check what still needs verification.

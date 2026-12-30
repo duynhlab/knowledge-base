@@ -268,7 +268,7 @@ per-bring-up failure.
 - [`temporalio/temporal-worker-controller`](https://github.com/temporalio/temporal-worker-controller)
 - [Temporal — Kubernetes controller](https://docs.temporal.io/production-deployment/worker-deployments/kubernetes-controller)
 - [Temporal — Worker Versioning](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning)
-- [`docs/workflows/temporal.md`](../../../workflows/temporal.md) · [`docs/reliability/kind-e2e-audit.md`](../../../reliability/kind-e2e-audit.md)
+- [`docs/workflows/temporal.md`](../../../workflows/temporal.md) · [`docs/reliability/kind-e2e-audit.md`](repo:homelab/docs/operations/kind-e2e-audit.md)
 
 ## History
 

@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Find the service that owns an operation and check its API, deployment status and documentation responsibilities."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Service contract directory
@@ -92,7 +92,6 @@ not its availability. Record them under **Limits** in the service contract.
 | One service's routes, RPCs, payloads, and business constraints | That service's file (**Deployment** row of its capability table for local/cluster) |
 | Which `pkg` modules exist, how they are tagged, the import layering | [pkg.md](./pkg.md) |
 | Tags of the pkg modules: newest tag, logger era, what each release carried | [pkg-releases.md](./pkg-releases.md) |
-| Statements on these pages that are still in doubt | [open-questions.md](./open-questions.md) |
 | Which `pkg` modules a service imports and at which version | That service's own `go.mod` — never a document |
 | Design rationale and alternatives | RFC or ADR |
 | Deployed gateway, network, database, or observability backends/ops | The matching area of these docs: `docs/networking/`, `docs/databases/` or `docs/observability/` |

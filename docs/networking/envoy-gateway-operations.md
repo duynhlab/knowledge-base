@@ -1,7 +1,7 @@
 ---
 type: how-to
 summary: "Change edge routing and policies and verify the resulting data plane."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Change and verify Envoy Gateway
@@ -146,7 +146,7 @@ value rather than assuming it.
 `make e2e GATE=compose` asserts the HTTP-shaped rows of the audit, including the
 route and JWT rows above. The rate limit has its own target, `make e2e-ratelimit`. The complete gate is
 the E2E release audit (see [Where it lives](#where-it-lives)); its cluster twin is
-[kind-e2e-audit.md](../reliability/kind-e2e-audit.md).
+[kind-e2e-audit.md](repo:homelab/docs/operations/kind-e2e-audit.md).
 
 ## Troubleshooting
 
@@ -222,5 +222,5 @@ and gives the edge nowhere to send anything.
 ## Related
 
 - [Envoy Gateway](envoy-gateway.md): the resource model, the request path and the design decisions.
-- [Kind end-to-end audit](../reliability/kind-e2e-audit.md): the cluster twin of the compose gate.
+- [Kind end-to-end audit](repo:homelab/docs/operations/kind-e2e-audit.md): the cluster twin of the compose gate.
 - [Edge runbooks](../runbooks/envoy-gateway/README.md): one page for each edge alert.

@@ -68,7 +68,7 @@ Three problems follow:
   decides that it runs `main` tags.
 - Automatic image updates (Flux image automation). Pins stay pull requests.
 - The future of `local-stack`. The release gate in this ADR is the
-  [Kind E2E audit](../../../reliability/kind-e2e-audit.md) on `dev` images.
+  [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md) on `dev` images.
 - Signature verification at admission. It is tracked separately in the CI/CD
   standard.
 
@@ -225,7 +225,7 @@ requires a new ADR that supersedes this one.
 - [RFC-0011: Homelab migration — Kind to mini PCs](../../rfc/RFC-0011/)
 - [CI/CD hub](../../../ci-cd/README.md)
 - [Branching and release](../../../ci-cd/branching-and-release.md)
-- [Kind E2E audit](../../../reliability/kind-e2e-audit.md)
+- [Kind E2E audit](repo:homelab/docs/operations/kind-e2e-audit.md)
 - [GitHub Docs: about rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 
 ## History

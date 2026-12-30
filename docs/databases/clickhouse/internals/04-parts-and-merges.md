@@ -460,7 +460,7 @@ Before continuing, explain these without rereading the chapter:
   creates
 - [Replication](05-replication.md) — how the same parts appear on three
   replicas
-- [ClickHouse runtime audits](../audits/README.md) — dated part evidence
+- [ClickHouse runtime audits](repo:homelab/docs/audits/README.md) — dated part evidence
 
 ### External references
 

@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "ClickHouse keeps 90 days of OTel logs and traces for SQL on the platform; this page explains how it is wired and routes to the other ClickHouse pages."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # ClickHouse
@@ -583,7 +583,7 @@ performance rules.
 **Deployed and audited.** The 2026-09-10 Kind audit observed all three server
 scrapes, all four ClickHouse engine metric-producer paths, and all 22 rules then
 deployed loaded with `health=ok`. The group has grown since: [Alerts](#alerts) has
-the command that counts it. See the [dated evidence](audits/2026-09-10-kind.md). The
+the command that counts it. See the [dated evidence](repo:homelab/docs/audits/2026-09-10-clickhouse-kind.md). The
 local-stack does not run the operator, so operator and replication rules are
 cluster-only.
 
@@ -819,7 +819,7 @@ local-stack the `analytics-fixture` compose service seeds the same shape and
 
 - Learning: [fundamentals](fundamentals.md) · [schema and queries](schema-and-queries.md) · [materialized views](materialized-views.md)
 - [ClickHouse internals curriculum](internals/README.md): explanation-first chapters grounded in read-only evidence from this deployment
-- Other pages of this folder: [ClickHouse in Grafana](grafana.md) · [playground](playground.md) · [draw a flame graph](profiling-flame-graphs.md) · [analytics telemetry and operations](analytics/README.md) · [runtime audit evidence](audits/README.md)
+- Other pages of this folder: [ClickHouse in Grafana](grafana.md) · [playground](playground.md) · [draw a flame graph](profiling-flame-graphs.md) · [analytics telemetry and operations](analytics/README.md) · [runtime audit evidence](repo:homelab/docs/audits/README.md)
 - Design: [RFC-0019](../../decisions/rfc/RFC-0019/) · [ADR-023](../../decisions/adr/ADR-023-clickhouse-observability-olap/) · [RFC-0028](../../decisions/rfc/RFC-0028/) · [ADR-065](../../decisions/adr/ADR-065-clickhouse-replicated-topology/)
 - Observability hub: [`docs/observability/README.md`](../../observability/README.md)
 

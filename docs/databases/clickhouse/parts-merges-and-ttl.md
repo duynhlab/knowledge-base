@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "How ClickHouse writes telemetry batches as immutable parts, merges them in the background, and moves or removes them when retention rules take effect."
-verified: "2026-12-28 homelab@958176b6"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # ClickHouse parts, merges, partitions, and TTL
@@ -296,7 +296,7 @@ is the last resort of the [response order](#correct-response-order): a single
 partition, without `FINAL`, during an incident.
 
 The audited procedure and results live in the dated
-[Kind evidence directory](audits/README.md).
+[Kind evidence directory](repo:homelab/docs/audits/README.md).
 
 ## On this platform
 

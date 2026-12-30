@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "Look up what each Flux wave of the local cluster applies, what it depends on, and where it sits in the repository."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Flux waves
@@ -51,7 +51,7 @@ A **wave** is one Flux Kustomization in the dependency chain of a cluster, and `
 | 14a | `temporal-config-local` | `temporal-local` | The `temporal-mop` ClusterConnection, the server alerts and the search attributes Job (`./configs/temporal`). See [note](#temporal-config-local). |
 | 14b | `cdc-local` | `databases-local`, `temporal-config-local`, `secrets-local`, `storage-local`, `cert-manager-local` | PeerDB, the CDC publications and two Jobs. See [note](#cdc-local). |
 | 15 | `kyverno-policies-local` | `controllers-local`, `monitoring-local` | Admission policies. See [Kyverno](../security/kyverno.md). |
-| 15a | `mcp-local` | `monitoring-local` | MCP servers. **Not applied**: commented out of `kustomization.yaml` since 2026-08-21. See [MCP servers](mcp-servers.md). |
+| 15a | `mcp-local` | `monitoring-local` | MCP servers. **Not applied**: commented out of `kustomization.yaml` since 2026-08-21. See [MCP servers](../ai/mcp-servers.md). |
 | 15b | `policy-reporter-local` | `kyverno-policies-local` | The Policy Reporter UI for Kyverno's PolicyReports. |
 | 16 | `apps-local` | `databases-local`, `monitoring-local`, `temporal-config-local`, `keda-local` | Business logic: ResourceSets + workers. See [note](#apps-local). |
 
@@ -238,5 +238,5 @@ homelab/
 - [Platform setup](setup.md): bring the cluster up and watch these waves reconcile.
 - [Application delivery](application-delivery.md): what `apps-local` renders.
 - [Kyverno](../security/kyverno.md): the policies that `kyverno-policies-local` applies.
-- [MCP servers](mcp-servers.md): the wave that is not applied.
+- [MCP servers](../ai/mcp-servers.md): the wave that is not applied.
 - [Commerce CDC](../databases/postgresql/cdc/README.md): what `cdc-local` delivers.

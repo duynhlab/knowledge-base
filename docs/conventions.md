@@ -1,7 +1,7 @@
 ---
 type: reference
 summary: "The conventions page states the shape, the wording and the terms that every documentation page follows."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Docs conventions
@@ -41,7 +41,6 @@ The other types keep the shape that their own template or skill defines:
 | `annex` | A page that sits beside one RFC and records its work: a tracking list, a delivery plan, a rollback record or a drill record. It has no fixed sections, and `owning_rfc` links the RFC. |
 | `hub` | A folder `README.md`: one line for each page it lists. |
 | `diagrams` | The diagram index that the `homelab-drawio` skill writes. |
-| `audit` | The row tables of the audit runbook that it executes. |
 
 ## Start of a page
 
@@ -66,7 +65,7 @@ A page carries only the keys that `knowledge/page-types.json` declares: the keys
 | `reference` | `normative` |
 | `runbook`, `adr`, `rfc`, `research` | The keys that the template of the type carries. The file holds the full list. |
 | `annex` | `owning_rfc` |
-| `explanation`, `how-to`, `tutorial`, `service-api`, `hub`, `diagrams`, `audit` | None |
+| `explanation`, `how-to`, `tutorial`, `service-api`, `hub`, `diagrams` | None |
 | `template` | Any key that a type declares |
 
 A fact that has no key goes in the lead or in a section.
@@ -153,7 +152,7 @@ Each term has one meaning in these docs. The owner page holds the detail.
 | Term | Meaning | Owner |
 |---|---|---|
 | **wave** | One Flux Kustomization in the dependency chain of a cluster. `dependsOn` sets the order. | [Flux waves](platform/flux-waves.md) |
-| **gate** | An end-to-end audit that a release candidate must pass before the release is tagged. The Compose gate proves the application contract. The Kind gate proves delivery. | [Kind end-to-end audit](reliability/kind-e2e-audit.md) |
+| **gate** | An end-to-end audit that a release candidate must pass before the release is tagged. The Compose gate proves the application contract. The Kind gate proves delivery. | [Kind end-to-end audit](repo:homelab/docs/operations/kind-e2e-audit.md) |
 | **pin** | The image tag that a platform manifest sets for a service. A pin pull request changes it. | [Branching and release](ci-cd/branching-and-release.md) |
 | **release train** | One coordinated release in which a shared package, then the services, then the dashboards change, with no migration period. | [ADR-072](decisions/adr/ADR-072-telemetry-clean-cutover/README.md) |
 | **local-stack** | The Docker Compose stack that runs the services end to end without Kubernetes. | This page |

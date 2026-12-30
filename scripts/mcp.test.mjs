@@ -52,12 +52,12 @@ test('A type filter the catalog holds returns pages', async () => {
 })
 test('An offset past the end is an error that names the length', async () => {
   const result = await call('read_doc', {
-    file: 'docs/reliability/k6.md',
+    file: 'docs/ci-cd/k6.md',
     offset: 10_000_000,
   })
   assert.equal(result.isError, true)
   assert.ok(result.data.length > 0)
-  const last = await call('read_doc', { file: 'docs/reliability/k6.md' })
+  const last = await call('read_doc', { file: 'docs/ci-cd/k6.md' })
   assert.equal(last.isError, undefined)
 })
 test('The index resource is a short list of areas, not every page', async () => {

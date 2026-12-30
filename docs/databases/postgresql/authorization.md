@@ -1,7 +1,7 @@
 ---
 type: explanation
 summary: "Every service database has an owner, a migrator and a runtime role, and the platform decides what each may do."
-verified: "2026-12-29 homelab@3bf76ae5"
+verified: "2026-12-30 homelab@95b11f43"
 ---
 
 # Database authorization
@@ -11,7 +11,7 @@ schema, and one serves traffic. The platform creates them and decides what each
 may do; a service only receives a user name and a password. This page
 is for anyone who adds a service database or changes what a role may do; the
 test and drill records are in
-[authorization evidence](./authorization-evidence.md).
+[authorization evidence](repo:homelab/docs/audits/database-authorization-evidence.md).
 
 ## Why it exists
 
@@ -504,7 +504,7 @@ PG-04 still holds for a migrator without `role=`; the platform now sets it.
 
 ## Related
 
-- [Authorization evidence](./authorization-evidence.md): the runtime test, the Kind bring-ups and the drift drills.
+- [Authorization evidence](repo:homelab/docs/audits/database-authorization-evidence.md): the runtime test, the Kind bring-ups and the drift drills.
 - [RFC-0029](../../decisions/rfc/RFC-0029/)
 - [ADR-084](../../decisions/adr/ADR-084-split-service-database-roles/) (three roles)
 - [ADR-088](../../decisions/adr/ADR-088-platform-owns-database-authorization/) (the platform owns authorization; supersedes ADR-085)

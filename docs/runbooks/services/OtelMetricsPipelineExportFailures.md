@@ -95,5 +95,5 @@ this alert solely because the application endpoints are healthy.
 ## Related
 
 - [Collector operations and resilience](../../observability/opentelemetry/collector.md#operations)
-- [Linux Kind verification](../observability/telemetry-kind-verification.md)
+- [Linux Kind verification](repo:homelab/docs/operations/telemetry-kind-verification.md)
 - [Alert lifecycle and evidence levels](../../observability/alerting/alert-lifecycle-and-runbooks.md)
